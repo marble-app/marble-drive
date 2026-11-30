@@ -170,6 +170,10 @@ export function loadConfig(env = process.env) {
     // Room kept back on the drive's disk: an upload that would leave less than
     // this is refused before a byte is sent.
     uploadMarginBytes: num('MARBLE_DRIVE_UPLOAD_MARGIN', 1024 * 1024 * 1024),
+    // A path on the disk the drive's own disk lives on, when that is a file on
+    // a bigger one (WSL's virtual disk on C:, so /mnt/c on the PC): the Drive's
+    // storage meter counts that disk's size and room (server/storage.js).
+    storageVolume: str('MARBLE_DRIVE_STORAGE_VOLUME', null),
     // An upload is timed by silence, not by length: a 2 GB file over a slow
     // link takes as long as it takes, and one that stops sending is cut.
     uploadIdleSeconds: num('MARBLE_DRIVE_UPLOAD_IDLE_SECONDS', 60),

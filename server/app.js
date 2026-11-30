@@ -63,6 +63,7 @@ import { createGit, gitAllowed } from './git.js';
 import { fromOwnPage, sameOrigin } from './sessions.js';
 import { createStems } from './stems/index.js';
 import { cleanFileName, createUploads } from './uploads.js';
+import { createStorage } from './storage.js';
 import { POWERPOINT, pptxToDeck } from './pptx.js';
 import { DRAWN_MAX_BYTES, createThumbs } from './thumbs.js';
 import { createTypesafeHandler } from './typesafe/routes.js';
@@ -347,6 +348,8 @@ export async function createDrive(config, { log = console, agentProviders = null
     marginBytes: config.uploadMarginBytes,
     freePath: (wanted) => freeFilePath(wanted),
   });
+  // What the drive takes on its disk, and what the disk has left (server/storage.js).
+  const storage = createStorage({ root: store.root, volume: config.storageVolume });
   // A session nobody came back for is dropped after a day: at boot, then hourly.
   uploads.sweep().catch(() => {});
   const uploadSweep = setInterval(() => uploads.sweep().catch(() => {}), 60 * 60 * 1000);
@@ -1890,6 +1893,10 @@ export async function createDrive(config, { log = console, agentProviders = null
         lastKnown.delete(entry.path);
         channels.toDrive('trashed', entry);
         return json(res, 200, { ok: true, ...entry });
+      }
+
+      if (route === '/drive/storage' && req.method === 'GET') {
+        return json(res, 200, await storage.read({ fresh: url.searchParams.get('fresh') === '1' }));
       }
 
       if (route === '/drive/trash' && req.method === 'GET') {
