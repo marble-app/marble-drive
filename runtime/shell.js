@@ -201,6 +201,13 @@
   };
   // A size as the Drive says one (templates/drive.mrbl, bytes).
   const sizeOf = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);
+  // A disk's sizes, in the units a disk is sold in reading: 931 GB, 12 GB, 4.2 GB.
+  const diskSize = (n) => {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    while (n >= 1000 && i < units.length - 1) { n /= 1024; i += 1; }
+    return `${i === 0 || n >= 10 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+  };
   const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // How long a finger rests on a row before its menu opens.
   const PRESS = 500;
@@ -681,6 +688,20 @@
     @container (max-width: 230px) { .head .search kbd { display: none; } }
     .foot { border-top: 1px solid var(--line); padding: 6px; }
     .foot .row { color: var(--muted); }
+    /* Storage: this drive, everything else on its disk, then the room left,
+       left to right in one bar; under it, what the drive takes and what is
+       free of the disk's size. Pressed, it opens This drive. */
+    .disk { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 6px 8px 4px; border-radius: 8px; cursor: pointer; color: var(--faint); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+    .disk[hidden] { display: none; }
+    .disk:hover { background: var(--paper-2); }
+    .disk:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .disk-bar { display: flex; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 6px; }
+    .disk-bar[hidden] { display: none; }
+    .disk-bar i { display: block; height: 100%; }
+    .disk-bar .mine { background: var(--accent-ink); }
+    .disk-bar .other { background: var(--faint); opacity: .45; }
+    .disk-says > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .disk-used { color: var(--muted); }
     .ib.me { border-radius: 50%; background: var(--paper-2); color: var(--accent-ink); }
     .ib.me:hover, .ib.me[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
     .ib[aria-expanded="true"] { background: var(--paper-2); color: var(--ink); }
@@ -946,7 +967,9 @@
             <label class="search">${icon('search')}<input type="search" placeholder="Search" aria-label="Search the drive" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"><kbd>⌘K</kbd></label>
           </div>
           <div class="scroll"></div>
-          <div class="foot" hidden><a class="row" data-view="trash">${icon('trash')}<span>Trash</span></a></div>
+          <div class="foot" hidden><a class="row" data-view="trash">${icon('trash')}<span>Trash</span></a>
+            <button type="button" class="disk" hidden><span class="disk-bar"><i class="mine"></i><i class="other"></i></span><span class="disk-says"><span class="disk-used"></span><span class="disk-free"></span></span></button>
+          </div>
         </nav>
         <div class="pop making" role="dialog" aria-label="New" hidden>
           <div class="start">
@@ -1004,6 +1027,8 @@
         <div class="pop mepop" role="dialog" aria-label="This drive" hidden>
           <div class="me-head"><span class="me-av">${icon('me')}</span><div><b></b><span class="host"></span></div></div>
           <div class="me-row weight"></div>
+          <div class="me-row on-disk"></div>
+          <div class="me-row room"></div>
         </div>
         <div class="pop menu" role="menu" aria-label="This document" hidden></div>
         <div class="pop sharing" role="dialog" aria-label="Share" hidden>
@@ -1270,6 +1295,7 @@
       this.bindMaking();
       this.bindSettings();
       this.$('.foot .row').addEventListener('click', (event) => this.openView('trash', event));
+      this.$('.foot .disk').addEventListener('click', () => this.toggleMe());
       if (this.home) {
         this.onHash = () => this.fillCrumbs();
         addEventListener('hashchange', this.onHash);
@@ -2800,6 +2826,52 @@
       pop.querySelector('.weight').textContent = this.tree
         ? `${docs.length.toLocaleString()} ${docs.length === 1 ? 'document' : 'documents'} · ${sizeOf(bytes)}`
         : '';
+      const s = this.storage;
+      pop.querySelector('.on-disk').textContent = s ? `${diskSize(s.used)} used by this drive · ${s.files.toLocaleString()} files` : '';
+      pop.querySelector('.room').textContent = s?.total && s.free !== null
+        ? `${diskSize(s.free)} free of ${diskSize(s.total)} · ${diskSize(s.total - s.free)} used on the disk`
+        : '';
+      this.drawStorage();
+    }
+
+    /** What the whole drive takes on its disk (documents, files, history,
+     *  agents) and what the disk has left, under Trash (server/storage.js).
+     *  The host walks the drive at most once a minute; this asks at most
+     *  every half minute, whenever the tree comes in or This drive opens. */
+    async drawStorage() {
+      const drive = window.marble?.drive;
+      if (!drive?.storage || this.$('.foot').hidden) return;
+      if (this.storageAsked && Date.now() - this.storageAsked < 30_000) return;
+      this.storageAsked = Date.now();
+      let s;
+      try {
+        s = await drive.storage();
+      } catch {
+        return;
+      }
+      if (!s || typeof s.used !== 'number') return;
+      this.storage = s;
+      const box = this.$('.foot .disk');
+      box.querySelector('.disk-used').textContent = `${diskSize(s.used)} used by this drive`;
+      const bar = box.querySelector('.disk-bar');
+      let label = `${diskSize(s.used)} used by this drive`;
+      if (s.total && s.free !== null) {
+        const taken = Math.max(s.used, s.total - s.free);
+        const pct = (n) => Math.min(100, Math.max(0, (n / s.total) * 100));
+        // A drive much smaller than its disk still shows as a sliver.
+        bar.querySelector('.mine').style.width = `${Math.max(pct(s.used), s.used ? 1 : 0)}%`;
+        bar.querySelector('.other').style.width = `${pct(taken - s.used)}%`;
+        box.querySelector('.disk-free').textContent = `${diskSize(s.free)} free of ${diskSize(s.total)}`;
+        label += `, ${diskSize(taken - s.used)} by everything else, ${diskSize(s.free)} free of ${diskSize(s.total)}`;
+        bar.hidden = false;
+      } else {
+        box.querySelector('.disk-free').textContent = `${s.files.toLocaleString()} files`;
+        bar.hidden = true;
+      }
+      box.title = label;
+      box.setAttribute('aria-label', `Storage: ${label}`);
+      box.hidden = false;
+      if (!this.mePop.hidden) this.fillMe();
     }
 
     // ------------------------------------------------------------ publishing
@@ -3298,6 +3370,7 @@
       const same = said === this.treeSaid && pinsSaid === this.pinsSaid;
       this.tree = tree;
       this.drawGit();
+      this.drawStorage();
       this.byPath = new Map(this.docs().map((d) => [d.path, d]));
       this.treeSaid = said;
       this.pinsSaid = pinsSaid;

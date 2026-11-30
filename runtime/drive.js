@@ -178,6 +178,9 @@
     // never names a route.
     const starterPreviewHref = (id) => `/drive/starters/${encodeURIComponent(id)}/preview`;
     const trash = () => ask('/drive/trash').catch(() => []);
+    // How much the drive takes on its disk, and the disk's size and room left:
+    // { used, files, total, free, at }, in bytes (server/storage.js).
+    const storage = ({ fresh = false } = {}) => ask(fresh ? '/drive/storage?fresh=1' : '/drive/storage');
 
     const create = ({ path, from = null, copy = null }) =>
       ask('/drive/new', { method: 'POST', body: { path, from, copy } });
@@ -646,6 +649,7 @@
       drawThumb,
       starterPreviewHref,
       trash,
+      storage,
       create,
       mkdir,
       upload,

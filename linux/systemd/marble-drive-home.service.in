@@ -31,6 +31,9 @@ Environment="MARBLE_SERVE_CRASH_DIR=@STATE@/home-@NAME@-crash"
 # Room past V8's ~2 GB default: a drive of thousands of documents holds them
 # in memory (tools/sprite/serve.sh).
 Environment="MARBLE_SERVE_HEAP_MB=4096"
+# The drive's disk is WSL's virtual disk, a file on C: that grows: C: is
+# what runs out, so the Drive's storage meter counts it (server/storage.js).
+Environment="MARBLE_DRIVE_STORAGE_VOLUME=/mnt/c"
 StandardOutput=append:@STATE@/home-@NAME@.log
 StandardError=append:@STATE@/home-@NAME@.log
 
