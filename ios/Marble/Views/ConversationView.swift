@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// One conversation with an agent: what you asked, what it said, the steps it
-/// took in between as quiet lines, and a field to write the next thing.
+/// One conversation with an agent: what you asked, what it said, and a field
+/// to write the next thing. Each turn's work shows as the live card the drive
+/// draws for it, the way the drive's chat shows simple progress; the steps
+/// behind it are one switch away.
 struct ConversationView: View {
     let id: String
     var compact = false
@@ -15,6 +17,12 @@ struct ConversationView: View {
     @State private var draft = ""
     @State private var sending = false
     @FocusState private var focused: Bool
+    /// Every tool step as a line, as the drive's "Technical steps" shows them.
+    @AppStorage("conversation.steps") private var showSteps = false
+    /// Bumped to bring the newest words into view while cards finish
+    /// measuring themselves; the person scrolling stops it.
+    @State private var settle = 0
+    @State private var reading = false
 
     private var conversation: Conversation? { session.conversations.first { $0.id == id } ?? meta }
     private var runningTurn: String? {
@@ -28,7 +36,7 @@ struct ConversationView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(lines) { line in
-                        LineView(line: line)
+                        LineView(line: line, drawing: drawings[line.text], answer: { reply($0) }, draft: { draft = $0; focused = true })
                             .id(line.id)
                     }
                     ForEach(asks) { ask in
@@ -44,6 +52,7 @@ struct ConversationView: View {
                                 .font(.footnote)
                                 .foregroundStyle(Palette.muted)
                                 .lineLimit(1)
+                                .opacity(drawings[turn] == nil ? 1 : 0)
                             Spacer()
                             Button("Stop") {
                                 Task { try? await session.client?.cancel(turn: turn) }
@@ -61,8 +70,13 @@ struct ConversationView: View {
                 .padding(.vertical, 12)
             }
             .defaultScrollAnchor(.bottom)
+            // Cards measure themselves after they load; the newest words stay
+            // in view while they grow.
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: events.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: settle) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { reading = true } }
             .onChange(of: streaming) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
         }
         .background(Palette.paper.ignoresSafeArea())
@@ -80,6 +94,14 @@ struct ConversationView: View {
                     .accessibilityLabel("Open the page")
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    withAnimation(.smooth) { showSteps.toggle() }
+                } label: {
+                    Image(systemName: showSteps ? "list.bullet.rectangle.fill" : "list.bullet.rectangle")
+                }
+                .accessibilityLabel(showSteps ? "Hide the technical steps" : "Show the technical steps")
+            }
             if compact {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -92,24 +114,41 @@ struct ConversationView: View {
     // MARK: lines
 
     struct Line: Identifiable, Hashable {
-        enum Kind: Hashable { case you, agent, step, changed, ended(String) }
+        /// `drawing` is a turn's live card; its text is the turn.
+        enum Kind: Hashable { case you, agent, streaming, step, drawing, changed, ended(String) }
         let id: String
         let kind: Kind
         let text: String
     }
 
-    /// The record, folded for reading: tool calls become one-line steps, and
-    /// text still arriving shows as it comes.
+    /// Each turn's newest drawing of its progress.
+    private var drawings: [String: String] {
+        var out: [String: String] = [:]
+        for event in events where event.type == "progress.drawn" {
+            if let turn = event.turn, let html = event.body["html"]?.string, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out[turn] = html }
+        }
+        return out
+    }
+
+    /// The record, folded for reading: a turn's work is its live card, where
+    /// it first showed (or every step as a line, when asked for), and text
+    /// still arriving shows as it comes.
     private var lines: [Line] {
         var out: [Line] = []
+        var carded = Set<String>()
+        let drawn = drawings
         for event in events {
+            if let turn = event.turn, drawn[turn] != nil, !carded.contains(turn), event.type == "tool.call" || event.type == "progress.drawn" {
+                carded.insert(turn)
+                out.append(Line(id: "card-\(turn)", kind: .drawing, text: turn))
+            }
             switch event.type {
             case "user":
                 out.append(Line(id: event.id, kind: .you, text: event.text ?? ""))
             case "text":
                 if let text = event.text, !text.isEmpty { out.append(Line(id: event.id, kind: .agent, text: text)) }
             case "tool.call":
-                out.append(Line(id: event.id, kind: .step, text: Self.step(event)))
+                if showSteps { out.append(Line(id: event.id, kind: .step, text: Self.step(event))) }
             case "ops.applied", "document.changed":
                 if out.last?.kind != .changed { out.append(Line(id: event.id, kind: .changed, text: "Changed the page")) }
             case "turn.failed":
@@ -121,7 +160,7 @@ struct ConversationView: View {
             }
         }
         for (turn, text) in streaming where !text.isEmpty {
-            out.append(Line(id: "live-\(turn)", kind: .agent, text: text))
+            out.append(Line(id: "live-\(turn)", kind: .streaming, text: text))
         }
         return out
     }
@@ -146,6 +185,9 @@ struct ConversationView: View {
 
     struct LineView: View {
         let line: Line
+        var drawing: String?
+        var answer: (String) -> Void
+        var draft: (String) -> Void
 
         var body: some View {
             switch line.kind {
@@ -161,13 +203,16 @@ struct ConversationView: View {
                         .textSelection(.enabled)
                 }
             case .agent:
-                Text(line.text.agentMarkdown)
-                    .font(.body)
-                    .foregroundStyle(Palette.ink)
-                    .lineSpacing(3)
-                    .tint(Palette.accentInk)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                AgentText(text: line.text, answer: answer, draft: draft)
+            case .streaming:
+                AgentText(text: line.text, streaming: true)
+            case .drawing:
+                if let drawing {
+                    LiveCard(html: drawing, flush: true, answer: answer, draft: draft)
+                        .padding(14)
+                        .background(Palette.card, in: .rect(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.line, lineWidth: 0.5))
+                }
             case .step:
                 Label(line.text, systemImage: "circle.fill")
                     .labelStyle(StepLabel())
@@ -226,8 +271,13 @@ struct ConversationView: View {
     private var canSend: Bool { !sending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let client = session.client else { return }
+        reply(draft)
+    }
+
+    /// Sends a reply: what was written, or an answer pressed in a card.
+    private func reply(_ words: String) {
+        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !sending, let client = session.client else { return }
         draft = ""
         sending = true
         events.append(TranscriptEvent(type: "user", turn: nil, seq: nil, fields: ["text": .string(text)]))
@@ -245,6 +295,13 @@ struct ConversationView: View {
         if let transcript = try? await client.transcript(id) {
             events = transcript.events
             meta = transcript.meta
+        }
+        reading = false
+        Task {
+            for wait in [80, 400, 900, 1600] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                settle += 1
+            }
         }
         let after = events.compactMap(\.seq).max() ?? 0
         guard !client.isDemo else { return }

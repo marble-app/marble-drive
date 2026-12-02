@@ -87,12 +87,50 @@ final class DemoDriveClient: DriveClient {
             TranscriptEvent(type: "text", turn: "\(id)-t1", seq: 4, fields: ["text": .string("I moved the market to the morning so lunch is unhurried, and dropped the Philosopher’s Path to *if it is dry*. For tea, **Hakusasonso** is ten minutes from the end of the path and quiet after three.")]),
             TranscriptEvent(type: "tool.call", turn: "\(id)-t1", seq: 5, fields: ["name": .string("apply_ops"), "input": .object(["note": .string("Slow down April 10")])]),
             TranscriptEvent(type: "ops.applied", turn: "\(id)-t1", seq: 6, fields: ["count": .number(3)]),
-            TranscriptEvent(type: "text", turn: "\(id)-t1", seq: 7, fields: ["text": .string("Now adding the tea house as its own stop, with the hours, so it shows on the day card.")]),
+            TranscriptEvent(type: "progress.drawn", turn: "\(id)-t1", seq: 7, fields: ["state": .string("working"), "html": .string(Self.demoDrawing)]),
+            TranscriptEvent(type: "text", turn: "\(id)-t1", seq: 8, fields: ["text": .string(Self.demoReply)]),
         ]
         return Transcript(meta: meta, events: events)
     }
 
     func startConversation(prompt: String, target: String?) async throws -> String { "c1" }
+
+    /// A turn's progress as the drive's drawer draws it: where the work is.
+    static let demoDrawing = """
+    <style>
+    .k-day { display: grid; grid-template-columns: 52px 1fr; gap: 6px 10px; align-items: center; }
+    .k-t { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+    .k-s { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--paper-2); font-size: 13px; }
+    .k-s.now { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+    .k-s.next { background: none; border: 1px dashed var(--line); color: var(--faint); }
+    </style>
+    <div class="stack">
+      <div class="row"><b>April 10</b><span class="meta">3 of 4 stops placed</span></div>
+      <div class="k-day">
+        <span class="k-t">9:30</span><span class="k-s">Nishiki market</span>
+        <span class="k-t">12:30</span><span class="k-s">Long lunch, Okazaki</span>
+        <span class="k-t">14:00</span><span class="k-s">Philosopher’s Path, if dry</span>
+        <span class="k-t">15:30</span><span class="k-s now">Tea at Hakusasonso</span>
+      </div>
+    </div>
+    """
+
+    static let demoReply = """
+    ### The slower tenth
+
+    - **Morning:** Nishiki market, before the crowds
+    - **Afternoon:** the Philosopher’s Path, *if it is dry*
+    - **Tea:** Hakusasonso, ten minutes from the end of the path
+
+    Which pace do you want for the evening?
+
+    ```marble-visual Pick the evening
+    <div class="grid">
+      <button class="pick" data-answer="Keep the evening empty"><b>Empty</b><small>Nothing booked after tea</small></button>
+      <button class="pick" data-answer="Add one dinner, nothing else"><b>One dinner</b><small>Somewhere close to the hotel</small></button>
+    </div>
+    ```
+    """
     func send(_ prompt: String, in conversation: String, target: String?) async throws {}
     func answer(_ ask: Ask, response: JSONValue) async throws {}
     func cancel(turn: String) async throws {}

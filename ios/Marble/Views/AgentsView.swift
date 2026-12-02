@@ -103,7 +103,7 @@ struct ConversationRow: View {
                             .foregroundStyle(Palette.faint)
                     }
                     if let line = line {
-                        Text(line)
+                        Text(line.previewMarkdown)
                             .font(.subheadline)
                             .foregroundStyle(Palette.muted)
                             .lineLimit(2)
