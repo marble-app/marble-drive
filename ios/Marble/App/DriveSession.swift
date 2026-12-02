@@ -161,6 +161,10 @@ final class DriveSession {
                             if notice.kind == "today" { await self?.refreshDay() }
                             continue
                         }
+                        // An ask answered anywhere: its notification comes down.
+                        if event.event == "ask.resolved", let body = try? JSONDecoder().decode(JSONValue.self, from: Data(event.data.utf8)), let requestId = body["requestId"]?.string {
+                            Notifier.shared.retract(requestId: requestId)
+                        }
                         pending?.cancel()
                         pending = Task { [weak self] in
                             try? await Task.sleep(for: .milliseconds(400))

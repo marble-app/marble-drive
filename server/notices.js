@@ -6,6 +6,8 @@
 // notice is also announced on the agents' feed (`event: notice` on
 // /agent/events?all=1), which an open app is already listening to, and pushed
 // through Apple (server/apns.js) to every phone that registered for its kind.
+// An ask's notice is taken down again once it is answered (`notice.retract`
+// on the feed, a silent push to the phones).
 //
 // What makes a notice is in app.js, at the three places the drive already
 // knows: a turn ending, an ask opening, the day's run ending. This file only
@@ -66,6 +68,7 @@ const cleanKinds = (kinds) => {
   return out;
 };
 
+/** `announce(event, payload)` says `notice` and `notice.retract` on the agents' feed. */
 export function createNotices({ dir, apns = null, announce = () => {}, log = console, now = Date.now }) {
   const noticesFile = path.join(dir, 'notices.json');
   const devicesFile = path.join(dir, 'push-devices.json');
@@ -115,7 +118,7 @@ export function createNotices({ dir, apns = null, announce = () => {}, log = con
      * announced twice, the day's page finishing twice). Returns the notice,
      * or null when it was a repeat.
      */
-    async add({ kind, title, subtitle = null, body = '', route = null, thread = null, key = null }) {
+    async add({ kind, title, subtitle = null, body = '', route = null, thread = null, key = null, category = null, ask = null }) {
       if (!KINDS.includes(kind) || !title) return null;
       await loaded();
       if (key && notices.some((n) => n.key === key)) return null;
@@ -129,15 +132,43 @@ export function createNotices({ dir, apns = null, announce = () => {}, log = con
         route,
         thread: thread ?? kind,
         ...(key ? { key } : {}),
+        // `permission` and `question` are the phone's notification
+        // categories: a permission carries Allow and Deny, answered with `ask`.
+        ...(category ? { category } : {}),
+        ...(ask ? { ask } : {}),
       };
       notices = [...notices, notice].slice(-KEEP);
       await queue(() => writeList(noticesFile, 'notices', notices));
       try {
-        announce(notice);
+        announce('notice', notice);
       } catch (err) {
         log.error?.(`[notices] ${err.message}`);
       }
       deliver(notice).catch((err) => log.error?.(`[notices] ${err.message}`));
+      return notice;
+    },
+
+    /**
+     * The notice with this key no longer stands (an ask answered): kept, but
+     * marked, said on the feed, and taken off the phones' lock screens with a
+     * silent push. Returns the notice, or null when there was none to take down.
+     */
+    async retract(key) {
+      await loaded();
+      const notice = notices.find((n) => n.key === key);
+      if (!notice || notice.retractedAt) return null;
+      notice.retractedAt = now();
+      await queue(() => writeList(noticesFile, 'notices', notices));
+      try {
+        announce('notice.retract', { id: notice.id, key, ...(notice.ask ? { ask: notice.ask } : {}) });
+      } catch (err) {
+        log.error?.(`[notices] ${err.message}`);
+      }
+      if (apns?.retract) {
+        (async () => {
+          for (const device of devices.filter((d) => d.kinds?.[notice.kind] !== false)) await apns.retract(device, notice);
+        })().catch((err) => log.error?.(`[notices] ${err.message}`));
+      }
       return notice;
     },
 

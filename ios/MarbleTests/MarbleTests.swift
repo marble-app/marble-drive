@@ -181,6 +181,20 @@ final class MarbleTests: XCTestCase {
         XCTAssertNil(NoticeRoute(userInfo: ["route": [String: Any]()]))
     }
 
+    func testPermissionNoticeCarriesItsAsk() throws {
+        let json = #"{"id":"n1","at":1,"kind":"ask","title":"Allow Bash?","subtitle":"Board","body":"npm test","route":{"conversation":"c1"},"category":"permission","ask":{"conversation":"c1","turn":"t1","requestId":"q2"},"retractedAt":5}"#
+        let notice = try JSONDecoder().decode(Notice.self, from: Data(json.utf8))
+        XCTAssertEqual(notice.category, "permission")
+        XCTAssertEqual(notice.ask, NoticeAsk(conversation: "c1", turn: "t1", requestId: "q2"))
+        XCTAssertTrue(notice.retracted)
+
+        let pushed: [AnyHashable: Any] = ["aps": ["category": "permission"], "notice": ["id": "n1", "ask": ["conversation": "c1", "turn": "t1", "requestId": "q2"]]]
+        XCTAssertEqual(NoticeAsk(userInfo: pushed)?.requestId, "q2")
+        let posted: [AnyHashable: Any] = ["route": ["conversation": "c1"], "ask": NoticeAsk(conversation: "c1", turn: "t1", requestId: "q3").userInfo]
+        XCTAssertEqual(NoticeAsk(userInfo: posted)?.turn, "t1")
+        XCTAssertNil(NoticeAsk(userInfo: ["route": ["conversation": "c1"]]))
+    }
+
     func testColoursMix() {
         let mixed = UIColor.black.mixed(into: .white, 0.25)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

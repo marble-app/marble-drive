@@ -270,7 +270,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     },
     publishAsk: (kind, payload) => {
       hub.publishAsk(kind, payload);
-      if (taps && kind === 'ask' && payload?.conversation) {
+      if (taps && (kind === 'ask' || kind === 'ask.resolved') && payload?.conversation) {
         agentStore.conversation(payload.conversation)
           .then((meta) => taps.ask(kind, payload, meta))
           .catch((err) => log.error(`[notices] ${err.message}`));

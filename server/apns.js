@@ -41,8 +41,12 @@ export function apnsToken({ key, keyId, teamId, now = Date.now }) {
  *  a thread to group by, and where a tap goes (read by the app). */
 export function apnsPayload(notice) {
   const alert = { title: notice.title };
+  const aps = {};
   if (notice.subtitle) alert.subtitle = notice.subtitle;
   if (notice.body) alert.body = notice.body;
+  // A category gives the notification its buttons on the phone: Allow and
+  // Deny for a permission (Marble/App/Notifications.swift).
+  if (notice.category) aps.category = notice.category;
   return {
     aps: {
       alert,
@@ -50,9 +54,15 @@ export function apnsPayload(notice) {
       'thread-id': notice.thread ?? notice.kind,
       'interruption-level': notice.kind === 'ask' ? 'time-sensitive' : 'active',
       'relevance-score': notice.kind === 'ask' || notice.kind === 'today' ? 1 : 0.5,
+      ...aps,
     },
-    notice: { id: notice.id, kind: notice.kind, route: notice.route ?? null },
+    notice: { id: notice.id, kind: notice.kind, route: notice.route ?? null, ...(notice.ask ? { ask: notice.ask } : {}) },
   };
+}
+
+/** A silent push that takes a notice back off the lock screen. */
+export function apnsRetraction(notice) {
+  return { aps: { 'content-available': 1 }, retract: { id: notice.id, ...(notice.ask ? { requestId: notice.ask.requestId } : {}) } };
 }
 
 /**
@@ -99,7 +109,7 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
     return next;
   }
 
-  function post(env, device, notice) {
+  function post(env, device, notice, { background = false } = {}) {
     return new Promise((resolve) => {
       let req;
       try {
@@ -108,10 +118,11 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
           ':path': `/3/device/${device.token}`,
           authorization: `bearer ${bearer()}`,
           'apns-topic': device.topic || topic,
-          'apns-push-type': 'alert',
-          'apns-priority': '10',
+          // A silent push must say so and go at low priority, or Apple refuses it.
+          'apns-push-type': background ? 'background' : 'alert',
+          'apns-priority': background ? '5' : '10',
           'apns-expiration': String(Math.floor(now() / 1000) + 24 * 3600),
-          ...(notice.id && /^[0-9a-f-]{36}$/i.test(notice.id) ? { 'apns-id': notice.id } : {}),
+          ...(!background && notice.id && /^[0-9a-f-]{36}$/i.test(notice.id) ? { 'apns-id': notice.id } : {}),
           ...(notice.collapse ? { 'apns-collapse-id': String(notice.collapse).slice(0, 64) } : {}),
           'content-type': 'application/json',
         });
@@ -134,7 +145,7 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
         req.close?.();
         resolve({ status: 0, reason: 'timed out' });
       });
-      req.end(JSON.stringify(apnsPayload(notice)));
+      req.end(JSON.stringify(background ? apnsRetraction(notice) : apnsPayload(notice)));
     });
   }
 
@@ -153,6 +164,11 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
       const gone = r.status === 410 || (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic'));
       if (!gone) log.error?.(`[push] not delivered (${r.status || 'no answer'}${r.reason ? `, ${r.reason}` : ''})`);
       return { ok: false, gone, env: first };
+    },
+    /** Takes a delivered notice back off this phone. Never throws. */
+    async retract(device, notice) {
+      const r = await post(device.env === 'sandbox' ? 'sandbox' : 'production', device, notice, { background: true });
+      return { ok: r.status === 200 };
     },
     close() {
       for (const s of sessions.values()) s.close();

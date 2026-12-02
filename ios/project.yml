@@ -63,6 +63,8 @@ targets:
       path: Marble/Marble.entitlements
       properties:
         aps-environment: development
+        # An agent waiting on your OK breaks through a Focus.
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble

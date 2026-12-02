@@ -84,6 +84,13 @@ answer, a scheduled run changed a page, the day's page is ready
 When push works, 2 and 3 post nothing, so nothing is said twice. Account ›
 Notify me when picks which kinds this iPhone hears.
 
+A permission an agent asks for ("Allow Bash?", with the command under it)
+carries Allow and Deny: press and hold the notification to answer without
+opening the app. Allow asks for Face ID first. Once the ask is answered
+anywhere, on the web, in the app, or by its turn ending, the drive takes the
+notification back down (a silent push, or the feed while the app is open).
+Asks are time-sensitive, so they come through a Focus.
+
 To turn push on, once:
 
 1. In [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list)

@@ -1192,7 +1192,7 @@ export async function createDrive(config, { log = console, agentProviders = null
   const notices = createNotices({
     dir: store.marbleDir,
     apns,
-    announce: (notice) => agents?.hub.publishAsk('notice', notice),
+    announce: (event, payload) => agents?.hub.publishAsk(event, payload),
     log,
   });
   /** The page that is the day: the daily run's target, else what /today opens. */
