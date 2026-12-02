@@ -302,3 +302,22 @@ struct MarkdownBlockView: View {
         }
     }
 }
+
+extension String {
+    /// A reply in one or two lines of a list: its marks kept, its blocks
+    /// (headings, bullets, fences, cards) folded into running words.
+    var previewMarkdown: AttributedString {
+        var kept: [String] = []
+        var fenced = false
+        for raw in components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("```") { fenced.toggle(); continue }
+            if fenced || line.isEmpty || line.hasPrefix("|") { continue }
+            var words = Substring(line)
+            while let first = words.first, "#>".contains(first) { words = words.dropFirst() }
+            if let item = MarkdownBlock.listItem(String(words)) { words = Substring(item.text) }
+            kept.append(words.trimmingCharacters(in: .whitespaces))
+        }
+        return kept.joined(separator: " ").agentMarkdown
+    }
+}

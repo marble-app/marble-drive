@@ -49,6 +49,11 @@ final class AgentTextTests: XCTestCase {
         XCTAssertFalse(MarkdownBlock.parse("#hashtag is not a heading").contains(.heading(1, "hashtag is not a heading")))
     }
 
+    func testPreview() {
+        let preview = "### Done\n\n- **Moved** the market\n```marble-visual\n<b>x</b>\n```".previewMarkdown
+        XCTAssertEqual(String(preview.characters), "Done Moved the market")
+    }
+
     @MainActor
     func testCardTokens() {
         let light = LiveDocument.tokens(dark: false)
