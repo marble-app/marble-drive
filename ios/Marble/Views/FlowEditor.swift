@@ -467,7 +467,7 @@ struct FlowTextView: UIViewRepresentable {
             guard let view else { return }
             Task { @MainActor in
                 view.becomeFirstResponder()
-                view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
+                view.selectedRange = NSRange(location: ((view.text ?? "") as NSString).length, length: 0)
                 try? await Task.sleep(for: .milliseconds(400))
                 for ch in script {
                     switch ch {

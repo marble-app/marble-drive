@@ -212,7 +212,7 @@ enum FlowText {
                     .withTintColor(part.done == true ? look.accent : look.muted, renderingMode: .alwaysOriginal)
                 let attachment = NSTextAttachment(image: symbol ?? UIImage())
                 attachment.bounds = CGRect(x: 0, y: (font.capHeight - size) / 2, width: size, height: size)
-                let tick = NSMutableAttributedString(attachment: attachment)
+                let tick = NSMutableAttributedString(attributedString: NSAttributedString(attachment: attachment))
                 tick.addAttributes(attrs, range: NSRange(location: 0, length: tick.length))
                 tick.append(NSAttributedString(string: "\t", attributes: attrs))
                 out.append(tick)
