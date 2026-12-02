@@ -128,10 +128,7 @@ struct TodayCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(day.isToday ? (day.dateLine ?? "Today") : (day.dateLine ?? day.date))
-                if let ear = day.ear, day.isToday {
-                    Text("·")
-                    Text(ear).lineLimit(1)
-                }
+                    .lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -144,6 +141,12 @@ struct TodayCard: View {
                 .foregroundStyle(day.isToday ? look.ink : look.muted)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+            if let ear = day.ear, day.isToday {
+                Text(ear)
+                    .font(.subheadline)
+                    .foregroundStyle(look.muted)
+                    .lineLimit(2)
+            }
         }
         .padding(.top, 16)
         .padding(.bottom, 12)
@@ -272,14 +275,15 @@ struct TodayView: View {
         let answer = session.dayAnswer
         let day = answer?.day
         let look = DayLook(day?.palette)
+        ScrollViewReader { proxy in
         ScrollView {
             if let day {
                 VStack(alignment: .leading, spacing: 28) {
                     sheet(day, answer, look)
                     if let push = day.push { pushCard(push, look) }
-                    if let weather = day.brief?.weather { WeatherBlock(weather: weather, look: look) }
+                    if let weather = day.brief?.weather { WeatherBlock(weather: weather, look: look).id("sky") }
                     if let front = day.brief?.front, !front.isEmpty { frontPage(front, day, look) }
-                    if !day.todos.isEmpty { todos(day, look) }
+                    if !day.todos.isEmpty { todos(day, look).id("todos") }
                     if let papers = day.brief?.papers, !papers.isEmpty { paperList(papers, look) }
                     if let ahead = day.brief?.ahead, !ahead.isEmpty { roadAhead(ahead, look) }
                     footer(day, look)
@@ -290,6 +294,15 @@ struct TodayView: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
+        }
+        .task(id: day?.date) {
+            // The screenshots CI takes start some of Today further down
+            // (`-MarbleScreen today:sky`, `today:todos`).
+            let screen = UserDefaults.standard.string(forKey: "MarbleScreen") ?? ""
+            guard day != nil, screen.hasPrefix("today:") else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            proxy.scrollTo(String(screen.dropFirst(6)), anchor: .top)
+        }
         }
         .background(look.paper.ignoresSafeArea())
         .overlay {

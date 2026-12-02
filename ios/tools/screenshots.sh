@@ -27,7 +27,7 @@ xcrun simctl install "$UDID" "$APP"
 # and let it settle before any picture is taken.
 xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:Groceries" >/dev/null
 sleep 25
-SCREENS=${SCREENS:-"signin drive today folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Garden%20Board web:Groceries agents chat:c1 search"}
+SCREENS=${SCREENS:-"signin drive today today:sky today:todos folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Garden%20Board web:Groceries agents chat:c1 search"}
 for scheme in light dark; do
   xcrun simctl ui "$UDID" appearance "$scheme"
   for screen in $SCREENS; do
