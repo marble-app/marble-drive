@@ -66,6 +66,9 @@ struct ConversationView: View {
                 .padding(.vertical, 12)
             }
             .defaultScrollAnchor(.bottom)
+            // Cards measure themselves after they load; the newest words stay
+            // in view while they grow.
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: events.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: streaming) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
