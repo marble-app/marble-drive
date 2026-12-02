@@ -19,6 +19,10 @@ struct ConversationView: View {
     @FocusState private var focused: Bool
     /// Every tool step as a line, as the drive's "Technical steps" shows them.
     @AppStorage("conversation.steps") private var showSteps = false
+    /// Bumped to bring the newest words into view while cards finish
+    /// measuring themselves; the person scrolling stops it.
+    @State private var settle = 0
+    @State private var reading = false
 
     private var conversation: Conversation? { session.conversations.first { $0.id == id } ?? meta }
     private var runningTurn: String? {
@@ -71,6 +75,8 @@ struct ConversationView: View {
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: events.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: settle) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { reading = true } }
             .onChange(of: streaming) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
         }
         .background(Palette.paper.ignoresSafeArea())
@@ -289,6 +295,13 @@ struct ConversationView: View {
         if let transcript = try? await client.transcript(id) {
             events = transcript.events
             meta = transcript.meta
+        }
+        reading = false
+        Task {
+            for wait in [80, 400, 900, 1600] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                settle += 1
+            }
         }
         let after = events.compactMap(\.seq).max() ?? 0
         guard !client.isDemo else { return }
