@@ -97,6 +97,28 @@ final class FlowUITextView: UITextView {
     var onWidth: ((CGFloat) -> Void)?
     private var lastWidth: CGFloat = 0
 
+    /// The page underneath takes focus when its caret is placed, and WebKit
+    /// would then take the keyboard from this view. While keystrokes are on
+    /// their way, this view keeps it.
+    private var holdUntil = Date.distantPast
+    var lettingGo = false
+
+    func hold(_ seconds: TimeInterval = 0.8) {
+        holdUntil = max(holdUntil, Date().addingTimeInterval(seconds))
+    }
+
+    override var canResignFirstResponder: Bool {
+        if !lettingGo, isFirstResponder, Date() < holdUntil { return false }
+        return super.canResignFirstResponder
+    }
+
+    /// Hides the keyboard because the person asked to.
+    func letGo() {
+        lettingGo = true
+        resignFirstResponder()
+        lettingGo = false
+    }
+
     override func deleteBackward() {
         if selectedRange.location == 0 && selectedRange.length == 0 {
             onDeleteAtStart?()
@@ -363,6 +385,7 @@ struct FlowTextView: UIViewRepresentable {
 
         private func send(from: FlowRef, to: FlowRef?, words: String, delete: Bool, after goesOn: Bool?) {
             lastKeystroke = Date()
+            view?.hold()
             var edit: [String: Any] = ["a": from.bridged, "b": (to ?? from).bridged, "text": words]
             if delete { edit["key"] = "Backspace" }
             if goesOn == true { edit["caret"] = true }
@@ -376,6 +399,7 @@ struct FlowTextView: UIViewRepresentable {
         /// on the way, so what the page made of the keystroke shows at once.
         private func answered(_ answer: FlowAnswer?, ordinal: Int) {
             guard let view else { return }
+            view.hold(0.5)
             guard let parts = answer?.flow?.parts else {
                 // The page could not place it: draw what the page has.
                 shown = ""
@@ -435,6 +459,7 @@ struct FlowTextView: UIViewRepresentable {
             guard let view, view.isFirstResponder, !layout.lines.isEmpty else { return }
             let sel = view.selectedRange
             let value: [String: Any] = ["a": layout.ref(at: sel.location).bridged, "b": layout.ref(at: sel.location + sel.length).bridged]
+            view.hold(1.2)
             engine.afterWriting(parent.host, "select", value)
         }
 
@@ -478,8 +503,9 @@ struct FlowTextView: UIViewRepresentable {
                     try? await Task.sleep(for: .milliseconds(90))
                 }
                 try? await Task.sleep(for: .milliseconds(1500))
-                let html = (try? await self.engine.webView.callAsyncJavaScript("return document.querySelector('[contenteditable=true]')?.innerHTML ?? ''", arguments: [:], in: nil, contentWorld: .page)) as? String
-                log.notice("demo write page: \(html ?? "", privacy: .public)")
+                let lines = (try? await self.engine.webView.callAsyncJavaScript("const n = document.querySelector('[contenteditable=true]'); return n ? [...n.children].slice(-4).map((e) => [e.tagName, e.getAttribute('data-list') || '', e.textContent].join(' ')).join(' | ') : 'no note'", arguments: [:], in: nil, contentWorld: .page)) as? String
+                log.notice("demo write page: \(lines ?? "nothing", privacy: .public)")
+                log.notice("demo write keyboard: \(view.isFirstResponder ? "native note" : "elsewhere", privacy: .public)")
                 log.notice("demo write view: \((view.text ?? "").replacingOccurrences(of: "\n", with: "⏎"), privacy: .public)")
             }
         }
@@ -497,6 +523,7 @@ struct FlowTextView: UIViewRepresentable {
             guard line.check, let key = line.key, spot.offset == 0,
                   let words = view.position(from: view.beginningOfDocument, offset: line.textStart) else { return }
             guard point.x <= view.caretRect(for: words).minX + 2 else { return }
+            view.hold(1.2)
             engine.afterWriting(key, "tick")
         }
 
@@ -542,9 +569,10 @@ struct FlowTextView: UIViewRepresentable {
                 guard let self else { return }
                 self.selecting?.cancel()
                 self.tellSelection()
+                self.view?.hold(1.2)
                 self.engine.afterWriting(key, "press")
             }, done: { [weak self] in
-                self?.view?.resignFirstResponder()
+                self?.view?.letGo()
             })
             if let host = toolsHost {
                 host.rootView = bar
