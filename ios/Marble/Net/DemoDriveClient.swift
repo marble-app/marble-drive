@@ -105,14 +105,14 @@ final class DemoDriveClient: DriveClient {
 
     /// A made-up day, drawn the way a drive with a daily page draws it.
     private lazy var sampleDay: Day = {
-        let today = Day.ymd(now)
-        let tomorrow = Day.ymd(now.addingTimeInterval(86400))
+        let today = Day.ymd(self.now)
+        let tomorrow = Day.ymd(self.now.addingTimeInterval(86400))
         return Day(
             path: "Days/today",
             date: today,
             title: "Two drafts before the garden",
             app: "Days",
-            dateLine: now.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+            dateLine: self.now.formatted(.dateTime.weekday(.wide).day().month(.wide)),
             edition: "No. 12",
             ear: "Clear and mild, 68° by noon",
             greeting: "Good morning.",
@@ -139,13 +139,13 @@ final class DemoDriveClient: DriveClient {
                     DayStory(kicker: "Before ten", head: "The reading group meets on chapter two tomorrow", dek: "Your notes are the only ones in so far; three passages carry the argument.", url: nil),
                     DayStory(kicker: "Kyoto", head: "Two rooms left at the ryokan on the slow day", dek: "The quiet one faces the garden.", url: nil),
                 ],
-                weather: DayWeather(city: "Home", unit: "F", now: 61, feels: 60, label: "Clear", sky: "clear", hi: 68, lo: 52, rain: 5, days: [
+                weather: DayWeather(city: "Home", unit: "F", self.now: 61, feels: 60, label: "Clear", sky: "clear", hi: 68, lo: 52, rain: 5, days: [
                     DayForecast(date: tomorrow, hi: 66, lo: 51, label: "Partly cloudy", sky: "partly", rain: 10),
                 ]),
                 papers: [
                     DayPaper(title: "Patterns that grow with their users", authors: ["A. Writer", "B. Reader"], more: 0, why: "Close to how your garden board changes over a season.", url: nil),
                 ],
-                ahead: [DayDate(date: Day.ymd(now.addingTimeInterval(86400 * 4)), label: "Fly to Kyoto")],
+                ahead: [DayDate(date: Day.ymd(self.now.addingTimeInterval(86400 * 4)), label: "Fly to Kyoto")],
                 painting: nil
             )
         )

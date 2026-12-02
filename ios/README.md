@@ -64,11 +64,11 @@ The drive keeps a list of notices: an agent finished, an agent needs your
 answer, a scheduled run changed a page, the day's page is ready
 (`server/notices.js`, `server/notice-taps.js`). The app hears them three ways:
 
-1. **Apple's push**, with the app closed. This needs the drive to have an APNs
+1. Apple's push, with the app closed. This needs the drive to have an APNs
    key, and the app to be signed by a paid Apple Developer team.
-2. **The drive's feed**, while the app is open: a banner for anything not on
+2. The drive's feed, while the app is open: a banner for anything not on
    screen.
-3. **Background refresh**, when iOS lets the app look (its own pace, often
+3. Background refresh, when iOS lets the app look (its own pace, often
    tens of minutes apart).
 
 When push works, 2 and 3 post nothing, so nothing is said twice. Account ›
