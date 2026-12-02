@@ -69,8 +69,12 @@ import { DRAWN_MAX_BYTES, createThumbs } from './thumbs.js';
 import { createTypesafeHandler } from './typesafe/routes.js';
 import { createGenuiHandler } from './genui/routes.js';
 import { watchDrive } from './watch.js';
-import { createDaily } from './daily.js';
+import { createDaily, DAY_TITLE } from './daily.js';
 import { createAlive } from './alive.js';
+import { createApns } from './apns.js';
+import { readDay } from './day.js';
+import { createNotices } from './notices.js';
+import { createNoticeTaps } from './notice-taps.js';
 import { createGrants } from './connector/grants.js';
 import { createMcp } from './connector/mcp.js';
 import { createConnectorRoutes, PUBLIC as CONNECTOR_PUBLIC } from './connector/routes.js';
@@ -1180,6 +1184,29 @@ export async function createDrive(config, { log = console, agentProviders = null
   // Why `agents` is null, when it is — for the boot line.
   let agentsWhy = withAgents ? agentsAllowed(config).why : 'not started for this command';
 
+  // What the owner's phone hears (server/notices.js): a chat answered, an
+  // agent waiting on them, a scheduled run that changed a page, the day's page
+  // ready. Kept for the app to read, announced on the agents' feed, and pushed
+  // through Apple when the drive has an APNs key (server/apns.js).
+  const apns = createApns({ keyFile: config.apnsKeyFile, keyId: config.apnsKeyId, teamId: config.apnsTeamId, topic: config.apnsTopic, log });
+  const notices = createNotices({
+    dir: store.marbleDir,
+    apns,
+    announce: (notice) => agents?.hub.publishAsk('notice', notice),
+    log,
+  });
+  /** The page that is the day: the daily run's target, else what /today opens. */
+  const dayPath = async () => config.dayTarget ?? config.latestDoc ?? (await readDriveSettings(store.marbleDir)).latest ?? null;
+  async function theDay(wanted = null) {
+    const docPath = wanted ?? (await dayPath());
+    if (!docPath || !(await store.has(docPath).catch(() => false))) return null;
+    const shot = await snapshot(docPath).catch(() => null);
+    if (!shot?.source) return null;
+    const info = await store.stat(docPath).catch(() => null);
+    return readDay(shot.source, { path: docPath, modified: info?.modified ?? null });
+  }
+  const noticeTaps = createNoticeTaps({ notices, readDay: (target) => theDay(target ?? null), log });
+
   /** A file that is not a document, answered the one way the drive answers
    *  one: inert unless the allowlist says otherwise, and seekable. */
   function sendFile(req, res, file) {
@@ -1753,6 +1780,60 @@ export async function createDrive(config, { log = console, agentProviders = null
         return json(res, 200, await git.publish(folder, { message: body.message }));
       }
 
+      // ------------------------------------------------- the phone's notices
+
+      if (route === '/drive/notices' && req.method === 'GET') {
+        return json(res, 200, {
+          notices: await notices.list({ since: url.searchParams.get('since'), limit: url.searchParams.get('limit') }),
+          pushing: notices.pushing,
+        });
+      }
+
+      if (route === '/drive/push/devices' && req.method === 'GET') {
+        return json(res, 200, { devices: await notices.devices(), pushing: notices.pushing });
+      }
+
+      if (route === '/drive/push/devices' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        try {
+          return json(res, 200, await notices.register(body ?? {}));
+        } catch (err) {
+          return json(res, 400, { error: err.message });
+        }
+      }
+
+      if (route === '/drive/push/devices/off' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        return json(res, 200, { removed: await notices.unregister(body?.token) });
+      }
+
+      // The day's page, read for the app's Today (server/day.js).
+      if (route === '/drive/day' && req.method === 'GET') {
+        const day = await theDay();
+        // Whether the day's run is writing it now, and when it runs: what a
+        // phone says while yesterday's page is still the newest.
+        const writing = agents
+          ? (await agents.store.conversations().catch(() => [])).some((c) => c.title === DAY_TITLE && c.running)
+          : false;
+        return json(res, 200, { day, path: day?.path ?? (await dayPath()), at: config.dayAt ?? null, zone: config.dayZone ?? null, writing });
+      }
+
+      // A row on the day's page ticked or unticked from the phone: the same
+      // op the page's own check files (data-done on the row), and nothing
+      // else, so this cannot be used to change any other part of the page.
+      if (route === '/drive/day/tick' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        const day = await theDay();
+        if (!day) return json(res, 404, { error: 'this drive has no day page' });
+        const row = [...day.focus, ...day.todos].find((r) => r.id && r.id === String(body?.id ?? ''));
+        if (!row) return json(res, 404, { error: 'that is not a row on the day’s page' });
+        const done = Boolean(body?.done);
+        if (row.done !== done) {
+          await writeOps(day.path, [{ type: 'setAttr', id: row.id, name: 'data-done', value: done ? '' : null }], { client: 'app' });
+        }
+        return json(res, 200, { id: row.id, done });
+      }
+
       if (route === '/drive/settings' && req.method === 'GET') {
         return json(res, 200, await readDriveSettings(store.marbleDir));
       }
@@ -2183,6 +2264,8 @@ export async function createDrive(config, { log = console, agentProviders = null
       progress,
       streams,
       onActivity: () => keepAwake.nudge(),
+      // Turns ending and asks opening become the phone's notices.
+      taps: noticeTaps,
       writeOps,
       createDocument,
       restore: restoreDocument,

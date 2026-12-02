@@ -3,3 +3,4 @@ build/
 build.log
 *.xcuserstate
 xcuserdata/
+Marble/Marble.entitlements

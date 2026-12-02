@@ -13,6 +13,15 @@ struct DriveHomeView: View {
 
     var body: some View {
         List {
+            if let answer = session.dayAnswer, answer.day != nil {
+                Section {
+                    TodayCard(answer: answer)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+            }
+
             if !session.working.isEmpty {
                 Section {
                     ForEach(session.working) { conversation in

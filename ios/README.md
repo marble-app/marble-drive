@@ -45,11 +45,62 @@ Sign in with your drive's address (for example `name.marbledrive.app`, or
 kept in the Keychain and sent as a bearer token; the live pages get the gate's
 cookie.
 
+## Today
+
+A drive with a daily page (the one `MARBLE_DRIVE_DAY_TARGET` names, or what
+`/today` opens) shows it at the top of the Drive tab as a card in the page's
+own colours: the day's title, its one to three things to do and today's hours.
+The card opens Today, which draws the rest natively: the draft to push, the
+sky, the front page's first stories, the to-dos, the best papers and the road
+ahead. The drive reads all of it off the live page (`GET /drive/day`,
+`server/day.js`), so a row ticked on the web reads as ticked here, and ticking
+one here (`POST /drive/day/tick`) files the same edit the page's own check
+does. What the top of the page doesn't say (front page, sky, papers, dates
+ahead) comes from `<meta name="day:brief">`, which the day's run writes.
+
+## Notifications
+
+The drive keeps a list of notices: an agent finished, an agent needs your
+answer, a scheduled run changed a page, the day's page is ready
+(`server/notices.js`, `server/notice-taps.js`). The app hears them three ways:
+
+1. **Apple's push**, with the app closed. This needs the drive to have an APNs
+   key, and the app to be signed by a paid Apple Developer team.
+2. **The drive's feed**, while the app is open: a banner for anything not on
+   screen.
+3. **Background refresh**, when iOS lets the app look (its own pace, often
+   tens of minutes apart).
+
+When push works, 2 and 3 post nothing, so nothing is said twice. Account ›
+Notify me when picks which kinds this iPhone hears.
+
+To turn push on, once:
+
+1. In [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list)
+   › Keys, make a key with **Apple Push Notifications service (APNs)** and
+   download its `.p8` (Apple offers it once). Note its Key ID and your Team ID.
+2. On the computer that runs the drive, keep the key somewhere private and set,
+   in the drive's environment:
+   ```sh
+   MARBLE_APNS_KEY_FILE=/path/to/AuthKey_XXXXXXXXXX.p8
+   MARBLE_APNS_KEY_ID=XXXXXXXXXX
+   MARBLE_APNS_TEAM_ID=YYYYYYYYYY
+   # MARBLE_APNS_TOPIC=app.marbledrive.Marble   (the bundle id, if you changed it)
+   ```
+   then restart the drive. `GET /drive/notices` says `"pushing": true` once it
+   has read the key.
+3. Run the app from Xcode with your team chosen. It registers this iPhone with
+   the drive the first time notifications are allowed.
+
+With a free Apple ID, Xcode refuses the Push Notifications capability: delete
+the `entitlements:` block in `project.yml` and generate the project again. The
+app still hears notices while open and in the background.
+
 ## The sample drive
 
 Launch with `-MarbleDemo YES` (or press "Look around a sample drive") to open a
 drive that lives in the app: four sample pages in `Marble/Resources/Fixtures`
-and a few agent conversations. `-MarbleScreen doc:Groceries` (or `folder:Home`,
+and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `folder:Home`,
 `web:Groceries`, `agents`, `chat:c1`, `search`, `signin`) opens a screen at
 launch.
 

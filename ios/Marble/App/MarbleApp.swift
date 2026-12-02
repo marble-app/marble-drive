@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MarbleApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var session = DriveSession()
 
     var body: some Scene {
@@ -9,6 +10,10 @@ struct MarbleApp: App {
             RootView()
                 .environment(session)
                 .tint(Palette.accentInk)
+        }
+        // iOS wakes the app now and then to look for notices (Notifications.swift).
+        .backgroundTask(.appRefresh(Notifier.refreshTask)) {
+            await Notifier.backgroundLook()
         }
     }
 }
@@ -24,6 +29,7 @@ struct RootView: View {
     @State private var agentsPath: [Route] = []
     @State private var searchPath: [Route] = []
     @State private var started = false
+    @State private var notifier = Notifier.shared
 
     private var startScreen: String { UserDefaults.standard.string(forKey: "MarbleScreen") ?? "" }
 
@@ -37,7 +43,19 @@ struct RootView: View {
         }
         .onOpenURL { url in open(url) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, session.phase == .ready { Task { await session.refreshAgents() } }
+            if phase == .active, session.phase == .ready {
+                Task {
+                    await session.refreshAgents()
+                    await session.refreshDay()
+                    await notifier.readStatus()
+                }
+            }
+            if phase == .background { Notifier.scheduleLook() }
+        }
+        .onChange(of: notifier.pendingRoute) { _, route in
+            guard let route, session.phase == .ready else { return }
+            notifier.pendingRoute = nil
+            follow(route)
         }
     }
 
@@ -72,6 +90,25 @@ struct RootView: View {
             started = true
             await session.refresh()
             goToStartScreen()
+            // A notice tapped to launch the app arrives before the tabs exist.
+            if let route = notifier.pendingRoute {
+                notifier.pendingRoute = nil
+                follow(route)
+            }
+        }
+    }
+
+    /// Where a tapped notice points: the day, a page, or a conversation.
+    private func follow(_ route: NoticeRoute) {
+        if route.today == true {
+            tab = .drive
+            drivePath = [.today]
+        } else if let path = route.path {
+            tab = .drive
+            drivePath = [.document(path)]
+        } else if let conversation = route.conversation {
+            tab = .agents
+            agentsPath = [.conversation(conversation)]
         }
     }
 
@@ -87,6 +124,7 @@ struct RootView: View {
         }
         switch kind {
         case "folder": drivePath = [.folder(arg)]
+        case "today": drivePath = [.today]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
         case "agents": tab = .agents
         case "chat":
@@ -114,7 +152,14 @@ struct RouteView: View {
         switch route {
         case .folder(let path): FolderView(path: path)
         case .document(let path): DocumentScreen(path: path).id(path)
-        case .conversation(let id): ConversationView(id: id)
+        case .conversation(let id):
+            ConversationView(id: id)
+                .onAppear {
+                    Notifier.shared.onScreen = id
+                    Notifier.shared.cleared(thread: "chat:\(id)")
+                }
+                .onDisappear { if Notifier.shared.onScreen == id { Notifier.shared.onScreen = nil } }
+        case .today: TodayView()
         }
     }
 }

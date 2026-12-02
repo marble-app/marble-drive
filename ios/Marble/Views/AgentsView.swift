@@ -21,6 +21,9 @@ struct AgentsView: View {
 
     var body: some View {
         List {
+            if Notifier.shared.status == .notDetermined && !session.isDemo {
+                Section { NoticesOffer() }
+            }
             if !session.asks.isEmpty {
                 Section("Needs you") {
                     ForEach(session.asks) { ask in

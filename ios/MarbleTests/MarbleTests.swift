@@ -42,4 +42,58 @@ final class MarbleTests: XCTestCase {
         XCTAssertEqual(c.state, .working)
         XCTAssertEqual(c.targetName, "Groceries")
     }
+
+    func testDayDecodes() throws {
+        let json = """
+        {"day":{"path":"Days/today","date":"2026-12-03","title":"Two drafts before lunch","dateLine":"Thursday 3 December","edition":"No. 82",
+          "ear":"Sun, 70° by noon","focus":[{"id":"r1","key":"k","title":"Send the update","why":"It has news.","source":"Notion","done":false},
+                                            {"id":"r2","title":"Call the clinic","done":true}],
+          "todos":[{"id":"r3","title":"Book the flight","done":false}],
+          "hours":[{"day":"Today","items":[{"time":"1pm","what":"Defense"}]}],
+          "push":{"title":"The update","body":"Week 10."},"rest":["3 to-dos"],
+          "palette":{"name":"Moss","light":{"bg":"#f4f3e7","ink":"#31332a","accent":"#657439"},"dark":{"bg":"#181913","accent":"#93a25e"}},
+          "brief":{"v":1,"weather":{"city":"Home","now":64,"sky":"clear","hi":70,"lo":52,"days":[{"date":"2026-12-04","hi":72,"lo":55,"sky":"partly"}]},
+                   "front":[{"kicker":"Today","head":"A head","dek":null,"url":null}],"later":"ignored"},
+          "modified":null},
+         "path":"Days/today","at":"06:30","zone":"America/Los_Angeles","writing":false}
+        """
+        var answer = try JSONDecoder().decode(DayAnswer.self, from: Data(json.utf8))
+        let day = try XCTUnwrap(answer.day)
+        XCTAssertEqual(day.title, "Two drafts before lunch")
+        XCTAssertEqual(day.focus.map(\.id), ["r1", "r2"])
+        XCTAssertEqual(day.focus[1].done, true)
+        XCTAssertEqual(day.hours("Today").first?.what, "Defense")
+        XCTAssertTrue(day.hours("Tomorrow").isEmpty)
+        XCTAssertEqual(day.brief?.weather?.now, 64)
+        XCTAssertEqual(day.brief?.front?.first?.head, "A head")
+        XCTAssertEqual(answer.atSpoken, "6:30am")
+        answer.day?.setDone("r3", true)
+        XCTAssertEqual(answer.day?.todos.first?.done, true)
+        _ = DayLook(day.palette)
+
+        let empty = try JSONDecoder().decode(DayAnswer.self, from: Data(#"{"day":null,"path":null}"#.utf8))
+        XCTAssertNil(empty.day)
+        XCTAssertNil(empty.atSpoken)
+        XCTAssertFalse(empty.writing)
+    }
+
+    func testNoticesDecodeAndRoute() throws {
+        let json = #"{"notices":[{"id":"6f1c","at":1796245053426,"kind":"ask","title":"Board needs you","body":"Which layout?","route":{"conversation":"c1"},"thread":"chat:c1"}],"pushing":true}"#
+        let list = try JSONDecoder().decode(NoticeList.self, from: Data(json.utf8))
+        XCTAssertTrue(list.pushing)
+        XCTAssertEqual(list.notices.first?.route?.conversation, "c1")
+
+        let pushed: [AnyHashable: Any] = ["aps": ["alert": ["title": "x"]], "notice": ["id": "a", "kind": "today", "route": ["today": true, "path": "Days/today"]]]
+        XCTAssertEqual(NoticeRoute(userInfo: pushed), NoticeRoute(path: "Days/today", today: true))
+        let posted = NoticeRoute(conversation: "c9").userInfo
+        XCTAssertEqual(NoticeRoute(userInfo: posted), NoticeRoute(conversation: "c9"))
+        XCTAssertNil(NoticeRoute(userInfo: ["route": [String: Any]()]))
+    }
+
+    func testColoursMix() {
+        let mixed = UIColor.black.mixed(into: .white, 0.25)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        mixed.getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertEqual(r, 0.75, accuracy: 0.01)
+    }
 }

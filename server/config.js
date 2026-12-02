@@ -92,6 +92,14 @@ export function loadConfig(env = process.env) {
     // nowhere, `/today` lands on whatever's newest, like `/`.
     latestDoc: str('MARBLE_DRIVE_LATEST_DOC', null),
 
+    // Push to the owner's iPhone (server/apns.js): the .p8 key from their
+    // Apple Developer account, its Key ID, their Team ID and the app's bundle
+    // id. Without the first three the app hears only while it is open.
+    apnsKeyFile: str('MARBLE_APNS_KEY_FILE', null),
+    apnsKeyId: str('MARBLE_APNS_KEY_ID', null),
+    apnsTeamId: str('MARBLE_APNS_TEAM_ID', null),
+    apnsTopic: str('MARBLE_APNS_TOPIC', 'app.marbledrive.Marble'),
+
     // G0's gate. Unset means an open host, which is right for a laptop and
     // wrong for anything with a domain in front of it — so it says so, loudly,
     // once, at boot. On a multi-tenant host this same value is the session

@@ -31,6 +31,16 @@ protocol DriveClient: AnyObject {
 
     /// Server-sent events at a path, one at a time, until cancelled.
     func events(_ pathAndQuery: String) -> AsyncThrowingStream<ServerEvent, Error>
+
+    /// The day's page, read for Today.
+    func day() async throws -> DayAnswer
+    /// Tick or untick one of the day's rows: the same edit its check makes on the page.
+    func tick(dayRow id: String, done: Bool) async throws
+    /// What the drive has told this phone since `since` (epoch ms).
+    func notices(since: Double) async throws -> NoticeList
+    /// Where to push to this phone, and what it wants to hear.
+    func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer
+    func unregisterDevice(token: String) async throws
 }
 
 struct ServerEvent: Sendable {
