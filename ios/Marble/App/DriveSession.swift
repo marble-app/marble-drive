@@ -19,6 +19,8 @@ final class DriveSession {
     var conversations: [Conversation] = []
     var asks: [Ask] = []
     var loadedOnce = false
+    /// The day's page, for Today and the card at the top of Drive.
+    var dayAnswer: DayAnswer?
 
     /// Pages kept warm, so going back to one is instant.
     @ObservationIgnored let engines = EngineCache()
@@ -27,6 +29,7 @@ final class DriveSession {
     var isDemo: Bool { client?.isDemo ?? false }
 
     init() {
+        defer { Notifier.shared.session = self }
         if UserDefaults.standard.bool(forKey: "MarbleDemo") {
             client = DemoDriveClient()
             phase = .ready
@@ -73,6 +76,7 @@ final class DriveSession {
             self.client = client
             phase = .ready
             await refresh()
+            await Notifier.shared.registerWithDrive()
         } catch {
             self.error = error.localizedDescription
             phase = .signedOut
@@ -87,13 +91,16 @@ final class DriveSession {
     }
 
     func signOut() {
+        Notifier.shared.forget(client: client)
         watcher?.cancel()
+        watcher = nil
         Keychain.clear()
         engines.clear()
         client = nil
         documents = []
         conversations = []
         asks = []
+        dayAnswer = nil
         loadedOnce = false
         phase = .signedOut
     }
@@ -105,17 +112,37 @@ final class DriveSession {
         async let docs = client.documents()
         async let talk = client.conversations()
         async let waiting = client.asks()
+        async let today = client.day()
+        if let answer = try? await today { dayAnswer = answer }
         if let list = try? await docs { documents = list.filter { $0.kind == .doc }.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) } }
         if let list = try? await talk { conversations = list.filter { $0.archived != true } }
-        if let list = try? await waiting { asks = list }
+        if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
         watch()
+        if !client.isDemo { await Notifier.shared.caughtUp(with: client) }
+    }
+
+    func refreshDay() async {
+        guard let client else { return }
+        if let answer = try? await client.day() { dayAnswer = answer }
+    }
+
+    /// Tick a row on the day's page: shown at once, put back if the drive says no.
+    func tick(_ row: DayRow, done: Bool) async {
+        guard let id = row.rowId, let client else { return }
+        dayAnswer?.day?.setDone(id, done)
+        do {
+            try await client.tick(dayRow: id, done: done)
+        } catch {
+            dayAnswer?.day?.setDone(id, !done)
+            log.error("today: the tick did not land: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     func refreshAgents() async {
         guard let client else { return }
         if let list = try? await client.conversations() { conversations = list.filter { $0.archived != true } }
-        if let list = try? await client.asks() { asks = list }
+        if let list = try? await client.asks() { asks = list; Notifier.shared.badge(list.count) }
     }
 
     /// The drive's agent feed says when anything about a conversation changes;
@@ -126,7 +153,14 @@ final class DriveSession {
             while !Task.isCancelled {
                 do {
                     var pending: Task<Void, Never>?
-                    for try await _ in client.events("/agent/events?all=1") {
+                    for try await event in client.events("/agent/events?all=1") {
+                        // A notice: a banner for what is not on screen, and
+                        // the day's card read again when the day is ready.
+                        if event.event == "notice", let notice = try? JSONDecoder().decode(Notice.self, from: Data(event.data.utf8)) {
+                            await Notifier.shared.heard(notice)
+                            if notice.kind == "today" { await self?.refreshDay() }
+                            continue
+                        }
                         pending?.cancel()
                         pending = Task { [weak self] in
                             try? await Task.sleep(for: .milliseconds(400))

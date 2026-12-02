@@ -30,7 +30,7 @@ xcrun simctl install "$UDID" "$APP"
 # and let it settle before any picture is taken.
 xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:Groceries" >/dev/null
 sleep 25
-SCREENS=${SCREENS:-"signin drive folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Field%20Notes write doc:Garden%20Board web:Groceries agents chat:c1 search"}
+SCREENS=${SCREENS:-"signin drive today today:sky today:todos folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Field%20Notes write doc:Garden%20Board web:Groceries agents chat:c1 search"}
 # What `write` types into Field Notes, through the native text view: ⏎ is a
 # return, ⌫ the delete key.
 WRITE=${WRITE:-"⏎Low tide again -> Saturday⏎- Bring the hand lens⏎[] Count the sea starz⌫s"}

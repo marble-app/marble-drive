@@ -50,6 +50,19 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Marble connects to your drive on this network when you sign in with a local address.
+        # Notices: Apple's push, and a look now and then in the background
+        # (Marble/App/Notifications.swift).
+        UIBackgroundModes:
+          - fetch
+          - remote-notification
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.marbledrive.Marble.notices
+    # Push needs a paid Apple Developer membership. With a free Apple ID,
+    # delete this block before `xcodegen generate` (see README).
+    entitlements:
+      path: Marble/Marble.entitlements
+      properties:
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble

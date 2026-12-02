@@ -120,11 +120,12 @@ struct FolderRow: View {
     }
 }
 
-/// Where a screen can be sent: a folder, a document, a conversation.
+/// Where a screen can be sent: a folder, a document, a conversation, Today.
 enum Route: Hashable {
     case folder(String)
     case document(String)
     case conversation(String)
+    case today
 }
 
 private struct OpenRouteKey: EnvironmentKey {

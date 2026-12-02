@@ -157,6 +157,35 @@ final class LiveDriveClient: DriveClient {
         _ = try await data(request("/agent/conversations/\(conversation)", method: "PATCH", json: ["archived": true]))
     }
 
+    // MARK: the day and notices
+
+    func day() async throws -> DayAnswer {
+        try await get("/drive/day", as: DayAnswer.self)
+    }
+
+    func tick(dayRow id: String, done: Bool) async throws {
+        _ = try await data(request("/drive/day/tick", method: "POST", json: ["id": id, "done": done]))
+    }
+
+    func notices(since: Double) async throws -> NoticeList {
+        try await get("/drive/notices?since=\(Int64(since))&limit=50", as: NoticeList.self)
+    }
+
+    func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer {
+        let body = try await data(request("/drive/push/devices", method: "POST", json: [
+            "token": token,
+            "env": sandbox ? "sandbox" : "production",
+            "topic": Bundle.main.bundleIdentifier ?? "app.marbledrive.Marble",
+            "kinds": kinds,
+            "name": name,
+        ]))
+        return try JSONDecoder().decode(DeviceAnswer.self, from: body)
+    }
+
+    func unregisterDevice(token: String) async throws {
+        _ = try await data(request("/drive/push/devices/off", method: "POST", json: ["token": token]))
+    }
+
     // MARK: streams
 
     func events(_ pathAndQuery: String) -> AsyncThrowingStream<ServerEvent, Error> {

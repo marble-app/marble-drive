@@ -141,7 +141,7 @@ async function claimHost(dir) {
   return { held: null, release: null, why: 'could not take host.lock' };
 }
 
-export async function createAgents({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass = null, providers, log = console, usage = null, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null }) {
+export async function createAgents({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass = null, providers, log = console, usage = null, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null }) {
   const dir = path.join(store.marbleDir, 'agents');
   const lock = await claimHost(dir);
   if (!lock.release) {
@@ -151,14 +151,14 @@ export async function createAgents({ config, store, oplog = null, snapshot = nul
     throw Object.assign(new Error(why), { code: 'EAGENTSHELD' });
   }
   try {
-    return await boot({ config, store, oplog, snapshot, writeOps, createDocument, putDocument, moveDocument, freePath, origin, browserPass, providers, log, dir, lock, usage, usageHistory, sandbox, restore, onLook, forgetWriter, awake, progress, streams, onActivity, drawSummary });
+    return await boot({ config, store, oplog, snapshot, writeOps, createDocument, putDocument, moveDocument, freePath, origin, browserPass, providers, log, dir, lock, usage, usageHistory, sandbox, restore, onLook, forgetWriter, awake, progress, streams, onActivity, drawSummary, taps });
   } catch (err) {
     await lock.release();
     throw err;
   }
 }
 
-async function boot({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass, providers, log, dir, lock, usage, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null }) {
+async function boot({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass, providers, log, dir, lock, usage, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null }) {
   const agentStore = createAgentStore({ dir, defaultProvider: config.agentProvider, log });
   await agentStore.ready();
   const keys = createKeyStore({ file: config.agentKeysFile });
@@ -261,8 +261,21 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
       onActivity?.();
       // A build is a turn: Build mode hears it end (server/build).
       building.onEvent?.(args[0], args[1]);
+      // A turn ending is a notice for the owner's phone (server/notice-taps.js).
+      try {
+        taps?.event(...args);
+      } catch (err) {
+        log.error(`[notices] ${err.message}`);
+      }
     },
-    publishAsk: hub.publishAsk,
+    publishAsk: (kind, payload) => {
+      hub.publishAsk(kind, payload);
+      if (taps && kind === 'ask' && payload?.conversation) {
+        agentStore.conversation(payload.conversation)
+          .then((meta) => taps.ask(kind, payload, meta))
+          .catch((err) => log.error(`[notices] ${err.message}`));
+      }
+    },
     limits: {
       maxRunning: config.agentMaxRunning,
       stallMs: config.agentStallMinutes * 60_000,

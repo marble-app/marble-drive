@@ -159,6 +159,7 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 4)
                 }
+                NoticesSettings()
                 Section {
                     LabeledContent("Pages", value: "\(session.documents.count)")
                     LabeledContent("Agents working", value: "\(session.working.count)")
