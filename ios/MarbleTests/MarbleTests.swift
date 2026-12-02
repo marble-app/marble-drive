@@ -80,7 +80,7 @@ final class MarbleTests: XCTestCase {
         // After "Sea" in the bullet: line m:l, offset 3.
         XCTAssertEqual(layout.ref(at: 21), FlowRef(key: "m:l", index: 2, offset: 3))
         // On the bullet itself: the start of its words, flagged.
-        XCTAssertEqual(layout.locate(16), FlowLayout.Spot(line: 1, offset: 0, inMarker: true))
+        XCTAssertEqual(layout.locate(16), LineMap.Spot(line: 1, offset: 0, inMarker: true))
         // The end of the first line, before the return.
         XCTAssertEqual(layout.ref(at: 15), FlowRef(key: "m:p", index: 1, offset: 15))
         XCTAssertEqual(layout.offset(of: FlowRef(key: "m:c", index: 3, offset: 4)), 34)

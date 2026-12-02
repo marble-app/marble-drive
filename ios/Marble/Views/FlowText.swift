@@ -39,7 +39,7 @@ struct FlowRef: Equatable {
     }
 }
 
-struct FlowLayout: Equatable {
+struct LineMap: Equatable {
     var lines: [FlowLine]
     /// The index of this run's first line among the surface's lines.
     var base: Int
@@ -197,7 +197,7 @@ enum FlowText {
     }
 
     /// The run's string and its lines.
-    static func build(_ parts: [FlowPart], base: Int, look: Look) -> (NSAttributedString, FlowLayout) {
+    static func build(_ parts: [FlowPart], base: Int, look: Look) -> (NSAttributedString, LineMap) {
         let out = NSMutableAttributedString()
         var lines: [FlowLine] = []
         for (n, part) in parts.enumerated() {
@@ -253,7 +253,7 @@ enum FlowText {
             out.append(words)
             lines.append(FlowLine(key: part.b, index: part.i ?? (base + n), start: start, marker: markerLength, length: length, check: part.list == "check"))
         }
-        var layout = FlowLayout(lines: lines, base: base)
+        var layout = LineMap(lines: lines, base: base)
         layout.reflow()
         return (out, layout)
     }

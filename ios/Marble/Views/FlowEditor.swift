@@ -164,7 +164,7 @@ struct FlowTextView: UIViewRepresentable {
         var parent: FlowTextView
         weak var view: FlowUITextView?
 
-        private var layout = FlowLayout(lines: [], base: 0)
+        private var layout = LineMap(lines: [], base: 0)
         private var text: NSString = ""
         private var shown = ""
         private var look: FlowText.Look?
