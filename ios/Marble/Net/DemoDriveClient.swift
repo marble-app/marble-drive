@@ -139,7 +139,7 @@ final class DemoDriveClient: DriveClient {
                     DayStory(kicker: "Before ten", head: "The reading group meets on chapter two tomorrow", dek: "Your notes are the only ones in so far; three passages carry the argument.", url: nil),
                     DayStory(kicker: "Kyoto", head: "Two rooms left at the ryokan on the slow day", dek: "The quiet one faces the garden.", url: nil),
                 ],
-                weather: DayWeather(city: "Home", unit: "F", now: 61, feels: 60, label: "Clear", sky: "clear", hi: 68, lo: 52, rain: 5, days: [
+                weather: DayWeather(city: "Porto", unit: "F", now: 61, feels: 60, label: "Clear", sky: "clear", hi: 68, lo: 52, rain: 5, days: [
                     DayForecast(date: tomorrow, hi: 66, lo: 51, label: "Partly cloudy", sky: "partly", rain: 10),
                 ]),
                 papers: [

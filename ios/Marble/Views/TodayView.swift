@@ -113,7 +113,6 @@ struct TodayCard: View {
             }
             .padding(.horizontal, 18)
             .background(look.sheet, in: .rect(cornerRadius: 24, style: .continuous))
-            .padding(.horizontal, 16)
             .padding(.vertical, 4)
         }
     }
@@ -594,9 +593,15 @@ private struct PaperRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button {
-            if let url = paper.url.flatMap(URL.init(string:)) { openURL(url) }
-        } label: {
+        if let url = paper.url.flatMap(URL.init(string:)) {
+            Button { openURL(url) } label: { words }
+                .buttonStyle(.plain)
+        } else {
+            words
+        }
+    }
+
+    private var words: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(paper.title)
                     .font(.system(.body, design: .serif, weight: .semibold))
@@ -619,9 +624,6 @@ private struct PaperRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(paper.url == nil)
     }
 }
 
