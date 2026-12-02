@@ -478,7 +478,7 @@ struct FlowTextView: UIViewRepresentable {
                     try? await Task.sleep(for: .milliseconds(90))
                 }
                 try? await Task.sleep(for: .milliseconds(1500))
-                let html = try? await self.engine.webView.evaluateJavaScript("document.querySelector('[contenteditable=true]')?.innerHTML ?? ''") as? String
+                let html = (try? await self.engine.webView.callAsyncJavaScript("return document.querySelector('[contenteditable=true]')?.innerHTML ?? ''", arguments: [:], in: nil, contentWorld: .page)) as? String
                 log.notice("demo write page: \(html ?? "", privacy: .public)")
                 log.notice("demo write view: \((view.text ?? "").replacingOccurrences(of: "\n", with: "⏎"), privacy: .public)")
             }
@@ -522,7 +522,7 @@ struct FlowTextView: UIViewRepresentable {
             guard let scroll = outer as? UIScrollView else { return }
             let caret = textView.caretRect(for: end)
             guard caret.origin.y.isFinite else { return }
-            let rect = textView.convert(caret, to: scroll).insetBy(dx: 0, dy: -36)
+            let rect = textView.convert(caret, to: scroll).insetBy(dx: 0, dy: -60)
             scroll.scrollRectToVisible(rect, animated: true)
         }
 
