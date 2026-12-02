@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-marble-id="g0html"><head data-marble-id="g0head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Groceries</title>
+<style>
+:root{--paper:#fafaf7;--card:#fff;--ink:#111;--muted:#5a5a5a;--line:#e6e2d8;--accent-ink:#738698}
+@media (prefers-color-scheme: dark){:root{--paper:#16181a;--card:#1c1f22;--ink:#e8e6e1;--muted:#a3a7ab;--line:#272c30;--accent-ink:#9dc0dc}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:24px 18px}
+h1{font-size:2rem;margin:0 0 4px}.meta{color:var(--muted);font-size:.85rem;margin:0 0 18px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px}.seg button[aria-pressed=true]{color:var(--ink);font-weight:600}
+h2{font-size:1.25rem;margin:26px 0 8px}
+ul{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}li:first-child{border-top:0}
+li[data-done=yes] .name{color:var(--muted);text-decoration:line-through}
+.box{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);background:none;padding:0}
+li[data-done=yes] .box{background:var(--accent-ink);border-color:var(--accent-ink)}
+.add{margin-top:10px;border:0;background:none;color:var(--accent-ink);font:inherit}
+</style></head>
+<body data-marble-id="g0body" data-show="all">
+<h1 data-marble-id="g0h1">Groceries</h1>
+<p class="meta" data-marble-id="g0meta">For Saturday · 4 of 11 in the basket</p>
+<div class="seg" data-marble-id="g0seg" data-marble-choose="data-show" data-marble-of="body"><button data-marble-id="g0s1" data-marble-value="all">Everything</button><button data-marble-id="g0s2" data-marble-value="left">Still to get</button></div>
+<section data-marble-id="g0sec1"><h2 data-marble-id="g0h2a">Produce</h2>
+<ul data-marble-id="g0l1" data-marble-sortable id="produce">
+<li data-marble-id="g0i1" data-done="yes"><button class="box" data-marble-id="g0b1" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n1" data-marble-editable="write">Lemons</span></li>
+<li data-marble-id="g0i2" data-done="no"><button class="box" data-marble-id="g0b2" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n2" data-marble-editable="write">Basil, a big bunch</span></li>
+<li data-marble-id="g0i3" data-done="no"><button class="box" data-marble-id="g0b3" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n3" data-marble-editable="write">Cherry tomatoes</span></li>
+<li data-marble-id="g0i4" data-done="yes"><button class="box" data-marble-id="g0b4" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n4" data-marble-editable="write">Shallots</span></li>
+</ul></section>
+<section data-marble-id="g0sec2"><h2 data-marble-id="g0h2b">Pantry</h2>
+<ul data-marble-id="g0l2" data-marble-sortable id="pantry">
+<li data-marble-id="g0i5" data-done="no"><button class="box" data-marble-id="g0b5" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n5" data-marble-editable="write">Bucatini</span></li>
+<li data-marble-id="g0i6" data-done="yes"><button class="box" data-marble-id="g0b6" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n6" data-marble-editable="write">Olive oil</span></li>
+<li data-marble-id="g0i7" data-done="no"><button class="box" data-marble-id="g0b7" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n7" data-marble-editable="write">Anchovies</span></li>
+<li data-marble-id="g0i8" data-done="no"><button class="box" data-marble-id="g0b8" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n8" data-marble-editable="write">Flaky salt</span></li>
+</ul></section>
+<section data-marble-id="g0sec3"><h2 data-marble-id="g0h2c">Dairy</h2>
+<ul data-marble-id="g0l3" data-marble-sortable id="dairy">
+<li data-marble-id="g0i9" data-done="yes"><button class="box" data-marble-id="g0b9" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n9" data-marble-editable="write">Parmigiano</span></li>
+<li data-marble-id="g0i10" data-done="no"><button class="box" data-marble-id="g0b10" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n10" data-marble-editable="write">Butter</span></li>
+<li data-marble-id="g0i11" data-done="no"><button class="box" data-marble-id="g0b11" data-marble-toggle="data-done:yes|no" data-marble-of="li" aria-label="Got it"></button><span class="name" data-marble-id="g0n11" data-marble-editable="write">Crème fraîche</span></li>
+</ul></section>
+<script data-marble-id="g0js">
+// The demo has no host, so it wires its own toggles and choose.
+document.querySelectorAll('[data-marble-editable="write"]').forEach(function(el){el.contentEditable='plaintext-only'});
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-marble-toggle]');
+  if(t){var li=t.closest('li');li.setAttribute('data-done',li.getAttribute('data-done')==='yes'?'no':'yes');count();return}
+  var v=e.target.closest('[data-marble-value]');
+  if(v){document.body.setAttribute('data-show',v.getAttribute('data-marble-value'));sync()}
+});
+function sync(){var s=document.body.getAttribute('data-show');document.querySelectorAll('[data-marble-value]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-marble-value')===s))});document.querySelectorAll('li').forEach(function(li){li.style.display=s==='left'&&li.getAttribute('data-done')==='yes'?'none':''})}
+function count(){var all=document.querySelectorAll('li').length,done=document.querySelectorAll('li[data-done=yes]').length;document.querySelector('.meta').textContent='For Saturday · '+done+' of '+all+' in the basket';sync()}
+sync();
+</script>
+</body></html>
