@@ -27,7 +27,7 @@ enum NoticeKind: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .reply: return "An agent finishes"
-        case .ask: return "An agent needs your answer"
+        case .ask: return "An agent needs your answer or OK"
         case .scheduled: return "A scheduled run changes a page"
         case .today: return "Your day’s page is ready"
         }
@@ -77,6 +77,14 @@ final class Notifier: NSObject {
     /// At launch, before anything can be tapped.
     func setUp() {
         center.delegate = self
+        // A permission can be answered from the notification itself. Allow
+        // asks for Face ID first; Deny never needs it.
+        let allow = UNNotificationAction(identifier: "allow", title: "Allow", options: [.authenticationRequired], icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+        let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.destructive], icon: UNNotificationActionIcon(systemImageName: "xmark"))
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: "permission", actions: [allow, deny], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "question", actions: [], intentIdentifiers: [], options: []),
+        ])
         Task { await readStatus() }
     }
 
@@ -159,7 +167,7 @@ final class Notifier: NSObject {
         let first = lastSeen == 0
         for notice in list.notices {
             lastSeen = max(lastSeen, notice.at)
-            if !first && !pushCarries { await post(notice) }
+            if !first && !pushCarries && !notice.retracted { await post(notice) }
         }
     }
 
@@ -172,8 +180,56 @@ final class Notifier: NSObject {
         content.sound = .default
         content.threadIdentifier = notice.thread ?? notice.kind
         if notice.kind == "ask" { content.interruptionLevel = .timeSensitive }
-        if let route = notice.route { content.userInfo = route.userInfo }
+        if let category = notice.category { content.categoryIdentifier = category }
+        var info = notice.route?.userInfo ?? [:]
+        if let ask = notice.ask { info["ask"] = ask.userInfo }
+        content.userInfo = info
         try? await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
+    }
+
+    // MARK: answering from the notification
+
+    /// Allow or Deny pressed on a permission notice: the same answer the
+    /// Allow and Deny buttons in Agents send. If the ask was already
+    /// answered, or its turn has ended, a notification says so.
+    func answer(_ action: String, to ask: NoticeAsk) async {
+        guard let client = session?.client ?? Self.savedClient() else { return }
+        let request = Ask(conversation: ask.conversation, turn: ask.turn, requestId: ask.requestId, request: .null, title: nil, target: nil, lead: nil)
+        let response: JSONValue = action == "allow"
+            ? .object(["behavior": .string("allow")])
+            : .object(["behavior": .string("deny"), "message": .string("Not now.")])
+        do {
+            try await client.answer(request, response: response)
+            await session?.refreshAgents()
+        } catch {
+            let content = UNMutableNotificationContent()
+            content.title = action == "allow" ? "Couldn’t allow it" : "Couldn’t deny it"
+            content.body = "\(error.localizedDescription) Open the conversation to see where it stands."
+            content.threadIdentifier = "chat:\(ask.conversation)"
+            content.userInfo = NoticeRoute(conversation: ask.conversation).userInfo
+            try? await center.add(UNNotificationRequest(identifier: "answer-\(ask.requestId)", content: content, trigger: nil))
+        }
+    }
+
+    /// An ask answered somewhere (here, on the web, or by its turn ending):
+    /// its notice comes off the lock screen.
+    func retract(requestId: String? = nil, noticeId: String? = nil) {
+        Task {
+            let delivered = await center.deliveredNotifications()
+            let ids = delivered.filter { item in
+                let info = item.request.content.userInfo
+                if let noticeId, item.request.identifier == noticeId || ((info["notice"] as? [String: Any])?["id"] as? String) == noticeId { return true }
+                if let requestId, NoticeAsk(userInfo: info)?.requestId == requestId { return true }
+                return false
+            }.map(\.request.identifier)
+            if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
+    }
+
+    /// The drive this phone signed in to, for work done with no screen up.
+    static func savedClient() -> DriveClient? {
+        guard let saved = Keychain.read(), let origin = URL(string: saved.address) else { return nil }
+        return LiveDriveClient(origin: origin, secret: saved.secret)
     }
 
     /// Once something is open, its notices have been read.
@@ -203,8 +259,7 @@ final class Notifier: NSObject {
     /// for the next look before it goes.
     static func backgroundLook() async {
         scheduleLook()
-        guard let saved = Keychain.read(), let origin = URL(string: saved.address) else { return }
-        let client = LiveDriveClient(origin: origin, secret: saved.secret)
+        guard let client = savedClient() else { return }
         await shared.readStatus()
         await shared.lookInBackground(with: client)
     }
@@ -220,9 +275,16 @@ extension Notifier: UNUserNotificationCenterDelegate {
         return [.banner, .list, .sound]
     }
 
-    /// A notice tapped: go where it points.
+    /// A notice tapped: go where it points. Allow or Deny: answer, and stay put.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let route = NoticeRoute(userInfo: response.notification.request.content.userInfo)
+        let info = response.notification.request.content.userInfo
+        let action = response.actionIdentifier
+        if action == "allow" || action == "deny", let ask = NoticeAsk(userInfo: info) {
+            await Notifier.shared.answer(action, to: ask)
+            return
+        }
+        guard action != UNNotificationDismissActionIdentifier else { return }
+        let route = NoticeRoute(userInfo: info)
         await MainActor.run { Notifier.shared.pendingRoute = route }
     }
 }
@@ -241,6 +303,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         log.error("notices: no push token: \(error.localizedDescription, privacy: .public)")
+    }
+
+    /// A silent push from the drive: an ask was answered, take its notice down.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard let retract = userInfo["retract"] as? [String: Any] else { return .noData }
+        Notifier.shared.retract(requestId: retract["requestId"] as? String, noticeId: retract["id"] as? String)
+        // Removal runs on its own task; give it a moment before iOS suspends the app.
+        try? await Task.sleep(for: .milliseconds(500))
+        return .newData
     }
 }
 

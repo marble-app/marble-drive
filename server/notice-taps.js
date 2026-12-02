@@ -3,7 +3,9 @@
 //
 //   a chat's turn ends         → `reply`: its title, and the first lines of
 //                                what it said (or why it stopped)
-//   an agent asks you          → `ask`: the question, or what it wants to run
+//   an agent asks you          → `ask`: the question, or (a permission) what
+//                                it would run, with Allow and Deny on the
+//                                phone; taken down once answered anywhere
 //   a scheduled run ends       → `scheduled`, only when it changed something
 //                                or failed: a run that found nothing new is
 //                                not news
@@ -19,6 +21,22 @@ import { plainReply } from './notices.js';
 const ALIVE = 'Kept alive · ';
 
 const docName = (docPath) => String(docPath ?? '').split('/').pop() || null;
+
+/** What a permission ask is for, as its tool names it. */
+export function toolName(request) {
+  const name = String(request.displayName ?? request.tool ?? 'a tool');
+  // An MCP tool's id reads mcp__server__tool; the last part is its name.
+  const parts = name.split('__');
+  return parts.length > 2 ? parts.slice(2).join(' ').replace(/_/g, ' ') : name;
+}
+
+/** The line under a permission notice: what exactly it would do. */
+export function permissionLine(request, chat = 'An agent') {
+  const input = request.input ?? {};
+  if (request.tool === 'ExitPlanMode') return input.plan ? `Its plan: ${plainReply(input.plan)}` : `${chat} has a plan ready for your OK.`;
+  const what = input.command ?? input.url ?? input.file_path ?? input.path ?? input.notebook_path ?? input.description ?? input.query ?? input.pattern ?? null;
+  return what ? String(what) : `${chat} wants to use ${toolName(request)}.`;
+}
 
 export function createNoticeTaps({ notices, readDay = async () => null, dayTitle = DAY_TITLE, log = console }) {
   // What each running turn has said and done so far, by turn id.
@@ -107,22 +125,25 @@ export function createNoticeTaps({ notices, readDay = async () => null, dayTitle
       }
     },
 
-    /** An ask opening (the hub's publishAsk). `title` and `target` are the chat's. */
+    /** An ask opening or closing (the hub's publishAsk). `meta` is the chat's. */
     ask(kind, payload, meta = null) {
-      if (kind !== 'ask' || !payload?.requestId) return;
+      if (!payload?.requestId) return;
+      const key = `ask:${payload.requestId}`;
+      // Answered here, on the web or by the turn ending: the phone takes it down.
+      if (kind === 'ask.resolved') {
+        notices.retract?.(key).catch((err) => log.error?.(`[notices] ${err.message}`));
+        return;
+      }
+      if (kind !== 'ask') return;
       const request = payload.request ?? {};
+      const chat = meta?.title || 'An agent';
+      const ask = { conversation: payload.conversation, turn: payload.turn ?? null, requestId: payload.requestId };
+      const base = { kind: 'ask', route: { conversation: payload.conversation }, thread: `chat:${payload.conversation}`, key, ask };
       const question = request.input?.questions?.[0]?.question;
-      const tool = request.displayName ?? request.tool ?? 'a tool';
-      const input = request.input ?? {};
-      const what = question ?? (input.command ?? input.description ?? input.file_path ?? input.path ?? null);
-      notices.add({
-        kind: 'ask',
-        title: `${meta?.title || 'An agent'} needs you`,
-        body: question ? question : what ? `Wants to run ${tool}: ${what}` : `Wants to run ${tool}`,
-        route: { conversation: payload.conversation },
-        thread: `chat:${payload.conversation}`,
-        key: `ask:${payload.requestId}`,
-      }).catch((err) => log.error?.(`[notices] ${err.message}`));
+      const made = question || request.kind === 'question' || request.tool === 'AskUserQuestion'
+        ? notices.add({ ...base, title: `${chat} asks you`, body: question ?? 'It has a question for you.', category: 'question' })
+        : notices.add({ ...base, title: request.tool === 'ExitPlanMode' ? 'Go ahead with the plan?' : `Allow ${toolName(request)}?`, subtitle: chat, body: permissionLine(request, chat), category: 'permission' });
+      made.catch((err) => log.error?.(`[notices] ${err.message}`));
     },
   };
 }

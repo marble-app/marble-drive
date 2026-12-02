@@ -12,7 +12,7 @@ import test from 'node:test';
 
 const { createNotices, clip, plainReply } = await import('../server/notices.js');
 const { createNoticeTaps } = await import('../server/notice-taps.js');
-const { createApns, apnsToken, apnsPayload } = await import('../server/apns.js');
+const { createApns, apnsToken, apnsPayload, apnsRetraction } = await import('../server/apns.js');
 const { readDay, dayLine, attrsOf, textOf } = await import('../server/day.js');
 const { createDrive } = await import('../server/app.js');
 const { loadConfig } = await import('../server/config.js');
@@ -111,7 +111,7 @@ test('notices are kept, deduped by key, announced, and read back by time', async
   const dir = await tmp('notices');
   const heard = [];
   let t = 1000;
-  const notices = createNotices({ dir, announce: (n) => heard.push(n), log: quiet, now: () => t });
+  const notices = createNotices({ dir, announce: (event, n) => heard.push(n), log: quiet, now: () => t });
   const a = await notices.add({ kind: 'reply', title: 'Chat', body: 'Answered', route: { conversation: 'c1' }, key: 'turn:1' });
   assert.match(a.id, /^[0-9a-f-]{36}$/);
   assert.equal(await notices.add({ kind: 'reply', title: 'Chat again', key: 'turn:1' }), null);
@@ -221,16 +221,44 @@ test('the day run ending says the day is ready, with what to do', async () => {
   assert.equal(made[0].key, 'today:2026-12-03:Two drafts before lunch');
 });
 
-test('an ask is a notice with its question', async () => {
+test('a question is a notice with its question; a permission says what it would run', async () => {
   const { made, taps, settle } = tapsWith();
-  taps.ask('ask', { conversation: 'c1', requestId: 'q1', request: { tool: 'AskUserQuestion', input: { questions: [{ question: 'Which layout?' }] } } }, { title: 'Board' });
-  taps.ask('ask', { conversation: 'c1', requestId: 'q2', request: { tool: 'Bash', input: { command: 'npm test' } } }, { title: 'Board' });
-  taps.ask('ask.resolved', { conversation: 'c1', requestId: 'q1' });
+  taps.ask('ask', { conversation: 'c1', turn: 't1', requestId: 'q1', request: { kind: 'question', tool: 'AskUserQuestion', input: { questions: [{ question: 'Which layout?' }] } } }, { title: 'Board' });
+  taps.ask('ask', { conversation: 'c1', turn: 't1', requestId: 'q2', request: { kind: 'permission', tool: 'Bash', displayName: 'Bash', input: { command: 'npm test' } } }, { title: 'Board' });
+  taps.ask('ask', { conversation: 'c1', turn: 't1', requestId: 'q3', request: { kind: 'permission', tool: 'mcp__claude_ai_Gmail__send_message', input: {} } }, { title: 'Board' });
+  taps.ask('ask', { conversation: 'c1', turn: 't1', requestId: 'q4', request: { kind: 'permission', tool: 'ExitPlanMode', input: { plan: '## Plan\n1. **Move** the rows' } } }, { title: 'Board' });
   await settle();
-  assert.deepEqual(made.map((n) => [n.kind, n.title, n.body, n.key]), [
-    ['ask', 'Board needs you', 'Which layout?', 'ask:q1'],
-    ['ask', 'Board needs you', 'Wants to run Bash: npm test', 'ask:q2'],
+  assert.deepEqual(made.map((n) => [n.title, n.subtitle ?? null, n.body, n.category, n.key]), [
+    ['Board asks you', null, 'Which layout?', 'question', 'ask:q1'],
+    ['Allow Bash?', 'Board', 'npm test', 'permission', 'ask:q2'],
+    ['Allow send message?', 'Board', 'Board wants to use send message.', 'permission', 'ask:q3'],
+    ['Go ahead with the plan?', 'Board', 'Its plan: Plan Move the rows', 'permission', 'ask:q4'],
   ]);
+  assert.deepEqual(made[1].ask, { conversation: 'c1', turn: 't1', requestId: 'q2' });
+  assert.deepEqual(made[1].route, { conversation: 'c1' });
+});
+
+test('an answered ask is taken back down, once, on the feed and from the phones', async () => {
+  const dir = await tmp('retract');
+  const said = [];
+  const pulled = [];
+  const apns = { send: async () => ({ ok: true, gone: false, env: 'production' }), retract: async (device, notice) => { pulled.push([device.name, notice.id]); return { ok: true }; } };
+  const notices = createNotices({ dir, apns, announce: (event, payload) => said.push([event, payload]), log: quiet });
+  await notices.register({ token: TOKEN, name: 'phone' });
+  await notices.register({ token: 'cd'.repeat(32), name: 'quiet', kinds: { ask: false } });
+  const taps = createNoticeTaps({ notices, log: quiet });
+  taps.ask('ask', { conversation: 'c1', turn: 't1', requestId: 'q2', request: { tool: 'Bash', input: { command: 'ls' } } }, { title: 'Board' });
+  await new Promise((r) => setTimeout(r, 20));
+  const [posted] = await notices.list();
+  taps.ask('ask.resolved', { conversation: 'c1', requestId: 'q2' });
+  taps.ask('ask.resolved', { conversation: 'c1', requestId: 'q2' });
+  await new Promise((r) => setTimeout(r, 20));
+  await notices.settled();
+  assert.deepEqual(said.map(([event]) => event), ['notice', 'notice.retract']);
+  assert.deepEqual(said[1][1], { id: posted.id, key: 'ask:q2', ask: { conversation: 'c1', turn: 't1', requestId: 'q2' } });
+  assert.deepEqual(pulled, [['phone', posted.id]]);
+  assert.ok((await notices.list())[0].retractedAt);
+  assert.equal(await notices.retract('ask:nothing'), null);
 });
 
 // ------------------------------------------------------------------ Apple
@@ -244,12 +272,17 @@ test('the APNs token is an ES256 JWT Apple can check with the key', () => {
   assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
 });
 
-test('the payload carries the alert, the thread and where a tap goes', () => {
-  const p = apnsPayload({ id: 'x', kind: 'ask', title: 'Board needs you', body: 'Which?', route: { conversation: 'c1' }, thread: 'chat:c1' });
-  assert.deepEqual(p.aps.alert, { title: 'Board needs you', body: 'Which?' });
+test('the payload carries the alert, the thread, the buttons and where a tap goes', () => {
+  const ask = { conversation: 'c1', turn: 't1', requestId: 'q2' };
+  const p = apnsPayload({ id: 'x', kind: 'ask', title: 'Allow Bash?', subtitle: 'Board', body: 'ls', route: { conversation: 'c1' }, thread: 'chat:c1', category: 'permission', ask });
+  assert.deepEqual(p.aps.alert, { title: 'Allow Bash?', subtitle: 'Board', body: 'ls' });
   assert.equal(p.aps['thread-id'], 'chat:c1');
   assert.equal(p.aps['interruption-level'], 'time-sensitive');
+  assert.equal(p.aps.category, 'permission');
   assert.deepEqual(p.notice.route, { conversation: 'c1' });
+  assert.deepEqual(p.notice.ask, ask);
+  assert.deepEqual(apnsRetraction({ id: 'x', ask }), { aps: { 'content-available': 1 }, retract: { id: 'x', requestId: 'q2' } });
+  assert.equal(apnsPayload({ id: 'y', kind: 'reply', title: 'Chat' }).aps.category, undefined);
 });
 
 function fakeApple(answers) {
@@ -293,6 +326,15 @@ test('a push goes to the device token with the topic, and tries the other server
   assert.equal(headers['apns-id'], id);
   assert.match(headers.authorization, /^bearer [\w-]+\.[\w-]+\.[\w-]+$/);
   assert.equal(body.aps.alert.title, 'Chat');
+
+  const silent = fakeApple([[200, '']]);
+  const apns3 = createApns({ keyFile: 'k.p8', keyId: 'K', teamId: 'T', topic: 't', readKey: () => pem, connect: silent.connect, log: quiet });
+  assert.deepEqual(await apns3.retract({ token: TOKEN, env: 'sandbox' }, { id, kind: 'ask', ask: { requestId: 'q2' } }), { ok: true });
+  assert.equal(silent.asked[0].host, 'https://api.sandbox.push.apple.com');
+  assert.equal(silent.asked[0].headers['apns-push-type'], 'background');
+  assert.equal(silent.asked[0].headers['apns-priority'], '5');
+  assert.equal(silent.asked[0].headers['apns-id'], undefined);
+  assert.deepEqual(silent.asked[0].body, { aps: { 'content-available': 1 }, retract: { id, requestId: 'q2' } });
 
   const gone = fakeApple([[410, 'Unregistered']]);
   const apns2 = createApns({ keyFile: 'k.p8', keyId: 'K', teamId: 'T', topic: 't', readKey: () => pem, connect: gone.connect, log: quiet });
@@ -396,6 +438,16 @@ test('a real turn ending and a real ask become notices the app can read', async 
 
   const asked = await say('script:permission clean up');
   const ask = await until(async () => (await api('GET', '/drive/notices')).notices.find((n) => n.kind === 'ask'));
-  assert.equal(ask.body, 'Wants to run Bash: rm -rf build');
+  assert.equal(ask.title, 'Allow Bash?');
+  assert.equal(ask.body, 'rm -rf build');
+  assert.equal(ask.category, 'permission');
   assert.deepEqual(ask.route, { conversation: asked });
+  assert.equal(ask.ask.conversation, asked);
+
+  // Allowed the way the phone's Allow button does it: the turn goes on, and
+  // the notice is taken down.
+  const allowed = await api('POST', `/agent/turns/${ask.ask.turn}/answer`, { requestId: ask.ask.requestId, response: { behavior: 'allow' } });
+  assert.ok(allowed.ok ?? true);
+  const down = await until(async () => (await api('GET', '/drive/notices')).notices.find((n) => n.id === ask.id && n.retractedAt));
+  assert.ok(down.retractedAt >= ask.at);
 });

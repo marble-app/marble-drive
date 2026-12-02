@@ -245,10 +245,16 @@ struct Notice: Decodable, Identifiable, Equatable {
     let body: String
     let route: NoticeRoute?
     let thread: String?
+    /// "permission" (Allow and Deny on the notification) or "question".
+    let category: String?
+    /// The ask a permission or question notice answers.
+    let ask: NoticeAsk?
+    /// Answered since: nothing to show any more.
+    let retracted: Bool
 
-    enum CodingKeys: String, CodingKey { case id, at, kind, title, subtitle, body, route, thread }
+    enum CodingKeys: String, CodingKey { case id, at, kind, title, subtitle, body, route, thread, category, ask, retractedAt }
 
-    init(id: String, at: Double, kind: String, title: String, subtitle: String? = nil, body: String, route: NoticeRoute?, thread: String?) {
+    init(id: String, at: Double, kind: String, title: String, subtitle: String? = nil, body: String, route: NoticeRoute?, thread: String?, category: String? = nil, ask: NoticeAsk? = nil) {
         self.id = id
         self.at = at
         self.kind = kind
@@ -257,6 +263,9 @@ struct Notice: Decodable, Identifiable, Equatable {
         self.body = body
         self.route = route
         self.thread = thread
+        self.category = category
+        self.ask = ask
+        self.retracted = false
     }
 
     init(from decoder: Decoder) throws {
@@ -269,7 +278,35 @@ struct Notice: Decodable, Identifiable, Equatable {
         body = (try? c.decode(String.self, forKey: .body)) ?? ""
         route = try? c.decode(NoticeRoute.self, forKey: .route)
         thread = try? c.decode(String.self, forKey: .thread)
+        category = try? c.decode(String.self, forKey: .category)
+        ask = try? c.decode(NoticeAsk.self, forKey: .ask)
+        retracted = (try? c.decode(Double.self, forKey: .retractedAt)) != nil
     }
+}
+
+/// Which ask a notice is about: enough to answer it from the notification.
+struct NoticeAsk: Decodable, Equatable, Sendable {
+    let conversation: String
+    let turn: String
+    let requestId: String
+
+    init(conversation: String, turn: String, requestId: String) {
+        self.conversation = conversation
+        self.turn = turn
+        self.requestId = requestId
+    }
+
+    /// Read back off a delivered notification, pushed (`notice.ask`) or posted (`ask`).
+    init?(userInfo: [AnyHashable: Any]) {
+        let notice = userInfo["notice"] as? [String: Any]
+        guard let raw = (notice?["ask"] ?? userInfo["ask"]) as? [String: Any],
+              let turn = raw["turn"] as? String, let requestId = raw["requestId"] as? String else { return nil }
+        conversation = raw["conversation"] as? String ?? ""
+        self.turn = turn
+        self.requestId = requestId
+    }
+
+    var userInfo: [String: Any] { ["conversation": conversation, "turn": turn, "requestId": requestId] }
 }
 
 /// Where a tap on a notice goes.
