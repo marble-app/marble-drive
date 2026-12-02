@@ -155,6 +155,16 @@ struct DocumentScreen: View {
                 for key in tap.split(separator: ",") { engine.press(String(key)); try? await Task.sleep(for: .milliseconds(300)) }
             }
         }
+        // It can also type into the page's note (`-MarbleWrite "words⏎more"`,
+        // ⏎ a return, ⌫ the delete key), through the native text view, and
+        // log what the page made of it, which is how CI checks writing.
+        if client.isDemo, let script = UserDefaults.standard.string(forKey: "MarbleWrite") {
+            Task {
+                while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(900))
+                NotificationCenter.default.post(name: .marbleDemoWrite, object: engine, userInfo: ["script": script])
+            }
+        }
     }
 
     private func showInPage(_ key: String?) {

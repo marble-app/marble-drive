@@ -29,6 +29,7 @@ struct NativePage: View {
                         .padding(.top, 6)
                 }
                 Blocks(nodes: tree.nodes.filter { !($0.k == "bar" && $0.edge == "top") }, engine: engine, depth: 0, openInPage: openInPage)
+                    .environment(\.pageTools, writingTools)
                 if tree.truncated == true {
                     Button {
                         openInPage(nil)
@@ -59,6 +60,23 @@ struct NativePage: View {
             }
             return .systemAction
         })
+    }
+
+    /// A page with a surface to write in and a formatting bar: the bar goes
+    /// above the keyboard rather than in the page.
+    private var writingTools: PageNode? {
+        var tools: PageNode?
+        var writes = false
+        func look(_ nodes: [PageNode]) {
+            for node in nodes {
+                if node.k == "tools", tools == nil { tools = node }
+                if node.k == "flow" { writes = true }
+                if let c = node.c { look(c) }
+                for item in node.items ?? [] { look(item.c ?? []) }
+            }
+        }
+        look(tree.nodes)
+        return writes ? tools : nil
     }
 
     private func drivePath(_ url: URL) -> String? {
@@ -119,6 +137,8 @@ struct NodeView: View {
     let depth: Int
     var openInPage: (String?) -> Void
 
+    @Environment(\.pageTools) private var pageTools
+
     @Environment(\.docTheme) private var theme
 
     var body: some View {
@@ -163,6 +183,10 @@ struct NodeView: View {
             DetailsBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
         case "rule":
             Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4)
+        case "flow":
+            FlowBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
+        case "tools":
+            if pageTools == nil { ToolsRow(node: node, engine: engine) }
         default:
             EmptyView()
         }
@@ -366,5 +390,39 @@ struct DetailsBlock: View {
         }
         .tint(theme.muted)
         .onAppear { open = node.open ?? false }
+    }
+}
+
+/// A page's formatting bar where there is nothing to write in: a row of its
+/// buttons, pressed like any other.
+struct ToolsRow: View {
+    let node: PageNode
+    let engine: PageEngine
+    @Environment(\.docTheme) private var theme
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(node.c ?? []) { button in
+                    Button {
+                        engine.press(button.key)
+                    } label: {
+                        Group {
+                            if let symbol = FlowTools.symbol(for: button.name ?? button.t ?? "") {
+                                Image(systemName: symbol)
+                            } else {
+                                Text(button.t ?? "").font(.subheadline.weight(.semibold))
+                            }
+                        }
+                        .frame(minWidth: 36, minHeight: 36)
+                        .padding(.horizontal, 4)
+                        .background(button.on == true ? theme.accent.opacity(0.18) : theme.card, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(button.on == true ? theme.accent : theme.ink)
+                    .accessibilityLabel(button.name ?? button.t ?? "")
+                }
+            }
+        }
     }
 }

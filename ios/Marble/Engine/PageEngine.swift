@@ -155,6 +155,44 @@ final class PageEngine {
     func press(_ key: String) { Task { await act(key, "press") } }
     func type(_ key: String, _ text: String) { Task { await act(key, "text", text) } }
 
+    // MARK: writing
+
+    @ObservationIgnored private var writing: Task<Void, Never>?
+    /// Keystrokes sent to the page and not yet answered.
+    @ObservationIgnored private(set) var keystrokesWaiting = 0
+
+    /// A keystroke in a writing surface (see writeIn in native.js). Keystrokes
+    /// land in the order they were typed; each is answered with the surface
+    /// as the page now has it.
+    func write(_ host: String, _ edit: [String: Any], answered: @escaping @MainActor (FlowAnswer?) -> Void) {
+        keystrokesWaiting += 1
+        let before = writing
+        writing = Task { @MainActor in
+            await before?.value
+            self.touch()
+            let raw = try? await self.webView.callAsyncJavaScript(
+                "const r = window.__marbleNative ? window.__marbleNative.act(key, 'edit', value) : null; return r && typeof r === 'object' ? JSON.stringify(r) : null",
+                arguments: ["key": host, "value": edit],
+                in: nil,
+                contentWorld: .page
+            )
+            self.keystrokesWaiting -= 1
+            var answer: FlowAnswer?
+            if let json = raw as? String { answer = try? JSONDecoder().decode(FlowAnswer.self, from: Data(json.utf8)) }
+            answered(answer)
+        }
+    }
+
+    /// Anything else aimed at a writing surface (where the caret is, a
+    /// formatting button, a tick) waits its turn behind the keystrokes.
+    func afterWriting(_ key: String, _ action: String, _ value: Any? = nil) {
+        let before = writing
+        writing = Task { @MainActor in
+            await before?.value
+            _ = await self.act(key, action, value)
+        }
+    }
+
     @discardableResult
     private func call(_ action: String) async throws -> Any? {
         try await webView.callAsyncJavaScript(
