@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 /// One document. The native view is in front; the live page runs behind it
@@ -15,6 +16,8 @@ struct DocumentScreen: View {
     @State private var mode: Mode = .native
     @State private var composing = false
     @State private var watching: Conversation?
+    /// The keyboard is up: the page has the bottom of the screen to itself.
+    @State private var typing = false
 
     private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
     /// The drive's name for the page first, so the title does not change
@@ -52,11 +55,19 @@ struct DocumentScreen: View {
         .toolbarColorScheme(theme.scheme, for: .navigationBar)
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) {
-            AskBar(busy: busy, theme: theme) {
-                if let busy { watching = busy } else { composing = true }
+            if !typing {
+                AskBar(busy: busy, theme: theme) {
+                    if let busy { watching = busy } else { composing = true }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            if !composing && watching == nil { typing = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            typing = false
         }
         .sheet(isPresented: $composing) {
             Composer(target: path, targetName: title) { id in
@@ -153,6 +164,16 @@ struct DocumentScreen: View {
                 while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
                 try? await Task.sleep(for: .milliseconds(600))
                 for key in tap.split(separator: ",") { engine.press(String(key)); try? await Task.sleep(for: .milliseconds(300)) }
+            }
+        }
+        // It can also type into the page's note (`-MarbleWrite "words⏎more"`,
+        // ⏎ a return, ⌫ the delete key), through the native text view, and
+        // log what the page made of it, which is how CI checks writing.
+        if client.isDemo, let script = UserDefaults.standard.string(forKey: "MarbleWrite") {
+            Task {
+                while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(900))
+                NotificationCenter.default.post(name: .marbleDemoWrite, object: engine, userInfo: ["script": script])
             }
         }
     }

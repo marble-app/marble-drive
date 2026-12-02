@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-marble-id="f0html"><head data-marble-id="f0head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Field Notes</title>
+<style>
+:root{--paper:#fbfaf6;--ink:#141414;--muted:#66625a;--line:#e7e3d8;--accent-ink:#738698}
+@media (prefers-color-scheme: dark){:root{--paper:#16181a;--ink:#e8e6e1;--muted:#a3a7ab;--line:#272c30;--accent-ink:#9dc0dc}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 -apple-system,system-ui,sans-serif}
+.tools{position:sticky;top:0;display:flex;gap:2px;padding:6px 12px;background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto}
+.tools button{font:600 14px system-ui;border:0;background:none;color:var(--ink);padding:6px 9px;border-radius:7px}
+.tools button[aria-pressed=true]{background:var(--line)}
+.note{padding:18px 20px 80px;outline:none}
+.note>*{white-space:pre-wrap}
+.note>p{margin:0 0 .35em}
+.note>p:first-child{font-size:1.6rem;font-weight:700;line-height:1.2;margin-bottom:.5em}
+.note>h3{font-size:1.15rem;margin:1em 0 .3em}
+.note>[data-list]{padding-left:1.6em;position:relative}
+.note>[data-list=bullet]::before{content:"•";position:absolute;left:.5em}
+.note>[data-list=check]::before{content:"○";position:absolute;left:.3em}
+.note>[data-list=check][data-done]{color:var(--muted);text-decoration:line-through}
+.note>[data-list=check][data-done]::before{content:"●"}
+.note a{color:var(--accent-ink)}
+.count{padding:0 20px;color:var(--muted);font-size:.8rem}
+</style></head>
+<body data-marble-id="f0body">
+<div class="tools" role="toolbar" aria-label="Format" data-marble-transient>
+  <button type="button" data-do="bold" aria-label="Bold">B</button>
+  <button type="button" data-do="italic" aria-label="Italic">I</button>
+  <button type="button" data-do="bullet" aria-label="Bulleted list">•</button>
+  <button type="button" data-do="check" aria-label="Checklist">☐</button>
+  <button type="button" data-do="h3" aria-label="Heading">H</button>
+</div>
+<article class="note" contenteditable="true" spellcheck="true" data-marble-id="f0note">
+<p data-marble-id="f0t">Tide pools at low water</p>
+<p data-marble-id="f0p1">Out at 6:40, an hour before the lowest tide. The <b data-marble-id="f0b">north shelf</b> was the busiest.</p>
+<h3 data-marble-id="f0h">Seen</h3>
+<p data-list="bullet" data-marble-id="f0l1">Ochre sea stars, mostly purple</p>
+<p data-list="bullet" data-marble-id="f0l2">Aggregating anemones closed up in the sun</p>
+<p data-list="check" data-done data-marble-id="f0c1">Photograph the gooseneck barnacles</p>
+<p data-list="check" data-marble-id="f0c2">Check the tide table for Saturday</p>
+<p data-marble-id="f0p2">Guide: <a href="https://example.org/tidepools" data-marble-id="f0a">the county's tide pool notes</a>.</p>
+</article>
+<p class="count" data-marble-id="f0count">58 words</p>
+<script>
+(() => {
+  // A small editor in the way the drive's notes work: one editable note,
+  // its own Enter, typed markers and arrows, and a formatting bar.
+  const note = document.querySelector('.note');
+  const lineOf = (n) => { let el = n?.nodeType === 3 ? n.parentElement : n; while (el && el.parentElement !== note) el = el.parentElement; return el; };
+  const caret = () => { const s = getSelection(); return s.rangeCount ? s.getRangeAt(0) : null; };
+  const place = (node, at) => { const r = document.createRange(); r.setStart(node, at); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const words = () => { document.querySelector('.count').textContent = `${note.innerText.split(/\s+/).filter(Boolean).length} words`; };
+  note.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const r = caret(); const line = r && lineOf(r.startContainer); if (!line) return;
+      const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEnd(line, line.childNodes.length);
+      const next = document.createElement('p');
+      const list = line.getAttribute('data-list');
+      if (list && !line.textContent.trim()) { line.removeAttribute('data-list'); line.removeAttribute('data-done'); return; }
+      if (list) next.setAttribute('data-list', list);
+      next.append(tail.extractContents());
+      if (!next.textContent) next.append(document.createElement('br'));
+      if (!line.textContent) line.append(document.createElement('br'));
+      line.after(next); place(next, 0); words();
+    }
+    if (e.key === ' ') {
+      const r = caret(); const line = r && lineOf(r.startContainer); if (!line) return;
+      const head = line.textContent.slice(0, r.startOffset);
+      const kind = { '-': 'bullet', '*': 'bullet', '[]': 'check' }[head];
+      if (kind && r.startContainer.nodeType === 3 && r.startContainer === line.firstChild) {
+        e.preventDefault(); line.firstChild.deleteData(0, head.length); line.setAttribute('data-list', kind); place(line.firstChild, 0);
+      }
+    }
+  });
+  note.addEventListener('input', (e) => {
+    const r = caret();
+    if (e.inputType === 'insertText' && e.data === '>' && r?.startContainer.nodeType === 3) {
+      const t = r.startContainer; const at = r.startOffset;
+      if (t.data.slice(at - 2, at) === '->') { t.replaceData(at - 2, 2, '→'); place(t, at - 1); }
+    }
+    words();
+  });
+  note.addEventListener('mousedown', (e) => {
+    const line = e.target.closest?.('[data-list=check]');
+    if (!line || e.clientX > line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft)) return;
+    e.preventDefault(); line.toggleAttribute('data-done');
+  });
+  document.querySelector('.tools').addEventListener('mousedown', (e) => e.preventDefault());
+  document.querySelector('.tools').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const r = caret(); const line = r && lineOf(r.startContainer);
+    const act = b.dataset.do;
+    if (act === 'bold' || act === 'italic') document.execCommand(act);
+    else if (line && (act === 'bullet' || act === 'check')) line.getAttribute('data-list') === act ? line.removeAttribute('data-list') : line.setAttribute('data-list', act);
+    else if (line && act === 'h3') { const h = document.createElement(line.tagName === 'H3' ? 'p' : 'h3'); h.append(...line.childNodes); line.replaceWith(h); place(h, 0); }
+    words();
+  });
+})();
+</script>
+</body>
+</html>

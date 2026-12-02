@@ -11,6 +11,11 @@
 // wiring files the op, so an edit made on the phone is the same edit the web
 // would have made, saved the same way, and undone the same way.
 //
+// A page you write in (a note: one editable area holding lines) is the one
+// place the app does not press the page's controls: it types into the page,
+// keystroke by keystroke, the way a browser does, and the page's own editor
+// files what it typed. See "a page you write in" below.
+//
 // Nothing here writes to the file by itself except where the page offers no
 // control to press (a swipe to delete a removable row, a drag to reorder a
 // sortable list): those file the same op the drive's affordances would.
@@ -61,9 +66,20 @@
   let base = 16;
   let inkColour = '';
 
+  // The drive's own layers in a page (work marks, callouts, other people's
+  // carets) are transient and named in its namespace. A page's own transient
+  // parts, such as the list of notes its script draws, are the page.
   const hostChrome = (el) => {
     const tag = el.tagName;
-    return (tag && tag.startsWith('MARBLE-')) || el.hasAttribute('data-marble-transient') || el.hasAttribute('data-marble-native-skip');
+    if ((tag && tag.startsWith('MARBLE-')) || el.hasAttribute('data-marble-native-skip')) return true;
+    if (!el.hasAttribute('data-marble-transient')) return false;
+    if (!el.classList.length && !el.id) return true;
+    for (const name of el.classList) if (name.startsWith('marble-')) return true;
+    return false;
+  };
+  const inChrome = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (hostChrome(n)) return true;
+    return false;
   };
 
   const shown = (el, cs) => {
@@ -265,6 +281,8 @@
     const label = labelOf(el);
     if (!label) return null;
     const node = { k: 'button', key, t: label };
+    const said = el.getAttribute('aria-label') || el.getAttribute('title');
+    if (said && said !== label) node.name = said.replace(/\s*\(.*\)\s*$/, '').slice(0, 60);
     if (el.hasAttribute('data-marble-run')) node.run = true;
     if (el.hasAttribute('data-marble-add')) node.adds = true;
     if (/(^|\s)(primary|cta|new)(\s|$)/i.test(el.className) || (hex(cs.backgroundColor) && lumaGap(cs.backgroundColor, getComputedStyle(document.body).backgroundColor) > 0.25)) node.prominent = true;
@@ -296,6 +314,511 @@
     return { k: 'choose', key: keyOf(el), opts, look: el.getAttribute('data-marble-look') !== 'off' };
   };
 
+  // ------------------------------------------------------------------ a page you write in
+  //
+  // A note is one editable area holding lines: paragraphs, headings, list
+  // items, quotes, code, and islands that are not words (a stamp, a panel, a
+  // picture). The app draws it as one native text view, so the phone writes
+  // in it the way Notes does. Each line crosses the bridge as its plain words,
+  // its marks as ranges of those words, and what kind of line it is; an island
+  // crosses as the parts it is made of.
+  //
+  // A keystroke comes back as a range of lines and offsets and the words that
+  // replace it, and lands the way a browser lands typing: the page's keydown,
+  // then beforeinput, then the change itself, then input. The page's own
+  // editor sees an ordinary edit and files it, so marks, ids and undo stay its
+  // own. Offsets count UTF-16 units, as both JavaScript and UIKit do.
+
+  const LINE_TAGS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'LI', 'DT', 'DD', 'FIGCAPTION', 'ADDRESS']);
+
+  /** True when el holds only words and inline marks: one line. */
+  const wordsOnly = (el) => {
+    for (const child of el.children) {
+      if (SKIP.has(child.tagName) || hostChrome(child)) continue;
+      if (!INLINE.has(child.tagName)) return false;
+      if (!wordsOnly(child)) return false;
+    }
+    return true;
+  };
+
+  /** An editing host that holds lines of its own rather than one run of words. */
+  const isFlow = (el) => writable(el) && !textLeaf(el);
+
+  /** The host's lines in order: { el } for a line, { el, island } for
+   * anything else, { nodes } for words sitting loose in the host. */
+  const linesOf = (host) => {
+    if (!isFlow(host)) return [{ el: host }];
+    const out = [];
+    let loose = null;
+    const flush = () => {
+      if (loose && loose.nodes.some((n) => n.nodeType === 1 || n.data.trim())) out.push(loose);
+      loose = null;
+    };
+    const add = (el) => {
+      const cs = getComputedStyle(el);
+      if (!shown(el, cs)) return;
+      if (el.tagName === 'UL' || el.tagName === 'OL') {
+        for (const li of el.children) if (li.tagName === 'LI') add(li);
+        return;
+      }
+      const island = !el.isContentEditable || el.hasAttribute('data-embed') || !LINE_TAGS.has(el.tagName);
+      if (!island && wordsOnly(el)) return out.push({ el });
+      if (!island && el.tagName === 'LI') {
+        // A list item holding a list of its own: its words, then its list.
+        out.push({ el, nest: true });
+        for (const child of el.children) if (child.tagName === 'UL' || child.tagName === 'OL') add(child);
+        return;
+      }
+      out.push({ el, island: true });
+    };
+    for (const n of host.childNodes) {
+      if (n.nodeType === 3) {
+        (loose ??= { nodes: [] }).nodes.push(n);
+        continue;
+      }
+      if (n.nodeType !== 1 || SKIP.has(n.tagName) || hostChrome(n)) continue;
+      if (INLINE.has(n.tagName) && wordsOnly(n) && getComputedStyle(n).display.startsWith('inline')) {
+        (loose ??= { nodes: [] }).nodes.push(n);
+        continue;
+      }
+      flush();
+      add(n);
+    }
+    flush();
+    return out;
+  };
+
+  const islandOf = (el, line) => {
+    for (let n = el; n && n !== line; n = n.parentElement) if (n.getAttribute?.('contenteditable') === 'false') return n;
+    return null;
+  };
+
+  /** A line's words as the app shows them, the marks on them, and where each
+   * character lives in the page. */
+  const wordsOf = (line) => {
+    const lineEl = line.el ?? line.nodes[0]?.parentElement;
+    const lcs = getComputedStyle(lineEl);
+    const pre = /pre/.test(lcs.whiteSpace);
+    const lw = weightOf(lcs);
+    const map = [];
+    const marks = [];
+    let raw = '';
+    let space = true;
+    let soft = false;
+    const visit = (node, mark) => {
+      if (node.nodeType === 3) {
+        const d = node.data;
+        for (let i = 0; i < d.length; i += 1) {
+          let ch = d[i];
+          soft = false;
+          if (!pre && /[ \t\n\r\f]/.test(ch)) {
+            if (space) continue;
+            ch = ' ';
+            soft = true;
+          }
+          // A browser keeps a typed space visible as a no-break space; it
+          // reads as a space.
+          if (ch === '\u00a0') ch = ' ';
+          space = soft;
+          raw += ch;
+          map.push([node, i]);
+          marks.push(mark);
+        }
+        return;
+      }
+      if (node.nodeType !== 1 || SKIP.has(node.tagName) || hostChrome(node)) return;
+      if (line.nest && (node.tagName === 'UL' || node.tagName === 'OL')) return;
+      if (node.tagName === 'BR') {
+        // The break a browser leaves at the end of a line, so an empty line
+        // has height, is not a word.
+        let tail = true;
+        for (let n = node; n && n !== lineEl && tail; n = n.parentNode) {
+          for (let s = n.nextSibling; s; s = s.nextSibling) {
+            if (s.nodeType === 1 ? !SKIP.has(s.tagName) : s.nodeType === 3 && (pre ? s.data.length : s.data.trim())) {
+              tail = false;
+              break;
+            }
+          }
+        }
+        if (tail) return;
+        raw += '\u2028';
+        map.push([node, -1]);
+        marks.push(mark);
+        space = true;
+        soft = false;
+        return;
+      }
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none') return;
+      if (node.tagName === 'IMG' || node.tagName === 'svg' || MEDIA.has(node.tagName)) return;
+      let m = mark;
+      const tag = node.tagName;
+      const add = (c) => { if (!m.f.includes(c)) m = { ...m, f: m.f + c }; };
+      if (tag === 'B' || tag === 'STRONG' || weightOf(cs) >= Math.max(600, lw + 200)) add('b');
+      if (tag === 'I' || tag === 'EM' || (cs.fontStyle === 'italic' && lcs.fontStyle !== 'italic')) add('i');
+      if (tag === 'U' || (tag === 'INS')) add('u');
+      if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') add('s');
+      if (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP') add('c');
+      if (tag === 'MARK') add('m');
+      if (node.getAttribute('contenteditable') === 'false') add('x');
+      if (tag === 'A' && node.hasAttribute('href')) m = { ...m, f: m.f.includes('a') ? m.f : m.f + 'a', h: linkFor(node) };
+      for (const child of node.childNodes) visit(child, m);
+    };
+    for (const node of line.el ? line.el.childNodes : line.nodes) visit(node, { f: '', h: null });
+    if (!pre && soft && raw.endsWith(' ')) {
+      raw = raw.slice(0, -1);
+      map.pop();
+      marks.pop();
+    }
+    const sp = [];
+    for (let i = 0; i < marks.length; i += 1) {
+      const m = marks[i];
+      if (!m.f) continue;
+      const last = sp[sp.length - 1];
+      if (last && last.e === i && last.m === m.f && last.h === (m.h ?? undefined)) last.e = i + 1;
+      else sp.push(m.h ? { s: i, e: i + 1, m: m.f, h: m.h } : { s: i, e: i + 1, m: m.f });
+    }
+    return { raw, map, sp };
+  };
+
+  /** What kind of line it is: heading, quote, code, or an item of a list. */
+  const kindOf = (line) => {
+    const el = line.el;
+    const kind = {};
+    if (!el) return kind;
+    const tag = el.tagName;
+    const cs = getComputedStyle(el);
+    if (/^H[1-6]$/.test(tag)) kind.h = Number(tag[1]);
+    else {
+      const size = parseFloat(cs.fontSize) / base;
+      const weight = weightOf(cs);
+      if (size >= 1.9) kind.h = 1;
+      else if (size >= 1.4 && weight >= 500) kind.h = 2;
+      else if (size >= 1.12 && weight >= 600) kind.h = 3;
+    }
+    if (tag === 'BLOCKQUOTE' || el.closest('blockquote')) kind.quote = true;
+    if (tag === 'PRE' || serifOf(cs) === 'mono') kind.code = true;
+    let list = el.getAttribute('data-list');
+    const box = el.querySelector(':scope > input[type=checkbox], :scope > label > input[type=checkbox], :scope > [data-marble-toggle], :scope > [role=checkbox]');
+    if (!list && tag === 'LI') list = box ? 'check' : el.parentElement?.tagName === 'OL' ? 'number' : 'bullet';
+    if (list) {
+      kind.list = /check|todo|task/.test(list) ? 'check' : /num|order|ol/.test(list) ? 'number' : 'bullet';
+      if (kind.list === 'check') {
+        kind.done = el.hasAttribute('data-done') || el.getAttribute('aria-checked') === 'true' || el.hasAttribute('data-checked') ||
+          (box ? (box.tagName === 'INPUT' ? box.checked : box.hasAttribute('data-marble-toggle') ? toggleState(box) : box.getAttribute('aria-checked') === 'true') : false);
+      }
+    }
+    let indent = Number(el.getAttribute('data-indent')) || 0;
+    if (tag === 'LI') for (let p = el.parentElement?.parentElement; p && p.tagName === 'LI'; p = p.parentElement?.parentElement) indent += 1;
+    if (indent) kind.in = Math.min(indent, 6);
+    if (muted(cs) && !kind.list) kind.muted = true;
+    if (cs.textAlign === 'center') kind.center = true;
+    return kind;
+  };
+
+  const flowNode = (host) => {
+    const parts = [];
+    const counts = [];
+    let i = 0;
+    for (const line of linesOf(host)) {
+      budget -= 1;
+      if (line.island) {
+        const n = walk(line.el);
+        const nodes = n ? (Array.isArray(n) ? n : [n]) : [];
+        if (nodes.length) parts.push({ key: keyOf(line.el), embed: nodes });
+        counts.length = 0;
+        continue;
+      }
+      const { raw, sp } = wordsOf(line);
+      const part = { b: line.el ? keyOf(line.el) : null, i, raw, ...kindOf(line) };
+      i += 1;
+      if (sp.length) part.sp = sp;
+      const depth = part.in ?? 0;
+      if (part.list === 'number') {
+        counts.length = depth + 1;
+        const start = line.el?.tagName === 'LI' && line.el.parentElement?.tagName === 'OL' && !counts[depth] ? (line.el.parentElement.start || 1) - 1 : 0;
+        counts[depth] = (counts[depth] ?? start) + 1;
+        part.n = counts[depth];
+      } else if (!part.list || depth < counts.length - 1) counts.length = part.list ? depth + 1 : 0;
+      parts.push(part);
+    }
+    const node = { k: 'flow', key: keyOf(host), parts };
+    const ph = host.getAttribute('data-ph') || host.getAttribute('data-placeholder') || host.getAttribute('aria-placeholder');
+    if (ph) node.ph = ph;
+    return node;
+  };
+
+  // ---- typing, as a browser types
+
+  const pointBefore = ([node, i]) => (i >= 0 ? [node, i] : [node.parentNode, [...node.parentNode.childNodes].indexOf(node)]);
+  const pointAfter = ([node, i]) => (i >= 0 ? [node, i + 1] : [node.parentNode, [...node.parentNode.childNodes].indexOf(node) + 1]);
+  // A caret never goes inside an island the page keeps untypeable (a tag).
+  const outside = (point, lineEl, after) => {
+    const island = lineEl && islandOf(point[0].nodeType === 3 ? point[0].parentElement : point[0], lineEl);
+    if (!island) return point;
+    const at = [...island.parentNode.childNodes].indexOf(island);
+    return [island.parentNode, after ? at + 1 : at];
+  };
+
+  /** Where offset `o` of a line is in the page. `lean` says which side of a
+   * mark boundary the caret takes: 'back' continues the words before it, as
+   * typing does; 'on' starts at the character after it. */
+  const pointIn = (line, words, o, lean) => {
+    const el = line.el ?? line.nodes[0]?.parentElement;
+    const { map } = words;
+    if (!map.length) {
+      if (line.el) {
+        const first = line.el.firstChild;
+        return first?.nodeType === 3 ? [first, 0] : [line.el, 0];
+      }
+      const n = line.nodes[0];
+      return n.nodeType === 3 ? [n, 0] : [n.parentNode, [...n.parentNode.childNodes].indexOf(n)];
+    }
+    const at = Math.max(0, Math.min(o, map.length));
+    if (at === 0) return outside(pointBefore(map[0]), el, false);
+    if (at === map.length || lean === 'back') return outside(pointAfter(map[at - 1]), el, true);
+    return outside(pointBefore(map[at]), el, false);
+  };
+
+  /** How many of a line's characters come before a point in the page. */
+  const offsetOf = (words, node, off) => {
+    const at = document.createRange();
+    at.setStart(node, off);
+    let o = 0;
+    for (const entry of words.map) {
+      const [n, i] = pointBefore(entry);
+      if (at.comparePoint(n, i) < 0) o += 1;
+      else break;
+    }
+    return o;
+  };
+
+  const lineElOf = (host, node) => {
+    let el = node?.nodeType === 3 ? node.parentElement : node;
+    if (!host.contains(el) || el === host) return null;
+    while (el && el.parentElement !== host && !(el.tagName === 'LI' && host.contains(el.parentElement))) el = el.parentElement;
+    return el;
+  };
+
+  const keyEvent = (target, type, key, extra = {}) => {
+    const code = key === ' ' ? 'Space' : key.length === 1 ? (/[a-z]/i.test(key) ? `Key${key.toUpperCase()}` : '') : key;
+    const event = new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, composed: true, view: window, ...extra });
+    target.dispatchEvent(event);
+    return !event.defaultPrevented;
+  };
+  const beforeInput = (host, inputType, data = null) => {
+    const event = new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true, composed: true });
+    host.dispatchEvent(event);
+    return !event.defaultPrevented;
+  };
+  const inputDone = (host, inputType, data = null) => host.dispatchEvent(new InputEvent('input', { inputType, data, bubbles: true, composed: true }));
+
+  const select = (start, end = start) => {
+    const range = document.createRange();
+    range.setStart(start[0], start[1]);
+    range.setEnd(end[0], end[1]);
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return range;
+  };
+  const caretRange = () => {
+    const sel = getSelection();
+    return sel.rangeCount ? sel.getRangeAt(0) : null;
+  };
+
+  const holdOpen = (el) => {
+    if (el && el.nodeType === 1 && !el.textContent && !el.querySelector('br,img')) el.append(document.createElement('br'));
+  };
+
+  // The browser's own way of putting words at the caret.
+  const putWords = (host, words) => {
+    let text = words;
+    if (words.length === 1 && !keyEvent(host, 'keydown', words)) return;
+    if (beforeInput(host, 'insertText', words)) {
+      const range = caretRange();
+      if (!range) return;
+      if (!range.collapsed) range.deleteContents();
+      let node = range.startContainer;
+      let at = range.startOffset;
+      if (node.nodeType !== 3) {
+        const before = node.childNodes[at - 1];
+        const after = node.childNodes[at];
+        if (before?.nodeType === 3) {
+          node = before;
+          at = before.length;
+        } else if (after?.nodeType === 3) {
+          node = after;
+          at = 0;
+        } else {
+          const t = document.createTextNode('');
+          node.insertBefore(t, after ?? null);
+          node = t;
+          at = 0;
+        }
+      }
+      // Where spaces collapse, a space typed at the end of a line is kept
+      // the way a browser keeps it: as a no-break space.
+      if (text.endsWith(' ') && at === node.length && !/pre/.test(getComputedStyle(node.parentElement).whiteSpace)) {
+        text = `${text.slice(0, -1)}\u00a0`;
+      }
+      node.insertData(at, text);
+      // A line that had only its placeholder break now has words.
+      const line = lineElOf(host, node);
+      const br = line?.lastChild;
+      if (br?.nodeName === 'BR' && br.previousSibling === node && node.data === text && line.childNodes.length === 2) br.remove();
+      select([node, at + text.length]);
+      inputDone(host, 'insertText', text);
+    }
+    if (words.length === 1) keyEvent(host, 'keyup', words);
+  };
+
+  const splitLine = (host) => {
+    if (keyEvent(host, 'keydown', 'Enter')) {
+      if (beforeInput(host, 'insertParagraph')) {
+        const range = caretRange();
+        if (range) {
+          if (!range.collapsed) range.deleteContents();
+          const caretAt = [range.startContainer, range.startOffset];
+          let line = lineElOf(host, range.startContainer);
+          if (!line) {
+            // Words loose in the host: give them a line of their own first.
+            line = document.createElement('div');
+            const loose = linesOf(host).find((l) => l.nodes?.some((n) => n === range.startContainer || n.contains(range.startContainer)));
+            if (loose) {
+              loose.nodes[0].before(line);
+              line.append(...loose.nodes);
+            }
+          }
+          const tail = document.createRange();
+          tail.setStart(caretAt[0], caretAt[1]);
+          tail.setEnd(line, line.childNodes.length);
+          const moved = tail.extractContents();
+          const next = line.cloneNode(false);
+          next.removeAttribute('data-marble-id');
+          next.removeAttribute('id');
+          if (next.getAttribute('data-list') === 'check') next.removeAttribute('data-done');
+          next.append(moved);
+          line.after(next);
+          holdOpen(line);
+          holdOpen(next);
+          select([next, 0]);
+          inputDone(host, 'insertParagraph');
+        }
+      }
+    }
+    keyEvent(host, 'keyup', 'Enter');
+  };
+
+  const removeRange = (host, start, end, inputType) => {
+    select(start, end);
+    if (!beforeInput(host, inputType)) return;
+    const range = caretRange();
+    const a = lineElOf(host, range.startContainer);
+    const b = lineElOf(host, range.endContainer);
+    range.deleteContents();
+    if (a && b && a !== b && b.isConnected) {
+      // Joining two lines: the second's words go on the end of the first.
+      const last = a.lastChild;
+      if (last?.nodeName === 'BR') last.remove();
+      const keep = document.createRange();
+      keep.selectNodeContents(a);
+      keep.collapse(false);
+      while (b.firstChild) a.append(b.firstChild);
+      b.remove();
+      select([keep.startContainer, keep.startOffset]);
+    }
+    if (a) holdOpen(a);
+    inputDone(host, inputType);
+  };
+
+  const find = (lines, ref) => {
+    if (!ref) return null;
+    if (ref.k) {
+      const el = elementOf(ref.k);
+      const hit = el && lines.find((l) => l.el === el);
+      if (hit) return hit;
+    }
+    return Number.isInteger(ref.i) ? lines[ref.i] ?? null : null;
+  };
+
+  /** One keystroke, or a paste, or an autocorrection: the words between
+   * `a` and `b` ({ k: line key, i: line index, o: offset }) become `text`.
+   * `key: 'Backspace'` marks a delete key with nothing selected. */
+  const writeIn = (host, edit) => {
+    const lines = linesOf(host).filter((l) => !l.island);
+    const A = find(lines, edit.a);
+    const B = find(lines, edit.b);
+    if (!A || !B) return false;
+    if (document.activeElement !== host && !host.contains(document.activeElement)) {
+      host.focus({ preventScroll: true });
+    }
+    const wa = wordsOf(A);
+    const wb = A === B ? wa : wordsOf(B);
+    const text = String(edit.text ?? '').replace(/\r\n?/g, '\n');
+
+    if (edit.key === 'Backspace') {
+      const sel = getSelection();
+      const live = edit.caret && sel.rangeCount && sel.isCollapsed && B.el?.contains(sel.anchorNode);
+      if (live) {
+        // Where the page's caret really is, in the line's own offsets.
+        edit.b.o = offsetOf(wb, sel.anchorNode, sel.anchorOffset);
+      }
+      const caret = pointIn(B, wb, edit.b.o, 'back');
+      select(caret);
+      if (keyEvent(host, 'keydown', 'Backspace')) {
+        if (edit.b.o > 0) removeRange(host, pointIn(B, wb, edit.b.o - 1, 'on'), caret, 'deleteContentBackward');
+        else {
+          // Joining onto the line before, unless an island (a stamp, a
+          // panel) sits between them: that is never deleted by a keystroke.
+          const all = linesOf(host);
+          const at = all.findIndex((l) => l.el ? l.el === B.el : l === B);
+          const before = at > 0 && !all[at - 1].island ? all[at - 1] : null;
+          if (before) {
+            const wp = wordsOf(before);
+            removeRange(host, pointIn(before, wp, wp.raw.length, 'back'), pointIn(B, wb, 0, 'on'), 'deleteContentBackward');
+          }
+        }
+      }
+      keyEvent(host, 'keyup', 'Backspace');
+      return true;
+    }
+
+    // Typing straight on from the last keystroke goes where the page's caret
+    // is now: the page may have changed the words behind it (-> became →),
+    // and the app only learns that once the page answers.
+    const sel = getSelection();
+    const live = edit.caret && A === B && edit.a.o === edit.b.o && sel.rangeCount && sel.isCollapsed &&
+      (A.el ? A.el.contains(sel.anchorNode) : A.nodes.some((n) => n === sel.anchorNode || n.contains(sel.anchorNode)));
+    const start = live ? [sel.anchorNode, sel.anchorOffset] : pointIn(A, wa, edit.a.o, text ? 'back' : 'on');
+    const end = live || (A === B && edit.a.o === edit.b.o) ? start : pointIn(B, wb, edit.b.o, 'back');
+    const pieces = text.split('\n');
+    if (start[0] !== end[0] || start[1] !== end[1]) {
+      if (pieces.length === 1 && text) select(start, end);
+      else removeRange(host, start, end, text ? 'deleteByCut' : 'deleteContent');
+    } else select(start);
+    pieces.forEach((piece, n) => {
+      if (n > 0) splitLine(host);
+      if (piece) putWords(host, piece);
+    });
+    return true;
+  };
+
+  /** A tick on a checklist line, as the person would press it. */
+  const tickLine = (el) => {
+    const box = el.querySelector(':scope > input[type=checkbox], :scope > label > input[type=checkbox], :scope > [data-marble-toggle], :scope > [role=checkbox]');
+    if (box) return press(box), true;
+    const r = el.getBoundingClientRect();
+    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    const point = { clientX: r.left + Math.max(2, Math.min(pad - 2, 12)), clientY: r.top + Math.min(r.height / 2, 12), button: 0 };
+    fire(el, 'pointerdown', { ...point, pointerType: 'touch', isPrimary: true });
+    fire(el, 'mousedown', point);
+    fire(el, 'pointerup', { ...point, pointerType: 'touch', isPrimary: true });
+    fire(el, 'mouseup', point);
+    fire(el, 'click', point);
+    return true;
+  };
+
   // ------------------------------------------------------------------ the walk
 
   let budget = 6000;
@@ -321,8 +844,9 @@
     if (tag === 'PRE' || serifOf(cs) === 'mono') node.mono = true;
     else if (serifOf(cs) === 'serif') node.serif = true;
     if (cs.textAlign === 'center') node.center = true;
-    if (writable(el) || el.closest?.('[contenteditable]')?.isContentEditable) {
-      const host = writable(el) ? el : el.closest('[contenteditable]');
+    const host = writable(el) ? el : el.closest?.('[contenteditable]');
+    // Words inside a note's island are not the note's to type in here.
+    if (host?.isContentEditable && !isFlow(host)) {
       node.edit = keyOf(host);
       node.raw = host.innerText.replace(/\n$/, '');
       node.ph = host.getAttribute('data-ph') || host.getAttribute('data-placeholder') || host.getAttribute('aria-placeholder') || '';
@@ -381,6 +905,7 @@
   // the screen the row opens.
   const summary = (el) => {
     const leaves = [];
+    let opens = false;
     let image = null;
     let check = null;
     const chips = [];
@@ -399,7 +924,15 @@
           check = control(child, cs);
           if (child.tagName === 'INPUT' || !plain(child)) continue;
         }
-        if (interactive(child) && child.tagName !== 'A' && !child.hasAttribute('data-marble-toggle')) continue;
+        if (interactive(child) && child.tagName !== 'A' && !child.hasAttribute('data-marble-toggle')) {
+          // A button holding the card's own words (a row that opens) is the
+          // card's face: read into it, and pressing the card presses it.
+          if (child.children.length >= 2 && cardLike(child)) {
+            opens = true;
+            visit(child, depth + 1);
+          }
+          continue;
+        }
         if (textLeaf(child) && plain(child)) {
           const t = plain(child);
           const chip = (cs.display === 'inline-block' || cs.display === 'inline-flex') && t.length <= 24;
@@ -445,6 +978,7 @@
       out.meta = out.meta.filter((m) => m !== rest[0].t);
     }
     if (value) out.value = value;
+    if (opens) out.press = true;
     if (chips.length) out.chips = chips;
     if (image) out.img = image;
     if (check) out.check = check;
@@ -503,6 +1037,15 @@
     if (!shown(el, cs)) return null;
     budget -= 1;
     const tag = el.tagName;
+
+    // A note, or any editable area holding lines, is one writing surface.
+    if (isFlow(el)) return flowNode(el);
+
+    // A page's formatting bar: the app puts it above the keyboard.
+    if (el.getAttribute('role') === 'toolbar') {
+      const tools = kids(el).flatMap((n) => (n.k === 'group' || n.k === 'section' || n.k === 'bar' ? n.c ?? [] : [n])).filter((n) => n.k === 'button' || n.k === 'check' || n.k === 'menu');
+      if (tools.length >= 2) return { k: 'tools', key: keyOf(el), t: el.getAttribute('aria-label') || '', c: tools };
+    }
 
     // A choice comes first: its options are buttons, and it is one control.
     const chosen = choice(el);
@@ -731,7 +1274,7 @@
     // caret) changes nothing the native view shows.
     if (records.every((r) => {
       const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-      return !t || t.closest?.('marble-shell, marble-agent-drawer, marble-conversation, [data-marble-transient]');
+      return !t || inChrome(t);
     })) return;
     soon();
   });
@@ -747,6 +1290,12 @@
     el.click();
   };
 
+  // A card is pressed by the button its words sit in, when it has one.
+  const opener = (el) => {
+    if (interactive(el)) return el;
+    for (const c of el.querySelectorAll('a[href], button, [role=button]')) if (c.children.length >= 2 && cardLike(c)) return c;
+    return el;
+  };
   const setValue = (el, value) => {
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
@@ -760,9 +1309,20 @@
       el.focus({ preventScroll: true });
       el.dispatchEvent(new FocusEvent('focus'));
     }
-    if (el.innerText.replace(/\n$/, '') === text) return;
-    el.textContent = text;
-    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: null }));
+    // Only the words that changed are typed, so the marks on the rest stay.
+    const old = wordsOf({ el }).raw;
+    if (old === text) return;
+    let p = 0;
+    while (p < old.length && p < text.length && old[p] === text[p]) p += 1;
+    let s = 0;
+    while (s < old.length - p && s < text.length - p && old[old.length - 1 - s] === text[text.length - 1 - s]) s += 1;
+    const put = text.slice(p, text.length - s);
+    if (put.includes('\n') || isFlow(el)) {
+      el.textContent = text;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: null }));
+    } else {
+      writeIn(el, { a: { i: 0, o: p }, b: { i: 0, o: old.length - s }, text: put });
+    }
     // One edit session per pause in typing, the way the page's own undo
     // coalesces keystrokes between a focus and a blur.
     clearTimeout(typed.get(el));
@@ -810,7 +1370,7 @@
     if (!el && action !== 'undo' && action !== 'redo' && action !== 'read') return false;
     switch (action) {
       case 'press':
-        press(el);
+        press(opener(el));
         break;
       case 'text':
         if (el.isContentEditable) typeInto(el, value ?? '');
@@ -839,12 +1399,57 @@
         const r = el.getBoundingClientRect();
         return { x: r.left, y: r.top, w: r.width, h: r.height };
       }
+      case 'edit': {
+        // A keystroke in a writing surface (see writeIn). The answer is the
+        // surface as the page now has it, with the caret, so the app can take
+        // on whatever the page made of the keystroke at once.
+        const done = writeIn(el, value ?? {});
+        quietUntil = Date.now() + 250;
+        soon(60);
+        if (!done) return false;
+        base = parseFloat(getComputedStyle(document.body).fontSize) || 16;
+        inkColour = getComputedStyle(document.body).color;
+        budget = 6000;
+        const surface = isFlow(el) ? flowNode(el) : null;
+        const sel = getSelection();
+        let caret = null;
+        if (surface && sel.rangeCount && el.contains(sel.focusNode)) {
+          const lines = linesOf(el).filter((l) => !l.island);
+          const line = lines.find((l) => (l.el ? l.el.contains(sel.focusNode) : l.nodes.some((n) => n === sel.focusNode || n.contains(sel.focusNode))));
+          if (line) {
+            const o = offsetOf(wordsOf(line), sel.focusNode, sel.focusOffset);
+            caret = { k: line.el ? keyOf(line.el) : null, i: lines.indexOf(line), o };
+          }
+        }
+        return { flow: surface, caret };
+      }
+      case 'tick':
+        tickLine(el);
+        break;
+      case 'select': {
+        // Where the person's caret or selection is in a writing surface, so a
+        // formatting button the page owns acts on the right words.
+        const lines = linesOf(el).filter((l) => !l.island);
+        const A = find(lines, value?.a);
+        const B = find(lines, value?.b);
+        if (!A || !B) return false;
+        if (document.activeElement !== el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+        const wa = wordsOf(A);
+        const start = pointIn(A, wa, value.a.o, 'on');
+        const end = A === B && value.a.o === value.b.o ? pointIn(A, wa, value.a.o, 'back') : pointIn(B, A === B ? wa : wordsOf(B), value.b.o, 'back');
+        select(value.a.o === value.b.o && A === B ? end : start, end);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+      }
       case 'undo':
-        window.marble?.undo?.();
+      case 'redo': {
+        // A note keeps its own undo: ask it the way a keyboard would, and use
+        // the drive's only when nothing on the page answers.
+        const host = document.activeElement;
+        if (host?.isContentEditable && !keyEvent(host, 'keydown', 'z', { ctrlKey: true, metaKey: true, shiftKey: action === 'redo' })) break;
+        window.marble?.[action]?.();
         break;
-      case 'redo':
-        window.marble?.redo?.();
-        break;
+      }
       case 'read':
         lastJson = '';
         send();

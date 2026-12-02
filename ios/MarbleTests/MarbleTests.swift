@@ -37,6 +37,97 @@ final class MarbleTests: XCTestCase {
         XCTAssertEqual("Notes and Sketches/Drive & Sharing".drivePathEncoded, "Notes%20and%20Sketches/Drive%20&%20Sharing")
     }
 
+    // MARK: writing surfaces
+
+    private func surface() throws -> PageNode {
+        let json = """
+        {"k":"flow","key":"m:note","parts":[
+          {"b":"m:t","i":0,"raw":"Tide pools","h":2},
+          {"key":"m:stamp","embed":[{"k":"text","key":"m:s1","t":"Created today","small":true}]},
+          {"b":"m:p","i":1,"raw":"The north shelf","sp":[{"s":4,"e":9,"m":"b"}]},
+          {"b":"m:l","i":2,"raw":"Sea stars","list":"bullet","in":1},
+          {"b":"m:c","i":3,"raw":"Barnacles","list":"check","done":true},
+          {"b":"m:n","i":4,"raw":"Tide table","list":"number","n":2}]}
+        """
+        return try JSONDecoder().decode(PageNode.self, from: Data(json.utf8))
+    }
+
+    private let look = FlowText.Look(ink: .black, muted: .gray, accent: .blue, line: .lightGray, serif: false)
+
+    func testSurfaceDecodesAndSplitsAroundIslands() throws {
+        let node = try surface()
+        XCTAssertEqual(node.parts?.count, 6)
+        XCTAssertEqual(node.parts?[3].indent, 1)
+        XCTAssertEqual(node.parts?[2].sp?.first?.m, "b")
+        let runs = FlowBlock.runs(node.parts ?? [])
+        XCTAssertEqual(runs.count, 3)
+        if case .lines(let n, let lines) = runs[2] {
+            XCTAssertEqual(n, 1)
+            XCTAssertEqual(lines.map(\.b), ["m:p", "m:l", "m:c", "m:n"])
+        } else {
+            XCTFail("the lines after the stamp are one run")
+        }
+    }
+
+    func testLinesAndMarkers() throws {
+        let parts = Array(try surface().parts!.dropFirst(2))
+        let (string, layout) = FlowText.build(parts, base: 1, look: look)
+        // "The north shelf\n•\tSea stars\n￼\tBarnacles\n2.\tTide table"
+        XCTAssertEqual(string.string, "The north shelf\n\u{25E6}\tSea stars\n\u{FFFC}\tBarnacles\n2.\tTide table")
+        XCTAssertEqual(layout.lines.map(\.marker), [0, 2, 2, 3])
+        XCTAssertEqual(layout.lines.map(\.index), [1, 2, 3, 4])
+        XCTAssertEqual(layout.lines[1].textStart, 18)
+        // After "Sea" in the bullet: line m:l, offset 3.
+        XCTAssertEqual(layout.ref(at: 21), FlowRef(key: "m:l", index: 2, offset: 3))
+        // On the bullet itself: the start of its words, flagged.
+        XCTAssertEqual(layout.locate(16), LineMap.Spot(line: 1, offset: 0, inMarker: true))
+        // The end of the first line, before the return.
+        XCTAssertEqual(layout.ref(at: 15), FlowRef(key: "m:p", index: 1, offset: 15))
+        XCTAssertEqual(layout.offset(of: FlowRef(key: "m:c", index: 3, offset: 4)), 34)
+        // Bold covers "north".
+        let font = string.attribute(.font, at: 5, effectiveRange: nil) as? UIFont
+        XCTAssertTrue(font?.fontDescriptor.symbolicTraits.contains(.traitBold) == true)
+    }
+
+    func testLinesFollowLocalEdits() throws {
+        let parts = Array(try surface().parts!.dropFirst(2))
+        var (_, layout) = FlowText.build(parts, base: 1, look: look)
+        // A return after "The": the line splits; the new line has no key yet.
+        layout.apply(NSRange(location: 3, length: 0), "\n")
+        XCTAssertEqual(layout.lines.count, 5)
+        XCTAssertEqual(layout.lines[0].length, 3)
+        XCTAssertNil(layout.lines[1].key)
+        XCTAssertEqual(layout.lines[1].length, 12)
+        XCTAssertEqual(layout.lines[2].key, "m:l")
+        XCTAssertEqual(layout.lines[2].index, 3)
+        // Joining them again, by deleting the return.
+        layout.apply(NSRange(location: 3, length: 1), "")
+        XCTAssertEqual(layout.lines.count, 4)
+        XCTAssertEqual(layout.lines[0].length, 15)
+        XCTAssertEqual(layout.lines[1].start, 16)
+        // Typing in the middle of a line moves the lines after it.
+        layout.apply(NSRange(location: 4, length: 0), "big ")
+        XCTAssertEqual(layout.lines[0].length, 19)
+        XCTAssertEqual(layout.lines[1].start, 20)
+    }
+
+    func testDifference() {
+        let (range, text) = FlowText.difference("a->b", "a→b")
+        XCTAssertEqual(range, NSRange(location: 1, length: 2))
+        XCTAssertEqual(text, "→")
+        let (r2, t2) = FlowText.difference("note", "notes")
+        XCTAssertEqual(r2, NSRange(location: 4, length: 0))
+        XCTAssertEqual(t2, "s")
+    }
+
+    func testFormattingSymbols() {
+        XCTAssertEqual(FlowTools.symbol(for: "Bold"), "bold")
+        XCTAssertEqual(FlowTools.symbol(for: "Bulleted list"), "list.bullet")
+        XCTAssertEqual(FlowTools.symbol(for: "Code block"), "curlybraces")
+        XCTAssertEqual(FlowTools.symbol(for: "Code"), "chevron.left.forwardslash.chevron.right")
+        XCTAssertNil(FlowTools.symbol(for: "H2"))
+    }
+
     func testConversationState() {
         let c = Conversation(id: "1", title: nil, target: "Home/Groceries", status: "running", running: true, activity: nil, asking: false, needsReview: false, updatedAt: nil)
         XCTAssertEqual(c.state, .working)

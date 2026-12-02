@@ -28,7 +28,8 @@ struct PageTokens: Decodable, Equatable {
 
 final class PageNode: Decodable, Identifiable {
     /// text, section, group, list, cards, board, choose, button, check,
-    /// toggle, field, menu, slider, img, island, table, details, bar, rule
+    /// toggle, field, menu, slider, img, island, table, details, bar, rule,
+    /// flow, tools
     let k: String
     let key: String
     var id: String { key }
@@ -92,6 +93,11 @@ final class PageNode: Decodable, Identifiable {
     let open: Bool?
     let toggle: String?
 
+    // a writing surface (k "flow") and a formatting bar (k "tools")
+    let parts: [FlowPart]?
+    /// What a button says it does when its face is a letter or a symbol.
+    let name: String?
+
     var isHeading: Bool { (h ?? 0) > 0 }
 }
 
@@ -116,6 +122,60 @@ struct PageItem: Decodable, Identifiable {
     let press: Bool?
     let tint: String?
     let c: [PageNode]?
+}
+
+/// One line of a writing surface, or an island in it (a stamp, a panel, a
+/// picture), which carries the parts it is made of.
+struct FlowPart: Decodable, Identifiable {
+    /// The line's key, and its place among the surface's lines.
+    let b: String?
+    let i: Int?
+    /// Its words, and the marks on them as ranges of those words.
+    let raw: String?
+    let sp: [FlowSpan]?
+    /// What kind of line it is.
+    let h: Int?
+    let quote: Bool?
+    let code: Bool?
+    let list: String?
+    let n: Int?
+    let indent: Int?
+    let done: Bool?
+    let muted: Bool?
+    let center: Bool?
+    /// An island.
+    let key: String?
+    let embed: [PageNode]?
+
+    var id: String { b ?? key ?? "line-\(i ?? -1)" }
+    var isLine: Bool { embed == nil }
+
+    enum CodingKeys: String, CodingKey {
+        case b, i, raw, sp, h, quote, code, list, n, done, muted, center, key, embed
+        case indent = "in"
+    }
+}
+
+/// A mark on a run of a line's words: b bold, i italic, u underline, s
+/// struck, c code, m marked, x a tag the page keeps whole, a a link to h.
+struct FlowSpan: Decodable {
+    let s: Int
+    let e: Int
+    let m: String
+    let h: String?
+}
+
+/// Where the page's caret is after a keystroke.
+struct FlowCaret: Decodable {
+    let k: String?
+    let i: Int
+    let o: Int
+}
+
+/// The page's answer to a keystroke: the surface as it now is.
+struct FlowAnswer: Decodable {
+    let flow: PageNode?
+    let caret: FlowCaret?
 }
 
 struct PageImage: Decodable {
