@@ -9,6 +9,9 @@ import SwiftUI
 struct NativePage: View {
     let tree: PageTree
     let engine: PageEngine
+    /// A title too long for the bar is set at the top of the page instead,
+    /// wrapped, in the page's own face.
+    var heading: String? = nil
     var openInPage: (String?) -> Void
 
     @Environment(\.docTheme) private var theme
@@ -17,6 +20,14 @@ struct NativePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let heading {
+                    Text(heading)
+                        .font(.doc(.largeTitle, serif: theme.serif, weight: .bold))
+                        .foregroundStyle(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 6)
+                }
                 Blocks(nodes: tree.nodes.filter { !($0.k == "bar" && $0.edge == "top") }, engine: engine, depth: 0, openInPage: openInPage)
                 if tree.truncated == true {
                     Button {

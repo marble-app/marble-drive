@@ -24,6 +24,7 @@ struct DocumentScreen: View {
         if let t = engine?.tree?.title, !t.isEmpty { return t }
         return path.split(separator: "/").last.map(String.init) ?? path
     }
+    private var longTitle: Bool { title.count > 20 }
     private var agents: [Conversation] { session.conversations(on: path) }
     private var busy: Conversation? { agents.first { $0.state == .asking } ?? agents.first { $0.state == .working } }
 
@@ -47,7 +48,7 @@ struct DocumentScreen: View {
         .environment(\.docTheme, theme)
         .tint(theme.accent)
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(mode == .native ? .large : .inline)
+        .navigationBarTitleDisplayMode(mode == .native && !longTitle ? .large : .inline)
         .toolbarColorScheme(theme.scheme, for: .navigationBar)
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) {
@@ -86,7 +87,7 @@ struct DocumentScreen: View {
     @ViewBuilder
     private func nativeLayer(_ engine: PageEngine) -> some View {
         if let tree = engine.tree {
-            NativePage(tree: tree, engine: engine, openInPage: showInPage)
+            NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, openInPage: showInPage)
                 .background(theme.paper.ignoresSafeArea())
                 .refreshable { engine.reload() }
         } else if case .failed(let why) = engine.phase {
