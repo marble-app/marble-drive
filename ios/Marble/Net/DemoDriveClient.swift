@@ -30,6 +30,7 @@ final class DemoDriveClient: DriveClient {
             DriveItem(kind: .doc, path: "Home/Groceries", title: "Groceries", modified: now.addingTimeInterval(-60 * 12)),
             DriveItem(kind: .doc, path: "Trips/Kyoto Trip", title: "Kyoto in April", modified: now.addingTimeInterval(-60 * 60 * 3)),
             DriveItem(kind: .doc, path: "Reading/Reading Notes", title: "A quality without a name", modified: now.addingTimeInterval(-60 * 60 * 26)),
+            DriveItem(kind: .doc, path: "Reading/Field Notes", title: "Field Notes", modified: now.addingTimeInterval(-60 * 60 * 30)),
             DriveItem(kind: .doc, path: "Home/Garden Board", title: "Garden", modified: now.addingTimeInterval(-60 * 60 * 50)),
         ]
     }
