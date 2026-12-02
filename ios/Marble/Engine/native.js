@@ -440,7 +440,10 @@
       if (!out.sub && !(leaf.size < base * 0.88 && muted(leaf.cs)) && leaf.t.length > 0) out.sub = leaf.t.slice(0, 240);
       else if (out.meta.length < 2 && leaf.t.length <= 60) out.meta.push(leaf.t);
     }
-    if (!out.sub && rest.length) out.sub = rest[0].t.slice(0, 240);
+    if (!out.sub && rest.length) {
+      out.sub = rest[0].t.slice(0, 240);
+      out.meta = out.meta.filter((m) => m !== rest[0].t);
+    }
     if (value) out.value = value;
     if (chips.length) out.chips = chips;
     if (image) out.img = image;

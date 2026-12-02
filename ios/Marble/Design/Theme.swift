@@ -102,13 +102,14 @@ struct DocTheme: Equatable {
     init(_ tokens: PageTokens?) {
         let paperUI = UIColor(css: tokens?.paper)
         let dark = (paperUI?.luminance ?? 1) < 0.4
-        paper = paperUI.map(Color.init(uiColor:)) ?? Palette.paper
+        let inkColour: Color = Color(css: tokens?.ink) ?? (dark ? Color(light: 0xE8E6E1, dark: 0xE8E6E1) : Color(light: 0x111111, dark: 0x111111))
+        paper = paperUI.map { Color(uiColor: $0) } ?? Palette.paper
         // A card is one step off the paper, toward the light in light and
         // away from it in dark, when the page names none.
         card = Color(css: tokens?.card) ?? (dark ? Color.white.opacity(0.06) : Color.white)
-        ink = Color(css: tokens?.ink) ?? (dark ? Color(light: 0xE8E6E1, dark: 0xE8E6E1) : Color(light: 0x111111, dark: 0x111111))
-        muted = Color(css: tokens?.muted) ?? ink.opacity(0.62)
-        line = Color(css: tokens?.line) ?? ink.opacity(0.12)
+        ink = inkColour
+        muted = Color(css: tokens?.muted) ?? inkColour.opacity(0.62)
+        line = Color(css: tokens?.line) ?? inkColour.opacity(0.12)
         accent = Color(css: tokens?.accent) ?? Palette.accentInk
         serif = tokens?.font == "serif"
         self.dark = dark

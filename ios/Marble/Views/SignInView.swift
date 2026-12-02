@@ -131,7 +131,7 @@ struct SignInView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.paper.ignoresSafeArea())
-        .onAppear { if address.isEmpty { address = session.address } }
+        .onAppear { if address.isEmpty, !session.isDemo { address = session.address } }
     }
 
     private func signIn() {

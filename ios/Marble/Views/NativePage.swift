@@ -165,7 +165,7 @@ struct TextBlock: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        Text(node.t?.marbleAttributed ?? "")
+        Text(node.t?.marbleAttributed ?? AttributedString())
             .font(Typeset.font(node, theme: theme))
             .textCase(node.eyebrow == true ? .uppercase : nil)
             .tracking(node.eyebrow == true ? 0.9 : 0)
@@ -272,7 +272,7 @@ struct SectionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(node.t?.marbleAttributed ?? "")
+            Text(node.t?.marbleAttributed ?? AttributedString())
                 .font(headerFont)
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)

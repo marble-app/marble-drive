@@ -223,7 +223,7 @@ struct CardsBlock: View {
 
     var body: some View {
         Group {
-            switch node.layout {
+            switch node.layout ?? "list" {
             case "grid":
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], alignment: .leading, spacing: 12) {
                     ForEach(items) { item in CardTile(item: item, engine: engine, openInPage: openInPage) }
@@ -361,6 +361,7 @@ struct CardTile: View {
     let item: PageItem
     let engine: PageEngine
     var openInPage: (String?) -> Void
+    var minHeight: CGFloat = 96
     @Environment(\.docTheme) private var theme
 
     var body: some View {
@@ -397,7 +398,7 @@ struct CardTile: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .background(theme.card, in: .rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
         .contentShape(.rect(cornerRadius: 14))
@@ -500,7 +501,7 @@ struct BoardBlock: View {
                         if let cards {
                             VStack(spacing: 8) {
                                 ForEach(cards.items ?? []) { card in
-                                    CardTile(item: card, engine: engine, openInPage: openInPage)
+                                    CardTile(item: card, engine: engine, openInPage: openInPage, minHeight: 0)
                                 }
                             }
                         }
@@ -721,9 +722,9 @@ struct SliderBlock: View {
             }
             let low = node.min ?? 0
             let high = Swift.max(node.max ?? 100, low + 0.0001)
-            Slider(value: $value, in: low...high, step: node.step ?? 1) { editing in
+            Slider(value: $value, in: low...high, step: node.step ?? 1, onEditingChanged: { editing in
                 if !editing { Task { await engine.act(node.key, "value", String(value)) } }
-            }
+            })
             .tint(theme.accent)
         }
         .onAppear { value = node.num ?? 0 }

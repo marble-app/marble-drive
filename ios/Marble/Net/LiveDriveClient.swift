@@ -76,7 +76,7 @@ final class LiveDriveClient: DriveClient {
     /// with the secret; WebKit keeps its own jar, so it is copied there.
     func prepareWebSession() async {
         let gate = request("/gate", method: "POST", json: ["secret": secret])
-        guard let (_, response) = try? await session.data(for: gate), let http = response as? HTTPURLResponse else { return }
+        guard let answer = try? await session.data(for: gate), let http = answer.1 as? HTTPURLResponse else { return }
         let headers = http.allHeaderFields as? [String: String] ?? [:]
         let cookies = HTTPCookie.cookies(withResponseHeaderFields: headers, for: origin)
         let store = WKWebsiteDataStore.default().httpCookieStore
@@ -131,7 +131,9 @@ final class LiveDriveClient: DriveClient {
     }
 
     func startConversation(prompt: String, target: String?) async throws -> String {
-        let made = try JSONDecoder().decode(Conversation.self, from: try await data(request("/agent/conversations", method: "POST", json: ["provider": try await provider()])))
+        let chosen = try await provider()
+        let body = try await data(request("/agent/conversations", method: "POST", json: ["provider": chosen]))
+        let made = try JSONDecoder().decode(Conversation.self, from: body)
         try await send(prompt, in: made.id, target: target)
         return made.id
     }

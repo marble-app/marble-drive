@@ -17,9 +17,12 @@ struct DocumentScreen: View {
     @State private var watching: Conversation?
 
     private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
+    /// The drive's name for the page first, so the title does not change
+    /// under the reader when the page finishes drawing.
     private var title: String {
+        if let known = session.documents.first(where: { $0.path == path })?.displayName { return known }
         if let t = engine?.tree?.title, !t.isEmpty { return t }
-        return session.documents.first { $0.path == path }?.displayName ?? (path.split(separator: "/").last.map(String.init) ?? path)
+        return path.split(separator: "/").last.map(String.init) ?? path
     }
     private var agents: [Conversation] { session.conversations(on: path) }
     private var busy: Conversation? { agents.first { $0.state == .asking } ?? agents.first { $0.state == .working } }
@@ -142,6 +145,15 @@ struct DocumentScreen: View {
         engine.onOpenDocument = { target in openRoute(.document(target)) }
         self.engine = engine
         if let start = UserDefaults.standard.string(forKey: "MarbleScreen"), start.hasPrefix("web:") { mode = .page }
+        // The sample drive can press a part by itself once the page is drawn
+        // (`-MarbleTap m:<id>`), which is how CI shows a tap going through.
+        if client.isDemo, let tap = UserDefaults.standard.string(forKey: "MarbleTap") {
+            Task {
+                while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(600))
+                for key in tap.split(separator: ",") { engine.press(String(key)); try? await Task.sleep(for: .milliseconds(300)) }
+            }
+        }
     }
 
     private func showInPage(_ key: String?) {
