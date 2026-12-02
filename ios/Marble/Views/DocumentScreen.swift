@@ -1,0 +1,257 @@
+import SwiftUI
+import WebKit
+
+/// One document. The native view is in front; the live page runs behind it
+/// and is one tap away. Both are the same page: a tick in one is a tick in the
+/// other, and an agent's edit arrives in whichever is showing.
+struct DocumentScreen: View {
+    let path: String
+
+    enum Mode: String { case native, page }
+
+    @Environment(DriveSession.self) private var session
+    @Environment(\.openRoute) private var openRoute
+    @State private var engine: PageEngine?
+    @State private var mode: Mode = .native
+    @State private var composing = false
+    @State private var watching: Conversation?
+
+    private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
+    /// The drive's name for the page first, so the title does not change
+    /// under the reader when the page finishes drawing.
+    private var title: String {
+        if let known = session.documents.first(where: { $0.path == path })?.displayName { return known }
+        if let t = engine?.tree?.title, !t.isEmpty { return t }
+        return path.split(separator: "/").last.map(String.init) ?? path
+    }
+    private var longTitle: Bool { title.count > 20 }
+    private var agents: [Conversation] { session.conversations(on: path) }
+    private var busy: Conversation? { agents.first { $0.state == .asking } ?? agents.first { $0.state == .working } }
+
+    var body: some View {
+        ZStack {
+            theme.paper.ignoresSafeArea()
+            if let engine {
+                WebLayer(webView: engine.webView)
+                    .ignoresSafeArea(edges: .bottom)
+                    .opacity(mode == .page || engine.tree == nil && isFailed ? 1 : 0.02)
+                    .allowsHitTesting(mode == .page)
+                    .accessibilityHidden(mode != .page)
+
+                if mode == .native {
+                    nativeLayer(engine)
+                        .transition(.opacity)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: mode)
+        .environment(\.docTheme, theme)
+        .tint(theme.accent)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(mode == .native && !longTitle ? .large : .inline)
+        .toolbarColorScheme(theme.scheme, for: .navigationBar)
+        .toolbar { toolbar }
+        .safeAreaInset(edge: .bottom) {
+            AskBar(busy: busy, theme: theme) {
+                if let busy { watching = busy } else { composing = true }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
+        }
+        .sheet(isPresented: $composing) {
+            Composer(target: path, targetName: title) { id in
+                composing = false
+                Task {
+                    await session.refreshAgents()
+                    watching = session.conversations.first { $0.id == id }
+                        ?? Conversation(id: id, title: nil, target: path, status: "running", running: true, activity: nil, asking: false, needsReview: false, updatedAt: Date())
+                }
+            }
+            .presentationDetents([.height(260), .large])
+        }
+        .sheet(item: $watching) { conversation in
+            NavigationStack {
+                ConversationView(id: conversation.id, compact: true)
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        }
+        .onAppear { attach() }
+    }
+
+    private var isFailed: Bool {
+        if case .failed = engine?.phase { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private func nativeLayer(_ engine: PageEngine) -> some View {
+        if let tree = engine.tree {
+            NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, openInPage: showInPage)
+                .background(theme.paper.ignoresSafeArea())
+                .refreshable { engine.reload() }
+        } else if case .failed(let why) = engine.phase {
+            VStack(spacing: 16) {
+                Quiet(title: "Couldn’t draw this page", detail: why, symbol: "doc.questionmark")
+                Button("Show the Page") { mode = .page }
+                    .buttonStyle(.borderedProminent)
+            }
+            .background(theme.paper.ignoresSafeArea())
+        } else {
+            Loading()
+                .background(theme.paper.ignoresSafeArea())
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                mode = mode == .native ? .page : .native
+            } label: {
+                Image(systemName: mode == .native ? "safari" : "square.text.square")
+            }
+            .accessibilityLabel(mode == .native ? "Show the web page" : "Show the app")
+
+            Menu {
+                if let engine {
+                    Section {
+                        Button("Undo", systemImage: "arrow.uturn.backward") { engine.undo() }
+                            .disabled(engine.tree?.canUndo != true)
+                        Button("Redo", systemImage: "arrow.uturn.forward") { engine.redo() }
+                            .disabled(engine.tree?.canRedo != true)
+                    }
+                    Section {
+                        Button("Ask an Agent", systemImage: "bubble.left.and.text.bubble.right") { composing = true }
+                        Button("Reload", systemImage: "arrow.clockwise") { engine.reload() }
+                    }
+                    if let client = session.client, !client.isDemo {
+                        Section {
+                            ShareLink(item: client.pageURL(path)) { Label("Share Link", systemImage: "square.and.arrow.up") }
+                            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = client.pageURL(path) }
+                            Button("Open in Safari", systemImage: "safari") { UIApplication.shared.open(client.pageURL(path)) }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("More")
+        }
+    }
+
+    private func attach() {
+        guard engine == nil, let client = session.client else { return }
+        let engine = session.engines.engine(for: path, client: client)
+        engine.onOpenDocument = { target in openRoute(.document(target)) }
+        self.engine = engine
+        if let start = UserDefaults.standard.string(forKey: "MarbleScreen"), start.hasPrefix("web:") { mode = .page }
+        // The sample drive can press a part by itself once the page is drawn
+        // (`-MarbleTap m:<id>`), which is how CI shows a tap going through.
+        if client.isDemo, let tap = UserDefaults.standard.string(forKey: "MarbleTap") {
+            Task {
+                while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(600))
+                for key in tap.split(separator: ",") { engine.press(String(key)); try? await Task.sleep(for: .milliseconds(300)) }
+            }
+        }
+    }
+
+    private func showInPage(_ key: String?) {
+        mode = .page
+        if let key, let engine {
+            Task {
+                try? await Task.sleep(for: .milliseconds(260))
+                engine.reveal(key)
+            }
+        }
+    }
+}
+
+/// Hosts the engine's web view; the same view moves between screens.
+struct WebLayer: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> UIView {
+        let host = UIView()
+        host.backgroundColor = .clear
+        adopt(host)
+        return host
+    }
+
+    func updateUIView(_ host: UIView, context: Context) {
+        if webView.superview !== host { adopt(host) }
+    }
+
+    private func adopt(_ host: UIView) {
+        webView.removeFromSuperview()
+        webView.frame = host.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(webView)
+    }
+}
+
+/// The bar at the foot of every document: ask an agent about this page, or,
+/// while one is working on it, what it is doing now.
+struct AskBar: View {
+    let busy: Conversation?
+    let theme: DocTheme
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let busy {
+                    StatusDot(state: busy.state, size: 9)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(busy.state == .asking ? "An agent is asking you" : "An agent is working here")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(busy.activity ?? busy.lastStep ?? busy.displayTitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.up")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "text.bubble")
+                        .font(.subheadline)
+                        .foregroundStyle(theme.accent)
+                    Text("Ask about this page")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 50)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .animation(.smooth(duration: 0.3), value: busy?.id)
+    }
+}
+
+/// A page on its way: its title and the shape of its first lines.
+struct Loading: View {
+    @Environment(\.docTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(0..<6, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(theme.ink.opacity(0.06))
+                    .frame(height: i == 0 ? 22 : 14)
+                    .frame(maxWidth: i == 0 ? 180 : (i % 3 == 2 ? 240 : .infinity), alignment: .leading)
+            }
+            Spacer()
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityLabel("Opening")
+    }
+}

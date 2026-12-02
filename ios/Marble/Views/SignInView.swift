@@ -1,0 +1,193 @@
+import SwiftUI
+
+/// The marble: a disc with one ribbon through it, the drive's mark, drawn.
+struct MarbleMark: View {
+    var disc = Color(light: 0xEAF5FF, dark: 0x9DC0DC)
+    var ground = Color(light: 0x728DA5, dark: 0x16181A)
+
+    var body: some View {
+        GeometryReader { geo in
+            let s = min(geo.size.width, geo.size.height) / 32
+            ZStack {
+                RoundedRectangle(cornerRadius: 7.5 * s, style: .continuous).fill(ground)
+                Circle().fill(disc).frame(width: 18 * s, height: 18 * s)
+                Ribbon()
+                    .fill(ground)
+                    .frame(width: 32 * s, height: 32 * s)
+                    .mask(Circle().frame(width: 18 * s, height: 18 * s))
+            }
+            .frame(width: 32 * s, height: 32 * s)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    /// The ribbon's band in the mark's 32-unit square, run past the disc so the
+    /// circle cuts its ends.
+    struct Ribbon: Shape {
+        func path(in rect: CGRect) -> Path {
+            let k = rect.width / 32
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+            var path = Path()
+            path.move(to: p(4.2, 21.8))
+            path.addLine(to: p(6.9, 17.8))
+            path.addCurve(to: p(22.8, 9.7), control1: p(10.7, 12.2), control2: p(19, 15.4))
+            path.addLine(to: p(25.6, 5.5))
+            path.addLine(to: p(28.5, 11.0))
+            path.addLine(to: p(25.1, 14.2))
+            path.addCurve(to: p(9.2, 22.3), control1: p(21.3, 19.8), control2: p(13, 16.6))
+            path.addLine(to: p(6.5, 26.4))
+            path.closeSubpath()
+            return path
+        }
+    }
+}
+
+/// Signing in to a drive: its address and its passphrase, nothing else.
+struct SignInView: View {
+    @Environment(DriveSession.self) private var session
+    @State private var address = ""
+    @State private var secret = ""
+    @FocusState private var field: Field?
+
+    enum Field { case address, secret }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 28) {
+                VStack(spacing: 14) {
+                    MarbleMark()
+                        .frame(width: 84, height: 84)
+                        .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+                    Text("Marble")
+                        .font(.system(.largeTitle, design: .serif, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                    Text("Your drive, with every page as an app on your iPhone.")
+                        .font(.body)
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.top, 56)
+
+                VStack(spacing: 0) {
+                    TextField("name.marbledrive.app", text: $address)
+                        .textContentType(.URL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($field, equals: .address)
+                        .onSubmit { field = .secret }
+                        .padding(.horizontal, 16)
+                        .frame(height: 52)
+                    Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 16)
+                    SecureField("Passphrase", text: $secret)
+                        .textContentType(.password)
+                        .submitLabel(.go)
+                        .focused($field, equals: .secret)
+                        .onSubmit(signIn)
+                        .padding(.horizontal, 16)
+                        .frame(height: 52)
+                }
+                .background(Palette.card, in: .rect(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line, lineWidth: 0.5))
+
+                VStack(spacing: 12) {
+                    Button(action: signIn) {
+                        Group {
+                            if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign In").fontWeight(.semibold) }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .tint(Palette.ink)
+                    .disabled(address.isEmpty || secret.isEmpty || session.phase == .signingIn)
+
+                    if let error = session.error {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(Palette.danger)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+
+                VStack(spacing: 6) {
+                    Text("Use the address you open your drive at, and the passphrase you set for it.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                    Button("Look around a sample drive") { session.openDemo() }
+                        .font(.footnote.weight(.medium))
+                        .tint(Palette.accentInk)
+                }
+                .padding(.top, 8)
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.paper.ignoresSafeArea())
+        .onAppear { if address.isEmpty, !session.isDemo { address = session.address } }
+    }
+
+    private func signIn() {
+        guard !address.isEmpty, !secret.isEmpty else { return }
+        field = nil
+        Task { await session.signIn(address: address, secret: secret) }
+    }
+}
+
+struct SettingsView: View {
+    @Environment(DriveSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        MarbleMark().frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(session.isDemo ? "Sample drive" : "Your drive").font(.headline)
+                            Text(session.address).font(.footnote).foregroundStyle(Palette.muted).lineLimit(1)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    LabeledContent("Pages", value: "\(session.documents.count)")
+                    LabeledContent("Agents working", value: "\(session.working.count)")
+                }
+                Section {
+                    Text("Each page opens as an app drawn for the iPhone. The web page runs underneath it, so anything you change in one is changed in the other, and saved the same way. Switch to the web page with the compass at the top of any page.")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.muted)
+                }
+                Section {
+                    Button(session.isDemo ? "Leave the Sample Drive" : "Sign Out", role: .destructive) { confirming = true }
+                }
+                Section {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                }
+            }
+            .navigationTitle("Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .confirmationDialog("Sign out of this drive?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive) {
+                    dismiss()
+                    session.signOut()
+                }
+            } message: {
+                Text("Your pages stay on the drive. You’ll need the passphrase to sign in again.")
+            }
+        }
+    }
+}

@@ -1,0 +1,5 @@
+Marble.xcodeproj/
+build/
+build.log
+*.xcuserstate
+xcuserdata/
