@@ -57,8 +57,9 @@ final class AgentTextTests: XCTestCase {
     @MainActor
     func testCardTokens() {
         let light = LiveDocument.tokens(dark: false)
-        XCTAssertTrue(light.contains("--accent-ink: #3689d6;"))
-        XCTAssertTrue(LiveDocument.tokens(dark: true).contains("--accent-ink: #5eadf7;"))
+        XCTAssertTrue(light.contains("--accent-ink: #738698;"))
+        XCTAssertTrue(light.contains("--paper: #ffffff;"))
+        XCTAssertTrue(LiveDocument.tokens(dark: true).contains("--accent-ink: #9dc0dc;"))
         let page = LiveDocument.page(source: "<p>Hi</p>", dark: false, flush: true)
         XCTAssertTrue(page.contains("<div class=\"marble-fit\" data-flush><p>Hi</p></div>"))
         XCTAssertTrue(page.contains("webkit.messageHandlers.marbleVisual"))

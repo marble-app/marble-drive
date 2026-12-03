@@ -3,13 +3,16 @@ import UIKit
 
 // The drive's Design System, as the app wears it. The frame is Apple's own
 // (navigation bars, tab bar, sheets, the system's materials and symbols); the
-// colours are the drive's: warm paper, near-black ink, and the drive's blue
-// at its own hue, made clear and bright the way an app's colour is. Dark is
-// the same paper, unlit. A document brings its own paper and accent, and the
-// screen it is drawn on takes them, so the frame and the page read as one.
+// colours are the drive's: near-black ink and one dusty blue, on white, the
+// paper Apple's own apps put content on, so the blue and the ink read crisp
+// on a phone. The drive's warm greys stay for what is set off from the page
+// (a well, a code block, a chip), and its blue soft is a step deeper so a
+// bubble still shows on white. Dark is the drive's paper, unlit. A document
+// brings its own paper and accent, and the screen it is drawn on takes them,
+// so the frame and the page read as one.
 
 enum Palette {
-    static let paper = Color(light: 0xFAFAF7, dark: 0x16181A)
+    static let paper = Color(light: 0xFFFFFF, dark: 0x16181A)
     static let paper2 = Color(light: 0xF3F1EA, dark: 0x1E2124)
     static let paper3 = Color(light: 0xECEAE1, dark: 0x262A2E)
     static let well = Color(light: 0xEFECE3, dark: 0x101214)
@@ -18,9 +21,9 @@ enum Palette {
     static let muted = Color(light: 0x5A5A5A, dark: 0xA3A7AB)
     static let faint = Color(light: 0x8A8A8A, dark: 0x71767A)
     static let line = Color(light: 0xE6E2D8, dark: 0x272C30)
-    static let accent = Color(light: 0x5CAAF2, dark: 0x4394E0)
-    static let accentSoft = Color(light: 0xE3F0FC, dark: 0x1F2C38)
-    static let accentInk = Color(light: 0x3689D6, dark: 0x5EADF7)
+    static let accent = Color(light: 0x9BB6CF, dark: 0x7FA8C9)
+    static let accentSoft = Color(light: 0xE8EEF3, dark: 0x1D2932)
+    static let accentInk = Color(light: 0x738698, dark: 0x9DC0DC)
     static let danger = Color(light: 0xB4533E, dark: 0xE08A74)
     static let caution = Color(light: 0xA07A2C, dark: 0xD9B25E)
 
