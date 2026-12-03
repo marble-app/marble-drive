@@ -166,7 +166,11 @@ struct NodeView: View {
         case "section":
             SectionBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
         case "group", "bar":
-            GroupBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
+            if node.form == true {
+                FormBlock(node: node, engine: engine)
+            } else {
+                GroupBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
+            }
         case "list":
             ListBlock(node: node, engine: engine)
         case "cards":

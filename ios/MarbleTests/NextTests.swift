@@ -195,4 +195,31 @@ final class NotesAndStoryTests: XCTestCase {
         XCTAssertFalse(sections[0].units[0].live)
         XCTAssertTrue(StoryUnit(kind: "row", key: "m:x").live)
     }
+
+    func testADateFieldReadsAndWritesThePagesOwnFormat() {
+        let date = DateField.parse("2026-12-05", .date)
+        XCTAssertNotNil(date)
+        XCTAssertEqual(date.map { DateField.format($0, .date) }, "2026-12-05")
+        let time = DateField.parse("09:30", .time)
+        XCTAssertEqual(time.map { DateField.format($0, .time) }, "09:30")
+        XCTAssertEqual(DateField.parse("09:30:15", .time).map { DateField.format($0, .time) }, "09:30", "seconds are read and not written back")
+        XCTAssertEqual(DateField.parse("2026-12-05T18:45", .both).map { DateField.format($0, .both) }, "2026-12-05T18:45")
+        XCTAssertNil(DateField.parse("", .date))
+        XCTAssertNil(DateField.Kind("number"))
+        XCTAssertEqual(DateField.Kind("datetime-local"), .both)
+    }
+
+    func testAFormDecodes() throws {
+        let json = """
+        {"v":1,"title":"Bike hire","tokens":{},"nodes":[{"k":"group","key":"m:a:form","form":true,"c":[
+          {"k":"field","key":"m:a","t":"Pick up","note":"The shop opens at nine","req":true,"type":"time","val":"09:30"},
+          {"k":"field","key":"m:b","t":"Distance","unit":"km","type":"number","val":"24"}]}]}
+        """
+        let tree = try JSONDecoder().decode(PageTree.self, from: Data(json.utf8))
+        let form = try XCTUnwrap(tree.nodes.first)
+        XCTAssertEqual(form.form, true)
+        XCTAssertEqual(form.c?.first?.note, "The shop opens at nine")
+        XCTAssertEqual(form.c?.first?.req, true)
+        XCTAssertEqual(form.c?.last?.unit, "km")
+    }
 }

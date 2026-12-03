@@ -265,12 +265,12 @@
       if (type === 'range') return { k: 'slider', key, t: labelFor(el), seen: seenLabel(el), num: Number(el.value), min: Number(el.min || 0), max: Number(el.max || 100), step: Number(el.step) || 1 };
       if (type === 'button' || type === 'submit' || type === 'reset') return { k: 'button', key, t: el.value || labelOf(el) };
       if (type === 'color' || type === 'file' || type === 'image') return null;
-      return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), val: el.value, ph: el.placeholder || '', type, multi: false };
+      return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), note: hintFor(el), req: el.required || undefined, val: el.value, ph: el.placeholder || '', type, multi: false };
     }
-    if (tag === 'TEXTAREA') return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), val: el.value, ph: el.placeholder || '', type: 'text', multi: true };
+    if (tag === 'TEXTAREA') return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), note: hintFor(el), val: el.value, ph: el.placeholder || '', type: 'text', multi: true };
     if (tag === 'SELECT') {
       return {
-        k: 'menu', key, t: labelFor(el), seen: seenLabel(el), sel: el.value,
+        k: 'menu', key, t: labelFor(el), seen: seenLabel(el), note: hintFor(el), sel: el.value,
         opts: [...el.options].map((o) => ({ v: o.value, t: o.text.trim() })),
       };
     }
@@ -296,9 +296,35 @@
   // screen reader hears.
   const seenLabel = (input) => (input.labels?.length && plain(input.labels[0]).replace(plain(input), '').trim() ? true : undefined);
 
+  // A label that wraps its field often holds a hint as well ("Arrive · Empty
+  // is now"): the name is its first words, and the rest is the hint.
+  const labelName = (label, input) => {
+    const loose = [...label.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data.trim()).join(' ');
+    if (loose) return loose;
+    const first = [...label.children].find((c) => c !== input && !c.contains(input) && plain(c));
+    return first ? plain(first) : '';
+  };
+
   const labelFor = (input) => {
-    if (input.labels?.length) return plain(input.labels[0]).replace(plain(input), '').trim().slice(0, 80);
+    if (input.labels?.length) {
+      const label = input.labels[0];
+      const name = label.contains(input) ? labelName(label, input) : '';
+      return (name || plain(label).replace(plain(input), '').trim()).slice(0, 80);
+    }
     return input.getAttribute('aria-label') || input.getAttribute('title') || input.name || '';
+  };
+
+  const hintFor = (input) => {
+    const described = input.getAttribute('aria-describedby');
+    if (described) {
+      const words = described.split(/\s+/).map((id) => document.getElementById(id)).filter(Boolean).map(plain).join(' ').trim();
+      if (words) return words.slice(0, 160);
+    }
+    const label = input.labels?.[0];
+    if (!label || !label.contains(input)) return undefined;
+    const name = labelName(label, input);
+    const rest = plain(label).replace(plain(input), '').replace(name, '').trim();
+    return rest && rest.length <= 160 ? rest : undefined;
   };
 
   // A row of choices where one is current: the drive's choose, a tablist, or
@@ -1013,6 +1039,28 @@
       if (!node) continue;
       (seen ? after : before).push(...(Array.isArray(node) ? node : [node]));
     }
+    // A run of labelled fields is a form, not cards: each row's one control,
+    // drawn as a control, with its hint under it. A card that opens to a
+    // screen holding only a date to type is a press too many.
+    const fieldOf = (item) => {
+      const found = [...item.querySelectorAll('input:not([type=hidden]), select, textarea')].filter((c) => shown(c, getComputedStyle(c)));
+      if (found.length !== 1 || item.querySelector('button, a[href], [data-marble-toggle], [role=button]')) return null;
+      const type = (found[0].type || '').toLowerCase();
+      return type === 'checkbox' || type === 'radio' ? null : found[0];
+    };
+    const fields = items.map(fieldOf);
+    if (fields.every(Boolean)) {
+      const controls = fields.map((f, i) => {
+        budget -= 1;
+        const node = control(f, getComputedStyle(f));
+        if (node && !node.note) {
+          const rest = plain(items[i]).replace(plain(f), '').replace(node.t || '', '').trim();
+          if (rest && rest.length <= 160) node.note = rest;
+        }
+        return node;
+      }).filter(Boolean);
+      return [...before, ...controls, ...after];
+    }
     const cards = items.map((item) => {
       budget -= 1;
       const card = { key: keyOf(item), ...summary(item) };
@@ -1237,6 +1285,8 @@
   const shortLine = (n, max) => n && n.k === 'text' && !n.h && !n.edit && !n.eyebrow && !n.quote
     && wordsOf_(n.t).length > 0 && wordsOf_(n.t).length <= max && !/[.!?]$/.test(wordsOf_(n.t));
   const LABELLED = new Set(['field', 'menu', 'slider']);
+  // What a number is counted in: "BPM", "s", "kg", "%", "°C", "min".
+  const UNIT = /^([A-Z]{1,5}|[a-zµ]{1,4}|[%°$€£¥][A-Za-z]?|[a-z]+\/[a-z]+)$/;
 
   const labelled = (nodes) => {
     const out = [];
@@ -1251,9 +1301,19 @@
         next.seen = true;
         continue;
       }
+      // A slider's hint that opens on its own reading ("0 dB  Level of the
+      // voice") gives the reading's unit, and the slider shows the number.
+      if (n.k === 'slider' && n.note) {
+        const reading = n.note.match(/^[-+−]?[\d.,]+\s*([A-Za-z%°µ]{1,4})?(\s+|$)/);
+        if (reading) {
+          if (reading[1] && !n.unit) n.unit = reading[1];
+          n.note = n.note.slice(reading[0].length).trim() || undefined;
+        }
+      }
       out.push(n);
       const after = nodes[i + 2];
-      if ((n.k === 'field' || n.k === 'slider') && next && shortLine(next, 8) && !(after && LABELLED.has(after.k))) {
+      const counted = n.k === 'slider' || (n.k === 'field' && /^(number|text|range|)$/.test(n.type ?? ''));
+      if (counted && !n.unit && next && shortLine(next, 5) && UNIT.test(wordsOf_(next.t)) && !(after && LABELLED.has(after.k))) {
         n.unit = wordsOf_(next.t);
         i += 1;
       }
@@ -1290,7 +1350,28 @@
     return prune(nodes);
   };
 
-  const tidy = (nodes) => contentsGone(labelled(nodes));
+  // Two or more controls in a row (a field, a menu, a switch, a slider) are
+  // a form, drawn as one card of rows the way Settings draws one.
+  const FORMED = (n) => (n.k === 'field' && !n.multi) || n.k === 'menu' || n.k === 'slider' || (n.k === 'toggle' && !n.radio);
+  const formed = (nodes) => {
+    const out = [];
+    let run = [];
+    const flush = () => {
+      if (run.length >= 2) out.push({ k: 'group', key: `${run[0].key}:form`, form: true, c: run });
+      else out.push(...run);
+      run = [];
+    };
+    for (const n of nodes) {
+      if (n.c) n.c = formed(n.c);
+      for (const item of n.items ?? []) if (item.c) item.c = formed(item.c);
+      if (FORMED(n)) run.push(n);
+      else { flush(); out.push(n); }
+    }
+    flush();
+    return out;
+  };
+
+  const tidy = (nodes) => formed(contentsGone(labelled(nodes)));
 
 
   // ------------------------------------------------------------------ a notes app

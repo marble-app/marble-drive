@@ -36,6 +36,15 @@ struct AgentsView: View {
         newest(session.conversations.filter { !waiting.contains($0.id) && $0.state == .idle })
     }
 
+    /// The feed's order and each card's state, so a change animates.
+    private var feedOrder: [String] {
+        var shown: [Conversation] = needsYou
+        shown += ready
+        shown += working
+        shown += earlier.prefix(earlierShown)
+        return shown.map { "\($0.id):\($0.state)" }
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.m) {
@@ -67,6 +76,9 @@ struct AgentsView: View {
             .padding(.bottom, Space.group)
             .frame(maxWidth: Space.measure)
             .frame(maxWidth: .infinity)
+            // A card that finishes moves to Ready to read by settling there,
+            // and one that arrives fades in where it belongs.
+            .animation(Motion.settle, value: feedOrder)
         }
         .background(Palette.paper.ignoresSafeArea())
         .overlay {

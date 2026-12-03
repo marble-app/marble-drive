@@ -90,6 +90,7 @@ struct DriveHomeView: View {
         .listSectionSpacing(.custom(Space.xl))
         .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
+        .animation(Motion.settle, value: session.working.map { "\($0.id):\($0.state)" })
         .overlay {
             if session.loadedOnce, session.documents.isEmpty, root?.children?.isEmpty ?? true {
                 Quiet(title: "This drive is empty", detail: "Pages you make on the web show up here.", symbol: "square.grid.2x2")

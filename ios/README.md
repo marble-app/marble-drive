@@ -117,25 +117,26 @@ effort and the Claude login for the next turn.
 
 ## How it looks and moves
 
-The app wears the drive's Design System (`Marble/Design/Theme.swift`):
+The app wears the drive's Design System, and `Marble/Design/Theme.swift`
+holds it. Every screen is set in the system sans, pages included: a page set
+in a serif on the web still reads in the sans here, and weight and size carry
+the hierarchy (regular for context, medium for a name, semibold for a
+heading). Content sits 16 points from the screen's edge, where the
+navigation bar's large title starts, so the title and the first word under
+it line up. `Space`, `Radius` and the `surface()` card are the only ways a
+screen sets space, corners and cards, and `Motion` the only way it moves: a
+press answers in 100 ms, in colour; what arrives or folds settles on one
+critically damped spring; a view switch crossfades.
 
-- **One face.** The system sans, everywhere, pages included. A page set in
-  a serif on the web still reads in the sans here; weight and size carry the
-  hierarchy. Weights are regular, medium (a name) and semibold (a heading).
-- **One scale of space.** Content sits 16 points from the screen's edge,
-  where the navigation bar's large title starts, so the title and the first
-  word under it line up. `Space`, `Radius` and the `surface()` card are the
-  only ways the screens set space, corners and cards.
-- **One family of motion.** A press answers in 100 ms, in colour; what
-  arrives or folds settles on one critically damped spring; a view switch
-  crossfades (`Motion`).
-- **One bar at the foot.** The tab bar is for moving between lists. What a
-  list opens (a page, a conversation, the day) hides it, so the ask bar or
-  the composer is the only thing at the foot of the screen. Reading down a
-  page folds the ask bar to a round button; turning back up brings it back.
-- **Cards open into their screens.** Today, a recent page and an agent's
-  card open with a zoom out of the card and close back into it, so the way
-  back is the way in. Rows push as rows do.
+The tab bar is for moving between lists. What a list opens (a page, a
+conversation, the day) hides it, so the ask bar or the composer is the only
+thing at the foot of the screen. Reading down a page folds the ask bar to a
+round button, and turning back up brings it back. A page whose title is too
+long for the bar sets it as its heading, and the bar takes the title over
+once the heading has scrolled under it.
+
+Today, a recent page and an agent's card open with a zoom out of the card
+and close back into it, so the way back is the way in. Rows push as rows do.
 
 ## Colours
 

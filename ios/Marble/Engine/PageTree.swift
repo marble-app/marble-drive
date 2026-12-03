@@ -82,6 +82,12 @@ final class PageNode: Decodable, Identifiable {
     /// What a field's number is counted in, set beside it on the page
     /// ("BPM", "s"), drawn inside the field's end.
     let unit: String?
+    /// A hint the page sets under a control ("Empty is now").
+    let note: String?
+    /// The control must not be left empty.
+    let req: Bool?
+    /// A group of controls drawn as a form.
+    let form: Bool?
 
     // media
     let src: String?
