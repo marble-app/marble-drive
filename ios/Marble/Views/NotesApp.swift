@@ -67,28 +67,27 @@ struct NotesApp: View {
     }
 
     private var list: some View {
-        List {
+        let pinned = shown.filter { $0.p == true }
+        let rest = shown.filter { $0.p != true }
+        return List {
+            if !pinned.isEmpty {
+                Section {
+                    ForEach(pinned) { note in row(note) }
+                } header: {
+                    Label("Pinned", systemImage: "pin.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.muted)
+                        .textCase(nil)
+                }
+            }
             Section {
-                ForEach(shown) { note in
-                    Button {
-                        open(note.key)
-                    } label: {
-                        NoteLine(note: note, query: query, current: sizeClass == .regular && note.key == node.cur)
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(sizeClass == .regular && note.key == node.cur ? theme.accent.opacity(0.14) : theme.card)
-                    .swipeActions(edge: .trailing) {
-                        if notes.count > 1 {
-                            Button(role: .destructive) { delete(note.key) } label: { Label("Delete", systemImage: "trash") }
-                        }
-                    }
-                    .contextMenu {
-                        Button("Open", systemImage: "note.text") { open(note.key) }
-                        Button("Show in the Page", systemImage: "safari") { openInPage(note.key) }
-                        if notes.count > 1 {
-                            Button("Delete", systemImage: "trash", role: .destructive) { delete(note.key) }
-                        }
-                    }
+                ForEach(rest) { note in row(note) }
+            } header: {
+                if !pinned.isEmpty {
+                    Text("Notes")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.muted)
+                        .textCase(nil)
                 }
             } footer: {
                 Text(count)
@@ -113,6 +112,28 @@ struct NotesApp: View {
                     Button(action: newNote) { Image(systemName: "square.and.pencil") }
                         .accessibilityLabel("New note")
                 }
+            }
+        }
+    }
+
+    private func row(_ note: NoteRow) -> some View {
+        Button {
+            open(note.key)
+        } label: {
+            NoteLine(note: note, query: query, current: sizeClass == .regular && note.key == node.cur)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(sizeClass == .regular && note.key == node.cur ? theme.accent.opacity(0.14) : theme.card)
+        .swipeActions(edge: .trailing) {
+            if notes.count > 1 {
+                Button(role: .destructive) { delete(note.key) } label: { Label("Delete", systemImage: "trash") }
+            }
+        }
+        .contextMenu {
+            Button("Open", systemImage: "note.text") { open(note.key) }
+            Button("Show in the Page", systemImage: "safari") { openInPage(note.key) }
+            if notes.count > 1 {
+                Button("Delete", systemImage: "trash", role: .destructive) { delete(note.key) }
             }
         }
     }

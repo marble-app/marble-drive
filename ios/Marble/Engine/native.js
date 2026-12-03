@@ -1253,6 +1253,8 @@
     const rail = document.querySelector('nav.rail');
     const name = rail?.querySelector('h1, .name');
     const add = rail?.querySelector('[data-cmd="new"]') ?? document.querySelector('[data-cmd="new"]');
+    // Notes the rail keeps pinned, in a group above the rest.
+    const pinned = new Set([...document.querySelectorAll('nav.rail .pins .row[data-note]')].map((row) => row.getAttribute('data-note')));
     const node = {
       k: 'notes',
       key: keyOf(host),
@@ -1261,7 +1263,7 @@
       cur: open ? keyOf(open) : undefined,
       notes: all.map((el) => {
         const { title, rest } = noteWords(el);
-        return { key: keyOf(el), t: title.slice(0, 160), s: rest.slice(0, 220), x: `${title} ${rest}`.slice(0, 4000), on: el === open || undefined };
+        return { key: keyOf(el), t: title.slice(0, 160), s: rest.slice(0, 220), x: `${title} ${rest}`.slice(0, 4000), on: el === open || undefined, p: pinned.has(el.getAttribute('data-marble-id')) || undefined };
       }),
     };
     // The formatting bar, when the page shows one for the open note.
@@ -1288,7 +1290,12 @@
     if (!host || !article) return null;
     const find = document.querySelector('nav.rail input.find, nav.rail input[type="search"]');
     if (find && find.value) setValue(find, '');
-    const rows = [...document.querySelectorAll('nav.rail .rows > .row')];
+    // A rail can keep pinned notes in a group of their own and nest others,
+    // and a newer one names each row's note outright.
+    const rows = [...document.querySelectorAll('nav.rail .row')].filter((row) => row.querySelector('.open'));
+    const id = article.getAttribute('data-marble-id');
+    const named = id ? rows.find((row) => row.getAttribute('data-note') === id) : null;
+    if (named) return named;
     const all = noteEls(host);
     const at = all.indexOf(article);
     if (rows.length === all.length && at >= 0) return rows[at];

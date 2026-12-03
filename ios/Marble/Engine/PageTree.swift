@@ -117,6 +117,8 @@ struct NoteRow: Decodable, Identifiable, Hashable {
     let s: String?
     let x: String?
     let on: Bool?
+    /// Pinned in the page's rail.
+    let p: Bool?
     var id: String { key }
 
     var title: String { t.isEmpty ? "New note" : t }
