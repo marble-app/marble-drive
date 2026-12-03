@@ -19,6 +19,12 @@ struct MarbleApp: App {
 }
 
 /// Three tabs: the drive, the agents in it, and search.
+///
+/// The tab bar is for moving between lists. What a list opens (a page, a
+/// conversation, the day) takes the whole screen, with its own bar at its
+/// foot (the ask bar, the composer), so there is only ever one bar there.
+/// A card opens by growing into its screen and the screen shrinks back into
+/// it, so the way back is the way in.
 struct RootView: View {
     enum Tabs: Hashable { case drive, agents, search }
 
@@ -30,6 +36,9 @@ struct RootView: View {
     @State private var searchPath: [Route] = []
     @State private var started = false
     @State private var notifier = Notifier.shared
+    @Namespace private var zoom
+    /// Screens opened from a card, which grow out of it.
+    @State private var zoomed: Set<Route> = []
 
     private var startScreen: String { UserDefaults.standard.string(forKey: "MarbleScreen") ?? "" }
 
@@ -57,34 +66,47 @@ struct RootView: View {
             notifier.pendingRoute = nil
             follow(route)
         }
+        .animation(Motion.crossfade, value: session.phase == .ready)
+    }
+
+    /// One tab's stack: its first screen, the screens it pushes, and the two
+    /// ways a screen is opened on it.
+    private func stack<Root: View>(_ path: Binding<[Route]>, @ViewBuilder root: () -> Root) -> some View {
+        NavigationStack(path: path) {
+            root()
+                .navigationDestination(for: Route.self) { route in
+                    RouteView(route: route, zoom: zoomed.contains(route) ? zoom : nil)
+                }
+        }
+        .environment(\.openRoute) { path.wrappedValue.append($0) }
+        .environment(\.openZoomed) { route in
+            zoomed.insert(route)
+            path.wrappedValue.append(route)
+        }
+        .environment(\.zoomSpace, zoom)
     }
 
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Drive", systemImage: "square.grid.2x2", value: Tabs.drive) {
-                NavigationStack(path: $drivePath) {
-                    DriveHomeView()
-                        .navigationDestination(for: Route.self) { RouteView(route: $0) }
-                }
-                .environment(\.openRoute) { drivePath.append($0) }
+                stack($drivePath) { DriveHomeView() }
             }
             Tab("Agents", systemImage: "bubble.left.and.text.bubble.right", value: Tabs.agents) {
-                NavigationStack(path: $agentsPath) {
-                    AgentsView()
-                        .navigationDestination(for: Route.self) { RouteView(route: $0) }
-                }
-                .environment(\.openRoute) { agentsPath.append($0) }
+                stack($agentsPath) { AgentsView() }
             }
-            .badge(session.asks.count)
+            // A question waiting is marked, not counted: a digit reads as
+            // a pile to clear, and one answer is all it asks for.
+            .badge(session.asks.isEmpty ? nil : Text(""))
             Tab(value: Tabs.search, role: .search) {
-                NavigationStack(path: $searchPath) {
-                    SearchView()
-                        .navigationDestination(for: Route.self) { RouteView(route: $0) }
-                }
-                .environment(\.openRoute) { searchPath.append($0) }
+                stack($searchPath) { SearchView() }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .sensoryFeedback(.selection, trigger: tab)
+        .onChange(of: drivePath + agentsPath + searchPath) { _, open in
+            // A screen closed: it no longer grows out of anything.
+            zoomed.formIntersection(open)
+        }
         .task {
             guard !started else { return }
             started = true
@@ -147,8 +169,18 @@ struct RootView: View {
 
 struct RouteView: View {
     let route: Route
+    /// Set when the screen grows out of the card that opened it.
+    var zoom: Namespace.ID? = nil
 
     var body: some View {
+        screen
+            .modifier(ZoomDestination(route: route, space: zoom))
+            // A list keeps the tab bar; what a list opens has the screen.
+            .toolbar(route.isList ? .automatic : .hidden, for: .tabBar)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch route {
         case .folder(let path): FolderView(path: path)
         case .document(let path): DocumentScreen(path: path).id(path)

@@ -64,9 +64,10 @@ struct ConversationView: View {
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .frame(maxWidth: 760)
+                .padding(.horizontal, Space.page)
+                .padding(.top, Space.m)
+                .padding(.bottom, Space.l)
+                .frame(maxWidth: Space.measure)
                 .frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
@@ -74,7 +75,7 @@ struct ConversationView: View {
             // in view while they grow.
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: events.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: events.count) { _, _ in withAnimation(Motion.settle) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: settle) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
             .onScrollPhaseChange { _, phase in if phase == .interacting { reading = true } }
             .onChange(of: streaming) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
@@ -108,35 +109,36 @@ struct ConversationView: View {
                     stop: { stop(live) }
                 )
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 6)
-            .frame(maxWidth: 760)
-            .animation(.smooth(duration: 0.3), value: live)
-            .animation(.smooth(duration: 0.3), value: asks.count)
+            .padding(.horizontal, Space.m)
+            .padding(.bottom, Space.xs)
+            .frame(maxWidth: Space.measure)
+            .animation(Motion.settle, value: live)
+            .animation(Motion.settle, value: asks.count)
         }
         .navigationTitle(conversation?.displayTitle ?? "Conversation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let target = conversation?.target, !compact, !DriveColors.system.contains(target) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        openRoute(.document(target))
-                    } label: {
-                        Image(systemName: "doc.text")
-                    }
-                    .accessibilityLabel("Open the page")
-                }
-            }
+            // One menu: the page the agent works on, and how much of its
+            // work to show. The bar keeps the title room to be read.
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    withAnimation(.smooth) { showSteps.toggle() }
+                Menu {
+                    if let target = conversation?.target, !compact, !DriveColors.system.contains(target) {
+                        Button {
+                            openRoute(.document(target))
+                        } label: {
+                            Label("Open \(ChangedPages.name(target))", systemImage: "doc.text")
+                        }
+                    }
+                    Toggle(isOn: Binding(get: { showSteps }, set: { on in withAnimation(Motion.settle) { showSteps = on } })) {
+                        Label("Show each step", systemImage: "list.bullet")
+                    }
                 } label: {
-                    Image(systemName: showSteps ? "list.bullet.rectangle.fill" : "list.bullet.rectangle")
+                    Image(systemName: "ellipsis")
                 }
-                .accessibilityLabel(showSteps ? "Hide the technical steps" : "Show the technical steps")
+                .accessibilityLabel("Conversation options")
             }
             if compact {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
@@ -376,9 +378,8 @@ struct TurnView: View {
             }
             if let drawing = turn.drawing, !live {
                 LiveCard(html: drawing, flush: true, accent: accent, answer: answer, draft: draft)
-                    .padding(14)
-                    .background(Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+                    .padding(Space.l - 2)
+                    .surface()
             }
             if let final = turn.final, !live {
                 AgentText(text: final.text, answer: answer, draft: draft)
@@ -400,7 +401,7 @@ struct TurnView: View {
                 EmptyView()
             }
         }
-        .animation(.smooth(duration: 0.3), value: turn.outcome)
+        .animation(Motion.settle, value: turn.outcome)
     }
 }
 
@@ -430,7 +431,7 @@ struct YouSaid: View {
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(Palette.accentSoft, in: .rect(cornerRadius: 18))
+                    .background(Palette.accentSoft, in: .rect(cornerRadius: 18, style: .continuous))
                     .textSelection(.enabled)
             }
         }
@@ -454,7 +455,7 @@ struct WorkFold: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation(.smooth(duration: 0.25)) { open.toggle() }
+                withAnimation(Motion.settle) { open.toggle() }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right")
@@ -606,8 +607,8 @@ struct StatusDock: View {
                 line
             }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-        .animation(.smooth(duration: 0.25), value: open)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.float))
+        .animation(Motion.settle, value: open)
     }
 
     private var line: some View {

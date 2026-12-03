@@ -16,17 +16,20 @@ struct NativePage: View {
 
     @Environment(\.docTheme) private var theme
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.chromeScroll) private var chromeScroll
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 if let heading {
                     Text(heading)
-                        .font(.doc(.largeTitle, serif: theme.serif, weight: .bold))
+                        .font(.display)
+                        .tracking(Tracking.display)
                         .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.top, 6)
+                        .padding(.top, Space.xs)
+                        .padding(.bottom, Space.xs)
                 }
                 Blocks(nodes: tree.nodes.filter { !($0.k == "bar" && $0.edge == "top") }, engine: engine, depth: 0, openInPage: openInPage)
                     .environment(\.pageTools, writingTools)
@@ -42,13 +45,22 @@ struct NativePage: View {
                     .padding(.top, 8)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 4)
-            .padding(.bottom, 120)
-            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.horizontal, Space.page)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.underBar + Space.l)
+            .frame(maxWidth: Space.measure, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Reading down the page folds the bar at its foot out of the way;
+        // the first move back up, or the top of the page, brings it back.
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { old, new in
+            if new < 40 { chromeScroll(false) }
+            else if new - old > 8 { chromeScroll(true) }
+            else if old - new > 8 { chromeScroll(false) }
+        }
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "marble-act", let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "k" })?.value {
                 engine.press(key)
@@ -203,7 +215,7 @@ struct TextBlock: View {
         Text(node.t?.marbleAttributed ?? AttributedString())
             .font(Typeset.font(node, theme: theme))
             .textCase(node.eyebrow == true ? .uppercase : nil)
-            .tracking(node.eyebrow == true ? 0.9 : 0)
+            .tracking(node.eyebrow == true ? 0.6 : Typeset.tracking(node.h ?? 9))
             .foregroundStyle(Typeset.colour(node, theme: theme))
             .lineSpacing(Typeset.leading(node, theme: theme))
             .multilineTextAlignment(node.center == true ? .center : .leading)
@@ -218,19 +230,12 @@ struct TextBlock: View {
 
 enum Typeset {
     static func font(_ node: PageNode, theme: DocTheme) -> Font {
-        let serif = (node.serif ?? theme.serif) && node.mono != true
         if node.mono == true { return .system(.callout, design: .monospaced) }
-        switch node.h ?? 0 {
-        case 1: return .doc(.largeTitle, serif: serif, weight: .bold)
-        case 2: return .doc(.title2, serif: serif, weight: .bold)
-        case 3: return .doc(.title3, serif: serif, weight: .semibold)
-        case 4...: return .doc(.headline, serif: serif)
-        default: break
-        }
+        if let level = node.h, level > 0 { return heading(level) }
         if node.eyebrow == true { return .caption.weight(.semibold) }
-        if node.small == true { return .doc(.footnote, serif: serif) }
-        if node.italic == true || node.quote == true { return .doc(.body, serif: serif).italic() }
-        return .doc(.body, serif: serif)
+        if node.small == true { return .doc(.footnote) }
+        if node.italic == true || node.quote == true { return .doc(.body).italic() }
+        return .doc(.body)
     }
 
     static func colour(_ node: PageNode, theme: DocTheme) -> Color {
@@ -238,15 +243,30 @@ enum Typeset {
         return theme.ink
     }
 
+    /// A heading by its level, the same scale for a heading on its own and
+    /// one that names a section: semibold throughout, set a little tight
+    /// when it is large.
+    static func heading(_ level: Int) -> Font {
+        switch level {
+        case ...1: return .doc(.title, weight: .semibold)
+        case 2: return .doc(.title2, weight: .semibold)
+        case 3: return .doc(.title3, weight: .semibold)
+        default: return .doc(.headline, weight: .semibold)
+        }
+    }
+
+    static func tracking(_ level: Int) -> CGFloat {
+        level <= 2 ? Tracking.title : 0
+    }
+
     static func leading(_ node: PageNode, theme: DocTheme) -> CGFloat {
-        if node.isHeading { return 1 }
-        return (node.serif ?? theme.serif) ? 5 : 3
+        node.isHeading ? 1 : 3
     }
 
     static func above(_ node: PageNode) -> CGFloat {
         switch node.h ?? 0 {
-        case 1, 2: return 10
-        case 3: return 4
+        case 1, 2: return Space.l
+        case 3: return Space.s
         default: return 0
         }
     }
@@ -306,24 +326,19 @@ struct SectionBlock: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text(node.t?.marbleAttributed ?? AttributedString())
-                .font(headerFont)
+                .font(Typeset.heading(max(2, node.level ?? 2)))
+                .tracking(Typeset.tracking(max(2, node.level ?? 2)))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             if let children = node.c, !children.isEmpty {
                 Blocks(nodes: children, engine: engine, depth: depth + 1, openInPage: openInPage)
             }
         }
-        .padding(.top, depth == 0 ? 14 : 6)
-    }
-
-    private var headerFont: Font {
-        switch node.level ?? 2 {
-        case ...2: return .doc(.title2, serif: theme.serif, weight: .bold)
-        case 3: return .doc(.title3, serif: theme.serif, weight: .semibold)
-        default: return .doc(.headline, serif: theme.serif)
-        }
+        // Sections stand apart by space alone: a group's width above the
+        // first on the page, less inside another.
+        .padding(.top, depth == 0 ? Space.l : Space.xs)
     }
 }
 
@@ -338,17 +353,16 @@ struct GroupBlock: View {
     @Environment(\.insideCard) private var insideCard
 
     var body: some View {
-        let content = VStack(alignment: .leading, spacing: 12) {
+        let content = VStack(alignment: .leading, spacing: Space.m) {
             Blocks(nodes: node.c ?? [], engine: engine, depth: depth + 1, openInPage: openInPage)
         }
         if insideCard || isOnlyCollections {
             content
         } else {
             content
-                .padding(16)
+                .padding(Space.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(theme.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
+                .surface(theme.card, line: theme.line)
                 .environment(\.insideCard, true)
         }
     }
@@ -378,14 +392,14 @@ struct DetailsBlock: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        DisclosureGroup(isExpanded: $open) {
-            VStack(alignment: .leading, spacing: 12) {
+        DisclosureGroup(isExpanded: Binding(get: { open }, set: { now in withAnimation(Motion.settle) { open = now } })) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Blocks(nodes: node.c ?? [], engine: engine, depth: depth + 1, openInPage: openInPage)
             }
-            .padding(.top, 8)
+            .padding(.top, Space.s)
         } label: {
             Text(node.t ?? "Details")
-                .font(.doc(.headline, serif: theme.serif))
+                .font(.doc(.headline, weight: .semibold))
                 .foregroundStyle(theme.ink)
         }
         .tint(theme.muted)
@@ -414,9 +428,9 @@ struct ToolsRow: View {
                                 Text(button.t ?? "").font(.subheadline.weight(.semibold))
                             }
                         }
-                        .frame(minWidth: 36, minHeight: 36)
-                        .padding(.horizontal, 4)
-                        .background(button.on == true ? theme.accent.opacity(0.18) : theme.card, in: RoundedRectangle(cornerRadius: 8))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(button.on == true ? theme.accent.opacity(0.16) : .clear, in: .marble(Radius.control))
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(button.on == true ? theme.accent : theme.ink)

@@ -258,7 +258,7 @@ struct MarkdownBlockView: View {
                     .textSelection(.enabled)
                     .padding(12)
             }
-            .background(Palette.paper2, in: .rect(cornerRadius: 10))
+            .background(Palette.paper2, in: .rect(cornerRadius: 10, style: .continuous))
         case .visual(let source, let caption):
             VStack(alignment: .leading, spacing: 6) {
                 if !caption.isEmpty {
@@ -267,9 +267,9 @@ struct MarkdownBlockView: View {
                         .foregroundStyle(Palette.faint)
                 }
                 LiveCard(html: source, answer: answer, draft: draft)
-                    .background(Palette.card, in: .rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line, lineWidth: 0.5))
-                    .clipShape(.rect(cornerRadius: 14))
+                    .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+                    .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
             }
         case .drawing:
             HStack(spacing: 8) {

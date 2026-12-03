@@ -10,6 +10,11 @@ import UIKit
 // bubble still shows on white. Dark is the drive's paper, unlit. A document
 // brings its own paper and accent, and the screen it is drawn on takes them,
 // so the frame and the page read as one.
+//
+// One face: the system sans, everywhere, pages included. A page set in a
+// serif on the web still reads in the sans here, because on a phone the
+// app is one surface and two faces made every screen look like a different
+// app. Weight and size carry the hierarchy, as they do in Apple's own apps.
 
 enum Palette {
     static let paper = Color(light: 0xFFFFFF, dark: 0x16181A)
@@ -74,19 +79,17 @@ struct DocTheme: Equatable {
     var muted: Color
     var line: Color
     var accent: Color
-    var serif: Bool
     var dark: Bool
 
-    static let drive = DocTheme(paper: Palette.paper, card: Palette.card, ink: Palette.ink, muted: Palette.muted, line: Palette.line, accent: Palette.accentInk, serif: false, dark: false)
+    static let drive = DocTheme(paper: Palette.paper, card: Palette.card, ink: Palette.ink, muted: Palette.muted, line: Palette.line, accent: Palette.accentInk, dark: false)
 
-    init(paper: Color, card: Color, ink: Color, muted: Color, line: Color, accent: Color, serif: Bool, dark: Bool) {
+    init(paper: Color, card: Color, ink: Color, muted: Color, line: Color, accent: Color, dark: Bool) {
         self.paper = paper
         self.card = card
         self.ink = ink
         self.muted = muted
         self.line = line
         self.accent = accent
-        self.serif = serif
         self.dark = dark
     }
 
@@ -102,7 +105,6 @@ struct DocTheme: Equatable {
         muted = Color(css: tokens?.muted) ?? inkColour.opacity(0.62)
         line = Color(css: tokens?.line) ?? inkColour.opacity(0.12)
         accent = Color(css: tokens?.accent) ?? Palette.accentInk
-        serif = tokens?.font == "serif"
         self.dark = dark
     }
 
@@ -122,12 +124,118 @@ extension EnvironmentValues {
 
 // MARK: - Type
 
+// Five sizes do all the work, each a Dynamic Type style so the reader's text
+// size moves them together. Weights are three, as on the web: regular for
+// context, medium for anything that names a thing, semibold for a heading or
+// the chosen one. Bold is for the navigation bar's large title alone.
+
 extension Font {
-    /// A document's reading text: the system serif (New York) for a page set
-    /// in a serif, the system sans otherwise. Both follow Dynamic Type.
-    static func doc(_ style: Font.TextStyle, serif: Bool, weight: Font.Weight = .regular) -> Font {
-        .system(style, design: serif ? .serif : .default, weight: weight)
+    /// A document's text in a Dynamic Type style: always the system sans.
+    static func doc(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .system(style, weight: weight)
     }
+
+    /// A screen's own big title where the bar does not draw it (a day's
+    /// title, a story screen): large, semibold, set tight.
+    static let display = Font.system(.largeTitle, weight: .semibold)
+    /// What heads a group of rows on a screen: "Recent", "Needs you".
+    static let sectionTitle = Font.system(.title3, weight: .semibold)
+    /// What a row is called.
+    static let rowTitle = Font.system(.body, weight: .medium)
+    /// A line under a row's name, or a card's.
+    static let rowDetail = Font.system(.subheadline)
+    /// Where a thing is and when it changed.
+    static let meta = Font.system(.footnote)
+    /// Ages in a column: tabular, so the right edge stays straight.
+    static let age = Font.system(.footnote).monospacedDigit()
+}
+
+/// Tightening for type set large, as the system does for its own titles.
+enum Tracking {
+    static let display: CGFloat = -0.6
+    static let title: CGFloat = -0.3
+}
+
+// MARK: - Space
+
+// One scale, in points. A screen's content sits 16 from its edges, the same
+// margin the navigation bar's large title keeps, so the title and the first
+// word under it line up. Rows pad 12 tall; cards 16 in; groups are 28 apart
+// and what is inside one 12 apart, so what belongs together reads together.
+
+enum Space {
+    static let hair: CGFloat = 2
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 12
+    static let l: CGFloat = 16
+    static let xl: CGFloat = 20
+    static let group: CGFloat = 28
+    /// From a screen's edge to its content.
+    static let page: CGFloat = 16
+    /// The widest a column of reading gets on an iPad.
+    static let measure: CGFloat = 720
+    /// What a bar floating at the foot of a screen leaves under the content.
+    static let underBar: CGFloat = 96
+}
+
+// MARK: - Shape
+
+// Corners say what a thing is: 8 a small control, 12 a field or an answer,
+// 16 a card, 22 a bar or sheet that floats, a capsule a pill. Always
+// continuous, the squircle iOS draws its own corners with.
+
+enum Radius {
+    static let control: CGFloat = 8
+    static let field: CGFloat = 12
+    static let card: CGFloat = 16
+    static let float: CGFloat = 22
+}
+
+extension Shape where Self == RoundedRectangle {
+    static func marble(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+}
+
+/// A card on the page: the card colour, a hairline all the way round, the
+/// card's corner. One weight and one colour, never a coloured edge.
+struct Surface: ViewModifier {
+    var fill: Color = Palette.card
+    var line: Color = Palette.line
+    var radius: CGFloat = Radius.card
+
+    func body(content: Content) -> some View {
+        content
+            .background(fill, in: .marble(radius))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(line, lineWidth: 0.5))
+    }
+}
+
+extension View {
+    func surface(_ fill: Color = Palette.card, line: Color = Palette.line, radius: CGFloat = Radius.card) -> some View {
+        modifier(Surface(fill: fill, line: line, radius: radius))
+    }
+}
+
+// MARK: - Motion
+
+// The web's three curves and its clocks, as springs where a thing settles.
+// A press answers in 100 ms, in colour; colour changes take 200; what
+// arrives or folds settles on one critically damped spring (response .34),
+// so nothing overshoots; one state of a screen becoming the next takes the
+// room's longer spring. Every spring is interruptible: a new target starts
+// from where the thing is and how fast it is moving.
+
+enum Motion {
+    /// The instant a press registers.
+    static let press = Animation.easeOut(duration: 0.1)
+    /// Colour, a tint, a fade.
+    static let colour = Animation.timingCurve(0.22, 0.61, 0.36, 1, duration: 0.2)
+    /// What arrives, folds, opens or moves into place.
+    static let settle = Animation.spring(response: 0.34, dampingFraction: 1)
+    /// One state of the screen becoming the next.
+    static let room = Animation.spring(response: 0.52, dampingFraction: 1)
+    /// A view switch: the big regions crossfade.
+    static let crossfade = Animation.easeInOut(duration: 0.15)
 }
 
 // MARK: - Time

@@ -177,9 +177,9 @@ private struct NoteLine: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.hair + 1) {
             Text(note.title)
-                .font(.doc(.body, serif: theme.serif, weight: .semibold))
+                .font(.doc(.body, weight: .medium))
                 .foregroundStyle(note.t.isEmpty ? theme.muted : theme.ink)
                 .lineLimit(1)
             Text(snippet)
@@ -239,8 +239,8 @@ struct NoteSheet: View {
                     Loading()
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 8)
+            .padding(.horizontal, Space.page + 4)
+            .padding(.top, Space.s)
             .padding(.bottom, 160)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)

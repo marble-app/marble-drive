@@ -44,7 +44,7 @@ struct CheckLine: View {
         HStack(spacing: 10) {
             CheckCircle(on: node.on ?? false) { engine.press(node.key) }
             if node.plainLabel != true {
-                Text(node.t ?? "").font(.doc(.body, serif: theme.serif)).foregroundStyle(theme.ink)
+                Text(node.t ?? "").font(.doc(.body)).foregroundStyle(theme.ink)
             }
             Spacer(minLength: 0)
         }
@@ -77,7 +77,7 @@ struct ToggleLine: View {
                 pending = value
                 Task { await engine.act(node.key, "check", value) }
             })) {
-                Text(node.t ?? "").font(.doc(.body, serif: theme.serif)).foregroundStyle(theme.ink)
+                Text(node.t ?? "").font(.doc(.body)).foregroundStyle(theme.ink)
             }
             .tint(theme.accent)
             .onChange(of: node.on) { _, _ in pending = nil }
@@ -116,13 +116,13 @@ struct ListBlock: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(node.ordered == true ? "\(index + 1)." : "•")
-                            .font(.doc(.body, serif: theme.serif).monospacedDigit())
+                            .font(.doc(.body).monospacedDigit())
                             .foregroundStyle(theme.muted)
                             .frame(minWidth: 14, alignment: .trailing)
                         Text((item.t ?? "").marbleAttributed)
-                            .font(.doc(.body, serif: theme.serif))
+                            .font(.doc(.body))
                             .foregroundStyle(theme.ink)
-                            .lineSpacing(theme.serif ? 4 : 2)
+                            .lineSpacing(3)
                             .tint(theme.accent)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -153,7 +153,7 @@ struct ChecklistRow: View {
             }
             if let edit = item.edit {
                 TextField("Item", text: $draft, axis: .vertical)
-                    .font(.doc(.body, serif: theme.serif))
+                    .font(.doc(.body))
                     .foregroundStyle(done ? theme.muted : theme.ink)
                     .strikethrough(done, color: theme.muted)
                     .focused($focused)
@@ -170,7 +170,7 @@ struct ChecklistRow: View {
                     }
             } else {
                 Text((item.t ?? "").marbleAttributed)
-                    .font(.doc(.body, serif: theme.serif))
+                    .font(.doc(.body))
                     .foregroundStyle(done ? theme.muted : theme.ink)
                     .strikethrough(done, color: theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,7 +191,7 @@ struct ChecklistRow: View {
 }
 
 /// The card a list of rows sits on: the page's card colour, a hairline, the
-/// drive's twelve-to-fourteen corner. Never a coloured edge.
+/// card's corner. Never a coloured edge.
 struct CardSurface: ViewModifier {
     var enabled = true
     @Environment(\.docTheme) private var theme
@@ -200,8 +200,7 @@ struct CardSurface: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .background(theme.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
+                .surface(theme.card, line: theme.line)
                 .environment(\.insideCard, true)
         } else {
             content
@@ -279,7 +278,7 @@ struct CardRow: View {
             } else if let img = item.img {
                 RemoteImage(src: img.src)
                     .frame(width: 44, height: 44)
-                    .clipShape(.rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: 8, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -287,14 +286,14 @@ struct CardRow: View {
                         Circle().fill(tint).frame(width: 7, height: 7)
                     }
                     Text((item.title ?? "").marbleAttributed)
-                        .font(.doc(.body, serif: theme.serif, weight: .semibold))
+                        .font(.doc(.body, weight: .medium))
                         .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
                         .strikethrough(item.check?.on == true, color: theme.muted)
                         .lineLimit(2)
                 }
                 if let sub = item.sub, !sub.isEmpty {
                     Text(sub.marbleAttributed)
-                        .font(.doc(.subheadline, serif: theme.serif))
+                        .font(.doc(.subheadline))
                         .foregroundStyle(theme.muted)
                         .lineLimit(2)
                 }
@@ -318,8 +317,8 @@ struct CardRow: View {
                     .foregroundStyle(theme.muted.opacity(0.5))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(minHeight: 52)
         .contentShape(.rect)
 
@@ -346,16 +345,6 @@ struct CardRow: View {
     }
 }
 
-/// A row answers a press in colour, on the way down, and never pops.
-struct RowPress: ButtonStyle {
-    @Environment(\.docTheme) private var theme
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? theme.ink.opacity(0.06) : .clear)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
-    }
-}
-
 /// A card as a tile, for a grid or a shelf that scrolls sideways.
 struct CardTile: View {
     let item: PageItem
@@ -370,7 +359,7 @@ struct CardTile: View {
                 RemoteImage(src: img.src)
                     .aspectRatio(max(0.6, min(img.ar ?? 1.5, 2)), contentMode: .fill)
                     .frame(maxWidth: .infinity)
-                    .clipShape(.rect(cornerRadius: 10))
+                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
             }
             HStack(alignment: .top, spacing: 6) {
                 if let check = item.check {
@@ -378,13 +367,13 @@ struct CardTile: View {
                         .padding(.leading, -4)
                 }
                 Text((item.title ?? "").marbleAttributed)
-                    .font(.doc(.subheadline, serif: theme.serif, weight: .semibold))
+                    .font(.doc(.subheadline, weight: .semibold))
                     .foregroundStyle(theme.ink)
                     .lineLimit(2)
             }
             if let sub = item.sub, !sub.isEmpty {
                 Text(sub.marbleAttributed)
-                    .font(.doc(.footnote, serif: theme.serif))
+                    .font(.doc(.footnote))
                     .foregroundStyle(theme.muted)
                     .lineLimit(3)
             }
@@ -397,19 +386,18 @@ struct CardTile: View {
                     .lineLimit(1)
             }
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .background(theme.card, in: .rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
-        .contentShape(.rect(cornerRadius: 14))
+        .surface(theme.card, line: theme.line)
+        .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
 
         Group {
             if !(item.c ?? []).isEmpty {
                 NavigationLink { CardDetail(item: item, engine: engine, openInPage: openInPage) } label: { tile }
-                    .buttonStyle(TilePress())
+                    .buttonStyle(CardPress())
             } else if item.press == true {
                 Button { engine.press(item.key) } label: { tile }
-                    .buttonStyle(TilePress())
+                    .buttonStyle(CardPress())
             } else {
                 tile
             }
@@ -420,15 +408,6 @@ struct CardTile: View {
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
             }
         }
-    }
-}
-
-/// A tile is shaped like a thing you can press, so it gives a little.
-struct TilePress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 
@@ -506,9 +485,9 @@ struct BoardBlock: View {
                             }
                         }
                     }
-                    .padding(10)
-                    .background(theme.ink.opacity(0.04), in: .rect(cornerRadius: 16))
-                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.82 }
+                    .padding(Space.s + 2)
+                    .background(theme.ink.opacity(0.04), in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
+                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.84 }
                 }
             }
             .scrollTargetLayout()
@@ -536,6 +515,7 @@ struct ChooseBlock: View {
                 ForEach(options) { option in Text(option.t).tag(option.id) }
             }
             .pickerStyle(.segmented)
+            .sensoryFeedback(.selection, trigger: current)
             .onChange(of: options.first(where: { $0.on == true })?.id) { _, _ in pending = nil }
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -546,20 +526,24 @@ struct ChooseBlock: View {
                             Text(option.t)
                                 .font(.subheadline.weight(on ? .semibold : .regular))
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
+                                .frame(minHeight: 36)
                                 .foregroundStyle(on ? theme.paper : theme.ink)
                                 .background(on ? theme.ink : theme.ink.opacity(0.06), in: .capsule)
+                                .contentShape(.capsule)
                         }
                         .buttonStyle(.plain)
+                        .animation(Motion.colour, value: on)
                     }
                 }
             }
             .scrollClipDisabled()
+            .sensoryFeedback(.selection, trigger: current)
             .onChange(of: options.first(where: { $0.on == true })?.id) { _, _ in pending = nil }
         }
     }
 
     private func choose(_ id: String) {
+        guard id != current else { return }
         pending = id
         if let key = options.first(where: { $0.id == id })?.key { engine.press(key) }
     }
@@ -654,10 +638,11 @@ struct FieldBlock: View {
             .font(.body)
             .foregroundStyle(theme.ink)
             .tint(theme.accent)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .background(theme.card, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? theme.accent : theme.line, lineWidth: focused ? 1.5 : 0.5))
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
+            .background(theme.card, in: .rect(cornerRadius: Radius.field, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.field, style: .continuous).strokeBorder(focused ? theme.accent : theme.line, lineWidth: focused ? 1.5 : 0.5))
+            .animation(Motion.colour, value: focused)
         }
         .onAppear { draft = node.val ?? ""; sent = draft }
         .onChange(of: node.val) { _, value in if !focused, let value { draft = value; sent = value } }
@@ -739,7 +724,7 @@ struct RemoteImage: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        AsyncImage(url: URL(string: src), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+        AsyncImage(url: URL(string: src), transaction: Transaction(animation: Motion.colour)) { phase in
             switch phase {
             case .success(let image): image.resizable().scaledToFill()
             default: Rectangle().fill(theme.ink.opacity(0.06))
@@ -754,7 +739,7 @@ struct PictureBlock: View {
         RemoteImage(src: node.src ?? "")
             .aspectRatio(node.ar ?? 1.5, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .clipShape(.rect(cornerRadius: 12))
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
             .accessibilityLabel(node.alt ?? "")
     }
 }
@@ -777,7 +762,7 @@ struct IslandBlock: View {
                         .scaledToFit()
                         .frame(maxWidth: .infinity)
                 } else {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(theme.ink.opacity(0.04))
                         .aspectRatio(max(0.75, (node.iw ?? 4) / Swift.max(node.ih ?? 3, 1)), contentMode: .fit)
                         .overlay {
@@ -791,10 +776,10 @@ struct IslandBlock: View {
                     .background(.regularMaterial, in: .circle)
                     .padding(8)
             }
-            .clipShape(.rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 0.5))
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 0.5))
         }
-        .buttonStyle(TilePress())
+        .buttonStyle(CardPress())
         .accessibilityLabel(node.t?.isEmpty == false ? node.t! : "Drawing, opens in the page")
         .task(id: engine.revision) {
             try? await Task.sleep(for: .milliseconds(250))
@@ -821,12 +806,12 @@ struct TableBlock: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text((row.cells.first?.t ?? "").marbleAttributed)
-                            .font(.doc(.body, serif: theme.serif))
+                            .font(.doc(.body))
                             .foregroundStyle(theme.ink)
                         Spacer(minLength: 12)
                         if row.cells.count > 1 {
                             Text(row.cells[1].t.marbleAttributed)
-                                .font(.doc(.body, serif: theme.serif))
+                                .font(.doc(.body))
                                 .foregroundStyle(theme.muted)
                                 .multilineTextAlignment(.trailing)
                         }
@@ -854,7 +839,7 @@ struct TableBlock: View {
                         GridRow {
                             ForEach(row.cells) { cell in
                                 Text(cell.t.marbleAttributed)
-                                    .font(.doc(.subheadline, serif: theme.serif))
+                                    .font(.doc(.subheadline))
                                     .foregroundStyle(theme.ink)
                                     .frame(maxWidth: 260, alignment: .leading)
                             }

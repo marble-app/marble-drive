@@ -119,7 +119,6 @@ enum FlowText {
         var muted: UIColor
         var accent: UIColor
         var line: UIColor
-        var serif: Bool
     }
 
     static func signature(_ parts: [FlowPart]) -> String {
@@ -143,7 +142,7 @@ enum FlowText {
         }
     }
 
-    static func font(_ part: FlowPart, serif: Bool) -> UIFont {
+    static func font(_ part: FlowPart) -> UIFont {
         if part.code == true { return UIFontMetrics(forTextStyle: .callout).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular)) }
         let style: UIFont.TextStyle
         var traits: UIFontDescriptor.SymbolicTraits = []
@@ -156,7 +155,6 @@ enum FlowText {
         default: style = .body
         }
         var descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
-        if serif, let d = descriptor.withDesign(.serif) { descriptor = d }
         if part.quote == true { traits.insert(.traitItalic) }
         if !traits.isEmpty, let d = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(traits)) { descriptor = d }
         return UIFont(descriptor: descriptor, size: 0)
@@ -169,7 +167,7 @@ enum FlowText {
 
     /// What a line's words look like before any marks.
     static func attributes(_ part: FlowPart, look: Look) -> [NSAttributedString.Key: Any] {
-        let font = font(part, serif: look.serif)
+        let font = Self.font(part)
         let style = NSMutableParagraphStyle()
         let step: CGFloat = 24
         let level = CGFloat(part.indent ?? 0)
@@ -183,7 +181,7 @@ enum FlowText {
         style.headIndent = level * step + quote + gutter
         style.tabStops = [NSTextTab(textAlignment: .natural, location: level * step + quote + gutter)]
         style.defaultTabInterval = step
-        style.lineSpacing = (part.h ?? 0) > 0 ? 1 : (look.serif ? 5 : 3)
+        style.lineSpacing = (part.h ?? 0) > 0 ? 1 : 3
         style.paragraphSpacingBefore = (part.h ?? 0) > 0 && (part.h ?? 0) <= 3 ? 10 : 0
         style.paragraphSpacing = 4
         if part.center == true { style.alignment = .center }

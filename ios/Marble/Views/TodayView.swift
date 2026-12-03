@@ -4,7 +4,7 @@ import UIKit
 // Today: the day's page, drawn for the phone.
 //
 // The web page opens on one soft sheet in the painting's colour: the date and
-// the sky, the day's title in the serif, the one to three things to do, and
+// the sky, the day's title, the one to three things to do, and
 // the day's hours. Everything else is a scroll below it. Today keeps that
 // order and that sheet. A card of it opens the Drive tab; the whole of it is
 // one tap further, and the page itself one more.
@@ -82,54 +82,50 @@ extension UIColor {
 
 // MARK: - The card at the top of Drive
 
-/// The day's sheet, small: the title, the few things, today's hours. The head
-/// opens Today; each row ticks.
+/// The day's sheet, small: the title, the few things, today's hours, and the
+/// way into the story. Space does the dividing, not rules. The head opens
+/// Today, which grows out of the card; each row ticks.
 struct TodayCard: View {
     let answer: DayAnswer
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.openZoomed) private var openZoomed
     @State private var storyShown = false
 
     var body: some View {
         if let day = answer.day {
             let look = DayLook(day.palette)
-            VStack(alignment: .leading, spacing: 0) {
-                Button { openRoute(.today) } label: { head(day, look) }
+            VStack(alignment: .leading, spacing: Space.l) {
+                Button { openZoomed(.today) } label: { head(day, look) }
                     .buttonStyle(.plain)
                 if day.isToday {
                     rows(day, look)
                     let hours = day.hours("Today")
                     if !hours.isEmpty {
-                        Rule(look: look)
                         HoursColumn(name: "Today", items: Array(hours.prefix(4)), look: look)
-                            .padding(.vertical, 14)
                     }
                 } else {
-                    Rule(look: look)
                     Text(waiting)
                         .font(.subheadline)
                         .foregroundStyle(look.muted)
-                        .padding(.vertical, 14)
                 }
-                Rule(look: look)
                 Button {
                     storyShown = true
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "rectangle.stack")
-                        Text("Read the day as a story")
-                        Spacer(minLength: 0)
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(look.accent)
-                    .padding(.vertical, 13)
-                    .contentShape(.rect)
+                    Label("Read as a story", systemImage: "rectangle.stack")
+                        .font(.subheadline.weight(.medium))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(look.accent)
             }
-            .padding(.horizontal, 18)
-            .background(look.sheet, in: .rect(cornerRadius: 24, style: .continuous))
-            .padding(.vertical, 4)
+            .padding(.horizontal, Space.xl)
+            .padding(.top, Space.l)
+            .padding(.bottom, Space.xl)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(look.sheet, in: .rect(cornerRadius: Radius.float, style: .continuous))
+            .zoomSource(.today, radius: Radius.float)
+            .padding(.vertical, Space.xs)
             .fullScreenCover(isPresented: $storyShown) {
                 DayStoryView(path: day.path ?? answer.path) { key in
                     if let path = day.path ?? answer.path { openRoute(.place(path, key)) }
@@ -157,7 +153,8 @@ struct TodayCard: View {
             .font(.footnote)
             .foregroundStyle(look.muted)
             Text(day.title)
-                .font(.system(.title2, design: .serif, weight: .semibold))
+                .font(.system(.title2, weight: .semibold))
+                .tracking(Tracking.title)
                 .foregroundStyle(day.isToday ? look.ink : look.muted)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -168,8 +165,6 @@ struct TodayCard: View {
                     .lineLimit(2)
             }
         }
-        .padding(.top, 16)
-        .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
@@ -179,15 +174,13 @@ struct TodayCard: View {
     @ViewBuilder
     private func rows(_ day: Day, _ look: DayLook) -> some View {
         if !day.focus.isEmpty {
-            Rule(look: look)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 ForEach(day.focus.prefix(3)) { row in
                     TickRow(row: row, look: look, detail: false) { done in
                         Task { await session.tick(row, done: done) }
                     }
                 }
             }
-            .padding(.vertical, 14)
         }
     }
 }
@@ -232,7 +225,7 @@ struct TickRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(row.title)
-                    .font(.system(.body, design: .serif, weight: .medium))
+                    .font(.system(.body, weight: .medium))
                     .foregroundStyle(row.done ? look.muted : look.ink)
                     .strikethrough(row.done, color: look.faint)
                     .fixedSize(horizontal: false, vertical: true)
@@ -250,7 +243,7 @@ struct TickRow: View {
             }
             Spacer(minLength: 0)
         }
-        .animation(.easeOut(duration: 0.18), value: row.done)
+        .animation(Motion.colour, value: row.done)
     }
 }
 
@@ -385,7 +378,8 @@ struct TodayView: View {
                 .font(.footnote)
                 .foregroundStyle(look.muted)
                 Text(day.title)
-                    .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                    .font(.system(.largeTitle, weight: .semibold))
+                    .tracking(Tracking.display)
                     .foregroundStyle(look.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let ear = day.ear {
@@ -449,7 +443,8 @@ struct TodayView: View {
 
     private func heading(_ text: String, _ look: DayLook) -> some View {
         Text(text)
-            .font(.system(.title3, design: .serif, weight: .semibold))
+            .font(.system(.title3, weight: .semibold))
+            .tracking(Tracking.title)
             .foregroundStyle(look.ink)
             .accessibilityAddTraits(.isHeader)
     }
@@ -460,7 +455,7 @@ struct TodayView: View {
             heading("Push one thing forward", look)
             VStack(alignment: .leading, spacing: 10) {
                 Text(push.title)
-                    .font(.system(.headline, design: .serif))
+                    .font(.system(.headline))
                     .foregroundStyle(look.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let body = push.body, !body.isEmpty {
@@ -626,7 +621,7 @@ private struct StoryRow: View {
                         .foregroundStyle(look.accent)
                 }
                 Text(story.head)
-                    .font(.system(lead ? .title3 : .body, design: .serif, weight: .semibold))
+                    .font(.system(lead ? .title3 : .body, weight: .semibold))
                     .foregroundStyle(look.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -662,7 +657,7 @@ private struct PaperRow: View {
     private var words: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(paper.title)
-                    .font(.system(.body, design: .serif, weight: .semibold))
+                    .font(.system(.body, weight: .semibold))
                     .foregroundStyle(look.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -693,7 +688,8 @@ struct WeatherBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(weather.city.map { "The sky in \($0)" } ?? "The sky")
-                .font(.system(.title3, design: .serif, weight: .semibold))
+                .font(.system(.title3, weight: .semibold))
+                .tracking(Tracking.title)
                 .foregroundStyle(look.ink)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 12) {

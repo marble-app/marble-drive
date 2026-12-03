@@ -60,7 +60,8 @@ struct SignInView: View {
                         .frame(width: 84, height: 84)
                         .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
                     Text("Marble")
-                        .font(.system(.largeTitle, design: .serif, weight: .bold))
+                        .font(.system(.largeTitle, weight: .semibold))
+                        .tracking(Tracking.display)
                         .foregroundStyle(Palette.ink)
                     Text("Your drive, with every page as an app on your iPhone.")
                         .font(.body)
@@ -89,8 +90,8 @@ struct SignInView: View {
                         .padding(.horizontal, 16)
                         .frame(height: 52)
                 }
-                .background(Palette.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line, lineWidth: 0.5))
+                .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
 
                 VStack(spacing: 12) {
                     Button(action: signIn) {

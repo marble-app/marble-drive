@@ -67,7 +67,7 @@ struct DayStoryView: View {
                                 go: { step($0, in: list) },
                                 edit: { editing = $0 },
                                 finish: { readAsPage() },
-                                restart: { withAnimation(.smooth) { current = list.first?.id } }
+                                restart: { withAnimation(Motion.settle) { current = list.first?.id } }
                             )
                             .containerRelativeFrame([.horizontal, .vertical])
                             .id(screen.id)
@@ -81,7 +81,7 @@ struct DayStoryView: View {
                 foot(list[min(at, list.count - 1)])
             }
         }
-        .environment(\.docTheme, DocTheme(paper: look.paper, card: look.card, ink: look.ink, muted: look.muted, line: look.line, accent: look.accent, serif: true, dark: false))
+        .environment(\.docTheme, DocTheme(paper: look.paper, card: look.card, ink: look.ink, muted: look.muted, line: look.line, accent: look.accent, dark: false))
         .tint(look.accent)
         .sensoryFeedback(.selection, trigger: current)
         .onChange(of: current) { _, now in
@@ -136,7 +136,7 @@ struct DayStoryView: View {
             if to >= list.count { dismiss() }
             return
         }
-        withAnimation(.smooth(duration: 0.32)) { current = list[to].id }
+        withAnimation(Motion.settle) { current = list[to].id }
     }
 
     private func readAsPage() {
@@ -156,7 +156,7 @@ struct DayStoryView: View {
                         .frame(height: 2.5)
                 }
             }
-            .animation(.smooth(duration: 0.25), value: at)
+            .animation(Motion.settle, value: at)
             .accessibilityHidden(true)
             HStack(spacing: 8) {
                 Circle()
@@ -284,7 +284,7 @@ private struct StoryCover: View {
             if let painting {
                 StoryImage(src: painting, fit: true)
                     .frame(maxWidth: .infinity, maxHeight: 280, alignment: .leading)
-                    .clipShape(.rect(cornerRadius: 6))
+                    .clipShape(.rect(cornerRadius: 6, style: .continuous))
                     .padding(.bottom, 8)
             }
             HStack(spacing: 6) {
@@ -294,12 +294,13 @@ private struct StoryCover: View {
             .font(.footnote.weight(.medium))
             .foregroundStyle(look.muted)
             Text(story?.title ?? day?.title ?? "Today")
-                .font(.system(size: 38, weight: .semibold, design: .serif))
+                .font(.system(size: 38, weight: .semibold))
+                .tracking(Tracking.display)
                 .foregroundStyle(look.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let summary = story?.summary ?? day?.summary {
                 Text(summary)
-                    .font(.system(.title3, design: .serif))
+                    .font(.system(.title3))
                     .foregroundStyle(look.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -326,7 +327,8 @@ private struct StoryEnd: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("That’s your day.")
-                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .font(.system(.largeTitle, weight: .semibold))
+                .tracking(Tracking.display)
                 .foregroundStyle(look.ink)
             if let colophon {
                 Text(colophon)
@@ -439,7 +441,8 @@ private struct StoryRow: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 Text(unit.title ?? "")
-                    .font(.system(alone ? .title2 : .title3, design: .serif, weight: .semibold))
+                    .font(.system(alone ? .title2 : .title3, weight: .semibold))
+                    .tracking(Tracking.title)
                     .foregroundStyle(done ? look.muted : look.ink)
                     .strikethrough(done, color: look.faint)
                     .fixedSize(horizontal: false, vertical: true)
@@ -579,7 +582,8 @@ private struct StoryPaper: View {
                     .foregroundStyle(look.muted)
             }
             Text(unit.title ?? "")
-                .font(.system(alone ? .title2 : .title3, design: .serif, weight: .semibold))
+                .font(.system(alone ? .title2 : .title3, weight: .semibold))
+                .tracking(Tracking.title)
                 .foregroundStyle(look.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let authors = unit.authors, !authors.isEmpty {
@@ -640,7 +644,8 @@ private struct StoryNews: View {
                             .foregroundStyle(look.accent)
                     }
                     Text(unit.title ?? "")
-                        .font(.system(alone ? .title2 : .title3, design: .serif, weight: .semibold))
+                        .font(.system(alone ? .title2 : .title3, weight: .semibold))
+                        .tracking(Tracking.title)
                         .foregroundStyle(look.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -682,7 +687,8 @@ private struct StoryPushView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(push.title)
-                .font(.system(.title2, design: .serif, weight: .semibold))
+                .font(.system(.title2, weight: .semibold))
+                .tracking(Tracking.title)
                 .foregroundStyle(look.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if !push.body.isEmpty {
@@ -726,11 +732,11 @@ private struct StoryArtView: View {
             if let img = art.img {
                 StoryImage(src: img, fit: true)
                     .frame(maxWidth: .infinity)
-                    .clipShape(.rect(cornerRadius: 6))
+                    .clipShape(.rect(cornerRadius: 6, style: .continuous))
             }
             if let credit = art.credit, !credit.isEmpty {
                 Text(credit)
-                    .font(.system(.body, design: .serif).italic())
+                    .font(.system(.body).italic())
                     .foregroundStyle(look.ink)
             }
             if let swatches = art.swatches, !swatches.isEmpty {
@@ -769,7 +775,7 @@ private struct StoryDates: View {
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(look.accent)
                     Text(item.label)
-                        .font(.system(.title3, design: .serif))
+                        .font(.system(.title3))
                         .foregroundStyle(look.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The drive's front: what you opened last, what agents are doing in it now,
-/// and its folders.
+/// The drive's front, in the order a morning asks for it: the day, what
+/// agents are doing (a question waiting first), what changed last, then the
+/// folders. Each part is said once and only when it has something in it.
 struct DriveHomeView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.openZoomed) private var openZoomed
     @State private var root: DriveItem?
     @State private var settings = false
 
@@ -40,17 +42,20 @@ struct DriveHomeView: View {
             if !session.documents.isEmpty {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 12) {
+                        LazyHStack(spacing: Space.m) {
                             ForEach(session.documents.prefix(12)) { doc in
-                                Button { openRoute(.document(doc.path)) } label: { DocCard(item: doc) }
-                                    .buttonStyle(TilePress())
+                                Button { openZoomed(.document(doc.path)) } label: { DocTile(item: doc) }
+                                    .buttonStyle(CardPress())
+                                    .zoomSource(.document(doc.path))
                                     .contextMenu { DocMenu(item: doc) }
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, Space.page)
+                        .padding(.vertical, Space.xs)
                         .scrollTargetLayout()
                     }
                     .scrollTargetBehavior(.viewAligned)
+                    .scrollClipDisabled()
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 } header: {
@@ -80,6 +85,7 @@ struct DriveHomeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(.custom(Space.xl))
         .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
@@ -108,58 +114,51 @@ struct DriveHomeView: View {
     }
 }
 
-/// A section header in the drive's voice: a label in ink, not small caps.
+/// A section header in the drive's voice: a label in ink, not small caps,
+/// lined up with the words of the rows under it.
 struct SectionTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
 
     var body: some View {
         Text(text)
-            .font(.title3.weight(.semibold))
+            .font(.sectionTitle)
             .foregroundStyle(Palette.ink)
             .textCase(nil)
             .padding(.leading, -4)
+            .padding(.bottom, Space.xs)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A document in the Recent shelf: a small page with its name set on it.
-struct DocCard: View {
+/// A document in the Recent shelf: its mark, its name in full, and where it
+/// is and when it changed. Nothing stands in for words it does not have.
+struct DocTile: View {
     let item: DriveItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Palette.card)
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line, lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
-                VStack(alignment: .leading, spacing: 6) {
-                    DriveGlyph(kind: .doc, size: 18, color: DriveColors.docInk)
-                    Text(item.displayName)
-                        .font(.system(.subheadline, design: .serif, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(4)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(0..<3, id: \.self) { i in
-                            Capsule().fill(Palette.line).frame(width: [92, 70, 84][i], height: 3)
-                        }
-                    }
-                }
-                .padding(12)
-            }
-            .frame(width: 132, height: 160)
-            VStack(alignment: .leading, spacing: 1) {
-                PlaceLine(path: item.path, text: item.place, font: .caption)
-                Text(Ago.long(item.modified))
-                    .font(.caption2)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                DriveGlyph(kind: .doc, size: 20, color: DriveColors.docInk)
+                Spacer(minLength: Space.s)
+                Text(Ago.short(item.modified))
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(Palette.faint)
-                    .lineLimit(1)
             }
-            .frame(width: 132, alignment: .leading)
+            Spacer(minLength: Space.m)
+            Text(item.displayName)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            PlaceLine(path: item.path, text: item.place, font: .caption)
+                .padding(.top, Space.xs)
         }
-        .padding(.vertical, 6)
+        .padding(Space.m + 2)
+        .frame(width: 150, height: 136, alignment: .topLeading)
+        .surface()
+        .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -170,24 +169,27 @@ struct WorkingRow: View {
 
     var body: some View {
         let place = session.glances[conversation.id]?.place ?? conversation.target
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             StatusDot(state: conversation.state, size: 9)
-            VStack(alignment: .leading, spacing: 2) {
-                WorkPlace(path: place, accent: DriveColors.accent(for: place))
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(conversation.displayTitle)
-                    .font(.body.weight(.medium))
+                    .font(.rowTitle)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Text(conversation.state == .asking ? "Waiting for your answer" : (conversation.activity ?? conversation.displayTitle))
-                    .font(.subheadline)
+                    .font(.rowDetail)
                     .foregroundStyle(conversation.state == .asking ? Palette.caution : Palette.muted)
                     .lineLimit(1)
+                WorkPlace(path: place, accent: DriveColors.accent(for: place))
+                    .padding(.top, Space.hair)
             }
-            Spacer()
+            Spacer(minLength: Space.s)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.faint)
         }
+        .padding(.vertical, Space.xs)
         .contentShape(.rect)
     }
 }
