@@ -14,6 +14,7 @@ struct DriveHomeView: View {
     private var looseDocs: [DriveItem] { (root?.children ?? []).filter { $0.kind == .doc }.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) } }
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             if let answer = session.dayAnswer, answer.day != nil {
                 Section {
@@ -58,6 +59,7 @@ struct DriveHomeView: View {
                     .scrollClipDisabled()
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+                    .id("recent")
                 } header: {
                     SectionTitle("Recent")
                 }
@@ -104,7 +106,15 @@ struct DriveHomeView: View {
         }
         .sheet(isPresented: $settings) { SettingsView() }
         .refreshable { await load() }
-        .task { await load() }
+        .task {
+            await load()
+            // CI's picture of the lower half (`-MarbleScreen drive:recent`).
+            if UserDefaults.standard.string(forKey: "MarbleScreen") == "drive:recent" {
+                try? await Task.sleep(for: .milliseconds(400))
+                proxy.scrollTo("recent", anchor: .top)
+            }
+        }
+        }
     }
 
     private func load() async {
@@ -284,26 +294,70 @@ struct SearchView: View {
         }
     }
 
+    /// Conversations whose name or newest words hold every word asked for.
+    private var talks: [Conversation] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        let words = q.split(separator: " ")
+        return session.conversations.filter { talk in
+            let hay = (talk.displayTitle + " " + (talk.target ?? "") + " " + (talk.lastStep ?? "")).lowercased()
+            return words.allSatisfy { hay.contains($0) }
+        }
+        .prefix(8)
+        .map { $0 }
+    }
+
     var body: some View {
         List {
             Section {
                 ForEach(results) { item in
                     NavigationLink(value: Route.document(item.path)) { DocRow(item: item) }
+                        .contextMenu { DocMenu(item: item) }
                 }
             } header: {
-                if query.isEmpty { SectionTitle("Recent") }
+                if query.isEmpty { SectionTitle("Recent") } else if !results.isEmpty && !talks.isEmpty { SectionTitle("Pages") }
+            }
+            if !talks.isEmpty {
+                Section {
+                    ForEach(talks) { talk in
+                        NavigationLink(value: Route.conversation(talk.id)) {
+                            HStack(spacing: Space.m) {
+                                StatusDot(state: talk.state, size: 9)
+                                    .frame(width: 28)
+                                VStack(alignment: .leading, spacing: Space.hair) {
+                                    Text(talk.displayTitle)
+                                        .font(.rowTitle)
+                                        .foregroundStyle(Palette.ink)
+                                        .lineLimit(1)
+                                    PlaceLine(path: talk.target ?? "", text: talk.target.map { ChangedPages.name($0) } ?? "Drive")
+                                }
+                                Spacer(minLength: Space.s)
+                                Text(Ago.short(talk.updatedAt))
+                                    .font(.age)
+                                    .foregroundStyle(Palette.faint)
+                            }
+                            .padding(.vertical, Space.hair)
+                        }
+                    }
+                } header: {
+                    SectionTitle("Conversations")
+                }
             }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
-            if !query.isEmpty && results.isEmpty {
+            if !query.isEmpty && results.isEmpty && talks.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Pages in your drive")
-        .task { if session.documents.isEmpty { await session.refresh() } }
+        .searchable(text: $query, prompt: "Pages and conversations")
+        .task {
+            if session.documents.isEmpty { await session.refresh() }
+            // CI's picture of a search (`-MarbleScreen search:kyoto`).
+            if let screen = UserDefaults.standard.string(forKey: "MarbleScreen"), screen.hasPrefix("search:") { query = String(screen.dropFirst(7)) }
+        }
     }
 }

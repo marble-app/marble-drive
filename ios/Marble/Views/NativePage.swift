@@ -17,6 +17,7 @@ struct NativePage: View {
     @Environment(\.docTheme) private var theme
     @Environment(\.openRoute) private var openRoute
     @Environment(\.chromeScroll) private var chromeScroll
+    @Environment(\.headingScroll) private var headingScroll
 
     var body: some View {
         ScrollView {
@@ -60,6 +61,7 @@ struct NativePage: View {
             if new < 40 { chromeScroll(false) }
             else if new - old > 8 { chromeScroll(true) }
             else if old - new > 8 { chromeScroll(false) }
+            if heading != nil { headingScroll(new > 56) }
         }
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "marble-act", let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "k" })?.value {

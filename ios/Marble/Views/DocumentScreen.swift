@@ -22,6 +22,9 @@ struct DocumentScreen: View {
     @State private var typing = false
     /// The person is reading down the page: the ask bar folds to a button.
     @State private var reading = false
+    /// A long title is set as the page's heading; the bar takes it over
+    /// once that heading has scrolled under it, so it is never said twice.
+    @State private var headingGone = false
 
     private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
     /// The drive's name for the page first, so the title does not change
@@ -32,6 +35,11 @@ struct DocumentScreen: View {
         return path.split(separator: "/").last.map(String.init) ?? path
     }
     private var longTitle: Bool { title.count > 20 }
+    /// The title the bar shows: none while the page's own heading says it.
+    private var barTitle: String {
+        let headed = longTitle && mode == .native && engine?.tree != nil && engine?.tree?.nodes.first?.k != "notes"
+        return headed && !headingGone ? "" : title
+    }
     private var agents: [Conversation] { session.conversations(on: path) }
     private var busy: Conversation? { agents.first { $0.state == .asking } ?? agents.first { $0.state == .working } }
 
@@ -58,8 +66,12 @@ struct DocumentScreen: View {
             guard down != reading else { return }
             withAnimation(Motion.settle) { reading = down }
         }
+        .environment(\.headingScroll) { gone in
+            guard gone != headingGone else { return }
+            withAnimation(Motion.colour) { headingGone = gone }
+        }
         .tint(theme.accent)
-        .navigationTitle(title)
+        .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(mode == .native && !longTitle ? .large : .inline)
         .toolbarColorScheme(theme.scheme, for: .navigationBar)
         .toolbar { toolbar }

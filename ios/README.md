@@ -30,7 +30,12 @@ formatting bar, if it has one, sits above the keyboard, and the app tells the
 page where the selection is before a button is pressed.
 
 What has no native counterpart (a canvas, a chart, a drawing) shows as a
-picture of the live page's own drawing, and opens in the page. The compass
+picture of the live page's own drawing, and opens in the page.
+
+A last pass tidies what would read twice on a phone: a short label set
+beside a field ("Tempo [107] BPM") becomes the field's own label and unit,
+and a table of contents whose rows repeat the page's sections goes, because
+the native list of sections already is the contents. The compass
 button at the top of every document switches to the web page itself, which has
 been running underneath all along.
 
@@ -109,6 +114,28 @@ runs, how it stands sits above the composer, its live widget with it. The
 composer takes pictures (the library, the camera, the clipboard) and sends them
 as the drive's own composer does, and its model menu changes the model, the
 effort and the Claude login for the next turn.
+
+## How it looks and moves
+
+The app wears the drive's Design System (`Marble/Design/Theme.swift`):
+
+- **One face.** The system sans, everywhere, pages included. A page set in
+  a serif on the web still reads in the sans here; weight and size carry the
+  hierarchy. Weights are regular, medium (a name) and semibold (a heading).
+- **One scale of space.** Content sits 16 points from the screen's edge,
+  where the navigation bar's large title starts, so the title and the first
+  word under it line up. `Space`, `Radius` and the `surface()` card are the
+  only ways the screens set space, corners and cards.
+- **One family of motion.** A press answers in 100 ms, in colour; what
+  arrives or folds settles on one critically damped spring; a view switch
+  crossfades (`Motion`).
+- **One bar at the foot.** The tab bar is for moving between lists. What a
+  list opens (a page, a conversation, the day) hides it, so the ask bar or
+  the composer is the only thing at the foot of the screen. Reading down a
+  page folds the ask bar to a round button; turning back up brings it back.
+- **Cards open into their screens.** Today, a recent page and an agent's
+  card open with a zoom out of the card and close back into it, so the way
+  back is the way in. Rows push as rows do.
 
 ## Colours
 

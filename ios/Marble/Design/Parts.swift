@@ -167,6 +167,10 @@ private struct ChromeScrollKey: EnvironmentKey {
     static let defaultValue: (Bool) -> Void = { _ in }
 }
 
+private struct HeadingScrollKey: EnvironmentKey {
+    static let defaultValue: (Bool) -> Void = { _ in }
+}
+
 extension EnvironmentValues {
     /// Pushes a screen on the current tab's stack.
     var openRoute: (Route) -> Void {
@@ -191,6 +195,13 @@ extension EnvironmentValues {
     var chromeScroll: (Bool) -> Void {
         get { self[ChromeScrollKey.self] }
         set { self[ChromeScrollKey.self] = newValue }
+    }
+
+    /// Told when a screen's own heading has scrolled under the bar (true)
+    /// or come back (false), so the bar can take the title over from it.
+    var headingScroll: (Bool) -> Void {
+        get { self[HeadingScrollKey.self] }
+        set { self[HeadingScrollKey.self] = newValue }
     }
 }
 

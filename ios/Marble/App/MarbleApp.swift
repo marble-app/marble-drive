@@ -101,6 +101,8 @@ struct RootView: View {
                 stack($searchPath) { SearchView() }
             }
         }
+        // On an iPad the tabs are a sidebar; on an iPhone, the tab bar.
+        .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .sensoryFeedback(.selection, trigger: tab)
         .onChange(of: drivePath + agentsPath + searchPath) { _, open in
