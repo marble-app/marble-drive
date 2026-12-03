@@ -136,8 +136,8 @@ struct AgentCard: View {
             Button { open() } label: { foot }
                 .buttonStyle(.plain)
         }
-        .background(DriveColors.wash(accent), in: .rect(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+        .background(DriveColors.wash(accent), in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
         .contextMenu { menu }
         .task(id: conversation.updatedAt) { session.wantGlance(conversation) }
         .accessibilityElement(children: .contain)
@@ -175,14 +175,12 @@ struct AgentCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(asks) { ask in AskCard(ask: ask, showsHead: false) }
             }
-            .padding(14)
-            .background(Palette.card, in: .rect(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         } else if let drawing = glance?.drawing {
             LiveCard(html: drawing, flush: true, accent: DriveColors.hasColour(place) ? accent : nil, answer: { reply($0) })
-                .padding(12)
-                .background(Palette.card, in: .rect(cornerRadius: 14, style: .continuous))
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
         } else if let said = glance?.said ?? conversation.lastStep {
             Text(said.previewMarkdown)
                 .font(.subheadline)
