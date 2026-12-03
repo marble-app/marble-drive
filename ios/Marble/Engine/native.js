@@ -262,15 +262,15 @@
       const type = (el.type || 'text').toLowerCase();
       if (type === 'checkbox' || el.getAttribute('role') === 'switch') return { k: 'toggle', key, t: labelFor(el), on: el.checked };
       if (type === 'radio') return { k: 'toggle', key, t: labelFor(el), on: el.checked, radio: true };
-      if (type === 'range') return { k: 'slider', key, t: labelFor(el), num: Number(el.value), min: Number(el.min || 0), max: Number(el.max || 100), step: Number(el.step) || 1 };
+      if (type === 'range') return { k: 'slider', key, t: labelFor(el), seen: seenLabel(el), num: Number(el.value), min: Number(el.min || 0), max: Number(el.max || 100), step: Number(el.step) || 1 };
       if (type === 'button' || type === 'submit' || type === 'reset') return { k: 'button', key, t: el.value || labelOf(el) };
       if (type === 'color' || type === 'file' || type === 'image') return null;
-      return { k: 'field', key, t: labelFor(el), val: el.value, ph: el.placeholder || '', type, multi: false };
+      return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), val: el.value, ph: el.placeholder || '', type, multi: false };
     }
-    if (tag === 'TEXTAREA') return { k: 'field', key, t: labelFor(el), val: el.value, ph: el.placeholder || '', type: 'text', multi: true };
+    if (tag === 'TEXTAREA') return { k: 'field', key, t: labelFor(el), seen: seenLabel(el), val: el.value, ph: el.placeholder || '', type: 'text', multi: true };
     if (tag === 'SELECT') {
       return {
-        k: 'menu', key, t: labelFor(el), sel: el.value,
+        k: 'menu', key, t: labelFor(el), seen: seenLabel(el), sel: el.value,
         opts: [...el.options].map((o) => ({ v: o.value, t: o.text.trim() })),
       };
     }
@@ -291,6 +291,10 @@
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') node.off = true;
     return node;
   };
+
+  // A label the page shows for the control itself, rather than words only a
+  // screen reader hears.
+  const seenLabel = (input) => (input.labels?.length && plain(input.labels[0]).replace(plain(input), '').trim() ? true : undefined);
 
   const labelFor = (input) => {
     if (input.labels?.length) return plain(input.labels[0]).replace(plain(input), '').trim().slice(0, 80);
@@ -1216,6 +1220,79 @@
   };
 
 
+  // ------------------------------------------------------------------ tidying
+  //
+  // What reads well on a page can read twice on a phone. Two passes over the
+  // finished tree. A short label set beside a field ("Tempo [107] BPM")
+  // becomes the field's own label and unit, so the field says it once. And a
+  // table of contents whose rows repeat the sections the phone already lists
+  // goes, because on a phone the list of sections is the contents.
+
+  const wordsOf_ = (t) => String(t ?? '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\\([\\`*_[\]<>#~|])/g, '$1')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const shortLine = (n, max) => n && n.k === 'text' && !n.h && !n.edit && !n.eyebrow && !n.quote
+    && wordsOf_(n.t).length > 0 && wordsOf_(n.t).length <= max && !/[.!?]$/.test(wordsOf_(n.t));
+  const LABELLED = new Set(['field', 'menu', 'slider']);
+
+  const labelled = (nodes) => {
+    const out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.c) n.c = labelled(n.c);
+      for (const item of n.items ?? []) if (item.c) item.c = labelled(item.c);
+      const next = nodes[i + 1];
+      if (next && LABELLED.has(next.k) && !next.seen && shortLine(n, 32)) {
+        if (next.t && next.t !== wordsOf_(n.t)) next.name = next.t;
+        next.t = wordsOf_(n.t).replace(/:$/, '');
+        next.seen = true;
+        continue;
+      }
+      out.push(n);
+      const after = nodes[i + 2];
+      if ((n.k === 'field' || n.k === 'slider') && next && shortLine(next, 8) && !(after && LABELLED.has(after.k))) {
+        n.unit = wordsOf_(next.t);
+        i += 1;
+      }
+    }
+    return out;
+  };
+
+  const titleOf_ = (t) => wordsOf_(t).toLowerCase().replace(/^[\d.]+\s*[·.:)\-–—]?\s*/, '').trim();
+
+  const contentsGone = (nodes) => {
+    const named = new Set();
+    const gather = (list) => {
+      for (const n of list) {
+        if (n.k === 'section' && n.t) named.add(titleOf_(n.t));
+        if (n.k === 'cards') for (const item of n.items ?? []) if (item.title && (item.c?.length ?? 0) > 2) named.add(titleOf_(item.title));
+        if (n.c) gather(n.c);
+      }
+    };
+    gather(nodes);
+    if (named.size < 3) return nodes;
+    const rows = (n) => {
+      if (n.k === 'cards') return (n.items ?? []).every((item) => (item.c?.length ?? 0) <= 2) ? n.items.map((item) => item.title) : null;
+      if (n.k === 'list') return n.items?.map((item) => item.t);
+      if (n.k === 'group' || n.k === 'bar') return (n.c ?? []).every((c) => c.k === 'button') ? n.c.map((c) => c.t) : null;
+      return null;
+    };
+    const isContents = (n) => {
+      const titles = rows(n);
+      if (!titles || titles.length < 3) return false;
+      const hits = titles.filter((t) => named.has(titleOf_(t))).length;
+      return hits / titles.length >= 0.8;
+    };
+    const prune = (list) => list.filter((n) => !isContents(n)).map((n) => (n.c ? { ...n, c: prune(n.c) } : n));
+    return prune(nodes);
+  };
+
+  const tidy = (nodes) => contentsGone(labelled(nodes));
+
+
   // ------------------------------------------------------------------ a notes app
   //
   // The drive's notes app (starters/note.mrbl, and every note made from it):
@@ -1561,7 +1638,7 @@
       title = first.t.replace(/\\([\\`*_[\]<>#~|])/g, '$1').replace(/[*_~`]/g, '');
       nodes.splice(nodes.indexOf(first), 1);
     }
-    const shaped = sectionize(nodes);
+    const shaped = tidy(sectionize(nodes));
     return {
       v: 1,
       title: title.trim(),

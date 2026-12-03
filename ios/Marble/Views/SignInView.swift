@@ -96,7 +96,7 @@ struct SignInView: View {
                 VStack(spacing: 12) {
                     Button(action: signIn) {
                         Group {
-                            if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign In").fontWeight(.semibold) }
+                            if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign in").fontWeight(.semibold) }
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 30)
@@ -171,7 +171,7 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.muted)
                 }
                 Section {
-                    Button(session.isDemo ? "Leave the Sample Drive" : "Sign Out", role: .destructive) { confirming = true }
+                    Button(session.isDemo ? "Leave the sample drive" : "Sign out", role: .destructive) { confirming = true }
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
@@ -183,7 +183,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .confirmationDialog("Sign out of this drive?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Sign Out", role: .destructive) {
+                Button("Sign out", role: .destructive) {
                     dismiss()
                     session.signOut()
                 }

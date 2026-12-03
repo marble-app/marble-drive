@@ -337,7 +337,7 @@ struct CardRow: View {
         }
         .contextMenu {
             if canMove { Button("Reorder", systemImage: "arrow.up.arrow.down") { onReorder() } }
-            Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
             if item.removable == true {
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
             }
@@ -403,7 +403,7 @@ struct CardTile: View {
             }
         }
         .contextMenu {
-            Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
             if item.removable == true {
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
             }
@@ -436,7 +436,7 @@ struct CardDetail: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+                    Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
                     if item.removable == true {
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             Task { await engine.act(item.key, "remove") }
@@ -624,19 +624,29 @@ struct FieldBlock: View {
             if let label = node.t, !label.isEmpty {
                 Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.muted)
             }
-            Group {
-                if node.multi == true {
-                    TextField(node.ph ?? "", text: $draft, axis: .vertical).lineLimit(3...10)
-                } else {
-                    TextField(node.ph ?? "", text: $draft)
-                        .keyboardType(keyboard)
-                        .textContentType(node.type == "email" ? .emailAddress : nil)
-                        .onSubmit { commit() }
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Group {
+                    if node.multi == true {
+                        TextField(node.ph ?? "", text: $draft, axis: .vertical).lineLimit(3...10)
+                    } else {
+                        TextField(node.ph ?? "", text: $draft)
+                            .keyboardType(keyboard)
+                            .textContentType(node.type == "email" ? .emailAddress : nil)
+                            .submitLabel(.done)
+                            .onSubmit { commit() }
+                    }
+                }
+                .focused($focused)
+                .font(.body)
+                .foregroundStyle(theme.ink)
+                .accessibilityLabel(node.name ?? node.t ?? "")
+                if let unit = node.unit, !unit.isEmpty {
+                    Text(unit)
+                        .font(.body)
+                        .foregroundStyle(theme.muted)
+                        .accessibilityHidden(true)
                 }
             }
-            .focused($focused)
-            .font(.body)
-            .foregroundStyle(theme.ink)
             .tint(theme.accent)
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.m)
@@ -702,7 +712,7 @@ struct SliderBlock: View {
                 HStack {
                     Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.muted)
                     Spacer()
-                    Text(value.formatted(.number.precision(.fractionLength(0...2)))).font(.footnote.monospacedDigit()).foregroundStyle(theme.muted)
+                    Text(value.formatted(.number.precision(.fractionLength(0...2))) + (node.unit.map { " \($0)" } ?? "")).font(.footnote.monospacedDigit()).foregroundStyle(theme.muted)
                 }
             }
             let low = node.min ?? 0

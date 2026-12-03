@@ -131,7 +131,7 @@ struct NotesApp: View {
         }
         .contextMenu {
             Button("Open", systemImage: "note.text") { open(note.key) }
-            Button("Show in the Page", systemImage: "safari") { openInPage(note.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(note.key) }
             if notes.count > 1 {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(note.key) }
             }
@@ -256,9 +256,9 @@ struct NoteSheet: View {
                             Button("Undo", systemImage: "arrow.uturn.backward") { engine.undo() }
                             Button("Redo", systemImage: "arrow.uturn.forward") { engine.redo() }
                         }
-                        Button("Show in the Page", systemImage: "safari") { openInPage(key) }
+                        Button("Show in the page", systemImage: "safari") { openInPage(key) }
                         if (node.notes?.count ?? 0) > 1 {
-                            Button("Delete Note", systemImage: "trash", role: .destructive) {
+                            Button("Delete note", systemImage: "trash", role: .destructive) {
                                 Task { await engine.act(key, "drop-note") }
                                 if pushed { dismiss() }
                             }

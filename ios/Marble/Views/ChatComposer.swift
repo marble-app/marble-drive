@@ -122,19 +122,19 @@ struct ChatComposer: View {
             Button {
                 photosShown = true
             } label: {
-                Label("Photo Library", systemImage: "photo.on.rectangle")
+                Label("Photo library", systemImage: "photo.on.rectangle")
             }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button {
                     cameraShown = true
                 } label: {
-                    Label("Take Photo", systemImage: "camera")
+                    Label("Take a photo", systemImage: "camera")
                 }
             }
             Button {
                 if let image = UIPasteboard.general.image { add(image) }
             } label: {
-                Label("Paste Image", systemImage: "doc.on.clipboard")
+                Label("Paste a picture", systemImage: "doc.on.clipboard")
             }
             .disabled(!UIPasteboard.general.hasImages)
         } label: {

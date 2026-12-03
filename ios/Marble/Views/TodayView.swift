@@ -334,13 +334,13 @@ struct TodayView: View {
             if day != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { storyShown = true } label: { Image(systemName: "rectangle.stack") }
-                        .accessibilityLabel("Read as a Story")
+                        .accessibilityLabel("Read as a story")
                 }
             }
             if let path = day?.path ?? answer?.path {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { openRoute(.place(path, nil)) } label: { Image(systemName: "doc.richtext") }
-                        .accessibilityLabel("Open the Whole Page")
+                        .accessibilityLabel("Open the whole page")
                 }
             }
         }
@@ -575,7 +575,7 @@ struct TodayView: View {
             }
             if let path = day.path {
                 Button { openRoute(.place(path, nil)) } label: {
-                    Label("Open the Whole Page", systemImage: "doc.richtext")
+                    Label("Open the whole page", systemImage: "doc.richtext")
                         .font(.body.weight(.medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

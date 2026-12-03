@@ -79,6 +79,9 @@ final class PageNode: Decodable, Identifiable {
     let step: Double?
     let type: String?
     let multi: Bool?
+    /// What a field's number is counted in, set beside it on the page
+    /// ("BPM", "s"), drawn inside the field's end.
+    let unit: String?
 
     // media
     let src: String?

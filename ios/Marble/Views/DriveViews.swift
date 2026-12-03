@@ -111,6 +111,11 @@ struct DriveHomeView: View {
         async let lists: Void = session.refresh()
         if let tree = try? await session.client?.tree(folder: "") { root = tree }
         await lists
+        // The page opened last is the one most likely opened next: start it
+        // now, so it is drawn by the time its card has finished opening.
+        if let next = session.documents.first, let client = session.client {
+            _ = session.engines.engine(for: next.path, client: client)
+        }
     }
 }
 
@@ -201,8 +206,8 @@ struct DocMenu: View {
 
     var body: some View {
         if let client = session.client, !client.isDemo {
-            ShareLink(item: client.pageURL(item.path)) { Label("Share Link", systemImage: "square.and.arrow.up") }
-            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = client.pageURL(item.path) }
+            ShareLink(item: client.pageURL(item.path)) { Label("Share link", systemImage: "square.and.arrow.up") }
+            Button("Copy link", systemImage: "link") { UIPasteboard.general.url = client.pageURL(item.path) }
             Button("Open in Safari", systemImage: "safari") { UIApplication.shared.open(client.pageURL(item.path)) }
         }
     }
