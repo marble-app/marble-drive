@@ -42,7 +42,10 @@ for scheme in light dark; do
     tap=""
     wait="${WAIT:-7}"
     case "$screen" in tap:*) tap="${screen#tap:}"; screen="doc:Groceries";; esac
-    if [ "${screen%@*}" = story ] && [ "$screen" != story ]; then
+    if [ "$screen" = story ]; then
+      xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen story >/dev/null
+      wait=$(( ${WAIT:-7} + 5 ))
+    elif [ "${screen%@*}" = story ]; then
       # A screen some way into the day's story.
       xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen story -MarbleStoryAt "${screen#story@}" >/dev/null
       wait=$(( ${WAIT:-7} + 5 ))

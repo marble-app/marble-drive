@@ -589,7 +589,7 @@ struct StatusDock: View {
             if !asks.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        ForEach(asks) { ask in AskCard(ask: ask, showsHead: false) }
+                        ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
                     }
                     .padding(14)
                 }

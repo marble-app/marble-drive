@@ -26,7 +26,7 @@ struct DriveHomeView: View {
                 Section {
                     ForEach(session.working) { conversation in
                         Button {
-                            if let target = conversation.target { openRoute(.document(target)) } else { openRoute(.conversation(conversation.id)) }
+                            if let target = conversation.target, !DriveColors.system.contains(target) { openRoute(.document(target)) } else { openRoute(.conversation(conversation.id)) }
                         } label: {
                             WorkingRow(conversation: conversation)
                         }
@@ -166,12 +166,15 @@ struct DocCard: View {
 
 struct WorkingRow: View {
     let conversation: Conversation
+    @Environment(DriveSession.self) private var session
 
     var body: some View {
+        let place = session.glances[conversation.id]?.place ?? conversation.target
         HStack(spacing: 12) {
             StatusDot(state: conversation.state, size: 9)
             VStack(alignment: .leading, spacing: 2) {
-                Text(conversation.targetName ?? conversation.displayTitle)
+                WorkPlace(path: place, accent: DriveColors.accent(for: place))
+                Text(conversation.displayTitle)
                     .font(.body.weight(.medium))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)

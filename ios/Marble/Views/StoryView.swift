@@ -43,16 +43,15 @@ struct DayStoryView: View {
         let list = screens
         let at = list.firstIndex { $0.id == current } ?? 0
         ZStack {
-            look.paper.ignoresSafeArea()
             if let engine {
-                // The live page, running under the story at full size so it
-                // lays out as a phone's page does.
+                // The live page, running under the story's paper at full
+                // size, so it lays out as a phone's page does and is never seen.
                 WebLayer(webView: engine.webView)
-                    .opacity(0.01)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .ignoresSafeArea()
             }
+            look.paper.ignoresSafeArea()
             VStack(spacing: 0) {
                 chrome(list, at)
                 ScrollView(.horizontal) {

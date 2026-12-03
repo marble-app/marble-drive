@@ -173,7 +173,7 @@ struct AgentCard: View {
     private var content: some View {
         if !asks.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(asks) { ask in AskCard(ask: ask, showsHead: false) }
+                ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
@@ -322,6 +322,8 @@ struct AskCard: View {
     let ask: Ask
     /// Off inside a card that already names the conversation.
     var showsHead = true
+    /// The colour of the folder the work is in, for the answers.
+    var tint: Color? = nil
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
     @State private var sending: String?
@@ -361,7 +363,7 @@ struct AskCard: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 10)
-                                .background(Palette.accentSoft, in: .rect(cornerRadius: 10))
+                                .background(tint.map { $0.opacity(0.13) } ?? Palette.accentSoft, in: .rect(cornerRadius: 10))
                                 .overlay {
                                     if sending == option.label { ProgressView().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12) }
                                 }
@@ -393,7 +395,7 @@ struct AskCard: View {
                         Text("Allow").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Palette.accentInk)
+                    .tint(tint ?? Palette.accentInk)
                 }
                 .controlSize(.large)
                 .disabled(sending != nil)
