@@ -124,7 +124,7 @@ struct RootView: View {
         }
         switch kind {
         case "folder": drivePath = [.folder(arg)]
-        case "today": drivePath = [.today]
+        case "today", "story": drivePath = [.today]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
         case "agents": tab = .agents
         case "chat":
@@ -152,6 +152,7 @@ struct RouteView: View {
         switch route {
         case .folder(let path): FolderView(path: path)
         case .document(let path): DocumentScreen(path: path).id(path)
+        case .place(let path, let key): DocumentScreen(path: path, reveal: key ?? "").id("\(path)#\(key ?? "")")
         case .conversation(let id):
             ConversationView(id: id)
                 .onAppear {

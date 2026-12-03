@@ -1215,6 +1215,314 @@
     return out.filter((n) => n.k !== 'section' || n.c.length || n.t);
   };
 
+
+  // ------------------------------------------------------------------ a notes app
+  //
+  // The drive's notes app (starters/note.mrbl, and every note made from it):
+  // a rail listing the notes, a search field, and #notes holding one
+  // <article class="note"> per note, of which the open one is the surface you
+  // write in. The app draws it as a notes app of its own, a list and a page,
+  // so the rail's buttons are not drawn as a row of buttons. Opening, making
+  // and deleting a note press the page's own controls, and typing goes to the
+  // open note the way it goes to any writing surface.
+
+  const notesHost = () => {
+    const host = document.getElementById('notes');
+    if (!host || !document.querySelector('nav.rail')) return null;
+    return host.querySelector(':scope > article.note') ? host : null;
+  };
+  const noteEls = (host) => [...host.children].filter((el) => el.tagName === 'ARTICLE' && el.classList.contains('note'));
+
+  /** A note's name and the rest of its words, the way its row in the rail
+   * reads them: the first line is the name, even when it is empty. */
+  const noteWords = (article) => {
+    const blocks = [...article.children].filter((el) => !SKIP.has(el.tagName) && !hostChrome(el));
+    const said = blocks.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
+    return { title: said[0] ?? '', rest: said.slice(1).filter(Boolean).join(' ') };
+  };
+
+  const openNote = (host) => {
+    const all = noteEls(host);
+    const current = host.getAttribute('data-current');
+    return all.find((el) => el.isContentEditable) ?? all.find((el) => el.getAttribute('data-marble-id') === current) ?? all[0] ?? null;
+  };
+
+  const notesNode = (host) => {
+    const all = noteEls(host);
+    const open = openNote(host);
+    const rail = document.querySelector('nav.rail');
+    const name = rail?.querySelector('h1, .name');
+    const add = rail?.querySelector('[data-cmd="new"]') ?? document.querySelector('[data-cmd="new"]');
+    const node = {
+      k: 'notes',
+      key: keyOf(host),
+      t: name ? plain(name) : (document.title || ''),
+      add: add ? keyOf(add) : undefined,
+      cur: open ? keyOf(open) : undefined,
+      notes: all.map((el) => {
+        const { title, rest } = noteWords(el);
+        return { key: keyOf(el), t: title.slice(0, 160), s: rest.slice(0, 220), x: `${title} ${rest}`.slice(0, 4000), on: el === open || undefined };
+      }),
+    };
+    // The formatting bar, when the page shows one for the open note.
+    const bar = document.querySelector('[role="toolbar"]');
+    if (bar && !inChrome(bar) && shown(bar, getComputedStyle(bar))) {
+      const tools = walk(bar);
+      if (tools && !Array.isArray(tools) && tools.k === 'tools') node.tools = tools;
+    }
+    if (open && isFlow(open)) node.flow = flowNode(open);
+    else if (open) {
+      // A note that is a view rather than words (a chart, a timeline) is
+      // read like any part of a page.
+      const n = walk(open);
+      node.c = n ? (Array.isArray(n) ? n : [n]) : [];
+    }
+    return node;
+  };
+
+  /** The row in the rail that stands for a note: by place when the rail
+   * lists every note, else by name. A search typed in the rail is cleared
+   * first, so every note has its row. */
+  const railRowFor = (article) => {
+    const host = notesHost();
+    if (!host || !article) return null;
+    const find = document.querySelector('nav.rail input.find, nav.rail input[type="search"]');
+    if (find && find.value) setValue(find, '');
+    const rows = [...document.querySelectorAll('nav.rail .rows > .row')];
+    const all = noteEls(host);
+    const at = all.indexOf(article);
+    if (rows.length === all.length && at >= 0) return rows[at];
+    const title = noteWords(article).title;
+    return rows.find((row) => (row.querySelector('.t')?.textContent ?? '').trim() === title) ?? null;
+  };
+
+  // ------------------------------------------------------------------ the day as a story
+  //
+  // A day's page (the my-day skill's) can be read as a story: screens of
+  // the day, a few things to a screen. The build marks which components are
+  // in the story and in what order (data-story, data-story-seq, -pack,
+  // -view, -own); this reads them into units the app draws natively: a row
+  // you tick and write a note under, a paper, a story from the news, the
+  // draft to push, the painting. A component the app has no drawing of its
+  // own for crosses as a copy of its markup with the controls taken out, and
+  // the app shows it in the page's own styles. Only sent once the app asks
+  // (act 'story'), because only Today's story reads it.
+
+  let storyOn = false;
+  let storyTimer = null;
+  let lastStory = '';
+  let sentStyle = '';
+  const STORY_STRIP = '.acts, .chk, .add, .exp-toggle, .comp-exp, .comp-more, .seg, .marble-grip, .chead .right, .nlinks, .nl-copy, [data-marble-transient], script, template';
+  const STRIP_ATTRS = ['data-marble-id', 'contenteditable', 'spellcheck', 'tabindex', 'aria-pressed', 'data-marble-editable', 'data-marble-removable', 'data-marble-sortable', 'draggable'];
+  const metaNamed = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? null;
+  const said = (root, sel) => {
+    const el = root?.querySelector(sel);
+    return el ? (el.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
+  };
+  const hrefOf = (a) => {
+    const raw = a?.getAttribute('href');
+    if (!raw || raw.startsWith('#') || raw.startsWith('javascript:')) return undefined;
+    try {
+      return new URL(raw, location.href).href;
+    } catch {
+      return undefined;
+    }
+  };
+  const srcOf = (img) => (img ? img.currentSrc || img.src || undefined : undefined);
+  const actsOf = (node) => [...node.querySelectorAll('.acts [data-act]')].map((b) => ({ key: keyOf(b), name: b.getAttribute('data-act') || '', t: b.getAttribute('title') || b.getAttribute('aria-label') || plain(b) }));
+  const someAttrs = (el, names) => {
+    const out = {};
+    if (!el) return out;
+    for (const a of el.attributes) if (names.test(a.name)) out[a.name] = a.value;
+    return out;
+  };
+
+  const rowUnit = (li) => {
+    const title = said(li, '.title');
+    const why = said(li, '.why');
+    const noteEl = li.querySelector('.note');
+    const note = (noteEl?.textContent ?? '').replace(/\r/g, '').trim();
+    const chk = li.querySelector('.chk, [data-act="done"]');
+    return {
+      kind: 'row', key: keyOf(li), title,
+      why: why || undefined,
+      note: note || undefined,
+      noteKey: noteEl ? keyOf(noteEl) : undefined,
+      noteEdit: noteEl?.isContentEditable || undefined,
+      chk: chk ? keyOf(chk) : undefined,
+      done: li.hasAttribute('data-done') || undefined,
+      pinned: li.hasAttribute('data-pin') || undefined,
+      source: li.querySelector('.meta [data-tip]')?.getAttribute('data-tip') || undefined,
+      acts: actsOf(li),
+      chars: title.length + why.length + note.length,
+    };
+  };
+
+  const paperUnit = (card) => {
+    const head = card.querySelector('.ptitle');
+    const title = head ? plain(head) : '';
+    const authors = [...card.querySelectorAll('.pau .au')].map((b) => plain(b)).filter(Boolean);
+    const why = said(card, '.pwhy');
+    const abstract = said(card, '.abstract');
+    return {
+      kind: 'paper', key: keyOf(card), title,
+      url: hrefOf(head?.querySelector('a[href]')),
+      authors: authors.slice(0, 6),
+      more: authors.length > 6 ? authors.length - 6 : undefined,
+      why: why || undefined,
+      abstract: abstract ? abstract.slice(0, 1400) : undefined,
+      meta: said(card, '.pmeta') || undefined,
+      img: srcOf(card.querySelector('.pthumb img')),
+      acts: actsOf(card),
+      chars: title.length + why.length,
+    };
+  };
+
+  const newsUnit = (card) => {
+    const head = card.querySelector('.ntitle');
+    const title = head ? plain(head) : '';
+    const why = said(card, '.nwhy');
+    return {
+      kind: 'news', key: keyOf(card), title,
+      url: hrefOf(head?.querySelector('a[href]') ?? card.querySelector('a[href]')),
+      meta: said(card, '.nmeta') || undefined,
+      why: why || undefined,
+      img: srcOf(card.querySelector('.nthumb img')),
+      acts: actsOf(card),
+      chars: title.length + why.length,
+    };
+  };
+
+  /** A component as a picture: a copy of its markup in the reading the
+   * story asks for, with every control and every id taken out. */
+  const clipOf = (sec) => {
+    const node = sec.cloneNode(true);
+    node.classList.remove('reveal', 'marble-armed', 'marble-seen', 'marble-item');
+    if (sec.dataset.storyView) node.setAttribute('data-view', sec.dataset.storyView);
+    node.querySelector('.chead')?.remove();
+    for (const k of node.querySelectorAll(STORY_STRIP)) k.remove();
+    for (const n of [node, ...node.querySelectorAll('*')]) for (const a of STRIP_ATTRS) n.removeAttribute(a);
+    for (const n of node.querySelectorAll('.note, .why')) if (!n.textContent.trim()) n.remove();
+    return node.outerHTML;
+  };
+
+  const wholeUnit = (sec) => {
+    const comp = sec.dataset.comp || '';
+    const unit = { kind: 'whole', key: keyOf(sec), comp, html: clipOf(sec), text: plain(sec).slice(0, 600) };
+    if (comp === 'push') {
+      const h = sec.querySelector('.push-h');
+      const b = sec.querySelector('.push-b');
+      unit.push = {
+        title: h ? plain(h) : '',
+        body: (b?.textContent ?? '').trim(),
+        bodyKey: b ? keyOf(b) : undefined,
+        bodyEdit: b?.isContentEditable || undefined,
+      };
+    }
+    if (comp === 'art') {
+      unit.art = {
+        img: srcOf(sec.querySelector('.art-img img, img')),
+        credit: said(sec, '.art-credit') || sec.querySelector('img')?.alt || '',
+        swatches: [...sec.querySelectorAll('.pal-chips i, .pal i')].map((i) => hex(getComputedStyle(i).backgroundColor) || i.getAttribute('data-tip')).filter(Boolean).slice(0, 8),
+        name: said(sec, '.pal-name') || undefined,
+      };
+    }
+    return unit;
+  };
+
+  const styleText = () => [...document.querySelectorAll('style')]
+    .filter((s) => !s.hasAttribute('data-marble-transient') && !s.closest('.comp'))
+    .map((s) => s.textContent)
+    .join('\n');
+  const spriteText = () => [...document.querySelectorAll('svg')]
+    .filter((s) => !s.closest('.comp') && s.querySelector('symbol, defs'))
+    .map((s) => s.outerHTML)
+    .join('');
+
+  const readStory = () => {
+    const date = metaNamed('day:date') ?? metaNamed('newsletter:date');
+    const root = document.querySelector('main.page') ?? document.body;
+    if (!date || !root) return null;
+    const secs = [...document.querySelectorAll('.comp[data-story-seq]')]
+      .filter((sec) => !sec.closest('.story-unit, .story-screen, .story') && sec.dataset.story !== 'skip')
+      .sort((a, b) => Number(a.dataset.storySeq) - Number(b.dataset.storySeq));
+    const sections = [];
+    for (const sec of secs) {
+      const mode = sec.dataset.story === 'items' ? 'items' : 'unit';
+      const comp = sec.dataset.comp || '';
+      const label = (sec.dataset.storyLabel || said(sec, '.chead h2') || '').trim();
+      const cat = hex(getComputedStyle(sec).getPropertyValue('--cat').trim()) || undefined;
+      const section = { comp, key: keyOf(sec), seq: Number(sec.dataset.storySeq), mode, pack: Math.max(1, Number(sec.dataset.storyPack) || 1), label, cat, units: [] };
+      if (mode === 'items') {
+        const view = sec.dataset.storyView;
+        const scope = view ? sec.querySelector(`.v-${CSS.escape(view)}`) : sec;
+        if (!scope) continue;
+        const subs = [...scope.querySelectorAll('.nsub')];
+        for (const node of scope.querySelectorAll('li.row, .pcard, .ncard')) {
+          if (node.closest('.story-unit, template')) continue;
+          const unit = node.matches('li.row') ? rowUnit(node) : node.matches('.pcard') ? paperUnit(node) : newsUnit(node);
+          if (!unit.title) continue;
+          const sub = node.closest('.nsub');
+          unit.group = comp + (sub ? `:${subs.indexOf(sub)}` : '');
+          if (sub) unit.label = said(sub, 'h3') || undefined;
+          if (node.hasAttribute('data-story-own')) unit.own = true;
+          section.units.push(unit);
+        }
+        if (!section.units.length) continue;
+      } else {
+        section.units.push(wholeUnit(sec));
+      }
+      sections.push(section);
+    }
+    const style = styleText();
+    const sig = `${style.length}:${style.slice(0, 64)}:${style.slice(-64)}`;
+    const out = {
+      v: 1,
+      date,
+      read: root.getAttribute('data-read') || 'page',
+      title: metaNamed('day:title') || said(document, 'h1.fx-title') || said(document, '.masthead h1') || document.title,
+      dateLine: said(document, '.masthead .date') || said(document, 'span.date') || undefined,
+      edition: said(document, '.np-no') || undefined,
+      ear: said(document, '.np-ear') || undefined,
+      greeting: said(document, '.greet') || undefined,
+      summary: said(document, '.masthead .sub') || said(document, 'p.sub') || undefined,
+      colophon: said(document, '.colophon') || undefined,
+      htmlAttrs: someAttrs(document.documentElement, /^(class|lang|dir|data-theme)$/),
+      bodyAttrs: someAttrs(document.body, /^(class|data-theme)$/),
+      mainAttrs: someAttrs(root, /^(class|data-theme)$/),
+      sections,
+      styleSig: sig,
+    };
+    if (sig !== sentStyle) {
+      out.style = style;
+      out.sprites = spriteText();
+    }
+    return out;
+  };
+
+  const sendStory = (force = false) => {
+    storyTimer = null;
+    if (!storyOn) return;
+    let story;
+    try {
+      story = readStory();
+    } catch (err) {
+      post({ type: 'error', message: `story: ${String(err?.stack || err)}` });
+      return;
+    }
+    if (!story) return;
+    const { style, sprites, ...rest } = story;
+    const json = JSON.stringify(rest);
+    if (!force && json === lastStory && !style) return;
+    lastStory = json;
+    if (style !== undefined) sentStyle = story.styleSig;
+    post({ type: 'story', json: JSON.stringify(story) });
+  };
+  const storySoon = (ms = 400) => {
+    if (!storyOn || storyTimer) return;
+    storyTimer = setTimeout(sendStory, ms);
+  };
+
   const read = () => {
     const body = document.body;
     if (!body) return null;
@@ -1223,6 +1531,21 @@
     inkColour = bcs.color;
     budget = 6000;
     const start = performance.now();
+    const notesAt = notesHost();
+    if (notesAt) {
+      const node = notesNode(notesAt);
+      return {
+        v: 1,
+        title: node.t || document.title || '',
+        path: decodeURIComponent(location.pathname.replace(/^\/a\//, '')),
+        tokens: tokens(),
+        canUndo: Boolean(window.marble?.canUndo),
+        canRedo: Boolean(window.marble?.canRedo),
+        nodes: [node],
+        ms: Math.round(performance.now() - start),
+        truncated: false,
+      };
+    }
     const nodes = kids(body);
     // The page's first big heading is the screen's title.
     let title = document.title || '';
@@ -1258,6 +1581,7 @@
       return;
     }
     if (!tree) return;
+    storySoon();
     const json = JSON.stringify(tree);
     if (json === lastJson) return;
     lastJson = json;
@@ -1367,7 +1691,7 @@
 
   const act = (key, action, value) => {
     const el = elementOf(key);
-    if (!el && action !== 'undo' && action !== 'redo' && action !== 'read') return false;
+    if (!el && action !== 'undo' && action !== 'redo' && action !== 'read' && action !== 'story' && action !== 'story-read') return false;
     switch (action) {
       case 'press':
         press(opener(el));
@@ -1423,6 +1747,30 @@
         }
         return { flow: surface, caret };
       }
+      case 'press-in': {
+        // A control inside a part, found when it is pressed: a day's row
+        // keeps its tick and its pin as transient buttons the page redraws,
+        // so they are named by what they are, not by a key that can go stale.
+        const inner = typeof value === 'string' ? el.querySelector(value) : null;
+        if (!inner) return false;
+        press(inner);
+        break;
+      }
+      case 'open-note': {
+        // Opening a note presses its row in the rail: the page's own show(),
+        // which files which note is open as looking.
+        if (el.isContentEditable) return true;
+        const open = railRowFor(el)?.querySelector('button.open, .open');
+        if (!open) return false;
+        press(open);
+        break;
+      }
+      case 'drop-note': {
+        const drop = railRowFor(el)?.querySelector('.drop');
+        if (!drop) return false;
+        press(drop);
+        break;
+      }
       case 'tick':
         tickLine(el);
         break;
@@ -1454,6 +1802,28 @@
         lastJson = '';
         send();
         return true;
+      case 'story':
+        // Today's story wants the day read as units, from now on, and the
+        // page's styles sent again with the next reading.
+        storyOn = value !== false;
+        if (storyOn) {
+          sentStyle = '';
+          clearTimeout(storyTimer);
+          sendStory(true);
+        }
+        return storyOn;
+      case 'story-read': {
+        // How the day is read, page or story: filed on the page as the
+        // page's own toggle files it.
+        const root = document.querySelector('main.page');
+        const v = value === 'story' ? 'story' : 'page';
+        if (!root || root.getAttribute('data-read') === v) return Boolean(root);
+        root.setAttribute('data-read', v);
+        const id = window.marble?.id?.(root) ?? root.getAttribute('data-marble-id');
+        if (id) window.marble?.op?.({ type: 'setAttr', id, name: 'data-read', value: v });
+        storySoon(60);
+        return true;
+      }
       default:
         return false;
     }
@@ -1461,7 +1831,7 @@
     return true;
   };
 
-  window.__marbleNative = { read, act, keyOf };
+  window.__marbleNative = { read, act, keyOf, readStory };
 
   const start = () => {
     observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });

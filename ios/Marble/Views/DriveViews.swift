@@ -134,9 +134,7 @@ struct DocCard: View {
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line, lineWidth: 0.5))
                     .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
                 VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: DocSymbol.of(item))
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.realm(item.path))
+                    DriveGlyph(kind: .doc, size: 18, color: DriveColors.docInk)
                     Text(item.displayName)
                         .font(.system(.subheadline, design: .serif, weight: .semibold))
                         .foregroundStyle(Palette.ink)
@@ -153,10 +151,7 @@ struct DocCard: View {
             }
             .frame(width: 132, height: 160)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.place)
-                    .font(.caption)
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1)
+                PlaceLine(path: item.path, text: item.place, font: .caption)
                 Text(Ago.long(item.modified))
                     .font(.caption2)
                     .foregroundStyle(Palette.faint)

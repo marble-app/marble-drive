@@ -170,8 +170,15 @@ struct FlowTextView: UIViewRepresentable {
         view.addGestureRecognizer(tap)
         coordinator.adopt(parts, caret: nil, force: true)
         coordinator.fitTools()
-        if ordinal == 0 { coordinator.listenForDemo() }
+        if ordinal == 0 {
+            coordinator.listenForDemo()
+            coordinator.listenForFocus()
+        }
         return view
+    }
+
+    static func dismantleUIView(_ view: FlowUITextView, coordinator: Coordinator) {
+        coordinator.stopListening()
     }
 
     func updateUIView(_ view: FlowUITextView, context: Context) {
@@ -474,6 +481,30 @@ struct FlowTextView: UIViewRepresentable {
             }
         }
 
+        // MARK: asked to take the keyboard
+
+        private var focusWatch: NSObjectProtocol?
+
+        /// A new note opens ready to write in: the screen that made it asks
+        /// its first run of lines to take the keyboard.
+        func listenForFocus() {
+            focusWatch = NotificationCenter.default.addObserver(forName: .marbleFocusSurface, object: nil, queue: .main) { [weak self] note in
+                let host = note.userInfo?["host"] as? String
+                MainActor.assumeIsolated {
+                    guard let self, let view = self.view, note.object as AnyObject? === self.engine, host == self.parent.host else { return }
+                    view.becomeFirstResponder()
+                    view.selectedRange = NSRange(location: ((view.text ?? "") as NSString).length, length: 0)
+                }
+            }
+        }
+
+        func stopListening() {
+            if let focusWatch { NotificationCenter.default.removeObserver(focusWatch) }
+            if let demo { NotificationCenter.default.removeObserver(demo) }
+            focusWatch = nil
+            demo = nil
+        }
+
         // MARK: the sample drive types by itself
 
         private var demo: NSObjectProtocol?
@@ -671,6 +702,9 @@ struct FlowTools: View {
 
 extension Notification.Name {
     static let marbleDemoWrite = Notification.Name("MarbleDemoWrite")
+    /// Asks a writing surface (`userInfo["host"]`, on the engine that is the
+    /// notification's object) to take the keyboard.
+    static let marbleFocusSurface = Notification.Name("MarbleFocusSurface")
 }
 
 // MARK: - The page's formatting bar, handed down

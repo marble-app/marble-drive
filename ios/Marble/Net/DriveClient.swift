@@ -23,8 +23,23 @@ protocol DriveClient: AnyObject {
     func conversations() async throws -> [Conversation]
     func transcript(_ id: String) async throws -> Transcript
     func asks() async throws -> [Ask]
-    func startConversation(prompt: String, target: String?) async throws -> String
+    func startConversation(prompt: String, target: String?, picks: AgentPicks) async throws -> String
     func send(_ prompt: String, in conversation: String, target: String?) async throws
+    /// Change a conversation: its model, effort or account, or mark it read.
+    func patch(conversation: String, _ fields: [String: JSONValue]) async throws
+    /// A conversation's newest turn only, for its card.
+    func lastTurn(_ id: String) async throws -> Transcript
+    /// The agents this drive runs, what it starts them on, and the Claude logins.
+    func providers() async throws -> [AgentProvider]
+    func agentSettings() async throws -> AgentSettings
+    func accounts() async throws -> [ClaudeAccount]
+    /// An image kept for an agent to read, and the bytes of one kept already.
+    func upload(image: Data, type: String, name: String) async throws -> UploadedImage
+    func imageData(_ url: String) async throws -> Data
+    /// Where the drive is on its computer, so a file an agent edits can be named in it.
+    func workspace() async throws -> String?
+    /// The colours the Drive page gives its folders.
+    func driveTints() async throws -> [String: String]
     func answer(_ ask: Ask, response: JSONValue) async throws
     func cancel(turn: String) async throws
     func archive(_ conversation: String) async throws
@@ -41,6 +56,14 @@ protocol DriveClient: AnyObject {
     /// Where to push to this phone, and what it wants to hear.
     func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer
     func unregisterDevice(token: String) async throws
+}
+
+/// What a new conversation runs on. Anything nil is the drive's own choice.
+struct AgentPicks: Equatable {
+    var provider: String?
+    var model: String?
+    var effort: String?
+    var account: String?
 }
 
 struct ServerEvent: Sendable {

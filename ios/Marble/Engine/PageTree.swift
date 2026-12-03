@@ -98,7 +98,28 @@ final class PageNode: Decodable, Identifiable {
     /// What a button says it does when its face is a letter or a symbol.
     let name: String?
 
+    // a notes app (k "notes"): its notes, the open one, the button that
+    // makes one, the open note's surface and its formatting bar
+    let notes: [NoteRow]?
+    let cur: String?
+    let add: String?
+    let flow: PageNode?
+    let tools: PageNode?
+
     var isHeading: Bool { (h ?? 0) > 0 }
+}
+
+/// A note in a notes app: its name (its first line), the words after it,
+/// all its words for search, and whether it is the open one.
+struct NoteRow: Decodable, Identifiable, Hashable {
+    let key: String
+    let t: String
+    let s: String?
+    let x: String?
+    let on: Bool?
+    var id: String { key }
+
+    var title: String { t.isEmpty ? "New note" : t }
 }
 
 struct PageItem: Decodable, Identifiable {

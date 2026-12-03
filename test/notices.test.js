@@ -87,6 +87,9 @@ test('a page that is not a day reads as nothing; a brief rides along', () => {
   const day = readDay(DAY.replace('</head>', `<meta name="day:brief" content="${brief}"></head>`));
   assert.equal(day.brief.front[0].head, 'A "quoted" head');
   assert.equal(readDay(DAY.replace('</head>', '<meta name="day:brief" content="{nope"></head>')).brief, null);
+  // How the day was last read on a phone rides along, page unless it says story.
+  assert.equal(readDay(DAY).read ?? 'page', 'page');
+  assert.equal(readDay(DAY.replace('<body>', '<body><main class="page" data-marble-id="nl-root" data-read="story"></main>')).read, 'story');
 });
 
 test('attributes and text are read the way a browser would', () => {

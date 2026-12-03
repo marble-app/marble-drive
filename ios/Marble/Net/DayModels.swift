@@ -62,8 +62,10 @@ struct Day: Decodable, Equatable {
     let rest: [String]
     let palette: DayPalette?
     let brief: DayBrief?
+    /// How the day was last read, "page" or "story".
+    var read: String? = nil
 
-    enum CodingKeys: String, CodingKey { case path, date, title, app, dateLine, edition, ear, greeting, summary, focus, todos, hours, push, rest, palette, brief }
+    enum CodingKeys: String, CodingKey { case path, date, title, app, dateLine, edition, ear, greeting, summary, focus, todos, hours, push, rest, palette, brief, read }
 
     init(path: String?, date: String, title: String, app: String? = nil, dateLine: String? = nil, edition: String? = nil, ear: String? = nil, greeting: String? = nil, summary: String? = nil, focus: [DayRow] = [], todos: [DayRow] = [], hours: [DayHours] = [], push: DayPush? = nil, rest: [String] = [], palette: DayPalette? = nil, brief: DayBrief? = nil) {
         self.path = path
@@ -102,6 +104,7 @@ struct Day: Decodable, Equatable {
         rest = (try? c.decode([String].self, forKey: .rest)) ?? []
         palette = try? c.decode(DayPalette.self, forKey: .palette)
         brief = try? c.decode(DayBrief.self, forKey: .brief)
+        read = try? c.decode(String.self, forKey: .read)
     }
 
     /// The page is for today, where the phone is.

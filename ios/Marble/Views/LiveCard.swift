@@ -15,13 +15,19 @@ struct LiveCard: View {
     var flush = false
     var answer: ((String) -> Void)? = nil
     var draft: ((String) -> Void)? = nil
+    /// A folder's colour for the card's accent, when the work belongs to one.
+    var accent: Color? = nil
+    /// Taller than this, the card scrolls inside itself.
+    var maxHeight: CGFloat? = nil
 
     @Environment(\.colorScheme) private var scheme
     @State private var height: CGFloat
 
-    init(html: String, flush: Bool = false, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil) {
+    init(html: String, flush: Bool = false, accent: Color? = nil, maxHeight: CGFloat? = nil, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil) {
         self.html = html
         self.flush = flush
+        self.accent = accent
+        self.maxHeight = maxHeight
         self.answer = answer
         self.draft = draft
         _height = State(initialValue: LiveCard.heights[LiveCard.slot(html)] ?? (flush ? 44 : 96))
@@ -33,8 +39,8 @@ struct LiveCard: View {
     static func slot(_ html: String) -> Int { html.hashValue }
 
     var body: some View {
-        LiveFrame(html: html, flush: flush, dark: scheme == .dark, height: $height, answer: answer, draft: draft)
-            .frame(height: height)
+        LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, scrolls: maxHeight.map { height > $0 } ?? false, height: $height, answer: answer, draft: draft)
+            .frame(height: maxHeight.map { min(height, $0) } ?? height)
             .frame(maxWidth: .infinity)
             .animation(.smooth(duration: 0.25), value: height)
     }
@@ -44,6 +50,8 @@ struct LiveFrame: UIViewRepresentable {
     let html: String
     let flush: Bool
     let dark: Bool
+    var accent: Color? = nil
+    var scrolls = false
     @Binding var height: CGFloat
     var answer: ((String) -> Void)?
     var draft: ((String) -> Void)?
@@ -70,6 +78,7 @@ struct LiveFrame: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
+        if view.scrollView.isScrollEnabled != scrolls { view.scrollView.isScrollEnabled = scrolls }
         if dark != coordinator.dark {
             coordinator.load(view, html: html, dark: dark)
         } else if html != coordinator.html {
@@ -98,7 +107,7 @@ struct LiveFrame: UIViewRepresentable {
             self.html = html
             self.dark = dark
             ready = false
-            view.loadHTMLString(LiveDocument.page(source: html, dark: dark, flush: parent.flush), baseURL: nil)
+            view.loadHTMLString(LiveDocument.page(source: html, dark: dark, flush: parent.flush, accent: parent.accent), baseURL: nil)
         }
 
         /// A drawing redrawn: the new markup goes into the same page, so
@@ -175,12 +184,12 @@ struct LiveFrame: UIViewRepresentable {
 /// app's palette, and a bridge that speaks to the app instead of to a parent
 /// frame. Kept in step with visualDocument in runtime/chat-visual.js.
 enum LiveDocument {
-    static func page(source: String, dark: Bool, flush: Bool) -> String {
+    static func page(source: String, dark: Bool, flush: Bool, accent: Color? = nil) -> String {
         """
         <!doctype html>
         <html lang="en" style="color-scheme: \(dark ? "dark" : "light")">
         <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-        <style id="marble-theme">:root { \(tokens(dark: dark)) }</style>
+        <style id="marble-theme">:root { \(tokens(dark: dark, accent: accent)) }</style>
         <style>\(base)</style>
         </head>
         <body><div class="marble-fit"\(flush ? " data-flush" : "")>\(source)</div>
@@ -189,7 +198,7 @@ enum LiveDocument {
         """
     }
 
-    static func tokens(dark: Bool) -> String {
+    static func tokens(dark: Bool, accent: Color? = nil) -> String {
         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         func hex(_ color: Color) -> String {
             let ui = UIColor(color).resolvedColor(with: traits)
@@ -205,7 +214,18 @@ enum LiveDocument {
             ("ui-font", "-apple-system, system-ui, sans-serif"), ("settle", "cubic-bezier(.22, 1, .36, 1)"), ("snap", "cubic-bezier(.4, 0, .2, 1)"),
             ("visual-font-size", "15px"),
         ]
-        return pairs.map { "--\($0.0): \($0.1);" }.joined(separator: " ")
+        var all = pairs
+        if let accent {
+            // A folder's colour, the way the Drive page derives a tinted
+            // folder's accents from its one colour.
+            let ink = UIColor(accent).resolvedColor(with: traits)
+            let card = UIColor(Palette.card).resolvedColor(with: traits)
+            let soft = ink.mixed(into: card, dark ? 0.2 : 0.14)
+            let light = dark ? ink : ink.mixed(into: .white, 0.55)
+            all.removeAll { ["accent", "accent-soft", "accent-ink"].contains($0.0) }
+            all += [("accent", light.cssHex), ("accent-soft", soft.cssHex), ("accent-ink", ink.cssHex)]
+        }
+        return all.map { "--\($0.0): \($0.1);" }.joined(separator: " ")
     }
 
     // The drive chat's base sheet (BASE in runtime/chat-visual.js).

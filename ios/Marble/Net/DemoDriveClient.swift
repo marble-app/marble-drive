@@ -32,6 +32,8 @@ final class DemoDriveClient: DriveClient {
             DriveItem(kind: .doc, path: "Reading/Reading Notes", title: "A quality without a name", modified: now.addingTimeInterval(-60 * 60 * 26)),
             DriveItem(kind: .doc, path: "Reading/Field Notes", title: "Field Notes", modified: now.addingTimeInterval(-60 * 60 * 30)),
             DriveItem(kind: .doc, path: "Home/Garden Board", title: "Garden", modified: now.addingTimeInterval(-60 * 60 * 50)),
+            DriveItem(kind: .doc, path: "Reading/Notebook", title: "Notebook", modified: now.addingTimeInterval(-60 * 60 * 5)),
+            DriveItem(kind: .doc, path: "Days/today", title: "Two drafts before the garden", modified: now.addingTimeInterval(-60 * 60 * 2)),
         ]
     }
 
@@ -56,6 +58,7 @@ final class DemoDriveClient: DriveClient {
             Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-15)),
             Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 50)),
             Conversation(id: "c4", title: "Move the tomatoes to Growing", target: "Home/Garden Board", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 30)),
+            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
         ]
     }
 
@@ -79,21 +82,137 @@ final class DemoDriveClient: DriveClient {
     }
 
     func transcript(_ id: String) async throws -> Transcript {
-        let meta = talk.first { $0.id == id }
-        let events: [TranscriptEvent] = [
-            TranscriptEvent(type: "user", turn: "\(id)-t1", seq: 1, fields: ["text": .string("The tenth is meant to be slow. Can you make it slower, and find somewhere for tea in the afternoon?")]),
-            TranscriptEvent(type: "turn.started", turn: "\(id)-t1", seq: 2, fields: [:]),
-            TranscriptEvent(type: "tool.call", turn: "\(id)-t1", seq: 3, fields: ["name": .string("read_document"), "input": .object(["path": .string("Trips/Kyoto Trip")])]),
-            TranscriptEvent(type: "text", turn: "\(id)-t1", seq: 4, fields: ["text": .string("I moved the market to the morning so lunch is unhurried, and dropped the Philosopher’s Path to *if it is dry*. For tea, **Hakusasonso** is ten minutes from the end of the path and quiet after three.")]),
-            TranscriptEvent(type: "tool.call", turn: "\(id)-t1", seq: 5, fields: ["name": .string("apply_ops"), "input": .object(["note": .string("Slow down April 10")])]),
-            TranscriptEvent(type: "ops.applied", turn: "\(id)-t1", seq: 6, fields: ["count": .number(3)]),
-            TranscriptEvent(type: "progress.drawn", turn: "\(id)-t1", seq: 7, fields: ["state": .string("working"), "html": .string(Self.demoDrawing)]),
-            TranscriptEvent(type: "text", turn: "\(id)-t1", seq: 8, fields: ["text": .string(Self.demoReply)]),
-        ]
-        return Transcript(meta: meta, events: events)
+        Transcript(meta: talk.first { $0.id == id }, events: events(of: id))
     }
 
-    func startConversation(prompt: String, target: String?) async throws -> String { "c1" }
+    func lastTurn(_ id: String) async throws -> Transcript {
+        try await transcript(id)
+    }
+
+    /// Each sample conversation at a different point: working, asking,
+    /// finished and unread, finished and read.
+    private func events(of id: String) -> [TranscriptEvent] {
+        let turn = "\(id)-t1"
+        var seq = 0
+        func e(_ type: String, _ fields: [String: JSONValue] = [:], ago: Double) -> TranscriptEvent {
+            seq += 1
+            var all = fields
+            all["t"] = .number(now.addingTimeInterval(-ago).timeIntervalSince1970 * 1000)
+            return TranscriptEvent(type: type, turn: turn, seq: seq, fields: all)
+        }
+        switch id {
+        case "c2":
+            return [
+                e("user", ["text": .string("Put the list in the order I walk the shop.")], ago: 90),
+                e("turn.started", ago: 88),
+                e("tool.call", ["name": .string("read_document"), "input": .object(["path": .string("Home/Groceries")])], ago: 80),
+                e("text", ["text": .string("The list has fourteen things across six aisles. I need one answer before I sort it.")], ago: 60),
+                e("progress.drawn", ["html": .string(Self.aisleDrawing)], ago: 50),
+            ]
+        case "c3":
+            return [
+                e("user", ["text": .string("Pull the three passages that carry chapter two, with page numbers.")], ago: 60 * 58),
+                e("turn.started", ago: 60 * 58),
+                e("text", ["text": .string("Reading chapter two first, then the margins you wrote.")], ago: 60 * 57),
+                e("tool.call", ["name": .string("read_document"), "input": .object(["path": .string("Reading/Reading Notes")])], ago: 60 * 57),
+                e("text", ["text": .string("Two of the passages are in the notes already; the third is only underlined.")], ago: 60 * 55),
+                e("tool.call", ["name": .string("apply_ops"), "input": .object(["path": .string("Reading/Reading Notes"), "note": .string("Three passages")])], ago: 60 * 54),
+                e("ops.applied", ["count": .number(3), "path": .string("Reading/Reading Notes")], ago: 60 * 54),
+                e("progress.drawn", ["html": .string(Self.quotesDrawing)], ago: 60 * 52),
+                e("text", ["text": .string("The three passages are at the top of your notes, each with its page:\n\n- **p. 41**, a pattern is a relationship, not a thing\n- **p. 47**, the quality that cannot be named\n- **p. 52**, why the gate matters more than the house\n\nThe third was only underlined, so I typed it out.")], ago: 60 * 51),
+                e("turn.completed", ago: 60 * 50),
+            ]
+        case "c4":
+            return [
+                e("user", ["text": .string("Move the tomatoes to Growing.")], ago: 60 * 60 * 30 + 120),
+                e("turn.started", ago: 60 * 60 * 30 + 110),
+                e("tool.call", ["name": .string("apply_ops"), "input": .object(["path": .string("Home/Garden Board"), "note": .string("Tomatoes to Growing")])], ago: 60 * 60 * 30 + 60),
+                e("ops.applied", ["count": .number(1), "path": .string("Home/Garden Board")], ago: 60 * 60 * 30 + 60),
+                e("progress.drawn", ["html": .string(Self.boardDrawing)], ago: 60 * 60 * 30 + 30),
+                e("text", ["text": .string("The tomatoes are in Growing, under the beans.")], ago: 60 * 60 * 30),
+                e("turn.completed", ago: 60 * 60 * 30),
+            ]
+        case "c5":
+            return [
+                e("user", ["text": .string("What changed in the drive this week?")], ago: 60 * 60 * 4 + 300),
+                e("turn.started", ago: 60 * 60 * 4 + 290),
+                e("text", ["text": .string("Looking at the pages edited since Monday.")], ago: 60 * 60 * 4 + 200),
+                e("text", ["text": .string("Five pages changed this week. The garden board moved most: the tomatoes went to Growing and two beds were planted. Kyoto has a slower tenth, and the reading notes gained three passages.")], ago: 60 * 60 * 4),
+                e("turn.completed", ago: 60 * 60 * 4),
+            ]
+        default:
+            return [
+                e("user", ["text": .string("The tenth is meant to be slow. Can you make it slower, and find somewhere for tea in the afternoon?")], ago: 200),
+                e("turn.started", ago: 195),
+                e("tool.call", ["name": .string("read_document"), "input": .object(["path": .string("Trips/Kyoto Trip")])], ago: 180),
+                e("text", ["text": .string("I moved the market to the morning so lunch is unhurried, and dropped the Philosopher’s Path to *if it is dry*.")], ago: 120),
+                e("tool.call", ["name": .string("apply_ops"), "input": .object(["path": .string("Trips/Kyoto Trip"), "note": .string("Slow down April 10")])], ago: 90),
+                e("ops.applied", ["count": .number(3), "path": .string("Trips/Kyoto Trip")], ago: 88),
+                e("progress.drawn", ["state": .string("working"), "html": .string(Self.demoDrawing)], ago: 40),
+                e("text", ["text": .string(Self.demoReply)], ago: 20),
+            ]
+        }
+    }
+
+    func startConversation(prompt: String, target: String?, picks: AgentPicks) async throws -> String { "c1" }
+
+    func patch(conversation: String, _ fields: [String: JSONValue]) async throws {}
+
+    func providers() async throws -> [AgentProvider] {
+        [AgentProvider(id: "claude-subscription", label: "Claude", isDefault: true, defaultModel: "opus", models: [
+            AgentModelOption(id: "haiku", label: "Haiku 4.5"),
+            AgentModelOption(id: "sonnet", label: "Sonnet 5"),
+            AgentModelOption(id: "opus", label: "Opus 5.5"),
+            AgentModelOption(id: "fable", label: "Fable 5.2"),
+        ], efforts: ["low", "medium", "high", "xhigh", "max"])]
+    }
+
+    func agentSettings() async throws -> AgentSettings {
+        AgentSettings(models: ["claude-subscription": "opus"], efforts: ["claude-subscription": "high"])
+    }
+
+    func accounts() async throws -> [ClaudeAccount] {
+        [ClaudeAccount(id: "personal", label: "Personal"), ClaudeAccount(id: "work", label: "Work")]
+    }
+
+    func upload(image: Data, type: String, name: String) async throws -> UploadedImage {
+        UploadedImage(file: "0000000000000000.jpg", path: "/uploads/0000000000000000.jpg", url: "/agent/uploads/0000000000000000.jpg", name: name, bytes: image.count)
+    }
+
+    func imageData(_ url: String) async throws -> Data { throw DriveError.status(404, "") }
+
+    func workspace() async throws -> String? { nil }
+
+    /// The sample drive's folders wear colours, as a drive's do once someone
+    /// picks them from the Drive page's row menu.
+    func driveTints() async throws -> [String: String] {
+        ["Home": "#c45c3e", "Reading": "#2f6f5b", "Trips": "#3d6b8a", "Days": "#6f8f7d"]
+    }
+
+    static let aisleDrawing = """
+    <div class="stack">
+      <div class="row"><b>Groceries</b><span class="meta">14 things, 6 aisles</span></div>
+      <div class="row"><span class="pill" aria-pressed="true">Produce</span><span class="pill">Pantry</span><span class="pill">Dairy</span></div>
+      <p class="meta">Waiting on the order you walk the shop in.</p>
+    </div>
+    """
+
+    static let quotesDrawing = """
+    <div class="stack">
+      <div class="row"><b>Chapter two</b><span class="meta">3 passages placed</span></div>
+      <div class="card"><b>p. 41</b><small>A pattern is a relationship, not a thing.</small></div>
+      <div class="card"><b>p. 47</b><small>The quality that cannot be named.</small></div>
+      <div class="card"><b>p. 52</b><small>Why the gate matters more than the house.</small></div>
+    </div>
+    """
+
+    static let boardDrawing = """
+    <div class="stack">
+      <div class="row"><b>Garden</b><span class="meta">1 card moved</span></div>
+      <div class="grid"><div class="card"><small class="quiet">Seedlings</small><b>Basil</b></div><div class="card"><small class="quiet">Growing</small><b>Tomatoes</b></div></div>
+    </div>
+    """
+
 
     /// A turn's progress as the drive's drawer draws it: where the work is.
     static let demoDrawing = """

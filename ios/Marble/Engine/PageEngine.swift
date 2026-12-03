@@ -24,6 +24,16 @@ final class PageEngine {
     private(set) var phase: Phase = .loading
     /// Goes up each time the page changes, for animating what moved.
     private(set) var revision = 0
+    /// The day read as a story, once Today's story has asked for it.
+    private(set) var story: DayStoryTree?
+    private(set) var storyRevision = 0
+    /// The page's own styles and drawn symbols, for showing its components
+    /// as themselves; sent once and again only when they change.
+    @ObservationIgnored private(set) var storyStyle = ""
+    @ObservationIgnored private(set) var storySprites = ""
+    @ObservationIgnored private var storyWanted = false
+    @ObservationIgnored private var loads = 0
+    @ObservationIgnored private var storyAskedOn = -1
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let bridge: Bridge
@@ -80,6 +90,7 @@ final class PageEngine {
 
     func load() {
         guard let client else { return }
+        loads += 1
         phase = .loading
         Task {
             webView.load(URLRequest(url: client.pageURL(path)))
@@ -113,6 +124,24 @@ final class PageEngine {
                 phase = .ready
             } catch {
                 log.error("tree decode failed: \(String(describing: error), privacy: .public)")
+            }
+            askForStory()
+        case "story":
+            guard let json = message["json"] as? String else { return }
+            Task { @MainActor in
+                let decoded = await Task.detached(priority: .userInitiated) { () -> DayStoryTree? in
+                    try? JSONDecoder().decode(DayStoryTree.self, from: Data(json.utf8))
+                }.value
+                guard var next = decoded else {
+                    log.error("story decode failed")
+                    return
+                }
+                if let style = next.style { self.storyStyle = style }
+                if let sprites = next.sprites { self.storySprites = sprites }
+                next.style = nil
+                next.sprites = nil
+                self.story = next
+                self.storyRevision += 1
             }
         case "error":
             log.error("native.js: \(message["message"] as? String ?? "", privacy: .public)")
@@ -153,6 +182,23 @@ final class PageEngine {
     }
 
     func press(_ key: String) { Task { await act(key, "press") } }
+
+    /// From now on the page is also read as a story (a day's page only).
+    func wantStory() {
+        storyWanted = true
+        askForStory()
+    }
+
+    private func askForStory() {
+        guard storyWanted, tree != nil, storyAskedOn != loads else { return }
+        storyAskedOn = loads
+        Task { await act("", "story", true) }
+    }
+
+    /// Files how the day is read, page or story, as the page's own toggle does.
+    func readAs(_ mode: String) {
+        Task { await act("", "story-read", mode) }
+    }
     func type(_ key: String, _ text: String) { Task { await act(key, "text", text) } }
 
     // MARK: writing

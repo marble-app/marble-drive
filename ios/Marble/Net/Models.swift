@@ -76,10 +76,19 @@ struct Conversation: Decodable, Identifiable, Hashable {
     let queued: Int?
     let updatedAt: Date?
     let archived: Bool?
-    let model: String?
+    var model: String?
+    var effort: String?
+    let provider: String?
+    /// The Claude login chosen for it; nil follows the folder's.
+    var account: String?
+    /// The login its last turn ran on, as a person names it ("Ai2").
+    let accountUsedLabel: String?
+    /// When the running turn began.
+    let turnStartedAt: Date?
+    let lastReviewedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, target, status, running, activity, lastStep, asking, needsReview, queued, updatedAt, archived, model
+        case id, title, target, status, running, activity, lastStep, asking, needsReview, queued, updatedAt, archived, model, effort, provider, account, accountUsedLabel, turnStartedAt, lastReviewedAt
     }
 
     init(id: String, title: String?, target: String?, status: String?, running: Bool?, activity: String?, asking: Bool?, needsReview: Bool?, updatedAt: Date?) {
@@ -96,6 +105,12 @@ struct Conversation: Decodable, Identifiable, Hashable {
         self.updatedAt = updatedAt
         self.archived = nil
         self.model = nil
+        self.effort = nil
+        self.provider = nil
+        self.account = nil
+        self.accountUsedLabel = nil
+        self.turnStartedAt = nil
+        self.lastReviewedAt = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -113,6 +128,12 @@ struct Conversation: Decodable, Identifiable, Hashable {
         updatedAt = c.flexibleDate(.updatedAt)
         archived = try? c.decode(Bool.self, forKey: .archived)
         model = try? c.decode(String.self, forKey: .model)
+        effort = try? c.decode(String.self, forKey: .effort)
+        provider = try? c.decode(String.self, forKey: .provider)
+        account = try? c.decode(String.self, forKey: .account)
+        accountUsedLabel = try? c.decode(String.self, forKey: .accountUsedLabel)
+        turnStartedAt = c.flexibleDate(.turnStartedAt)
+        lastReviewedAt = c.flexibleDate(.lastReviewedAt)
     }
 
     enum State { case asking, working, unread, failed, idle }
