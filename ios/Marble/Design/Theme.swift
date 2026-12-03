@@ -26,19 +26,6 @@ enum Palette {
     static let accentInk = Color(light: 0x738698, dark: 0x9DC0DC)
     static let danger = Color(light: 0xB4533E, dark: 0xE08A74)
     static let caution = Color(light: 0xA07A2C, dark: 0xD9B25E)
-
-    /// The drive's folder family: one muted colour per realm.
-    static func realm(_ folder: String) -> Color {
-        let name = folder.split(separator: "/").first.map { String($0).lowercased() } ?? ""
-        switch name {
-        case "research", "reading": return Color(light: 0x5E8A6A, dark: 0x8FBF9C)
-        case "fun", "life", "home": return Color(light: 0xB0694C, dark: 0xD9997E)
-        case "travel", "trips": return Color(light: 0x4F7EA8, dark: 0x8DB6DA)
-        case "notes and sketches", "marble": return Color(light: 0x6D7783, dark: 0xA8B2BD)
-        case "ai2", "ucsd", "msr", "portfolio": return Color(light: 0x8A7A4E, dark: 0xCDB884)
-        default: return accentInk
-        }
-    }
 }
 
 extension Color {

@@ -50,6 +50,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Marble connects to your drive on this network when you sign in with a local address.
+        NSCameraUsageDescription: Marble sends the photo you take to the agent you are writing to.
         # Notices: Apple's push, and a look now and then in the background
         # (Marble/App/Notifications.swift).
         UIBackgroundModes:

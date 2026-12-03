@@ -130,10 +130,14 @@ final class LiveDriveClient: DriveClient {
         return chosen.id
     }
 
-    func startConversation(prompt: String, target: String?) async throws -> String {
-        let chosen = try await provider()
-        let body = try await data(request("/agent/conversations", method: "POST", json: ["provider": chosen]))
-        let made = try JSONDecoder().decode(Conversation.self, from: body)
+    func startConversation(prompt: String, target: String?, picks: AgentPicks) async throws -> String {
+        var chosen = picks.provider
+        if chosen == nil { chosen = try await provider() }
+        var body: [String: Any] = ["provider": chosen ?? ""]
+        if let model = picks.model { body["model"] = model }
+        if let effort = picks.effort { body["effort"] = effort }
+        if let account = picks.account { body["account"] = account }
+        let made = try JSONDecoder().decode(Conversation.self, from: try await data(request("/agent/conversations", method: "POST", json: body)))
         try await send(prompt, in: made.id, target: target)
         return made.id
     }
@@ -143,6 +147,50 @@ final class LiveDriveClient: DriveClient {
         context["target"] = target ?? "Agents"
         if let target { context["viewing"] = target }
         _ = try await data(request("/agent/conversations/\(conversation)/turns", method: "POST", json: ["prompt": prompt, "context": context, "dispatch": "queue"]))
+    }
+
+    func patch(conversation: String, _ fields: [String: JSONValue]) async throws {
+        _ = try await data(request("/agent/conversations/\(conversation)", method: "PATCH", json: fields.mapValues(\.foundation)))
+    }
+
+    func lastTurn(_ id: String) async throws -> Transcript {
+        try await get("/agent/conversations/\(id)?turns=1", as: Transcript.self)
+    }
+
+    func providers() async throws -> [AgentProvider] {
+        try await get("/agent/providers", as: [AgentProvider].self)
+    }
+
+    func agentSettings() async throws -> AgentSettings {
+        try await get("/agent/settings", as: AgentSettings.self)
+    }
+
+    func accounts() async throws -> [ClaudeAccount] {
+        struct Accounts: Decodable { let accounts: [ClaudeAccount] }
+        return try await get("/agent/accounts", as: Accounts.self).accounts
+    }
+
+    func upload(image: Data, type: String, name: String) async throws -> UploadedImage {
+        let body = try await data(request("/agent/uploads", method: "POST", json: ["type": type, "name": name, "data": image.base64EncodedString()]))
+        return try JSONDecoder().decode(UploadedImage.self, from: body)
+    }
+
+    func imageData(_ url: String) async throws -> Data {
+        try await data(request(url))
+    }
+
+    func workspace() async throws -> String? {
+        struct Where: Decodable { let path: String? }
+        return try await get("/agent/workspace", as: Where.self).path
+    }
+
+    func driveTints() async throws -> [String: String] {
+        do {
+            let source = try await data(request("/drive/file?path=drive.mrbl"))
+            return DriveTints.parse(String(decoding: source, as: UTF8.self))
+        } catch DriveError.status(let code, _) where code == 404 {
+            return [:]
+        }
     }
 
     func answer(_ ask: Ask, response: JSONValue) async throws {

@@ -88,6 +88,7 @@ struct TodayCard: View {
     let answer: DayAnswer
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @State private var storyShown = false
 
     var body: some View {
         if let day = answer.day {
@@ -110,10 +111,30 @@ struct TodayCard: View {
                         .foregroundStyle(look.muted)
                         .padding(.vertical, 14)
                 }
+                Rule(look: look)
+                Button {
+                    storyShown = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "rectangle.stack")
+                        Text("Read the day as a story")
+                        Spacer(minLength: 0)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(look.accent)
+                    .padding(.vertical, 13)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 18)
             .background(look.sheet, in: .rect(cornerRadius: 24, style: .continuous))
             .padding(.vertical, 4)
+            .fullScreenCover(isPresented: $storyShown) {
+                DayStoryView(path: day.path ?? answer.path) { key in
+                    if let path = day.path ?? answer.path { openRoute(.place(path, key)) }
+                }
+            }
         }
     }
 
@@ -269,6 +290,9 @@ struct TodayView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
     @State private var copied = false
+    @State private var storyShown = false
+    /// The days whose story has opened by itself once already this launch.
+    @MainActor static var storyOpened: Set<String> = []
 
     var body: some View {
         let answer = session.dayAnswer
@@ -314,15 +338,39 @@ struct TodayView: View {
         .navigationTitle(day?.app ?? "Today")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if day != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { storyShown = true } label: { Image(systemName: "rectangle.stack") }
+                        .accessibilityLabel("Read as a Story")
+                }
+            }
             if let path = day?.path ?? answer?.path {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { openRoute(.document(path)) } label: { Image(systemName: "doc.richtext") }
+                    Button { openRoute(.place(path, nil)) } label: { Image(systemName: "doc.richtext") }
                         .accessibilityLabel("Open the Whole Page")
                 }
             }
         }
+        .fullScreenCover(isPresented: $storyShown) {
+            DayStoryView(path: day?.path ?? answer?.path) { key in
+                if let path = day?.path ?? answer?.path { openRoute(.place(path, key)) }
+            }
+        }
         .refreshable { await session.refreshDay() }
-        .task { await session.refreshDay() }
+        .task {
+            await session.refreshDay()
+            // The live page starts now, so the story is ready when asked for.
+            if let path = session.dayAnswer?.day?.path ?? session.dayAnswer?.path, let client = session.client {
+                _ = session.engines.engine(for: path, client: client)
+            }
+            // A day last read as a story opens as one, once.
+            guard let day = session.dayAnswer?.day, day.isToday, !Self.storyOpened.contains(day.date) else { return }
+            let asked = UserDefaults.standard.string(forKey: "MarbleScreen") == "story"
+            if day.read == "story" || asked {
+                Self.storyOpened.insert(day.date)
+                storyShown = true
+            }
+        }
         .onAppear { Notifier.shared.cleared(thread: "today") }
     }
 
@@ -351,6 +399,16 @@ struct TodayView: View {
                         .foregroundStyle(look.accent)
                         .padding(.top, 2)
                 }
+                Button {
+                    storyShown = true
+                } label: {
+                    Label("Read as a story", systemImage: "rectangle.stack")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(look.accent)
+                .padding(.top, 6)
             }
             .padding(.top, 22)
             .padding(.bottom, 18)
@@ -521,7 +579,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let path = day.path {
-                Button { openRoute(.document(path)) } label: {
+                Button { openRoute(.place(path, nil)) } label: {
                     Label("Open the Whole Page", systemImage: "doc.richtext")
                         .font(.body.weight(.medium))
                         .frame(maxWidth: .infinity)

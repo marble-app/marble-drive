@@ -21,6 +21,16 @@ final class DriveSession {
     var loadedOnce = false
     /// The day's page, for Today and the card at the top of Drive.
     var dayAnswer: DayAnswer?
+    /// What the composer offers: the agents, their models and efforts, the logins.
+    var setup = AgentSetup()
+    /// Each conversation's card: its newest turn, read when the card shows.
+    var glances: [String: CardGlance] = [:]
+    /// Where the drive sits on its computer, for naming the files agents edit.
+    @ObservationIgnored var workspaceRoot: String?
+    @ObservationIgnored private var glanceStamp: [String: Date] = [:]
+    @ObservationIgnored private var glanceWaiting: [String] = []
+    @ObservationIgnored private var glanceBusy = 0
+    @ObservationIgnored private var glanceStale: [String: Task<Void, Never>] = [:]
 
     /// Pages kept warm, so going back to one is instant.
     @ObservationIgnored let engines = EngineCache()
@@ -34,10 +44,12 @@ final class DriveSession {
             client = DemoDriveClient()
             phase = .ready
             address = "Demo drive"
+            DriveTints.shared.use(drive: address)
             return
         }
         if let saved = Keychain.read(), let origin = URL(string: saved.address) {
             address = saved.address
+            DriveTints.shared.use(drive: saved.address)
             client = LiveDriveClient(origin: origin, secret: saved.secret)
             phase = .ready
             Task { await client?.prepareWebSession() }
@@ -73,6 +85,7 @@ final class DriveSession {
             try await client.signIn()
             Keychain.save(address: origin.absoluteString, secret: secret)
             address = origin.absoluteString
+            DriveTints.shared.use(drive: address)
             self.client = client
             phase = .ready
             await refresh()
@@ -86,6 +99,7 @@ final class DriveSession {
     func openDemo() {
         client = DemoDriveClient()
         address = "Demo drive"
+        DriveTints.shared.use(drive: address)
         phase = .ready
         Task { await refresh() }
     }
@@ -101,6 +115,12 @@ final class DriveSession {
         conversations = []
         asks = []
         dayAnswer = nil
+        setup = AgentSetup()
+        glances = [:]
+        glanceStamp = [:]
+        glanceWaiting = []
+        workspaceRoot = nil
+        DriveTints.shared.forget()
         loadedOnce = false
         phase = .signedOut
     }
@@ -119,7 +139,92 @@ final class DriveSession {
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
         watch()
+        await refreshTints()
         if !client.isDemo { await Notifier.shared.caughtUp(with: client) }
+    }
+
+    /// The Drive page's folder colours, read again every ten minutes at most.
+    func refreshTints(force: Bool = false) async {
+        guard let client else { return }
+        if !force, Date().timeIntervalSince(DriveTints.shared.checkedAt) < 600 { return }
+        if let tints = try? await client.driveTints() { DriveTints.shared.update(tints) }
+    }
+
+    /// The agents, models, efforts and logins the composer offers.
+    func loadSetup() async {
+        guard let client else { return }
+        async let providers = client.providers()
+        async let settings = client.agentSettings()
+        async let accounts = client.accounts()
+        async let root = client.workspace()
+        var next = setup
+        if let list = try? await providers, !list.isEmpty { next.providers = list.filter { $0.signedIn != false || $0.isDefault } }
+        if let found = try? await settings { next.settings = .init(models: found.models, efforts: found.efforts) }
+        if let list = try? await accounts { next.accounts = list.filter { $0.present } }
+        if let path = try? await root { workspaceRoot = path }
+        if next != setup { setup = next }
+    }
+
+    /// Change a conversation and say so at once; the drive's answer follows.
+    func patch(_ id: String, _ fields: [String: JSONValue]) async {
+        if let i = conversations.firstIndex(where: { $0.id == id }) {
+            if let model = fields["model"]?.string { conversations[i].model = model }
+            if let effort = fields["effort"]?.string { conversations[i].effort = effort }
+            if let account = fields["account"] { conversations[i].account = account.string }
+        }
+        try? await client?.patch(conversation: id, fields)
+    }
+
+    /// A conversation opened is a conversation read.
+    func markRead(_ id: String) {
+        guard let c = conversations.first(where: { $0.id == id }), c.needsReview == true else { return }
+        Task {
+            try? await client?.patch(conversation: id, ["reviewed": .bool(true)])
+            await refreshAgents()
+        }
+    }
+
+    // MARK: cards
+
+    /// Asks for a conversation's newest turn, for its card, unless the card
+    /// already shows the turn the list says is newest. Two at a time: a
+    /// phone holds a few connections to the drive and the streams use some.
+    func wantGlance(_ conversation: Conversation, force: Bool = false) {
+        let stamp = conversation.updatedAt ?? .distantPast
+        if !force, glances[conversation.id] != nil, let had = glanceStamp[conversation.id], had >= stamp { return }
+        glanceStamp[conversation.id] = stamp
+        if !glanceWaiting.contains(conversation.id) { glanceWaiting.append(conversation.id) }
+        pumpGlances()
+    }
+
+    private func pumpGlances() {
+        while glanceBusy < 2, !glanceWaiting.isEmpty {
+            let id = glanceWaiting.removeFirst()
+            glanceBusy += 1
+            Task { [weak self] in
+                guard let self else { return }
+                if let turn = try? await self.client?.lastTurn(id) {
+                    let target = turn.meta?.target ?? self.conversations.first { $0.id == id }?.target
+                    let next = CardGlance.of(turn.events, target: target, root: self.workspaceRoot)
+                    if self.glances[id] != next { self.glances[id] = next }
+                }
+                self.glanceBusy -= 1
+                self.pumpGlances()
+            }
+        }
+    }
+
+    /// Something happened in a conversation: its card is read again shortly,
+    /// once for a burst.
+    private func glanceChanged(_ id: String) {
+        guard glances[id] != nil else { return }
+        glanceStale[id]?.cancel()
+        glanceStale[id] = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled, let self, let c = self.conversations.first(where: { $0.id == id }) else { return }
+            self.glanceStale[id] = nil
+            self.wantGlance(c, force: true)
+        }
     }
 
     func refreshDay() async {
@@ -164,6 +269,10 @@ final class DriveSession {
                         // An ask answered anywhere: its notification comes down.
                         if event.event == "ask.resolved", let body = try? JSONDecoder().decode(JSONValue.self, from: Data(event.data.utf8)), let requestId = body["requestId"]?.string {
                             Notifier.shared.retract(requestId: requestId)
+                        }
+                        if let body = try? JSONDecoder().decode(JSONValue.self, from: Data(event.data.utf8)),
+                           let id = body["id"]?.string ?? body["conversation"]?.string {
+                            self?.glanceChanged(id)
                         }
                         pending?.cancel()
                         pending = Task { [weak self] in

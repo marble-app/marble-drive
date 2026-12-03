@@ -7,6 +7,8 @@ import WebKit
 /// other, and an agent's edit arrives in whichever is showing.
 struct DocumentScreen: View {
     let path: String
+    /// Opens on the live page, at this part when it names one ("" for the top).
+    var reveal: String? = nil
 
     enum Mode: String { case native, page }
 
@@ -97,7 +99,9 @@ struct DocumentScreen: View {
 
     @ViewBuilder
     private func nativeLayer(_ engine: PageEngine) -> some View {
-        if let tree = engine.tree {
+        if let tree = engine.tree, let notes = tree.nodes.first, notes.k == "notes" {
+            NotesApp(node: notes, engine: engine, openInPage: showInPage)
+        } else if let tree = engine.tree {
             NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, openInPage: showInPage)
                 .background(theme.paper.ignoresSafeArea())
                 .refreshable { engine.reload() }
@@ -157,6 +161,16 @@ struct DocumentScreen: View {
         engine.onOpenDocument = { target in openRoute(.document(target)) }
         self.engine = engine
         if let start = UserDefaults.standard.string(forKey: "MarbleScreen"), start.hasPrefix("web:") { mode = .page }
+        if let reveal {
+            mode = .page
+            if !reveal.isEmpty {
+                Task {
+                    while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                    try? await Task.sleep(for: .milliseconds(300))
+                    engine.reveal(reveal)
+                }
+            }
+        }
         // The sample drive can press a part by itself once the page is drawn
         // (`-MarbleTap m:<id>`), which is how CI shows a tap going through.
         if client.isDemo, let tap = UserDefaults.standard.string(forKey: "MarbleTap") {

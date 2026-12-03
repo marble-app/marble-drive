@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// One conversation with an agent: what you asked, what it said, and a field
-/// to write the next thing. Each turn's work shows as the live card the drive
-/// draws for it, the way the drive's chat shows simple progress; the steps
-/// behind it are one switch away.
+/// One conversation with an agent, read turn by turn: what you asked, the
+/// work it did folded into one line (the words it said on the way, and its
+/// steps when asked for), the widget it drew, and the answer it ended on, in
+/// full. While a turn runs, how it stands sits at the foot of the screen
+/// above the composer, the live widget with it, so it is always in sight.
 struct ConversationView: View {
     let id: String
     var compact = false
@@ -15,10 +16,15 @@ struct ConversationView: View {
     @State private var streaming: [String: String] = [:]
     @State private var meta: Conversation?
     @State private var draft = ""
+    @State private var attachments: [Attachment] = []
     @State private var sending = false
     @FocusState private var focused: Bool
-    /// Every tool step as a line, as the drive's "Technical steps" shows them.
+    /// Every tool step as a line in a turn's work, as the drive's "Technical steps" shows them.
     @AppStorage("conversation.steps") private var showSteps = false
+    /// The live widget open above the composer, or folded to its one line.
+    @AppStorage("conversation.dock") private var dockOpen = true
+    /// Turns whose work has been unfolded.
+    @State private var unfolded: Set<String> = []
     /// Bumped to bring the newest words into view while cards finish
     /// measuring themselves; the person scrolling stops it.
     @State private var settle = 0
@@ -30,44 +36,38 @@ struct ConversationView: View {
         return events.last(where: { $0.type == "turn.started" })?.turn
     }
     private var asks: [Ask] { session.asks.filter { $0.conversation == id } }
+    private var turns: [TurnBlock] { TurnBlock.read(events, streaming: streaming) }
+    private var place: String? { session.glances[id]?.place ?? conversation?.target }
+    private var accent: Color? { DriveColors.hasColour(place) ? DriveColors.accent(for: place) : nil }
+    private var picks: AgentPicks {
+        AgentPicks(provider: conversation?.provider, model: conversation?.model, effort: conversation?.effort, account: conversation?.account)
+    }
 
     var body: some View {
+        let blocks = turns
+        let live = runningTurn
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(lines) { line in
-                        LineView(line: line, drawing: drawings[line.text], answer: { reply($0) }, draft: { draft = $0; focused = true })
-                            .id(line.id)
-                    }
-                    ForEach(asks) { ask in
-                        AskCard(ask: ask)
-                            .padding(14)
-                            .background(Palette.card, in: .rect(cornerRadius: 14))
-                            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.line, lineWidth: 0.5))
-                    }
-                    if let turn = runningTurn, asks.isEmpty {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(conversation?.activity ?? "Working")
-                                .font(.footnote)
-                                .foregroundStyle(Palette.muted)
-                                .lineLimit(1)
-                                .opacity(drawings[turn] == nil ? 1 : 0)
-                            Spacer()
-                            Button("Stop") {
-                                Task { try? await session.client?.cancel(turn: turn) }
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.small)
-                        }
-                        .id("working")
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    ForEach(blocks) { turn in
+                        TurnView(
+                            turn: turn,
+                            live: turn.id == live,
+                            showSteps: showSteps,
+                            accent: accent,
+                            open: Binding(get: { unfolded.contains(turn.id) }, set: { on in if on { unfolded.insert(turn.id) } else { unfolded.remove(turn.id) } }),
+                            answer: { reply($0) },
+                            draft: { draft = $0; focused = true },
+                            openPage: { openRoute(.document($0)) }
+                        )
+                        .id(turn.id)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
             // Cards measure themselves after they load; the newest words stay
@@ -77,14 +77,47 @@ struct ConversationView: View {
             .onChange(of: events.count) { _, _ in withAnimation(.smooth) { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: settle) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
             .onScrollPhaseChange { _, phase in if phase == .interacting { reading = true } }
-            .onChange(of: streaming) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+            .onChange(of: streaming) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
         }
         .background(Palette.paper.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) { composer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                if !asks.isEmpty || live != nil {
+                    StatusDock(
+                        conversation: conversation,
+                        turn: blocks.first { $0.id == live },
+                        asks: asks,
+                        accent: accent,
+                        open: $dockOpen,
+                        stop: { stop(live) },
+                        answer: { reply($0) },
+                        draft: { draft = $0; focused = true }
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                ChatComposer(
+                    draft: $draft,
+                    attachments: $attachments,
+                    placeholder: "Reply",
+                    picks: picks,
+                    pick: { choose($0) },
+                    running: live != nil,
+                    sending: sending,
+                    focus: $focused,
+                    send: { reply(draft) },
+                    stop: { stop(live) }
+                )
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+            .frame(maxWidth: 760)
+            .animation(.smooth(duration: 0.3), value: live)
+            .animation(.smooth(duration: 0.3), value: asks.count)
+        }
         .navigationTitle(conversation?.displayTitle ?? "Conversation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let target = conversation?.target, !compact {
+            if let target = conversation?.target, !compact, !DriveColors.system.contains(target) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         openRoute(.document(target))
@@ -109,180 +142,48 @@ struct ConversationView: View {
             }
         }
         .task(id: id) { await follow() }
-    }
-
-    // MARK: lines
-
-    struct Line: Identifiable, Hashable {
-        /// `drawing` is a turn's live card; its text is the turn.
-        enum Kind: Hashable { case you, agent, streaming, step, drawing, changed, ended(String) }
-        let id: String
-        let kind: Kind
-        let text: String
-    }
-
-    /// Each turn's newest drawing of its progress.
-    private var drawings: [String: String] {
-        var out: [String: String] = [:]
-        for event in events where event.type == "progress.drawn" {
-            if let turn = event.turn, let html = event.body["html"]?.string, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out[turn] = html }
-        }
-        return out
-    }
-
-    /// The record, folded for reading: a turn's work is its live card, where
-    /// it first showed (or every step as a line, when asked for), and text
-    /// still arriving shows as it comes.
-    private var lines: [Line] {
-        var out: [Line] = []
-        var carded = Set<String>()
-        let drawn = drawings
-        for event in events {
-            if let turn = event.turn, drawn[turn] != nil, !carded.contains(turn), event.type == "tool.call" || event.type == "progress.drawn" {
-                carded.insert(turn)
-                out.append(Line(id: "card-\(turn)", kind: .drawing, text: turn))
-            }
-            switch event.type {
-            case "user":
-                out.append(Line(id: event.id, kind: .you, text: event.text ?? ""))
-            case "text":
-                if let text = event.text, !text.isEmpty { out.append(Line(id: event.id, kind: .agent, text: text)) }
-            case "tool.call":
-                if showSteps { out.append(Line(id: event.id, kind: .step, text: Self.step(event))) }
-            case "ops.applied", "document.changed":
-                if out.last?.kind != .changed { out.append(Line(id: event.id, kind: .changed, text: "Changed the page")) }
-            case "turn.failed":
-                out.append(Line(id: event.id, kind: .ended("failed"), text: event.body["error"]?.string ?? "Stopped with an error"))
-            case "turn.cancelled":
-                out.append(Line(id: event.id, kind: .ended("cancelled"), text: "Stopped"))
-            default:
-                break
-            }
-        }
-        for (turn, text) in streaming where !text.isEmpty {
-            out.append(Line(id: "live-\(turn)", kind: .streaming, text: text))
-        }
-        return out
-    }
-
-    static func step(_ event: TranscriptEvent) -> String {
-        let name = event.body["name"]?.string ?? "a tool"
-        let input = event.body["input"]
-        let detail = input?["note"]?.string ?? input?["path"]?.string ?? input?["file_path"]?.string ?? input?["command"]?.string ?? input?["query"]?.string ?? input?["pattern"]?.string
-        let verb: String
-        switch name.lowercased() {
-        case let n where n.contains("read"): verb = "Read"
-        case let n where n.contains("apply_ops") || n.contains("edit") || n.contains("write"): verb = "Edited"
-        case let n where n.contains("bash"): verb = "Ran"
-        case let n where n.contains("grep") || n.contains("search") || n.contains("glob"): verb = "Searched"
-        case let n where n.contains("fetch") || n.contains("web"): verb = "Looked up"
-        default: verb = name.replacingOccurrences(of: "mcp__", with: "").replacingOccurrences(of: "_", with: " ").capitalized
-        }
-        guard let detail, !detail.isEmpty else { return verb }
-        let short = detail.count > 70 ? String(detail.prefix(70)) + "…" : detail
-        return "\(verb) · \(short)"
-    }
-
-    struct LineView: View {
-        let line: Line
-        var drawing: String?
-        var answer: (String) -> Void
-        var draft: (String) -> Void
-
-        var body: some View {
-            switch line.kind {
-            case .you:
-                HStack {
-                    Spacer(minLength: 48)
-                    Text(line.text)
-                        .font(.body)
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Palette.accentSoft, in: .rect(cornerRadius: 18))
-                        .textSelection(.enabled)
-                }
-            case .agent:
-                AgentText(text: line.text, answer: answer, draft: draft)
-            case .streaming:
-                AgentText(text: line.text, streaming: true)
-            case .drawing:
-                if let drawing {
-                    LiveCard(html: drawing, flush: true, answer: answer, draft: draft)
-                        .padding(14)
-                        .background(Palette.card, in: .rect(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.line, lineWidth: 0.5))
-                }
-            case .step:
-                Label(line.text, systemImage: "circle.fill")
-                    .labelStyle(StepLabel())
-            case .changed:
-                Label(line.text, systemImage: "pencil.line")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Palette.accentInk)
-            case .ended(let how):
-                Label(line.text, systemImage: how == "failed" ? "exclamationmark.triangle" : "stop.circle")
-                    .font(.footnote)
-                    .foregroundStyle(how == "failed" ? Palette.danger : Palette.muted)
-            }
-        }
-    }
-
-    struct StepLabel: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 8) {
-                Circle().fill(Palette.line).frame(width: 5, height: 5)
-                configuration.title
-                    .font(.footnote)
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1)
-            }
-        }
+        .task { if session.setup.providers.isEmpty { await session.loadSetup() } }
+        .onAppear { session.markRead(id) }
+        .onChange(of: conversation?.needsReview) { _, now in if now == true { session.markRead(id) } }
     }
 
     // MARK: writing
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Reply", text: $draft, axis: .vertical)
-                .lineLimit(1...6)
-                .focused($focused)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            Button {
-                send()
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Palette.paper)
-                    .background(canSend ? Palette.ink : Palette.faint, in: .circle)
-            }
-            .disabled(!canSend)
-            .padding(.trailing, 8)
-            .padding(.bottom, 7)
-            .accessibilityLabel("Send")
+    private func stop(_ turn: String?) {
+        guard let turn else { return }
+        Task { try? await session.client?.cancel(turn: turn) }
+    }
+
+    /// A new model, effort or login: for the next turn on, filed at once.
+    private func choose(_ next: AgentPicks) {
+        var fields: [String: JSONValue] = [:]
+        if next.model != picks.model, let model = next.model { fields["model"] = .string(model) }
+        if next.effort != picks.effort, let effort = next.effort { fields["effort"] = .string(effort) }
+        if next.account != picks.account { fields["account"] = next.account.map { JSONValue.string($0) } ?? .null }
+        guard !fields.isEmpty else { return }
+        if meta?.id == id {
+            if let model = fields["model"]?.string { meta?.model = model }
+            if let effort = fields["effort"]?.string { meta?.effort = effort }
+            if let account = fields["account"] { meta?.account = account.string }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 6)
+        Task { await session.patch(id, fields) }
     }
 
-    private var canSend: Bool { !sending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    private func send() {
-        reply(draft)
-    }
-
-    /// Sends a reply: what was written, or an answer pressed in a card.
+    /// Sends a reply: what was written and the pictures with it, or an
+    /// answer pressed in a card.
     private func reply(_ words: String) {
         let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !sending, let client = session.client else { return }
+        let pictures = attachments.compactMap(\.uploaded)
+        let blocks = pictures.enumerated().map { $0.element.block(index: $0.offset + 1) }
+        let prompt = (blocks + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        guard !prompt.isEmpty, !sending, let client = session.client else { return }
         draft = ""
+        attachments = []
         sending = true
-        events.append(TranscriptEvent(type: "user", turn: nil, seq: nil, fields: ["text": .string(text)]))
+        reading = false
+        events.append(TranscriptEvent(type: "user", turn: nil, seq: nil, fields: ["text": .string(prompt)]))
         Task {
-            try? await client.send(text, in: id, target: conversation?.target)
+            try? await client.send(prompt, in: id, target: conversation?.target)
             sending = false
             await session.refreshAgents()
         }
@@ -329,6 +230,425 @@ struct ConversationView: View {
         }
         if event.type == "text" || event.type.hasPrefix("turn.") { streaming[event.turn ?? "live"] = nil }
         events.append(event)
+    }
+
+    static func step(_ event: TranscriptEvent) -> String {
+        let name = event.body["name"]?.string ?? "a tool"
+        let input = event.body["input"]
+        let detail = input?["note"]?.string ?? input?["path"]?.string ?? input?["file_path"]?.string ?? input?["command"]?.string ?? input?["query"]?.string ?? input?["pattern"]?.string
+        let verb: String
+        switch name.lowercased() {
+        case let n where n.contains("read"): verb = "Read"
+        case let n where n.contains("apply_ops") || n.contains("edit") || n.contains("write"): verb = "Edited"
+        case let n where n.contains("bash"): verb = "Ran"
+        case let n where n.contains("grep") || n.contains("search") || n.contains("glob"): verb = "Searched"
+        case let n where n.contains("fetch") || n.contains("web"): verb = "Looked up"
+        default: verb = name.replacingOccurrences(of: "mcp__", with: "").replacingOccurrences(of: "_", with: " ").capitalized
+        }
+        guard let detail, !detail.isEmpty else { return verb }
+        let short = detail.count > 70 ? String(detail.prefix(70)) + "…" : detail
+        return "\(verb) · \(short)"
+    }
+}
+
+// MARK: - A turn
+
+/// One turn, read for a person: the message that started it, the work done
+/// on the way, the widget it drew, and the words it ended on.
+struct TurnBlock: Identifiable, Equatable {
+    enum Outcome: Equatable { case running, done, failed(String), stopped }
+
+    struct Item: Identifiable, Equatable {
+        enum Kind: Equatable { case said, step }
+        let id: String
+        let kind: Kind
+        let text: String
+    }
+
+    let id: String
+    var prompt: SentMessage?
+    var items: [Item] = []
+    var drawing: String?
+    var changed: [String] = []
+    var outcome: Outcome = .running
+    var startedAt: Date?
+    var endedAt: Date?
+    var streaming: String?
+
+    /// The words it ended on: its last, once the turn is over.
+    var final: Item? {
+        guard outcome != .running else { return nil }
+        return items.last { $0.kind == .said }
+    }
+
+    /// What it said and did on the way to its answer.
+    func work(steps: Bool) -> [Item] {
+        let last = final?.id
+        return items.filter { ($0.kind == .said && $0.id != last) || ($0.kind == .step && steps) }
+    }
+
+    var spoken: Int { items.filter { $0.kind == .said }.count - (final == nil ? 0 : 1) }
+    var stepCount: Int { items.filter { $0.kind == .step }.count }
+
+    /// The record, folded into turns.
+    static func read(_ events: [TranscriptEvent], streaming: [String: String]) -> [TurnBlock] {
+        var out: [TurnBlock] = []
+        var at: [String: Int] = [:]
+        func index(_ event: TranscriptEvent) -> Int {
+            if let turn = event.turn {
+                if let i = at[turn] { return i }
+                out.append(TurnBlock(id: turn))
+                at[turn] = out.count - 1
+                return out.count - 1
+            }
+            if out.isEmpty { out.append(TurnBlock(id: "before-\(event.id)")) }
+            return out.count - 1
+        }
+        for event in events {
+            switch event.type {
+            case "user":
+                let said = SentMessage.parse(event.text ?? "")
+                if event.turn == nil {
+                    // Written here and not yet stored: a turn of its own.
+                    out.append(TurnBlock(id: "local-\(event.id)", prompt: said))
+                    continue
+                }
+                let i = index(event)
+                if out[i].prompt == nil { out[i].prompt = said } else { out[i].items.append(Item(id: event.id, kind: .said, text: said.text)) }
+            case "text":
+                guard let text = event.text, !text.isEmpty else { continue }
+                out[index(event)].items.append(Item(id: event.id, kind: .said, text: text))
+            case "tool.call":
+                out[index(event)].items.append(Item(id: event.id, kind: .step, text: ConversationView.step(event)))
+            case "progress.drawn":
+                if let html = event.body["html"]?.string, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out[index(event)].drawing = html }
+            case "ops.applied", "document.changed":
+                let i = index(event)
+                if let path = event.body["path"]?.string, !out[i].changed.contains(path) { out[i].changed.append(path) }
+            case "turn.started":
+                out[index(event)].startedAt = event.at
+            case "turn.completed":
+                let i = index(event)
+                out[i].outcome = .done
+                out[i].endedAt = event.at
+            case "turn.failed":
+                let i = index(event)
+                out[i].outcome = .failed(event.body["error"]?.string ?? "Stopped with an error")
+                out[i].endedAt = event.at
+            case "turn.cancelled", "turn.interrupted":
+                let i = index(event)
+                out[i].outcome = .stopped
+                out[i].endedAt = event.at
+            case "turn.removed":
+                if let turn = event.turn, let i = at[turn] {
+                    out.remove(at: i)
+                    at = Dictionary(uniqueKeysWithValues: out.enumerated().map { ($0.element.id, $0.offset) })
+                }
+            default:
+                break
+            }
+        }
+        for (turn, text) in streaming where !text.isEmpty {
+            if let i = at[turn] { out[i].streaming = text } else { out.append(TurnBlock(id: turn, streaming: text)) }
+        }
+        return out
+    }
+}
+
+/// A turn on screen.
+struct TurnView: View {
+    let turn: TurnBlock
+    let live: Bool
+    let showSteps: Bool
+    let accent: Color?
+    @Binding var open: Bool
+    var answer: (String) -> Void
+    var draft: (String) -> Void
+    var openPage: (String) -> Void
+
+    private var settled: Bool { !live && turn.outcome != .running }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let prompt = turn.prompt { YouSaid(message: prompt) }
+            if live || !turn.work(steps: showSteps).isEmpty || (turn.final == nil && turn.streaming != nil) {
+                WorkFold(turn: turn, live: live, showSteps: showSteps, open: $open)
+            }
+            if let drawing = turn.drawing, !live {
+                LiveCard(html: drawing, flush: true, accent: accent, answer: answer, draft: draft)
+                    .padding(14)
+                    .background(Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+            }
+            if let final = turn.final, !live {
+                AgentText(text: final.text, answer: answer, draft: draft)
+                    .textSelection(.enabled)
+            }
+            if settled, !turn.changed.isEmpty {
+                ChangedPages(paths: turn.changed, open: openPage)
+            }
+            switch turn.outcome {
+            case .failed(let why):
+                Label(why, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.danger)
+            case .stopped:
+                Label("Stopped", systemImage: "stop.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
+            default:
+                EmptyView()
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: turn.outcome)
+    }
+}
+
+/// What you wrote, on the right, with any pictures above it.
+struct YouSaid: View {
+    let message: SentMessage
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            if !message.images.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(message.images, id: \.self) { url in SentImage(url: url) }
+                    }
+                }
+                .defaultScrollAnchor(.trailing)
+                .frame(height: 120)
+            }
+            if message.pasted > 0 {
+                Label(message.pasted == 1 ? "Pasted text" : "\(message.pasted) pasted texts", systemImage: "doc.plaintext")
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
+            }
+            if !message.text.isEmpty {
+                Text(message.text)
+                    .font(.body)
+                    .foregroundStyle(Palette.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Palette.accentSoft, in: .rect(cornerRadius: 18))
+                    .textSelection(.enabled)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, 48)
+    }
+}
+
+/// The work of a turn in one line: how long it took and how much it said on
+/// the way. Unfolded, the words it said before its answer, and its steps
+/// when they are shown. While the turn runs, its newest words show under the
+/// line, a few at a time.
+struct WorkFold: View {
+    let turn: TurnBlock
+    let live: Bool
+    let showSteps: Bool
+    @Binding var open: Bool
+
+    private var items: [TurnBlock.Item] { turn.work(steps: showSteps) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                    if live {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(summary(now: context.date))
+                        }
+                    } else {
+                        Text(summary(now: Date()))
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.muted)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(open ? "Folds the work away" : "Shows what the agent said on the way")
+
+            if open {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(items) { item in
+                        switch item.kind {
+                        case .said:
+                            AgentText(text: item.text)
+                                .opacity(0.8)
+                        case .step:
+                            Label(item.text, systemImage: "circle.fill")
+                                .labelStyle(StepLabel())
+                        }
+                    }
+                    if live, let streaming = turn.streaming {
+                        AgentText(text: streaming, streaming: true)
+                            .opacity(0.8)
+                    }
+                }
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Palette.line).frame(width: 2)
+                }
+                .transition(.opacity)
+            } else if live, let latest = turn.streaming ?? items.last(where: { $0.kind == .said })?.text {
+                Text(latest.previewMarkdown)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(3)
+                    .padding(.leading, 14)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private func summary(now: Date) -> String {
+        var parts: [String] = []
+        if live {
+            parts.append(turn.startedAt.map { "Working for \(Elapsed.short(now.timeIntervalSince($0)))" } ?? "Working")
+        } else if let start = turn.startedAt, let end = turn.endedAt {
+            parts.append("Worked for \(Elapsed.short(end.timeIntervalSince(start)))")
+        } else {
+            parts.append("The work")
+        }
+        let said = turn.spoken
+        if said > 0 { parts.append(said == 1 ? "1 update" : "\(said) updates") }
+        if showSteps, turn.stepCount > 0 { parts.append(turn.stepCount == 1 ? "1 step" : "\(turn.stepCount) steps") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+struct StepLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(Palette.faint).frame(width: 4, height: 4)
+            configuration.title
+                .font(.footnote)
+                .foregroundStyle(Palette.muted)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// The pages a turn changed, each a way to it.
+struct ChangedPages: View {
+    let paths: [String]
+    let open: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(paths, id: \.self) { path in
+                Button {
+                    open(path.hasSuffix(".mrbl") ? String(path.dropLast(5)) : path)
+                } label: {
+                    HStack(spacing: 6) {
+                        DriveGlyph(kind: .doc, size: 15, color: DriveColors.accent(for: path))
+                        Text("Changed \(Self.name(path))")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Palette.ink)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Palette.faint)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    static func name(_ path: String) -> String {
+        (path.split(separator: "/").last.map(String.init) ?? path).replacingOccurrences(of: ".mrbl", with: "")
+    }
+}
+
+// MARK: - The foot of the screen
+
+/// How the running turn stands, at the foot of the conversation where it is
+/// always in sight: a question waiting on you first; else the widget the
+/// turn is drawing, over one line of what it is doing, how long it has
+/// been at it, and a way to stop it. The widget folds away to the line.
+struct StatusDock: View {
+    let conversation: Conversation?
+    let turn: TurnBlock?
+    let asks: [Ask]
+    let accent: Color?
+    @Binding var open: Bool
+    var stop: () -> Void
+    var answer: (String) -> Void
+    var draft: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !asks.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
+                    }
+                    .padding(14)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: 340)
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                if open, let drawing = turn?.drawing {
+                    LiveCard(html: drawing, flush: true, accent: accent, maxHeight: 240, answer: answer, draft: draft)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+                line
+            }
+        }
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .animation(.smooth(duration: 0.25), value: open)
+    }
+
+    private var line: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(conversation?.activity ?? conversation?.lastStep ?? "Working")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                    if let start = turn?.startedAt ?? conversation?.turnStartedAt {
+                        Text("For \(Elapsed.short(context.date.timeIntervalSince(start)))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            Spacer(minLength: 6)
+            if turn?.drawing != nil {
+                Button {
+                    open.toggle()
+                } label: {
+                    Image(systemName: open ? "chevron.down" : "chevron.up")
+                        .font(.footnote.weight(.semibold))
+                        .frame(width: 32, height: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.muted)
+                .accessibilityLabel(open ? "Fold the widget away" : "Show the widget")
+            }
+            Button("Stop", action: stop)
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(Palette.ink)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 

@@ -67,28 +67,24 @@ enum DocSymbol {
     }
 }
 
-/// A row in a drive list: glyph, name, where it is, when it changed.
+/// A row in a drive list: the drive's mark for it, its name, where it is,
+/// when it changed. A document wears the drive's blue; where it sits is said
+/// with its folder's colour, as the Drive page says it.
 struct DocRow: View {
     let item: DriveItem
     var showPlace = true
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: DocSymbol.of(item))
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(Palette.realm(item.path))
-                .frame(width: 34, height: 34)
-                .background(Palette.realm(item.path).opacity(0.12), in: .rect(cornerRadius: 8))
+            DriveGlyph(kind: .doc, size: 20, color: DriveColors.docInk)
+                .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.displayName)
                     .font(.body.weight(.medium))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 if showPlace {
-                    Text(item.place)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.muted)
-                        .lineLimit(1)
+                    PlaceLine(path: item.path, text: item.place)
                 }
             }
             Spacer(minLength: 8)
@@ -101,16 +97,34 @@ struct DocRow: View {
     }
 }
 
-/// A folder row.
+/// Where something is: its folder's mark in the folder's colour, then the path.
+struct PlaceLine: View {
+    let path: String
+    let text: String
+    var font: Font = .footnote
+
+    var body: some View {
+        HStack(spacing: 5) {
+            let folder = (path as NSString).deletingLastPathComponent
+            if !folder.isEmpty {
+                DriveGlyph(kind: .folder, size: 13, color: DriveColors.folder(folder))
+            }
+            Text(text)
+                .font(font)
+                .foregroundStyle(Palette.muted)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// A folder row: the filled folder in the folder's own colour.
 struct FolderRow: View {
     let item: DriveItem
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(Palette.realm(item.path))
-                .frame(width: 34, height: 34)
+            DriveGlyph(kind: .folder, size: 22, color: DriveColors.folder(item.path))
+                .frame(width: 28, height: 28)
             Text(item.displayName)
                 .font(.body.weight(.medium))
                 .foregroundStyle(Palette.ink)
@@ -124,6 +138,8 @@ struct FolderRow: View {
 enum Route: Hashable {
     case folder(String)
     case document(String)
+    /// A document's live page, scrolled to one of its parts.
+    case place(String, String?)
     case conversation(String)
     case today
 }

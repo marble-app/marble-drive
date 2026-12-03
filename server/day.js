@@ -176,6 +176,10 @@ export function readDay(source, { path = null, modified = null } = {}) {
     rest,
     palette: paletteOf(text),
     brief: briefOf(text),
+    // How the day was last read on a phone, page or story: the page's own
+    // reading toggle files it on <main class="page">.
+    read: /<main\b[^>]*\bclass="page"[^>]*\sdata-read="(page|story)"/.exec(text)?.[1]
+      ?? /<main\b[^>]*\sdata-read="(page|story)"[^>]*\bclass="page"/.exec(text)?.[1] ?? null,
     modified,
   };
 }

@@ -68,6 +68,55 @@ one here (`POST /drive/day/tick`) files the same edit the page's own check
 does. What the top of the page doesn't say (front page, sky, papers, dates
 ahead) comes from `<meta name="day:brief">`, which the day's run writes.
 
+### The day as a story
+
+Today opens the day as a story too: full screens in the day's colours, one
+thought to a screen. Tap the right of a screen to go on and the left to go
+back, or swipe. The story is the day page's own: the build marks which of its
+components are in the story and in what order (`data-story`, `-seq`, `-pack`,
+`-view`, `-own`), and `native.js` (`readStory`) reads them off the live page
+into units the app packs into screens, a few short rows to a screen and a row
+someone has to read on a screen of its own. Rows tick and take a note, papers
+and stories open, the draft to push copies, the painting shows whole. Every
+one of those presses or types on the page's own control, so the page files it.
+A component the app has no drawing of its own for (the projects, the calendar,
+a season, a shape the day grew) shows as itself: a copy of its markup with its
+controls taken out, in the page's own styles. Until the live page is open, the
+story is drawn from the drive's summary of the day, so it opens at once. Which
+reading was chosen is filed on the page (`data-read`) as the page's own toggle
+files it, and a day last read as a story opens as one.
+
+## Notes
+
+A notes app (the drive's note starter, and every note made from it) is drawn
+as Notes is: the list of notes with search, and a page to write in, a note
+opening over the list on an iPhone and beside it on an iPad. Opening, making
+and deleting a note press the page's own rail; typing goes to the open note
+through the native text view, with the page's formatting bar above the keyboard.
+
+## Agents
+
+The Agents tab is a feed of cards, one a conversation, each the widget its
+newest turn drew. They are grouped by what is ready for you: a question
+waiting, work finished and not yet read, work under way, then the rest. A card
+wears the colour of the folder its agent works in, the same colour the Drive
+page gives the folder, so work in one folder reads apart from work in another.
+
+A conversation reads turn by turn: what you asked, the work done folded into
+one line (the words the agent said on the way, and its steps when they are
+shown), the widget it drew, and the answer it ended on, in full. While a turn
+runs, how it stands sits above the composer, its live widget with it. The
+composer takes pictures (the library, the camera, the clipboard) and sends them
+as the drive's own composer does, and its model menu changes the model, the
+effort and the Claude login for the next turn.
+
+## Colours
+
+Folders and documents wear the Drive page's colours: a folder the tint chosen
+for it there (read from the page's `#folder-tints`), else its realm's, else
+grey; a document the drive's blue. After dark a folder is lifted to a mid tone
+with its hue kept, as the Drive page's grid does.
+
 ## Notifications
 
 The drive keeps a list of notices: an agent finished, an agent needs your
@@ -116,10 +165,11 @@ app still hears notices while open and in the background.
 ## The sample drive
 
 Launch with `-MarbleDemo YES` (or press "Look around a sample drive") to open a
-drive that lives in the app: four sample pages in `Marble/Resources/Fixtures`
-and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `folder:Home`,
+drive that lives in the app: sample pages in `Marble/Resources/Fixtures` (a notes app and a day page among them)
+and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `story`, `folder:Home`,
 `web:Groceries`, `agents`, `chat:c1`, `search`, `signin`) opens a screen at
-launch. `-MarbleWrite "words⏎more"` types into the page's note through the
+launch; `-MarbleStoryAt 3` starts the story at its fourth screen and
+`-MarbleOpenNote YES` opens the Notebook's note. `-MarbleWrite "words⏎more"` types into the page's note through the
 native text view (⏎ a return, ⌫ the delete key) and logs what the page made
 of it.
 

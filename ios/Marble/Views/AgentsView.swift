@@ -1,63 +1,72 @@
 import SwiftUI
 
-/// The agents at work in the drive, ordered by how much each needs you:
-/// questions waiting first, then the ones working, then the rest by when they
-/// last spoke.
+/// The agents at work in the drive, as cards: each conversation drawn as the
+/// widget its newest turn drew, in the colour of the folder it works in, so
+/// an Ai2 agent reads as Ai2's pink and work on the drive at large as the
+/// drive's blue. The cards are ordered by what is ready for you: a question
+/// waiting first, then work finished and not yet read, then work under way,
+/// then everything earlier.
 struct AgentsView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
     @State private var composing = false
+    @State private var earlierShown = 12
 
-    private var working: [Conversation] { session.conversations.filter { $0.state == .working } }
-    private var asking: [Conversation] {
-        let waiting = Set(session.asks.map(\.conversation))
-        return session.conversations.filter { $0.state == .asking && !waiting.contains($0.id) }
+    private var waiting: Set<String> { Set(session.asks.map(\.conversation)) }
+    private func newest(_ list: [Conversation]) -> [Conversation] {
+        list.sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
     }
-    private var rest: [Conversation] {
-        session.conversations
-            .filter { $0.state != .working && $0.state != .asking }
-            .sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
+    /// Conversations with a question or a permission waiting on you.
+    private var needsYou: [Conversation] {
+        let ids = waiting
+        var out = newest(session.conversations.filter { ids.contains($0.id) })
+        // An ask whose conversation the list has not caught up with yet.
+        for ask in session.asks where !out.contains(where: { $0.id == ask.conversation }) {
+            out.append(Conversation(id: ask.conversation, title: ask.title, target: ask.target, status: "running", running: true, activity: nil, asking: true, needsReview: false, updatedAt: ask.since))
+        }
+        return out
+    }
+    private var ready: [Conversation] {
+        newest(session.conversations.filter { !waiting.contains($0.id) && ($0.state == .unread || $0.state == .failed) })
+    }
+    private var working: [Conversation] {
+        newest(session.conversations.filter { !waiting.contains($0.id) && ($0.state == .working || $0.state == .asking) })
+    }
+    private var earlier: [Conversation] {
+        newest(session.conversations.filter { !waiting.contains($0.id) && $0.state == .idle })
     }
 
     var body: some View {
-        List {
-            if Notifier.shared.status == .notDetermined && !session.isDemo {
-                Section { NoticesOffer() }
-            }
-            if !session.asks.isEmpty {
-                Section("Needs you") {
-                    ForEach(session.asks) { ask in
-                        AskCard(ask: ask)
-                            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                if Notifier.shared.status == .notDetermined && !session.isDemo {
+                    NoticesOffer()
+                        .padding(14)
+                        .background(Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
+                }
+                group("Needs you", needsYou)
+                group("Ready to read", ready)
+                group("Working", working)
+                group("Earlier", Array(earlier.prefix(earlierShown)))
+                if earlier.count > earlierShown {
+                    Button {
+                        withAnimation(.smooth) { earlierShown += 20 }
+                    } label: {
+                        Text("Show \(min(20, earlier.count - earlierShown)) more")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
                     }
+                    .buttonStyle(.bordered)
+                    .tint(Palette.accentInk)
                 }
             }
-            if !working.isEmpty || !asking.isEmpty {
-                Section("Working") {
-                    ForEach(asking + working) { conversation in
-                        ConversationRow(conversation: conversation)
-                    }
-                }
-            }
-            if !rest.isEmpty {
-                Section("Recent") {
-                    ForEach(rest) { conversation in
-                        ConversationRow(conversation: conversation)
-                            .swipeActions {
-                                Button("Archive", systemImage: "archivebox") {
-                                    Task {
-                                        try? await session.client?.archive(conversation.id)
-                                        await session.refreshAgents()
-                                    }
-                                }
-                                .tint(Palette.accentInk)
-                            }
-                    }
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
             if session.loadedOnce && session.conversations.isEmpty && session.asks.isEmpty {
@@ -72,60 +81,238 @@ struct AgentsView: View {
             }
         }
         .refreshable { await session.refreshAgents() }
+        .task { await session.loadSetup() }
         .sheet(isPresented: $composing) {
             Composer(target: nil, targetName: nil) { id in
                 composing = false
                 Task { await session.refreshAgents() }
                 openRoute(.conversation(id))
             }
-            .presentationDetents([.height(320), .large])
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ title: String, _ list: [Conversation]) -> some View {
+        if !list.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+                Text("\(list.count)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Palette.faint)
+            }
+            .padding(.top, 10)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(list) { conversation in
+                AgentCard(conversation: conversation, asks: session.asks.filter { $0.conversation == conversation.id })
+            }
         }
     }
 }
 
-struct ConversationRow: View {
+/// One conversation as a card. Its head says where the work is (the
+/// folder's mark in the folder's colour) and what it is called; its body is
+/// the widget its newest turn drew, or a question to answer, or the last
+/// thing it said; its foot says how it stands. The card sits on a wash of
+/// the folder's colour, the way the Drive page's folders do.
+struct AgentCard: View {
     let conversation: Conversation
+    var asks: [Ask] = []
+
+    @Environment(DriveSession.self) private var session
+    @Environment(\.openRoute) private var openRoute
+
+    private var glance: CardGlance? { session.glances[conversation.id] }
+    private var place: String? { glance?.place ?? conversation.target }
+    private var accent: Color { DriveColors.accent(for: place) }
 
     var body: some View {
-        NavigationLink(value: Route.conversation(conversation.id)) {
-            HStack(alignment: .top, spacing: 12) {
-                StatusDot(state: conversation.state)
-                    .padding(.top, 7)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(conversation.displayTitle)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Palette.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(Ago.short(conversation.updatedAt))
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(Palette.faint)
-                    }
-                    if let line = line {
-                        Text(line.previewMarkdown)
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.muted)
-                            .lineLimit(2)
-                    }
-                    if let doc = conversation.targetName {
-                        Label(doc, systemImage: "doc.text")
-                            .font(.caption)
-                            .foregroundStyle(Palette.faint)
-                            .labelStyle(.titleAndIcon)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Button { open() } label: { head }
+                .buttonStyle(.plain)
+            content
+            Button { open() } label: { foot }
+                .buttonStyle(.plain)
+        }
+        .background(DriveColors.wash(accent), in: .rect(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+        .contextMenu { menu }
+        .task(id: conversation.updatedAt) { session.wantGlance(conversation) }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func open() {
+        openRoute(.conversation(conversation.id))
+    }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                WorkPlace(path: place, accent: accent)
+                Spacer(minLength: 8)
+                Text(Ago.short(conversation.updatedAt))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Palette.faint)
             }
-            .padding(.vertical, 3)
+            Text(conversation.displayTitle)
+                .font(.headline)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !asks.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+        } else if let drawing = glance?.drawing {
+            LiveCard(html: drawing, flush: true, accent: DriveColors.hasColour(place) ? accent : nil, answer: { reply($0) })
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+        } else if let said = glance?.said ?? conversation.lastStep {
+            Text(said.previewMarkdown)
+                .font(.subheadline)
+                .foregroundStyle(Palette.muted)
+                .lineLimit(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 2)
         }
     }
 
-    private var line: String? {
-        switch conversation.state {
-        case .working, .asking: return conversation.activity ?? conversation.lastStep ?? "Working"
-        case .failed: return "Stopped with an error"
-        default: return conversation.lastStep ?? conversation.activity
+    private var foot: some View {
+        HStack(spacing: 8) {
+            StatusLine(conversation: conversation, asking: !asks.isEmpty, said: glance?.said != nil && glance?.drawing != nil)
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.faint)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 13)
+        .contentShape(.rect)
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        Button("Open", systemImage: "bubble.left.and.text.bubble.right") { open() }
+        if let target = conversation.target, !DriveColors.system.contains(target) {
+            Button("Open the Page", systemImage: "doc.text") { openRoute(.document(target)) }
+        }
+        if conversation.needsReview == true {
+            Button("Mark as Read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
+        }
+        if conversation.state != .working && conversation.state != .asking {
+            Button("Archive", systemImage: "archivebox") {
+                Task {
+                    try? await session.client?.archive(conversation.id)
+                    await session.refreshAgents()
+                }
+            }
+        }
+    }
+
+    /// A press on one of the widget's answers is the next message.
+    private func reply(_ text: String) {
+        guard let client = session.client else { return }
+        Task {
+            try? await client.send(text, in: conversation.id, target: conversation.target)
+            await session.refreshAgents()
+        }
+    }
+}
+
+/// Where an agent's work is: the folder's mark in its colour, and the last
+/// two steps of the path. Work that is not in a folder is the drive's.
+struct WorkPlace: View {
+    let path: String?
+    let accent: Color
+
+    private var words: String {
+        guard let path, !path.isEmpty else { return "Drive" }
+        if DriveColors.system.contains(path) { return path == "drive" ? "Drive" : path }
+        let parts = path.split(separator: "/").map { $0.replacingOccurrences(of: ".mrbl", with: "") }
+        return parts.suffix(2).joined(separator: " › ")
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let path, path.contains("/") {
+                DriveGlyph(kind: .folder, size: 14, color: accent)
+            } else {
+                DriveGlyph(kind: .doc, size: 14, color: accent)
+            }
+            Text(words)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(accent)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// How a conversation stands, in a line: what it is doing now and for how
+/// long, that it waits on you, or when it finished.
+struct StatusLine: View {
+    let conversation: Conversation
+    var asking = false
+    var said = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            switch asking ? Conversation.State.asking : conversation.state {
+            case .working:
+                ProgressView().controlSize(.mini)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(working(at: context.date))
+                        .foregroundStyle(Palette.muted)
+                }
+            case .asking:
+                StatusDot(state: .asking)
+                Text("Waiting for you").foregroundStyle(Palette.caution)
+            case .failed:
+                StatusDot(state: .failed)
+                Text("Stopped with an error").foregroundStyle(Palette.danger)
+            case .unread:
+                StatusDot(state: .unread)
+                Text("Finished \(Ago.short(conversation.updatedAt)) · New").foregroundStyle(Palette.ink)
+            case .idle:
+                Text(conversation.updatedAt.map { "Finished \(Ago.short($0))" } ?? "Finished").foregroundStyle(Palette.muted)
+            }
+            if let account = conversation.accountUsedLabel, account.lowercased() != "personal" {
+                Text("· \(account)").foregroundStyle(Palette.faint)
+            }
+        }
+        .font(.footnote)
+        .lineLimit(1)
+    }
+
+    private func working(at now: Date) -> String {
+        let doing = conversation.activity ?? conversation.lastStep ?? "Working"
+        guard let start = conversation.turnStartedAt else { return doing }
+        return "\(Elapsed.short(now.timeIntervalSince(start))) · \(doing)"
+    }
+}
+
+enum Elapsed {
+    /// "42s", "3m 05s", "1h 12m".
+    static func short(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        if s < 60 { return "\(s)s" }
+        if s < 3600 { return String(format: "%dm %02ds", s / 60, s % 60) }
+        return "\(s / 3600)h \((s % 3600) / 60)m"
     }
 }
 
@@ -133,6 +320,10 @@ struct ConversationRow: View {
 /// is a button, never a gesture.
 struct AskCard: View {
     let ask: Ask
+    /// Off inside a card that already names the conversation.
+    var showsHead = true
+    /// The colour of the folder the work is in, for the answers.
+    var tint: Color? = nil
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
     @State private var sending: String?
@@ -140,6 +331,7 @@ struct AskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if showsHead {
             HStack(spacing: 8) {
                 StatusDot(state: .asking)
                 Text(ask.title ?? "An agent")
@@ -150,6 +342,7 @@ struct AskCard: View {
                 Text(Ago.short(ask.since))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Palette.faint)
+            }
             }
             if ask.kind == "question", !ask.questions.isEmpty {
                 ForEach(ask.questions, id: \.text) { question in
@@ -170,7 +363,7 @@ struct AskCard: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 10)
-                                .background(Palette.accentSoft, in: .rect(cornerRadius: 10))
+                                .background(tint.map { $0.opacity(0.13) } ?? Palette.accentSoft, in: .rect(cornerRadius: 10))
                                 .overlay {
                                     if sending == option.label { ProgressView().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12) }
                                 }
@@ -202,12 +395,12 @@ struct AskCard: View {
                         Text("Allow").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Palette.accentInk)
+                    .tint(tint ?? Palette.accentInk)
                 }
                 .controlSize(.large)
                 .disabled(sending != nil)
             }
-            if let target = ask.target {
+            if showsHead, let target = ask.target {
                 Button {
                     openRoute(.document(target))
                 } label: {
@@ -243,7 +436,8 @@ struct AskCard: View {
     }
 }
 
-/// Write to an agent: about a page, or about anything.
+/// Write to an agent: about a page, or about anything. The same composer as
+/// a conversation's, with the model and effort the drive starts on.
 struct Composer: View {
     let target: String?
     let targetName: String?
@@ -251,7 +445,9 @@ struct Composer: View {
 
     @Environment(DriveSession.self) private var session
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
+    @State private var draft = ""
+    @State private var attachments: [Attachment] = []
+    @State private var picks = AgentPicks()
     @State private var sending = false
     @State private var error: String?
     @FocusState private var focused: Bool
@@ -259,49 +455,61 @@ struct Composer: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                if let targetName {
-                    Label(targetName, systemImage: "doc.text")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Palette.muted)
+                if let target, let targetName {
+                    HStack(spacing: 6) {
+                        DriveGlyph(kind: .doc, size: 16, color: DriveColors.accent(for: target))
+                        Text(targetName)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Palette.muted)
+                    }
                 }
-                TextField(target == nil ? "What should an agent do?" : "What should change on this page?", text: $text, axis: .vertical)
-                    .font(.body)
-                    .lineLimit(3...12)
-                    .focused($focused)
+                Spacer(minLength: 0)
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(Palette.danger)
                 }
-                Spacer(minLength: 0)
+                ChatComposer(
+                    draft: $draft,
+                    attachments: $attachments,
+                    placeholder: target == nil ? "What should an agent do?" : "What should change on this page?",
+                    picks: picks,
+                    pick: { picks = $0 },
+                    sending: sending,
+                    focus: $focused,
+                    send: send
+                )
             }
-            .padding(20)
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+            .background(Palette.paper.ignoresSafeArea())
             .navigationTitle(target == nil ? "New Conversation" : "Ask an Agent")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    if sending {
-                        ProgressView()
-                    } else {
-                        Button("Send") { send() }
-                            .fontWeight(.semibold)
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
             }
         }
         .onAppear { focused = true }
+        .task { if session.setup.providers.isEmpty { await session.loadSetup() } }
     }
 
     private func send() {
         guard let client = session.client else { return }
+        let words = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let blocks = attachments.compactMap(\.uploaded).enumerated().map { $0.element.block(index: $0.offset + 1) }
+        let prompt = (blocks + [words]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        guard !prompt.isEmpty else { return }
         sending = true
         error = nil
-        let prompt = text
+        var chosen = picks
+        let provider = session.setup.provider(chosen.provider)
+        chosen.provider = provider?.id
+        chosen.model = chosen.model ?? session.setup.startingModel(provider)
+        chosen.effort = chosen.effort ?? session.setup.startingEffort(provider)
         Task {
             do {
-                let id = try await client.startConversation(prompt: prompt, target: target)
+                let id = try await client.startConversation(prompt: prompt, target: target, picks: chosen)
                 started(id)
             } catch {
                 self.error = error.localizedDescription

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-marble-id="nb-html"><head data-marble-id="nb-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Notebook</title>
+<style>
+:root{--paper:#fbfaf6;--card:#fff;--ink:#1a1a18;--muted:#5d5c57;--line:#e8e4da;--accent-ink:#738698}
+@media (prefers-color-scheme: dark){:root{--paper:#17181a;--card:#1d2023;--ink:#e8e6e1;--muted:#a3a7ab;--line:#2a2e32;--accent-ink:#9dc0dc}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,system-ui,sans-serif;display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+nav.rail{border-right:1px solid var(--line);padding:14px}
+.railhead{display:flex;align-items:center;gap:8px}.railhead h1{flex:1;font-size:1rem;margin:0}
+.icon{border:0;background:none;color:var(--muted);font:inherit;padding:4px 8px}
+.find{width:100%;margin:10px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.rows .row{display:flex;align-items:center}.rows .open{flex:1;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:6px 4px;display:grid}
+.rows .open .t{font-weight:600}.rows .open .s{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rows .marble-current{background:var(--line);border-radius:8px}
+main.sheet{padding:16px 22px}
+.tools{display:flex;gap:2px;flex-wrap:wrap;margin-bottom:12px}.tool{border:0;background:none;color:var(--muted);font:600 14px/1 -apple-system,sans-serif;padding:8px 9px;border-radius:6px}
+.note{display:none;outline:none}.note[contenteditable]{display:block}
+.note > :first-child{font-size:1.7em;font-weight:650;line-height:1.2;margin:0 0 .6em}
+.note p{margin:0 0 .55em}.note h3{font-size:1.15rem;margin:1.1em 0 .4em}
+.note [data-list="bullet"]{padding-left:1.1em;position:relative}.note [data-list="bullet"]::before{content:"•";position:absolute;left:0;color:var(--muted)}
+.note [data-list="check"]{padding-left:1.5em;position:relative}.note [data-list="check"]::before{content:"";position:absolute;left:0;top:.3em;width:.9em;height:.9em;border:1.5px solid var(--muted);border-radius:4px}
+.note [data-list="check"][data-done]{color:var(--muted);text-decoration:line-through}
+@media (max-width: 700px){body{display:block}nav.rail{border:0;border-bottom:1px solid var(--line)}}
+</style></head>
+<body data-marble-id="nb-body">
+<nav class="rail" aria-label="Notes" data-marble-id="nb-rail">
+  <div class="railhead" data-marble-id="nb-railhead">
+    <h1 class="name" data-marble-id="nb-name">Notebook</h1>
+    <button class="icon" data-marble-id="nb-new" data-cmd="new" title="New note" aria-label="New note">+</button>
+  </div>
+  <input class="find" data-marble-transient type="search" placeholder="Search" aria-label="Search notes">
+  <div class="rows" id="rows" role="list" data-marble-transient></div>
+</nav>
+<main class="sheet" id="sheet" data-marble-id="nb-sheet">
+  <div class="tools" role="toolbar" aria-label="Formatting" data-marble-transient>
+    <button class="tool" data-kind="style" data-name="h3" aria-label="Heading">H</button>
+    <button class="tool" data-kind="mark" data-name="bold" aria-label="Bold">B</button>
+    <button class="tool" data-kind="mark" data-name="italic" aria-label="Italic">I</button>
+    <button class="tool" data-kind="list" data-name="bullet" aria-label="Bulleted list">•</button>
+    <button class="tool" data-kind="list" data-name="check" aria-label="Checklist">Todo</button>
+  </div>
+  <div class="notes" id="notes" data-marble-id="nb-notes" data-current="nb-a1">
+    <article class="note" data-marble-id="nb-a1">
+<p data-marble-id="nb-a1p1">Reading group, chapter two</p>
+<p data-marble-id="nb-a1p2">The chapter turns on one idea: a pattern is a relationship between things, not a thing. Three passages carry it.</p>
+<h3 data-marble-id="nb-a1h1">Passages</h3>
+<p data-marble-id="nb-a1p3" data-list="bullet">p. 41, the relationship and not the thing</p>
+<p data-marble-id="nb-a1p4" data-list="bullet">p. 47, the quality that cannot be named</p>
+<p data-marble-id="nb-a1p5" data-list="bullet">p. 52, why the gate matters more than the house</p>
+<h3 data-marble-id="nb-a1h2">Before Thursday</h3>
+<p data-marble-id="nb-a1p6" data-list="check" data-done>Send the notes to the group</p>
+<p data-marble-id="nb-a1p7" data-list="check">Bring the photographs of the gate</p>
+    </article>
+    <article class="note" data-marble-id="nb-a2">
+<p data-marble-id="nb-a2p1">Seed order</p>
+<p data-marble-id="nb-a2p2">Potatoes for the long bed, two kinds of beans, and basil to start indoors in March.</p>
+<p data-marble-id="nb-a2p3" data-list="check">Charlotte potatoes, 2 kg</p>
+<p data-marble-id="nb-a2p4" data-list="check">Borlotti beans</p>
+<p data-marble-id="nb-a2p5" data-list="check">Genovese basil</p>
+    </article>
+    <article class="note" data-marble-id="nb-a3">
+<p data-marble-id="nb-a3p1">Kyoto, the slow day</p>
+<p data-marble-id="nb-a3p2">Market in the morning, a long lunch, tea at the end of the path if it is dry.</p>
+    </article>
+    <article class="note" data-marble-id="nb-a4">
+<p data-marble-id="nb-a4p1">Things to ask Ana</p>
+<p data-marble-id="nb-a4p2">Whether the grant paragraph should lead with the method or the question.</p>
+    </article>
+  </div>
+</main>
+<script>
+(() => {
+  const notes = document.getElementById('notes');
+  const rows = document.getElementById('rows');
+  const find = document.querySelector('.find');
+  const all = () => [...notes.querySelectorAll(':scope > article.note')];
+  let flow = null;
+  const lines = (el) => [...el.children].map((b) => b.textContent.trim());
+  function show(el) {
+    for (const n of all()) n.removeAttribute('contenteditable');
+    flow = el;
+    el.setAttribute('contenteditable', 'true');
+    notes.setAttribute('data-current', el.getAttribute('data-marble-id'));
+    draw();
+  }
+  function draw() {
+    const q = find.value.trim().toLowerCase();
+    rows.textContent = '';
+    for (const el of all()) {
+      const said = lines(el);
+      const title = said[0] || '';
+      const rest = said.slice(1).filter(Boolean).join(' ');
+      if (q && !(title + ' ' + rest).toLowerCase().includes(q)) continue;
+      const row = document.createElement('div');
+      row.className = el === flow ? 'row marble-current' : 'row';
+      const open = document.createElement('button');
+      open.className = 'open';
+      open.innerHTML = '<span class="t"></span><span class="s"></span>';
+      open.querySelector('.t').textContent = title;
+      open.querySelector('.s').textContent = rest;
+      open.addEventListener('click', () => show(el));
+      row.append(open);
+      if (all().length > 1) {
+        const drop = document.createElement('button');
+        drop.className = 'icon drop';
+        drop.setAttribute('aria-label', 'Delete note: ' + (title || 'New note'));
+        drop.textContent = '×';
+        drop.addEventListener('click', () => {
+          const next = el.nextElementSibling || el.previousElementSibling;
+          el.remove();
+          if (el === flow && next) show(next); else draw();
+        });
+        row.append(drop);
+      }
+      rows.append(row);
+    }
+  }
+  document.querySelector('[data-cmd="new"]').addEventListener('click', () => {
+    const el = document.createElement('article');
+    el.className = 'note';
+    el.setAttribute('data-marble-id', 'nb-n' + Date.now().toString(36));
+    el.innerHTML = '<p><br></p>';
+    notes.prepend(el);
+    show(el);
+  });
+  document.querySelector('.tools').addEventListener('click', (event) => {
+    const b = event.target.closest('.tool');
+    if (!b || !flow) return;
+    if (b.dataset.kind === 'mark') document.execCommand(b.dataset.name);
+  });
+  find.addEventListener('input', draw);
+  new MutationObserver(() => draw()).observe(notes, { subtree: true, characterData: true, childList: true });
+  show(all().find((el) => el.getAttribute('data-marble-id') === notes.getAttribute('data-current')) || all()[0]);
+})();
+</script>
+</body></html>
