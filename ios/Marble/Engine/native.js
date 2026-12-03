@@ -1352,7 +1352,9 @@
 
   // Two or more controls in a row (a field, a menu, a switch, a slider) are
   // a form, drawn as one card of rows the way Settings draws one.
-  const FORMED = (n) => (n.k === 'field' && !n.multi) || n.k === 'menu' || n.k === 'slider' || (n.k === 'toggle' && !n.radio);
+  // Only a control with a name joins one: a bare field (a search box, a
+  // place to type a note) keeps its own box and placeholder.
+  const FORMED = (n) => Boolean(n.t && String(n.t).trim()) && ((n.k === 'field' && !n.multi) || n.k === 'menu' || n.k === 'slider' || (n.k === 'toggle' && !n.radio));
   const formed = (nodes) => {
     const out = [];
     let run = [];
