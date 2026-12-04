@@ -10,7 +10,11 @@ final class DemoDriveClient: DriveClient {
     let origin = URL(string: "marble-demo://drive")!
     let isDemo = true
 
-    private let now = Date()
+    private let now: Date
+
+    init(now: Date = Date()) {
+        self.now = now
+    }
     /// Conversations read here, so the sample moves them on as a drive would.
     private var reviewed: Set<String> = []
     /// Archived here, so an archive shows as it would on a drive.
@@ -57,13 +61,22 @@ final class DemoDriveClient: DriveClient {
 
     // MARK: agents
 
+    /// So long ago, kept inside today: a day starts at four (AgentDay), and
+    /// four hours before half past six is yesterday. Early in the day every
+    /// "ago" shrinks by the same share, so today's order holds.
+    private func today(_ ago: TimeInterval) -> Date {
+        let span: TimeInterval = 4 * 3600
+        let room = max(0, now.timeIntervalSince(AgentDay.start(of: now, calendar: .current)) - 60)
+        return now.addingTimeInterval(-(room < span ? ago * room / span : ago))
+    }
+
     private var talk: [Conversation] {
         var list = [
-            Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: now.addingTimeInterval(-40)),
-            Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-15)),
-            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c3"), updatedAt: now.addingTimeInterval(-60 * 50)),
+            Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: today(40)),
+            Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: today(15)),
+            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c3"), updatedAt: today(60 * 50)),
             Conversation(id: "c4", title: "Move the tomatoes to Growing", target: "Home/Garden Board", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 30)),
-            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c5"), updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
+            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c5"), updatedAt: today(60 * 60 * 4)),
             // Earlier days, and a page two folders down that wears Home's colour.
             Conversation(id: "c6", title: "Order the seeds for spring", target: "Home/Garden/Seed Plan", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c6"), updatedAt: now.addingTimeInterval(-60 * 60 * 27)),
             Conversation(id: "c7", title: "Tidy the field notes from the shore", target: "Reading/Field Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 24 * 3)),
