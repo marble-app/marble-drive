@@ -272,12 +272,14 @@ enum ActionSymbol {
         let table: [(String, String)] = [
             ("add", "plus"), ("new", "plus"), ("delete", "trash"), ("remove", "trash"), ("edit", "pencil"), ("share", "square.and.arrow.up"),
             ("search", "magnifyingglass"), ("find", "magnifyingglass"), ("close", "xmark"), ("settings", "gearshape"), ("refresh", "arrow.clockwise"),
-            ("update", "arrow.clockwise"), ("check", "checkmark"), ("done", "checkmark"), ("undo", "arrow.uturn.backward"), ("redo", "arrow.uturn.forward"),
+            ("update", "arrow.clockwise"), ("done", "checkmark"), ("undo", "arrow.uturn.backward"), ("redo", "arrow.uturn.forward"),
             ("copy", "doc.on.doc"), ("download", "arrow.down.circle"), ("upload", "arrow.up.circle"), ("send", "arrow.up"), ("play", "play.fill"),
             ("run", "play.fill"), ("pause", "pause.fill"), ("stop", "stop.fill"), ("filter", "line.3.horizontal.decrease"), ("sort", "arrow.up.arrow.down"),
             ("next", "chevron.right"), ("previous", "chevron.left"), ("back", "chevron.left"), ("more", "ellipsis"), ("menu", "ellipsis"),
             ("pin", "pin"), ("star", "star"), ("save", "square.and.arrow.down"), ("print", "printer"), ("open", "arrow.up.forward.square"),
         ]
+        // "Check" ticks something off; "Check the price" looks something up.
+        if l == "check" || l.hasPrefix("check off") { return "checkmark" }
         for (word, symbol) in table where l.hasPrefix(word) || l.contains(" \(word)") { return symbol }
         return nil
     }
