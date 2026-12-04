@@ -185,4 +185,20 @@ final class AgentsGalleryTests: XCTestCase {
         XCTAssertEqual(AgentDensity.grid.further, .list)
         XCTAssertNil(AgentDensity.list.further)
     }
+
+    // MARK: previews
+
+    func testAPreviewPageSetsItsTypeSize() {
+        let small = LiveDocument.page(source: "<p>hi</p>", dark: false, flush: true, fontSize: 12)
+        XCTAssertTrue(small.contains("--visual-font-size: 12px;"))
+        let full = LiveDocument.page(source: "<p>hi</p>", dark: false, flush: true)
+        XCTAssertTrue(full.contains("--visual-font-size: 15px;"))
+    }
+
+    /// A tile's widget is laid out in smaller type than the conversation's, so
+    /// each keeps its own measured height.
+    func testHeightsAreKeptPerTypeSize() {
+        XCTAssertNotEqual(LiveCard.slot("<p>x</p>", fontSize: 12), LiveCard.slot("<p>x</p>", fontSize: nil))
+        XCTAssertEqual(LiveCard.slot("<p>x</p>", fontSize: nil), LiveCard.slot("<p>x</p>", fontSize: nil))
+    }
 }
