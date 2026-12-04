@@ -334,4 +334,24 @@ final class ProjectsTests: XCTestCase {
         XCTAssertFalse(Notifier.quiet(ask, compiles: ["cpx"]))
         XCTAssertFalse(Notifier.quiet(other, compiles: ["cpx"]))
     }
+
+    // MARK: review fixes
+
+    /// One field written another way does not sink the board.
+    func testAFieldWrittenAnotherWayDoesNotSinkTheBoard() throws {
+        let reply = "```marble-projects\r\n{\"headline\": \"h\", \"projects\": [" +
+            "{\"name\": \"A\", \"state\": \"moving\", \"progress\": \"60%\", \"summary\": \"s\", \"items\": [{\"title\": \"t\", \"status\": \"todo\", \"due\": 20261210}, 123, {\"status\": \"todo\"}]}," +
+            "{\"name\": \"B\", \"state\": 7, \"progress\": 60, \"summary\": null, \"items\": \"none\"}," +
+            "{\"name\": \"C\", \"progress\": 0.25}" +
+            "]}\r\n```\r\n"
+        let board = try XCTUnwrap(ProjectsBoard.parse(reply, at: Self.at, conversation: nil))
+        XCTAssertEqual(board.projects.map(\.name), ["A", "B", "C"])
+        XCTAssertEqual(board.projects[0].progress ?? -1, 0.6, accuracy: 0.0001, "\"60%\" is sixty percent")
+        XCTAssertEqual(board.projects[0].items.map(\.title), ["t"], "an item that is not one is dropped")
+        XCTAssertEqual(board.projects[0].items[0].due, "20261210")
+        XCTAssertEqual(board.projects[1].progress ?? -1, 0.6, accuracy: 0.0001, "60 is sixty percent, not all of it")
+        XCTAssertEqual(board.projects[1].state, .moving)
+        XCTAssertEqual(board.projects[1].items, [])
+        XCTAssertEqual(board.projects[2].progress ?? -1, 0.25, accuracy: 0.0001)
+    }
 }

@@ -101,13 +101,16 @@ struct ProjectsBoard: Codable, Equatable {
     static let maxItems = 10
 
     /// The board in an agent's reply: its last ```marble-projects block, and
-    /// its last ```marble-visual. No valid projects block, no board.
+    /// its last ```marble-visual. No valid projects block, no board. The JSON
+    /// is read field by field, so one field written another way ("60%", a
+    /// number for a date, an item that is not one) costs only that field.
     static func parse(_ reply: String, at: Date, conversation: String?) -> ProjectsBoard? {
         let blocks = Fence.blocks(in: reply)
         guard let json = blocks.last(where: { $0.tag == "marble-projects" })?.body,
-              let wire = try? JSONDecoder().decode(Wire.self, from: Data(json.utf8)) else { return nil }
-        let projects = (wire.projects ?? []).compactMap(\.project).prefix(maxProjects)
-        let headline = wire.headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+              let value = try? JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)),
+              case .object(let root) = value else { return nil }
+        let projects = Loose.objects(root["projects"]).compactMap(Self.project).prefix(maxProjects)
+        let headline = Loose.text(root["headline"]) ?? ""
         let visual = blocks.last(where: { $0.tag == "marble-visual" })?.body.trimmingCharacters(in: .whitespacesAndNewlines)
         return ProjectsBoard(
             headline: headline.isEmpty ? "Your projects" : headline,
@@ -118,55 +121,68 @@ struct ProjectsBoard: Codable, Equatable {
         )
     }
 
-    /// The reply's JSON as it may come: any field missing, any word for a state.
-    private struct Wire: Decodable {
-        var headline: String?
-        var projects: [WireProject]?
+    private static func project(_ o: [String: JSONValue]) -> Project? {
+        guard let name = Loose.text(o["name"]) else { return nil }
+        return Project(
+            name: name,
+            folder: Loose.text(o["folder"])?.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")).nonEmpty,
+            state: Loose.text(o["state"]).flatMap(ProjectState.init(rawValue:)) ?? .moving,
+            progress: Loose.fraction(o["progress"]),
+            summary: Loose.text(o["summary"]) ?? "",
+            next: Loose.text(o["next"]),
+            items: Loose.objects(o["items"]).compactMap(Self.item).prefix(maxItems).map { $0 }
+        )
     }
 
-    private struct WireProject: Decodable {
-        var name: String?
-        var folder: String?
-        var state: String?
-        var progress: Double?
-        var summary: String?
-        var next: String?
-        var items: [WireItem]?
+    private static func item(_ o: [String: JSONValue]) -> ProjectItem? {
+        guard let title = Loose.text(o["title"]) else { return nil }
+        return ProjectItem(
+            title: title,
+            detail: Loose.text(o["detail"]),
+            status: Loose.text(o["status"]).flatMap(ItemStatus.init(rawValue:)) ?? .todo,
+            due: Loose.text(o["due"]),
+            link: Loose.text(o["link"])
+        )
+    }
+}
 
-        var project: Project? {
-            guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
-            let folder = folder?.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
-            let next = next?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return Project(
-                name: name,
-                folder: folder?.isEmpty == false ? folder : nil,
-                state: state.flatMap(ProjectState.init(rawValue:)) ?? .moving,
-                progress: progress.map { min(1, max(0, $0)) },
-                summary: summary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-                next: next?.isEmpty == false ? next : nil,
-                items: (items ?? []).compactMap(\.item).prefix(ProjectsBoard.maxItems).map { $0 }
-            )
+/// Reading an agent's JSON without trusting its types.
+private enum Loose {
+    /// A string, or a number or flag written as one; trimmed, never empty.
+    static func text(_ v: JSONValue?) -> String? {
+        switch v {
+        case .string, .number, .bool: return v?.string?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+        default: return nil
         }
     }
 
-    private struct WireItem: Decodable {
-        var title: String?
-        var detail: String?
-        var status: String?
-        var due: String?
-        var link: String?
-
-        var item: ProjectItem? {
-            guard let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
-            return ProjectItem(
-                title: title,
-                detail: detail?.isEmpty == false ? detail : nil,
-                status: status.flatMap(ItemStatus.init(rawValue:)) ?? .todo,
-                due: due?.isEmpty == false ? due : nil,
-                link: link?.isEmpty == false ? link : nil
-            )
-        }
+    /// The objects in an array; anything else in it, or no array, is skipped.
+    static func objects(_ v: JSONValue?) -> [[String: JSONValue]] {
+        guard case .array(let list)? = v else { return [] }
+        return list.compactMap { if case .object(let o) = $0 { return o } else { return nil } }
     }
+
+    /// 0…1. "60%" and a whole 60 are sixty percent; 1.7 is all of it.
+    static func fraction(_ v: JSONValue?) -> Double? {
+        var percent = false
+        var n: Double
+        switch v {
+        case .number(let x)?: n = x
+        case .string(let s)?:
+            let t = s.trimmingCharacters(in: .whitespaces)
+            percent = t.hasSuffix("%")
+            guard let x = Double(t.trimmingCharacters(in: CharacterSet(charactersIn: "% "))) else { return nil }
+            n = x
+        default: return nil
+        }
+        guard n.isFinite else { return nil }
+        if percent || (n > 1 && n <= 100 && n == n.rounded()) { n /= 100 }
+        return min(1, max(0, n))
+    }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 /// The fenced blocks in a reply, as AgentText reads them: a line opening
@@ -178,7 +194,7 @@ enum Fence {
     }
 
     static func blocks(in text: String) -> [Block] {
-        let lines = text.components(separatedBy: "\n")
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
         var out: [Block] = []
         var i = 0
         while i < lines.count {
