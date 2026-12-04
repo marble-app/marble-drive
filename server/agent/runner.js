@@ -16,6 +16,7 @@ import readline from 'node:readline';
 
 import { createAwakeClock, createProgress } from '../awake.js';
 import { createDrawer } from './drawer.js';
+import { glanceOf } from './glance.js';
 import '../../runtime/agent-words.js';
 import { collectSlices, shaOf } from '../engine.js';
 import { effectiveCapability } from './capability.js';
@@ -189,7 +190,19 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
   // A small model draws each turn's progress widget from its steps, as they
   // happen and once at the end (drawer.js; how it draws is the
   // drawing-progress skill). Null when the host does not draw.
-  const drawer = drawProgress ? createDrawer({ draw: drawProgress, emit, log }) : null;
+  //
+  // Each drawing also carries its glance (glance.js): the few facts a phone's
+  // lock screen and home-screen widgets draw natively. It rides on the event
+  // and on the chat, so a list of chats says how each one's work stands.
+  async function emitDrawing(turn, event) {
+    const glance = event.type === 'progress.drawn' ? glanceOf(event.html) : null;
+    if (glance) {
+      await chained(turn.conversationId, () => store.updateConversation(turn.conversationId, { glance, glanceTurn: turn.id }, { touch: false }))
+        .catch((err) => log.error(`[agents] ${err.message}`));
+    }
+    return emit(turn, glance ? { ...event, glance } : event);
+  }
+  const drawer = drawProgress ? createDrawer({ draw: drawProgress, emit: emitDrawing, log }) : null;
 
   // ------------------------------------------------------------------ naming
   //

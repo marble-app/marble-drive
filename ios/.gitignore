@@ -4,3 +4,6 @@ build.log
 *.xcuserstate
 xcuserdata/
 Marble/Marble.entitlements
+MarbleWidgets/MarbleWidgets.entitlements
+MarbleWidgets/Info.plist
+Marble/Info.plist

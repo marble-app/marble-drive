@@ -148,6 +148,45 @@ once the heading has scrolled under it.
 Today, a recent page and an agent's card open with a zoom out of the card
 and close back into it, so the way back is the way in. Rows push as rows do.
 
+## Widgets and the Lock Screen
+
+An agent at work is on the Lock Screen and in the Dynamic Island as a Live
+Activity, and the Agents widget keeps the agents in sight on the Home Screen
+(small, medium and large) and on the Lock Screen. Each shows the same three
+things at its own size: where the work is and how it stands (a dot in the
+folder's colour, the caution colour when it waits on you), what the
+conversation is called, and the glance of the widget its turn draws.
+
+That widget is HTML, and a Lock Screen or a Home Screen widget draws natively
+from a few kilobytes, so each drawing carries its glance: a title, what is
+happening now, a count when the work counts ("3 of 4"), and up to four of
+its rows, each done, now, next or failed. The drawing skill asks the drawer
+for it as an inert JSON block at the end of the drawing
+(`<script type="application/json" data-glance>`); the drive reads it, or, for
+a drawing without one, reads its first heading, an "n of m" and its list
+rows (`server/agent/glance.js`), and keeps it on the event and on the chat.
+
+The app starts a Live Activity for each agent at work, three at most, while
+it is open (iOS lets an app start one only then), and keeps it current while
+it runs. It ends one with how the turn ended and leaves it on the Lock Screen
+for a quarter of an hour. Stop stops the turn without opening the app. Each
+activity's push token goes to the drive (`POST /drive/push/live`), which,
+once it has an APNs key (see Notifications), pushes each new drawing, a
+question waiting and the turn's end to it with the app closed
+(`server/live-activities.js`). Without a key the activity's clock still runs,
+and its state catches up whenever the app looks.
+
+The widget reads what the app last saw (the app group's `agents.json`,
+written whenever the agents change) and, when that is over two minutes old,
+asks the drive itself with a copy of the sign-in kept in a keychain group the
+widget shares. It looks again every five minutes while an agent works and
+every half hour otherwise, within what iOS allows. Settings › Agents at work
+on the Lock Screen turns the Live Activities off.
+
+`-MarbleScreen glance` draws every widget size, the Live Activity and the
+Dynamic Island in the app from the sample drive's agents, which is how CI
+photographs them.
+
 ## Colours
 
 Folders and documents wear the Drive page's colours: a folder the tint chosen
@@ -197,8 +236,10 @@ To turn push on, once:
    the drive the first time notifications are allowed.
 
 With a free Apple ID, Xcode refuses the Push Notifications capability: delete
-the `entitlements:` block in `project.yml` and generate the project again. The
-app still hears notices while open and in the background.
+the `aps-environment` and time-sensitive lines from the app's `entitlements:`
+in `project.yml` and generate the project again. Keep the app group and the
+keychain group, which the widgets read. The app still hears notices while
+open and in the background.
 
 ## The sample drive
 

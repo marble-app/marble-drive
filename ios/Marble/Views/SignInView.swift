@@ -189,6 +189,7 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
                 NoticesSettings()
+                LockScreenSettings()
                 Section {
                     LabeledContent("Pages", value: "\(session.documents.count)")
                     LabeledContent("Agents working", value: "\(session.working.count)")
@@ -218,6 +219,21 @@ struct SettingsView: View {
             } message: {
                 Text("Your pages stay on the drive. You’ll need the passphrase to sign in again.")
             }
+        }
+    }
+}
+
+/// Whether agents at work show on the Lock Screen and in the Dynamic Island.
+struct LockScreenSettings: View {
+    @Environment(DriveSession.self) private var session
+    @AppStorage(LiveAgents.enabledKey) private var on = true
+
+    var body: some View {
+        Section {
+            Toggle("Agents at work on the Lock Screen", isOn: $on)
+                .onChange(of: on) { _, _ in LiveAgents.shared.changed(session) }
+        } footer: {
+            Text("Each agent at work shows on the Lock Screen and in the Dynamic Island with its live progress, and stays a quarter of an hour after it finishes. Add the Agents widget from the Home Screen to keep them in sight there too.")
         }
     }
 }

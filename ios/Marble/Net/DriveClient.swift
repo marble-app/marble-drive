@@ -56,6 +56,8 @@ protocol DriveClient: AnyObject {
     /// Where to push to this phone, and what it wants to hear.
     func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer
     func unregisterDevice(token: String) async throws
+    /// A Live Activity started for a conversation, and the token Apple gave it.
+    func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws
 }
 
 /// What a new conversation runs on. Anything nil is the drive's own choice.

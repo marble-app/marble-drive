@@ -221,6 +221,12 @@ final class LiveDriveClient: DriveClient {
         try await get("/drive/notices?since=\(Int64(since))&limit=50", as: NoticeList.self)
     }
 
+    func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws {
+        var body: [String: Any] = ["token": token, "conversation": conversation, "env": sandbox ? "sandbox" : "production"]
+        if let turn { body["turn"] = turn }
+        _ = try await data(request("/drive/push/live", method: "POST", json: body))
+    }
+
     func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer {
         let body = try await data(request("/drive/push/devices", method: "POST", json: [
             "token": token,

@@ -229,6 +229,10 @@ struct SentMessage: Equatable {
 /// thing it said, and the page it worked on.
 struct CardGlance: Equatable {
     var drawing: String?
+    /// The drawing's glance, for the widgets and the Lock Screen.
+    var drawn: GlanceDrawing?
+    /// The turn the card shows.
+    var turn: String?
     var said: String?
     var asked: String?
     /// The page the latest turn changed, else the one it was about.
@@ -247,6 +251,7 @@ struct CardGlance: Equatable {
                 if let text = event.text { glance.asked = SentMessage.parse(text).text }
             case "progress.drawn":
                 if let html = event.body["html"]?.string, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { glance.drawing = html }
+                if let value = event.body["glance"], let data = try? JSONSerialization.data(withJSONObject: value.foundation), let drawn = try? JSONDecoder().decode(GlanceDrawing.self, from: data) { glance.drawn = drawn }
             case "text":
                 if let text = event.text, !text.isEmpty { glance.said = text }
             case "ops.applied", "document.changed":
@@ -255,6 +260,7 @@ struct CardGlance: Equatable {
                 if let path = Self.drivePath(event.body["input"], root: root) { touched = touched ?? path }
             case "turn.started":
                 glance.startedAt = event.at
+                glance.turn = event.turn
             case "turn.completed", "turn.failed", "turn.cancelled":
                 glance.ended = String(event.type.dropFirst(5))
                 glance.endedAt = event.at
