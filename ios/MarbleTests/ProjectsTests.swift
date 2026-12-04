@@ -374,4 +374,84 @@ final class ProjectsTests: XCTestCase {
         XCTAssertFalse(LiveFrame.admits(sends: 12, since: 1, navigates: false), "answers that start turns stay capped")
         XCTAssertTrue(LiveFrame.admits(sends: 3, since: 1, navigates: false))
     }
+
+    /// The app sent a compile and went away. However the turn stands when it
+    /// comes back, the phone looks before it sends another.
+    private func sentThenGone(delay: TimeInterval) async -> (DemoDriveClient, URL, UserDefaults) {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = delay
+        let gone = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        let running = Task { await gone.compile(with: demo) }
+        while demo.projectsSentCount == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+        running.cancel()
+        _ = await running.value
+        return (demo, folder, defaults)
+    }
+
+    func testACompileThatFinishedWhileTheAppWasGoneIsReadNotSentAgain() async throws {
+        let (demo, folder, defaults) = await sentThenGone(delay: 0.1)
+        try await Task.sleep(for: .milliseconds(150))
+        let back = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        XCTAssertNil(back.board)
+        await back.refresh(with: demo)
+        XCTAssertTrue(back.board?.projects.contains { $0.name == "Kyoto trip" } ?? false, "the finished board is read")
+        XCTAssertEqual(demo.projectsSentCount, 1, "and no second compile goes out")
+        XCTAssertEqual(back.phase, .idle)
+    }
+
+    func testACompileStillRunningAtLaunchIsWatchedNotSentAgain() async {
+        let (demo, folder, defaults) = await sentThenGone(delay: 0.2)
+        let back = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        await back.refresh(with: demo)
+        XCTAssertNotNil(back.board, "the running compile is watched to its end")
+        XCTAssertEqual(demo.projectsSentCount, 1)
+    }
+
+    func testACompileGivenUpOnIsReadWhenItFinishes() async throws {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0.2
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        compiler.giveUpAfter = 0.05
+        await compiler.compile(with: demo)
+        guard case .failed = compiler.phase else { return XCTFail("\(compiler.phase)") }
+        try await Task.sleep(for: .milliseconds(250))
+        await compiler.refresh(with: demo)
+        XCTAssertNotNil(compiler.board)
+        XCTAssertEqual(compiler.phase, .idle)
+        XCTAssertEqual(demo.projectsSentCount, 1)
+    }
+
+    func testAFailedCompileIsNotSentAgainOnEveryVisit() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        demo.projectsReplyText = "Everything seems fine."
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        await compiler.refresh(with: demo)
+        XCTAssertEqual(demo.projectsSentCount, 1)
+        await compiler.refresh(with: demo)
+        let relaunched = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        await relaunched.refresh(with: demo)
+        XCTAssertEqual(demo.projectsSentCount, 1, "a visit after a failure does not spend another turn")
+        XCTAssertTrue(compiler.needsCompile(now: Date().addingTimeInterval(ProjectsCompiler.retryAfter + 1)), "but it tries again later")
+        await compiler.compile(with: demo)
+        XCTAssertEqual(demo.projectsSentCount, 2, "and a pull always compiles")
+    }
+
+    /// The sample drive's conversations live in memory, so its board and
+    /// compile do too: each launch starts clean, never silenced by the last.
+    func testTheSampleDriveStartsEachLaunchWithoutABoard() async {
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let first = quick(DriveSession.compiler(for: DriveSession.demoAddress))
+        await first.compile(with: demo)
+        XCTAssertNotNil(first.board)
+        let next = DriveSession.compiler(for: DriveSession.demoAddress)
+        XCTAssertNil(next.board)
+        XCTAssertNil(next.lastAttemptAt)
+        XCTAssertNil(next.conversationId)
+        XCTAssertTrue(next.needsCompile())
+    }
 }

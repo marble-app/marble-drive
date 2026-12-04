@@ -96,6 +96,8 @@ struct ProjectsBoard: Codable, Equatable {
     var compiledAt: Date
     /// The conversation it was compiled in.
     var conversation: String?
+    /// The turn that made it: a turn already read is not read again.
+    var turn: String? = nil
 
     static let maxProjects = 8
     static let maxItems = 10

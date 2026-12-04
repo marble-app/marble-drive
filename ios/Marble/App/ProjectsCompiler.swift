@@ -26,12 +26,17 @@ final class ProjectsCompiler {
 
     /// Older than this, the board is compiled again when the tab appears.
     static let staleAfter: TimeInterval = 6 * 3600
+    /// After a compile is sent, the tab appearing sends no other for this
+    /// long, whatever came of it; a pull or the button always compiles.
+    static let retryAfter: TimeInterval = 30 * 60
     static let ended: Set<String> = ["turn.completed", "turn.failed", "turn.error", "turn.cancelled", "turn.interrupted", "turn.removed"]
 
     let drive: String
     var board: ProjectsBoard?
     var phase: Phase = .idle
     private(set) var conversationId: String?
+    /// When this phone last sent a compile to this drive.
+    private(set) var lastAttemptAt: Date?
 
     @ObservationIgnored var pollEvery: Duration = .seconds(3)
     /// How long a compile is watched before the phone stops waiting. The
@@ -39,6 +44,7 @@ final class ProjectsCompiler {
     @ObservationIgnored var giveUpAfter: TimeInterval = 600
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var refreshing = false
 
     init(drive: String, folder: URL? = nil, defaults: UserDefaults = .standard) {
         self.drive = drive
@@ -47,6 +53,7 @@ final class ProjectsCompiler {
         let name = drive.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "_", options: .regularExpression)
         file = base.appendingPathComponent((name.isEmpty ? "drive" : name) + ".json")
         conversationId = defaults.string(forKey: Self.key(drive))
+        lastAttemptAt = defaults.object(forKey: Self.attemptKey(drive)) as? Date
         if let data = try? Data(contentsOf: file) {
             board = try? JSONDecoder().decode(ProjectsBoard.self, from: data)
         }
@@ -59,16 +66,50 @@ final class ProjectsCompiler {
 
     func needsCompile(now: Date = Date()) -> Bool {
         guard !isCompiling else { return false }
+        if let tried = lastAttemptAt, now.timeIntervalSince(tried) < Self.retryAfter { return false }
         guard let board else { return true }
         return now.timeIntervalSince(board.compiledAt) > Self.staleAfter
     }
 
     // MARK: compiling
 
+    /// What the tab does when it appears: catch up with the drive, then
+    /// compile if the board is stale.
+    func refresh(with client: DriveClient) async {
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        await catchUp(with: client)
+        if needsCompile() { await compile(with: client) }
+    }
+
+    /// What the last compile did while no one watched (the app was closed,
+    /// suspended, or gave up waiting): a turn still going is watched again,
+    /// and one that ended since the board was made is read.
+    func catchUp(with client: DriveClient) async {
+        guard !isCompiling, let id = conversationId else { return }
+        guard let last = try? await client.lastTurn(id), !isCompiling,
+              let named = Self.newestTurn(in: last, after: nil), named != board?.turn else { return }
+        let events = last.events.filter { $0.turn == named }
+        guard let end = events.last(where: { Self.ended.contains($0.type) }) else {
+            let started = events.first.flatMap(Self.date(of:)) ?? Date()
+            phase = .compiling(since: started)
+            await watch(turn: named, in: id, after: started, with: client)
+            return
+        }
+        let endedAt = Self.date(of: end) ?? Date()
+        // A board kept before boards knew their turn: only a later turn is news.
+        if let board, board.turn == nil, endedAt <= board.compiledAt { return }
+        guard let outcome = Self.outcome(of: last, turn: named) else { return }
+        settle(outcome, turn: named, in: id, at: endedAt)
+    }
+
     func compile(with client: DriveClient) async {
         guard !isCompiling else { return }
         let started = Date()
         phase = .compiling(since: started)
+        lastAttemptAt = started
+        defaults.set(started, forKey: Self.attemptKey(drive))
         do {
             var id = try await conversation(with: client)
             var turn: String?
@@ -86,55 +127,52 @@ final class ProjectsCompiler {
         }
     }
 
-    /// The app was closed while a compile ran: watch it again.
-    func resume(_ running: Conversation?, with client: DriveClient) async {
-        guard !isCompiling, let running, running.id == conversationId, running.running == true else { return }
-        let since = running.turnStartedAt ?? Date()
-        phase = .compiling(since: since)
-        await watch(turn: nil, in: running.id, after: since.addingTimeInterval(-60), with: client)
-    }
-
+    /// Polls a turn to its end. Time is counted in polls, so a phone
+    /// asleep in a pocket does not use up the ten minutes, and the last
+    /// look always comes before giving up.
     private func watch(turn: String?, in id: String, after: Date, with client: DriveClient) async {
-        let watching = Date()
+        let step = Double(pollEvery.components.seconds) + Double(pollEvery.components.attoseconds) / 1e18
+        var watched: TimeInterval = 0
+        var named = turn
         while !Task.isCancelled {
-            if Date().timeIntervalSince(watching) > giveUpAfter {
-                phase = .failed("Still compiling after ten minutes. It goes on on your drive; look again later.")
-                return
-            }
             try? await Task.sleep(for: pollEvery)
-            guard let last = try? await client.lastTurn(id) else { continue }
-            switch Self.outcome(of: last, turn: turn, after: turn == nil ? after : nil) {
-            case nil:
-                continue
-            case .failed(let why):
-                phase = .failed("The compile didn’t finish. \(why)")
-                return
-            case .reply(let text):
-                if let board = ProjectsBoard.parse(text, at: Date(), conversation: id) {
-                    self.board = board
-                    save()
-                    phase = .idle
-                } else {
-                    phase = .failed("The agent answered, but not as a board.")
+            watched += step
+            if let last = try? await client.lastTurn(id) {
+                named = named ?? Self.newestTurn(in: last, after: after)
+                if let named, let outcome = Self.outcome(of: last, turn: named) {
+                    settle(outcome, turn: named, in: id, at: Date())
+                    return
                 }
+            }
+            if watched > giveUpAfter {
+                phase = .failed("Still compiling after ten minutes. It goes on on your drive; look again later.")
                 return
             }
         }
         if isCompiling { phase = .idle }
     }
 
+    private func settle(_ outcome: TurnOutcome, turn: String, in id: String, at: Date) {
+        switch outcome {
+        case .failed(let why):
+            phase = .failed("The compile didn’t finish. \(why)")
+        case .reply(let text):
+            if var made = ProjectsBoard.parse(text, at: at, conversation: id) {
+                made.turn = turn
+                board = made
+                save()
+                phase = .idle
+            } else {
+                phase = .failed("The agent answered, but not as a board.")
+            }
+        }
+    }
+
     /// How a turn ended: its reply (every text it wrote), or why it stopped;
     /// nil while it is still going. With no turn named, the newest turn
     /// (started after `after`, when given).
     static func outcome(of transcript: Transcript, turn: String?, after: Date? = nil) -> TurnOutcome? {
-        var named = turn
-        if named == nil {
-            let since = (after?.timeIntervalSince1970 ?? 0) * 1000
-            named = transcript.events.last { event in
-                event.turn != nil && (after == nil || time(of: event) >= since)
-            }?.turn
-        }
-        guard let named else { return nil }
+        guard let named = turn ?? newestTurn(in: transcript, after: after) else { return nil }
         let events = transcript.events.filter { $0.turn == named }
         guard let end = events.last(where: { ended.contains($0.type) }) else { return nil }
         if end.type == "turn.completed" {
@@ -144,14 +182,28 @@ final class ProjectsCompiler {
         return .failed(why ?? (end.type == "turn.cancelled" ? "It was stopped." : "It ended early."))
     }
 
+    /// The newest turn in a transcript (started after `after`, when given).
+    static func newestTurn(in transcript: Transcript, after: Date?) -> String? {
+        let since = (after?.timeIntervalSince1970 ?? 0) * 1000
+        return transcript.events.last { event in
+            event.turn != nil && (after == nil || time(of: event) >= since)
+        }?.turn
+    }
+
     private static func time(of event: TranscriptEvent) -> Double {
         if case .number(let ms)? = event.body["t"] { return ms }
         return 0
     }
 
+    private static func date(of event: TranscriptEvent) -> Date? {
+        let ms = time(of: event)
+        return ms > 0 ? Date(timeIntervalSince1970: ms / 1000) : nil
+    }
+
     // MARK: the conversation, and the board on disk
 
     private static func key(_ drive: String) -> String { "projects.conversation.\(drive)" }
+    private static func attemptKey(_ drive: String) -> String { "projects.attempt.\(drive)" }
 
     /// Every conversation a compile has run in, on any drive: their notices
     /// are not news.

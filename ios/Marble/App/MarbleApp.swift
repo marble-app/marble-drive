@@ -59,9 +59,10 @@ struct RootView: View {
             if phase == .active, session.phase == .ready {
                 Task {
                     await session.refreshAgents()
-                    // A compile left running when the app went away.
+                    // A compile that went on, or ended, while the app was away.
                     if let client = session.client {
-                        Task { await session.projects.resume(session.projectsConversation, with: client) }
+                        let projects = session.projects
+                        Task { tab == .projects ? await projects.refresh(with: client) : await projects.catchUp(with: client) }
                     }
                     await session.refreshDay()
                     await notifier.readStatus()

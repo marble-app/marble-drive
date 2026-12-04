@@ -61,12 +61,9 @@ struct ProjectsView: View {
         }
         .refreshable { compile() }
         .task {
+            // Not tied to the view: a compile outlives the tab.
             guard let client = session.client else { return }
-            if session.projectsConversation?.running == true {
-                Task { await compiler.resume(session.projectsConversation, with: client) }
-            } else if compiler.needsCompile() {
-                compile()
-            }
+            Task { await compiler.refresh(with: client) }
         }
     }
 

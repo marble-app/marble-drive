@@ -228,9 +228,12 @@ The board is kept on the phone per drive (`ProjectsCompiler`), so the tab
 opens on it at once; it is compiled again when the tab appears and the board
 is more than six hours old, or on a pull or the toolbar's button. Every
 compile is an agent turn on your Claude account, which is why it is not one
-per glance. A reply that is not a board keeps the last board and says so,
-with a link to the conversation; a compile left running when the app went
-away is watched again when it comes back. Before the first board, the tab
+per glance: before it sends one, the tab asks the drive how the last went (a
+compile still going is watched, one that finished while the app was away is
+read), and after one is sent the tab appearing sends no other for half an
+hour, however it ended. A reply that is not a board keeps the last board and
+says so, with a link to the conversation. The sample drive's board lasts
+only as long as the app. Before the first board, the tab
 shows the projects the phone can see on its own: the last two weeks' agents
 by folder (`ProjectFloor`).
 

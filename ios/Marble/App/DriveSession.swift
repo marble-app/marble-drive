@@ -13,7 +13,19 @@ final class DriveSession {
     var phase: Phase = .signedOut
     var client: DriveClient?
     var address: String = "" {
-        didSet { if address != oldValue { projects = ProjectsCompiler(drive: address) } }
+        didSet { if address != oldValue { projects = Self.compiler(for: address) } }
+    }
+    static let demoAddress = "Demo drive"
+
+    /// A drive's Projects compiler. The sample drive's conversations live in
+    /// memory, so its board and compile do too, and each launch starts clean.
+    static func compiler(for address: String) -> ProjectsCompiler {
+        guard address == demoAddress else { return ProjectsCompiler(drive: address) }
+        let suite = "app.marbledrive.projects-demo"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ProjectsDemo-\(UUID().uuidString)")
+        return ProjectsCompiler(drive: address, folder: folder, defaults: defaults)
     }
     /// The Projects tab's board, kept per drive.
     var projects = ProjectsCompiler(drive: "")
@@ -55,14 +67,14 @@ final class DriveSession {
         if UserDefaults.standard.bool(forKey: "MarbleDemo") {
             client = DemoDriveClient()
             phase = .ready
-            address = "Demo drive"
-            projects = ProjectsCompiler(drive: address)
+            address = Self.demoAddress
+            projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: address)
             return
         }
         if let saved = Keychain.read(), let origin = URL(string: saved.address) {
             address = saved.address
-            projects = ProjectsCompiler(drive: address)
+            projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: saved.address)
             client = LiveDriveClient(origin: origin, secret: saved.secret)
             // The widgets read their own copy, so they can ask the drive too.
@@ -138,7 +150,7 @@ final class DriveSession {
 
     func openDemo() {
         client = DemoDriveClient()
-        address = "Demo drive"
+        address = Self.demoAddress
         DriveTints.shared.use(drive: address)
         phase = .ready
         Task { await refresh() }
