@@ -169,8 +169,12 @@ targets:
       - path: MarbleMac/Engine/marble-sync.js
         buildPhase: resources
       - path: Marble/Net
+        excludes:
+          # The Projects tab is the iPhone's; it reaches into its routes.
+          - "ProjectsBoard.swift"
       - path: Marble/Glance/Glance.swift
       - path: Marble/App/PasskeySignIn.swift
+      - path: Marble/App/AgentFeed.swift
       - path: Marble/Resources/Fixtures
         type: folder
         buildPhase: resources
