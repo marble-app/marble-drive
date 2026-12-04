@@ -210,8 +210,39 @@ next agent and right for the previous one, in the order the tab showed when
 you opened the conversation; going back shrinks into the card of the agent you
 ended on. A swipe anywhere else still goes back.
 
+## Projects
+
+The third tab shows what you have to do, project by project. An agent on the
+drive compiles it: the app keeps one conversation for this per drive (titled
+Projects, and kept out of the Agents tab), and a compile is one turn in it.
+The message says only "Compile my projects."; the instructions ride in the
+turn's brief (`ProjectsBrief`, which the agent reads and the chat never
+shows). They ask the agent to look over its agents, the last two weeks'
+pages and any to-do lists, and to answer with a ` ```marble-projects ` block
+(JSON: a headline, and per project its folder, state, progress, next step and
+items, each linking `doc:<path>` or `chat:<id>`) and a ` ```marble-visual `
+picture of the whole board, different each time and never a table, in which
+each project is a `data-answer="project:<name>"` button.
+
+The board is kept on the phone per drive (`ProjectsCompiler`), so the tab
+opens on it at once; it is compiled again when the tab appears and the board
+is more than six hours old, or on a pull or the toolbar's button. Every
+compile is an agent turn on your Claude account, which is why it is not one
+per glance. A reply that is not a board keeps the last board and says so,
+with a link to the conversation; a compile left running when the app went
+away is watched again when it comes back. Before the first board, the tab
+shows the projects the phone can see on its own: the last two weeks' agents
+by folder (`ProjectFloor`).
+
+A project opens to its next step, its items under Waiting on you, To do, In
+progress and Done (folded), and the agents at work in its folder. An item
+opens in place to what it involves and an Open button for its page or
+conversation.
+
 `MarbleUITests` drives that path on the sample drive (open, step both ways,
-Stop, compose, back). It has a scheme of its own that CI does not run:
+Stop, compose, back), the tab bar, the top of the tabs, and Projects (a
+project, an item, its page; a press on the picture). It has a scheme of its
+own that CI does not run:
 
 ```sh
 xcodebuild test -project Marble.xcodeproj -scheme MarbleFlow -destination 'platform=iOS Simulator,name=iPhone 17'
@@ -223,14 +254,20 @@ The app wears the drive's Design System, and `Marble/Design/Theme.swift`
 holds it. Every screen is set in the system sans, pages included: a page set
 in a serif on the web still reads in the sans here, and weight and size carry
 the hierarchy (regular for context, medium for a name, semibold for a
-heading). Content sits 16 points from the screen's edge, where the
-navigation bar's large title starts, so the title and the first word under
-it line up. `Space`, `Radius` and the `surface()` card are the only ways a
+heading). Content sits 16 points from the screen's edge. The top of each
+tab (and of a project) is one surface (`paperTop()`): a single row, the title
+small between the glass buttons, on paper that runs from the screen's edge to
+the foot of the bar and fades into the page over 20 points, so what scrolls up
+goes under the paper instead of showing through it. Nothing pins under the
+bar: section headings scroll with their section. (iOS 26 draws a large title
+under anything laid over the top of the screen, so the tabs' titles stay in
+the row.) `Space`, `Radius` and the `surface()` card are the only ways a
 screen sets space, corners and cards, and `Motion` the only way it moves: a
 press answers in 100 ms, in colour; what arrives or folds settles on one
 critically damped spring; a view switch crossfades.
 
-The tab bar is for moving between lists. What a list opens (a page, a
+The tab bar (Drive, Agents, Projects) is for moving between lists, and stays
+where it is: it never shrinks away on a scroll. What a list opens (a page, a
 conversation, the day) hides it, so the ask bar or the composer is the only
 thing at the foot of the screen. Reading down a page folds the ask bar to a
 round button, and turning back up brings it back. A page whose title is too
@@ -339,13 +376,15 @@ open and in the background.
 Launch with `-MarbleDemo YES` (or press "Look around a sample drive") to open a
 drive that lives in the app: sample pages in `Marble/Resources/Fixtures` (a notes app and a day page among them)
 and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `story`, `folder:Home`,
-`web:Groceries`, `agents`, `chat:c1`, `search`, `signin`) opens a screen at
-launch; `agents:c3` opens the Agents tab with that agent in view, and
+`web:Groceries`, `agents`, `chat:c1`, `projects`, `project:Kyoto%20trip`,
+`signin`) opens a screen at launch; `agents:c3` opens the Agents tab with that agent in view, and
 `-agents.density one` (or `grid`, `list`) sets its density and holds it: while
 the argument is given, the View menu and a pinch cannot change it. Its
 conversations span today, yesterday and three days ago, with one in
 `Home/Garden/Seed Plan`, a folder that wears Home's colour, and
-`-MarbleOpenDays YES` opens the earlier days. Archiving one hides it until the
+`-MarbleOpenDays YES` opens the earlier days. A compile on the sample drive
+comes back after a second and a half with a board about its folders;
+`-MarbleProjectsDelay 60` holds it, for a picture of the wait. Archiving one hides it until the
 app quits, and `chat:c7` has a widget taller than the screen. `-MarbleStoryAt 3` starts the story at its fourth screen and
 `-MarbleOpenNote YES` opens the Notebook's note. `-MarbleWrite "words⏎more"` types into the page's note through the
 native text view (⏎ a return, ⌫ the delete key) and logs what the page made
