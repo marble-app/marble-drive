@@ -11,6 +11,10 @@ final class DemoDriveClient: DriveClient {
     let isDemo = true
 
     private let now = Date()
+    /// Conversations read here, so the sample moves them on as a drive would.
+    private var reviewed: Set<String> = []
+    /// Archived here, so an archive shows as it would on a drive.
+    private var archived: Set<String> = []
 
     func signIn() async throws {}
     func prepareWebSession() async {}
@@ -57,15 +61,19 @@ final class DemoDriveClient: DriveClient {
         var list = [
             Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: now.addingTimeInterval(-40)),
             Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-15)),
-            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 50)),
+            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c3"), updatedAt: now.addingTimeInterval(-60 * 50)),
             Conversation(id: "c4", title: "Move the tomatoes to Growing", target: "Home/Garden Board", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 30)),
-            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
+            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c5"), updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
+            // Earlier days, and a page two folders down that wears Home's colour.
+            Conversation(id: "c6", title: "Order the seeds for spring", target: "Home/Garden/Seed Plan", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c6"), updatedAt: now.addingTimeInterval(-60 * 60 * 27)),
+            Conversation(id: "c7", title: "Tidy the field notes from the shore", target: "Reading/Field Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 24 * 3)),
+            Conversation(id: "c8", title: "Check the bike hire for the tenth", target: "Home/Bike Hire", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 24 * 3 - 3600)),
         ]
         // Their drawings' glances, as the drive sends them on each chat.
         for i in list.indices {
             list[i].glance = AgentsSnapshot.sample.agents.first { $0.id == list[i].id }?.drawing
         }
-        return list
+        return list.filter { !archived.contains($0.id) }
     }
 
     func conversations() async throws -> [Conversation] { talk }
@@ -138,6 +146,30 @@ final class DemoDriveClient: DriveClient {
                 e("text", ["text": .string("The tomatoes are in Growing, under the beans.")], ago: 60 * 60 * 30),
                 e("turn.completed", ago: 60 * 60 * 30),
             ]
+        case "c6":
+            return [
+                e("user", ["text": .string("Order the seeds for spring, from the plan.")], ago: 60 * 60 * 27 + 300),
+                e("turn.started", ago: 60 * 60 * 27 + 290),
+                e("tool.call", ["name": .string("read_document"), "input": .object(["path": .string("Home/Garden/Seed Plan")])], ago: 60 * 60 * 27 + 200),
+                e("progress.drawn", ["html": .string(Self.seedDrawing)], ago: 60 * 60 * 27 + 60),
+                e("text", ["text": .string("Five packets are in the basket at the seed shop, about $23. I left it for you to check out.")], ago: 60 * 60 * 27),
+                e("turn.completed", ago: 60 * 60 * 27),
+            ]
+        case "c7":
+            return [
+                e("user", ["text": .string("Tidy the field notes from the shore.")], ago: 60 * 60 * 72 + 400),
+                e("turn.started", ago: 60 * 60 * 72 + 390),
+                e("progress.drawn", ["html": .string(Self.notesDrawing)], ago: 60 * 60 * 72 + 60),
+                e("text", ["text": .string("The notes are in date order, and the three sightings have their own list.")], ago: 60 * 60 * 72),
+                e("turn.completed", ago: 60 * 60 * 72),
+            ]
+        case "c8":
+            return [
+                e("user", ["text": .string("Is the bike hire still on for the tenth?")], ago: 60 * 60 * 73 + 200),
+                e("turn.started", ago: 60 * 60 * 73 + 190),
+                e("text", ["text": .string("Yes: two bikes, collected at nine from the shop by the station, back by six.")], ago: 60 * 60 * 73),
+                e("turn.completed", ago: 60 * 60 * 73),
+            ]
         case "c5":
             return [
                 e("user", ["text": .string("What changed in the drive this week?")], ago: 60 * 60 * 4 + 300),
@@ -162,7 +194,9 @@ final class DemoDriveClient: DriveClient {
 
     func startConversation(prompt: String, target: String?, picks: AgentPicks) async throws -> String { "c1" }
 
-    func patch(conversation: String, _ fields: [String: JSONValue]) async throws {}
+    func patch(conversation: String, _ fields: [String: JSONValue]) async throws {
+        if fields["reviewed"] == .bool(true) { reviewed.insert(conversation) }
+    }
 
     func providers() async throws -> [AgentProvider] {
         [AgentProvider(id: "claude-subscription", label: "Claude", isDefault: true, defaultModel: "opus", models: [
@@ -195,6 +229,31 @@ final class DemoDriveClient: DriveClient {
         ["Home": "#c45c3e", "Reading": "#2f6f5b", "Trips": "#3d6b8a", "Days": "#6f8f7d"]
     }
 
+    static let seedDrawing = """
+    <div class="stack">
+      <div class="row"><b>Seeds for spring</b><span class="meta">5 packets · about $23</span></div>
+      <div class="grid"><div class="card"><small class="quiet">Beds 1–2</small><b>Tomatoes, basil</b></div><div class="card"><small class="quiet">Bed 3</small><b>Beans, peas</b></div><div class="card"><small class="quiet">Edges</small><b>Marigolds</b></div></div>
+    </div>
+    """
+
+    static let notesDrawing = """
+    <div class="stack">
+      <div class="row"><b>Field notes</b><span class="meta">12 entries, 3 sightings</span></div>
+      <div class="card"><b>Sea stars</b><small>Low tide, the north rocks</small></div>
+      <div class="card"><b>Oystercatchers</b><small>A pair, on the sandbar</small></div>
+      <div class="card"><b>Hermit crabs</b><small>In the pools below the steps</small></div>
+      <div class="card"><b>Kelp line</b><small>Higher than last week</small></div>
+      <div class="card"><b>Grey seal</b><small>Hauled out on the far reef</small></div>
+      <div class="card"><b>Limpets</b><small>Counted forty on one boulder</small></div>
+      <div class="card"><b>Curlew</b><small>Calling, not seen</small></div>
+      <div class="card"><b>Anemones</b><small>Closed, the water was cold</small></div>
+      <div class="card"><b>Sand mason worms</b><small>Tubes all along the bar</small></div>
+      <div class="card"><b>Cormorants</b><small>Three, drying their wings</small></div>
+      <div class="card"><b>Moon jellyfish</b><small>Stranded after the storm</small></div>
+      <div class="card"><b>Sanderlings</b><small>Running the edge of the waves</small></div>
+    </div>
+    """
+
     static let aisleDrawing = """
     <div class="stack">
       <div class="row"><b>Groceries</b><span class="meta">14 things, 6 aisles</span></div>
@@ -225,7 +284,7 @@ final class DemoDriveClient: DriveClient {
     <style>
     .k-day { display: grid; grid-template-columns: 52px 1fr; gap: 6px 10px; align-items: center; }
     .k-t { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
-    .k-s { height: 30px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--paper-2); font-size: 13px; }
+    .k-s { min-height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 5px 10px; border-radius: 8px; background: var(--paper-2); font-size: 13px; }
     .k-s.now { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-ink); }
     .k-s.next { background: none; border: 1px dashed var(--line); color: var(--faint); }
     </style>
@@ -259,7 +318,7 @@ final class DemoDriveClient: DriveClient {
     func send(_ prompt: String, in conversation: String, target: String?) async throws {}
     func answer(_ ask: Ask, response: JSONValue) async throws {}
     func cancel(turn: String) async throws {}
-    func archive(_ conversation: String) async throws {}
+    func archive(_ conversation: String) async throws { archived.insert(conversation) }
 
     func events(_ pathAndQuery: String) -> AsyncThrowingStream<ServerEvent, Error> {
         AsyncThrowingStream { _ in }

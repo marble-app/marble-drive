@@ -17,31 +17,63 @@ struct LiveCard: View {
     var draft: ((String) -> Void)? = nil
     /// A folder's colour for the card's accent, when the work belongs to one.
     var accent: Color? = nil
-    /// Taller than this, the card scrolls inside itself.
+    /// Taller than this, the card scrolls inside itself, or is cut.
     var maxHeight: CGFloat? = nil
+    /// A preview: cut at `maxHeight` with a fade at its foot, never scrolled.
+    var clips = false
+    /// The type size the drawing is laid out in; nil is the conversation's.
+    var fontSize: CGFloat? = nil
+    /// Off for a preview inside something pressed as a whole (a tile).
+    var interactive = true
 
     @Environment(\.colorScheme) private var scheme
     @State private var height: CGFloat
 
-    init(html: String, flush: Bool = false, accent: Color? = nil, maxHeight: CGFloat? = nil, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil) {
+    init(html: String, flush: Bool = false, accent: Color? = nil, maxHeight: CGFloat? = nil, clips: Bool = false, fontSize: CGFloat? = nil, interactive: Bool = true, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil) {
         self.html = html
         self.flush = flush
         self.accent = accent
         self.maxHeight = maxHeight
+        self.clips = clips
+        self.fontSize = fontSize
+        self.interactive = interactive
         self.answer = answer
         self.draft = draft
-        _height = State(initialValue: LiveCard.heights[LiveCard.slot(html)] ?? (flush ? 44 : 96))
+        _height = State(initialValue: LiveCard.heights[LiveCard.slot(html, fontSize: fontSize)] ?? (flush ? 44 : 96))
     }
 
     /// Heights already measured, so a card scrolled away and back does not
-    /// jump while it measures again.
+    /// jump while it measures again. Kept per type size: a tile's drawing is
+    /// smaller type in a narrower column, and so a different height.
     @MainActor static var heights: [Int: CGFloat] = [:]
-    static func slot(_ html: String) -> Int { html.hashValue }
+    static func slot(_ html: String, fontSize: CGFloat?) -> Int {
+        var hasher = Hasher()
+        hasher.combine(html)
+        hasher.combine(fontSize)
+        return hasher.finalize()
+    }
+
+    private var cut: Bool { clips && (maxHeight.map { height > $0 + 1 } ?? false) }
 
     var body: some View {
-        LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, scrolls: maxHeight.map { height > $0 } ?? false, height: $height, answer: answer, draft: draft)
-            .frame(height: maxHeight.map { min(height, $0) } ?? height)
+        let shown = maxHeight.map { min(height, $0) } ?? height
+        LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, fontSize: fontSize, scrolls: !clips && (maxHeight.map { height > $0 } ?? false), height: $height, answer: answer, draft: draft)
+            .frame(height: shown)
             .frame(maxWidth: .infinity)
+            // What is cut fades out rather than stopping at an edge, so it
+            // reads as more to come.
+            .mask {
+                if cut {
+                    LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: max(0, 1 - 64 / max(shown, 64))),
+                        .init(color: .clear, location: 1),
+                    ], startPoint: .top, endPoint: .bottom)
+                } else {
+                    Rectangle()
+                }
+            }
+            .allowsHitTesting(interactive)
             .animation(Motion.settle, value: height)
     }
 }
@@ -51,6 +83,7 @@ struct LiveFrame: UIViewRepresentable {
     let flush: Bool
     let dark: Bool
     var accent: Color? = nil
+    var fontSize: CGFloat? = nil
     var scrolls = false
     @Binding var height: CGFloat
     var answer: ((String) -> Void)?
@@ -58,9 +91,16 @@ struct LiveFrame: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+    /// The page's tokens: what a reload is for, past dark and light.
+    var theme: String { LiveDocument.tokens(dark: dark, accent: accent, fontSize: fontSize) }
+
+    /// One store for every card: none keeps anything, and one is cheaper
+    /// than one each when a grid shows a dozen.
+    @MainActor static let store = WKWebsiteDataStore.nonPersistent()
+
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = Self.store
         configuration.userContentController.add(WeakHandler(context.coordinator), name: "marbleVisual")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.isOpaque = false
@@ -79,7 +119,7 @@ struct LiveFrame: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         if view.scrollView.isScrollEnabled != scrolls { view.scrollView.isScrollEnabled = scrolls }
-        if dark != coordinator.dark {
+        if coordinator.mustReload(for: self) {
             coordinator.load(view, html: html, dark: dark)
         } else if html != coordinator.html {
             coordinator.redraw(view, html: html)
@@ -95,6 +135,9 @@ struct LiveFrame: UIViewRepresentable {
         var parent: LiveFrame
         var html = ""
         var dark = false
+        /// The theme the page was built with: the folder's colour and the
+        /// type size arrive, or change, after a card has drawn.
+        var theme = ""
         private var ready = false
         private var sends = 0
         private var lastSend = Date.distantPast
@@ -106,8 +149,15 @@ struct LiveFrame: UIViewRepresentable {
         func load(_ view: WKWebView, html: String, dark: Bool) {
             self.html = html
             self.dark = dark
+            theme = parent.theme
             ready = false
-            view.loadHTMLString(LiveDocument.page(source: html, dark: dark, flush: parent.flush, accent: parent.accent), baseURL: nil)
+            view.loadHTMLString(LiveDocument.page(source: html, dark: dark, flush: parent.flush, accent: parent.accent, fontSize: parent.fontSize), baseURL: nil)
+        }
+
+        /// Whether the page has to be built again for this frame, not only
+        /// given new markup.
+        func mustReload(for frame: LiveFrame) -> Bool {
+            frame.dark != dark || frame.theme != theme
         }
 
         /// A drawing redrawn: the new markup goes into the same page, so
@@ -143,7 +193,7 @@ struct LiveFrame: UIViewRepresentable {
             case "size":
                 guard let h = (body["height"] as? NSNumber)?.doubleValue, h.isFinite, h > 0 else { return }
                 let height = CGFloat(min(h, 4000)).rounded(.up)
-                LiveCard.heights[LiveCard.slot(html)] = height
+                LiveCard.heights[LiveCard.slot(html, fontSize: parent.fontSize)] = height
                 if abs(height - parent.height) > 0.5 { parent.height = height }
             case "answer", "draft":
                 let text = String((body["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
@@ -184,12 +234,12 @@ struct LiveFrame: UIViewRepresentable {
 /// app's palette, and a bridge that speaks to the app instead of to a parent
 /// frame. Kept in step with visualDocument in runtime/chat-visual.js.
 enum LiveDocument {
-    static func page(source: String, dark: Bool, flush: Bool, accent: Color? = nil) -> String {
+    static func page(source: String, dark: Bool, flush: Bool, accent: Color? = nil, fontSize: CGFloat? = nil) -> String {
         """
         <!doctype html>
         <html lang="en" style="color-scheme: \(dark ? "dark" : "light")">
         <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-        <style id="marble-theme">:root { \(tokens(dark: dark, accent: accent)) }</style>
+        <style id="marble-theme">:root { \(tokens(dark: dark, accent: accent, fontSize: fontSize)) }</style>
         <style>\(base)</style>
         </head>
         <body><div class="marble-fit"\(flush ? " data-flush" : "")>\(source)</div>
@@ -198,7 +248,7 @@ enum LiveDocument {
         """
     }
 
-    static func tokens(dark: Bool, accent: Color? = nil) -> String {
+    static func tokens(dark: Bool, accent: Color? = nil, fontSize: CGFloat? = nil) -> String {
         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         func hex(_ color: Color) -> String {
             let ui = UIColor(color).resolvedColor(with: traits)
@@ -212,7 +262,7 @@ enum LiveDocument {
             ("card", hex(Palette.card)), ("accent", hex(Palette.accent)), ("accent-soft", hex(Palette.accentSoft)), ("accent-ink", hex(Palette.accentInk)),
             ("danger", hex(Palette.danger)), ("caution", hex(Palette.caution)), ("radius", "12px"),
             ("ui-font", "-apple-system, system-ui, sans-serif"), ("settle", "cubic-bezier(.22, 1, .36, 1)"), ("snap", "cubic-bezier(.4, 0, .2, 1)"),
-            ("visual-font-size", "15px"),
+            ("visual-font-size", "\(Int((fontSize ?? 15).rounded()))px"),
         ]
         var all = pairs
         if let accent {

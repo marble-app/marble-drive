@@ -138,6 +138,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleTests
         BUNDLE_LOADER: $(TEST_HOST)
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Marble.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Marble
+  MarbleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MarbleUITests
+    dependencies:
+      - target: Marble
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleUITests
+        TEST_TARGET_NAME: Marble
 schemes:
   Marble:
     build:
@@ -147,3 +159,13 @@ schemes:
     test:
       targets:
         - MarbleTests
+  # The thumb's path through the Agents tab on the sample drive: open, swipe
+  # the capsule, compose, go back. Run on a simulator; CI runs Marble only.
+  MarbleFlow:
+    build:
+      targets:
+        Marble: all
+        MarbleUITests: [test]
+    test:
+      targets:
+        - MarbleUITests

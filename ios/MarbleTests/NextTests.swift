@@ -14,14 +14,14 @@ final class DriveColourTests: XCTestCase {
         <li data-path="Broken" data-tint="red"></li>
         </ul><ul><li data-path="Elsewhere" data-tint="#000000"></li></ul>
         """
-        let tints = DriveTints.parse(page)
+        let tints = DriveTints.parse(page) ?? [:]
         XCTAssertEqual(tints["Ai2"], "#d067bd")
         XCTAssertEqual(tints["Research"], "#2f6f5b")
         XCTAssertEqual(tints["Bryan's Days"], "#d2991e")
         XCTAssertEqual(tints["Admin"], "#12273b", "the first row for a path is the one the page uses")
         XCTAssertNil(tints["Broken"])
         XCTAssertNil(tints["Elsewhere"], "only the folder-tints list is read")
-        XCTAssertTrue(DriveTints.parse("<p>no list</p>").isEmpty)
+        XCTAssertNil(DriveTints.parse("<p>no list</p>"), "not a Marble page: no answer, not no tints")
     }
 
     @MainActor

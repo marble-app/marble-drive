@@ -17,10 +17,10 @@ final class LiveDriveClient: DriveClient {
     /// This app's tab, as the host counts tabs: streams stay open while it says it is in use.
     let tab = String(UUID().uuidString.prefix(8)).lowercased()
 
-    init(origin: URL, secret: String) {
+    /// `configuration` is for tests, which answer from memory.
+    init(origin: URL, secret: String, configuration: URLSessionConfiguration = .default) {
         self.origin = origin
         self.secret = secret
-        let configuration = URLSessionConfiguration.default
         configuration.httpCookieStorage = .shared
         configuration.httpShouldSetCookies = true
         configuration.timeoutIntervalForRequest = 30
@@ -186,10 +186,21 @@ final class LiveDriveClient: DriveClient {
         return try await get("/agent/workspace", as: Where.self).path
     }
 
+    /// The folder colours, off the Drive page as the drive serves it: its
+    /// hidden `#folder-tints` list. (`/drive/file` refuses a document, so
+    /// the source cannot be read raw.) The read says it is not a visit, so
+    /// the drive does not count it as the page being opened.
     func driveTints() async throws -> [String: String] {
+        var asking = request("/a/drive")
+        asking.setValue("text/html", forHTTPHeaderField: "Accept")
+        asking.setValue("empty", forHTTPHeaderField: "Sec-Fetch-Dest")
         do {
-            let source = try await data(request("/drive/file?path=drive.mrbl"))
-            return DriveTints.parse(String(decoding: source, as: UTF8.self))
+            let page = try await data(asking)
+            // Not the Drive page: keep the tints there are, and ask again.
+            guard let tints = DriveTints.parse(String(decoding: page, as: UTF8.self)) else {
+                throw DriveError.unreachable("The Drive page did not come back.")
+            }
+            return tints
         } catch DriveError.status(let code, _) where code == 404 {
             return [:]
         }

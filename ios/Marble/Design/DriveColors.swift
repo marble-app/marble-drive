@@ -60,8 +60,10 @@ final class DriveTints {
 
     /// The tints the Drive page keeps, read off its source: the rows of its
     /// hidden `#folder-tints` list. The first row for a path is the one the
-    /// page uses.
-    nonisolated static func parse(_ source: String) -> [String: String] {
+    /// page uses. Nil when the page is not a Marble page at all (a tunnel's
+    /// error, a drive waking up): that says nothing about the tints.
+    nonisolated static func parse(_ source: String) -> [String: String]? {
+        guard source.contains("data-marble") else { return nil }
         guard let open = source.range(of: "id=\"folder-tints\"") else { return [:] }
         let tail = source[open.upperBound...]
         let end = tail.range(of: "</ul>")?.lowerBound ?? tail.endIndex

@@ -1,84 +1,113 @@
 import SwiftUI
 
-/// The agents at work in the drive, as cards: each conversation drawn as the
-/// widget its newest turn drew, in the colour of the folder it works in, so
-/// an Ai2 agent reads as Ai2's pink and work on the drive at large as the
-/// drive's blue. The cards are ordered by what is ready for you: a question
-/// waiting first, then work finished and not yet read, then work under way,
-/// then everything earlier.
+/// The agents in the drive, today first. Today's are in four sections by what
+/// each needs from you (a question waiting, work under way, work finished and
+/// not yet read, the rest); every earlier day is put away in a stack below.
+///
+/// The same agents in the same order at three distances: one to a screen
+/// (a flick is one agent), a grid of tiles, or a list of rows. A pinch moves
+/// between them, as in Photos, and keeps the agent under the fingers in view;
+/// the toolbar's menu picks one too, and the choice is kept.
 struct AgentsView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @AppStorage("agents.density") private var densityRaw = AgentDensity.grid.rawValue
     @State private var composing = false
-    @State private var earlierShown = 12
+    /// Earlier days opened in place, and how many days are offered.
+    @State private var openDays: Set<Date> = []
+    @State private var daysShown = 7
+    @State private var now = Date()
+    @State private var frames = AgentFrames()
+    /// The pinch as it happens, for a little give before the switch.
+    @State private var pinch: CGFloat = 1
+    @State private var pinchAnchor: UnitPoint = .center
+    /// The page at the top, one at a time: set to bring one into view.
+    @State private var page: String?
+    /// The tab's size: its width for how many tiles fit across, and both
+    /// for the agent mid-screen.
+    @State private var width: CGFloat = 390
+    @State private var height: CGFloat = 700
+    /// The agent to bring into view once the next density has laid out:
+    /// where you were, so a change of view keeps your place.
+    @State private var placing: String?
 
-    private var waiting: Set<String> { Set(session.asks.map(\.conversation)) }
-    private func newest(_ list: [Conversation]) -> [Conversation] {
-        list.sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
+    /// Tiles across: two on a phone, more on an iPad.
+    private var columns: Int {
+        let room = min(width, 1100) - 2 * Space.page + Space.m
+        return max(2, min(5, Int(room / (158 + Space.m))))
     }
-    /// Conversations with a question or a permission waiting on you.
-    private var needsYou: [Conversation] {
-        let ids = waiting
-        var out = newest(session.conversations.filter { ids.contains($0.id) })
-        // An ask whose conversation the list has not caught up with yet.
-        for ask in session.asks where !out.contains(where: { $0.id == ask.conversation }) {
-            out.append(Conversation(id: ask.conversation, title: ask.title, target: ask.target, status: "running", running: true, activity: nil, asking: true, needsReview: false, updatedAt: ask.since))
+
+    /// What to scroll to for an agent: in the grid, the row it is in, since a
+    /// row is what the tab lays out.
+    private func anchor(_ id: String, _ feed: AgentFeed) -> String {
+        guard density == .grid else { return id }
+        let lists = feed.sections.map(\.conversations) + shown(feed).filter { openDays.contains($0.id) }.map(\.conversations)
+        for list in lists {
+            if let i = list.firstIndex(where: { $0.id == id }) { return list[i - i % columns].id }
         }
-        return out
-    }
-    private var ready: [Conversation] {
-        newest(session.conversations.filter { !waiting.contains($0.id) && ($0.state == .unread || $0.state == .failed) })
-    }
-    private var working: [Conversation] {
-        newest(session.conversations.filter { !waiting.contains($0.id) && ($0.state == .working || $0.state == .asking) })
-    }
-    private var earlier: [Conversation] {
-        newest(session.conversations.filter { !waiting.contains($0.id) && $0.state == .idle })
+        return id
     }
 
-    /// The feed's order and each card's state, so a change animates.
-    private var feedOrder: [String] {
-        var shown: [Conversation] = needsYou
-        shown += ready
-        shown += working
-        shown += earlier.prefix(earlierShown)
-        return shown.map { "\($0.id):\($0.state)" }
+    private var density: AgentDensity { AgentDensity(rawValue: densityRaw) ?? .grid }
+
+    private func asks(_ id: String) -> [Ask] { session.asks.filter { $0.conversation == id } }
+
+    private func shown(_ feed: AgentFeed) -> [EarlierDay] { Array(feed.earlier.prefix(daysShown)) }
+
+    /// Every agent showing, in order: what stepping between conversations walks.
+    private func order(_ feed: AgentFeed) -> [String] {
+        feed.order + shown(feed).filter { openDays.contains($0.id) }.flatMap { $0.conversations.map(\.id) }
     }
+
+    private var offersNotices: Bool { Notifier.shared.status == .notDetermined && !session.isDemo }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.m) {
-                if Notifier.shared.status == .notDetermined && !session.isDemo {
-                    NoticesOffer()
-                        .padding(Space.l)
-                        .surface()
-                }
-                group("Needs you", needsYou)
-                group("Ready to read", ready)
-                group("Working", working)
-                group("Earlier", Array(earlier.prefix(earlierShown)))
-                if earlier.count > earlierShown {
-                    Button {
-                        withAnimation(Motion.settle) { earlierShown += 20 }
-                    } label: {
-                        Text("Show earlier conversations")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Palette.accentInk)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
+        let feed = AgentFeed.build(session.conversations, asks: session.asks, now: now)
+        ScrollViewReader { proxy in
+            Group {
+                switch density {
+                case .list: list(feed)
+                case .grid, .one: scroll(feed)
                 }
             }
-            .padding(.horizontal, Space.page)
-            .padding(.top, Space.xs)
-            .padding(.bottom, Space.group)
-            .frame(maxWidth: Space.measure)
-            .frame(maxWidth: .infinity)
-            // A card that finishes moves to Ready to read by settling there,
-            // and one that arrives fades in where it belongs.
-            .animation(Motion.settle, value: feedOrder)
+            .coordinateSpace(.named(AgentFrames.space))
+            .scaleEffect(give, anchor: pinchAnchor)
+            .simultaneousGesture(zoom)
+            // Stepping between conversations: the agent shown is in view
+            // here when the conversation shrinks back into it.
+            .onChange(of: session.agentFocus) { _, id in
+                guard let id else { return }
+                // A page is placed by the position the paging keeps, which
+                // knows where the bars leave the top of the view.
+                // Without animation: the card has to be in place before the
+                // conversation shrinks back into it.
+                if density == .one {
+                    page = id
+                    return
+                }
+                let target = anchor(id, feed)
+                proxy.scrollTo(target, anchor: .center)
+                // Again once the large title has folded away, which moves
+                // the top of the view the first scroll aimed at.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    proxy.scrollTo(target, anchor: .center)
+                }
+            }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: {
+                width = $0.width
+                height = $0.height
+            }
+            // A new density, by pinch or from the menu: open it where you were.
+            .onChange(of: densityRaw) { _, _ in
+                guard let id = placing else { return }
+                placing = nil
+                Task {
+                    // Once the new density has laid itself out.
+                    try? await Task.sleep(for: .milliseconds(60))
+                    place(id, proxy, feed)
+                }
+            }
         }
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
@@ -89,12 +118,51 @@ struct AgentsView: View {
         .navigationTitle("Agents")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("View", selection: Binding(get: { density }, set: { next in
+                        guard next != density else { return }
+                        placing = here
+                        withAnimation(Motion.crossfade) { densityRaw = next.rawValue }
+                    })) {
+                        ForEach(AgentDensity.allCases) { d in
+                            Label(d.label, systemImage: d.symbol).tag(d)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Image(systemName: density.symbol)
+                }
+                .accessibilityLabel("View: \(density.label)")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { composing = true } label: { Image(systemName: "square.and.pencil") }
                     .accessibilityLabel("New conversation")
             }
         }
-        .refreshable { await session.refreshAgents() }
-        .task { await session.loadSetup() }
+        .sensoryFeedback(.selection, trigger: densityRaw)
+        .refreshable {
+            now = Date()
+            await session.refreshAgents()
+        }
+        .task {
+            await session.loadSetup()
+            // `-MarbleOpenDays YES` opens the earlier days, for the screenshots.
+            if session.isDemo, UserDefaults.standard.bool(forKey: "MarbleOpenDays") {
+                openDays = Set(AgentFeed.build(session.conversations, asks: session.asks, now: now).earlier.map(\.id))
+            }
+        }
+        // The day turns while the app is open, and a list read in the
+        // morning is not yesterday's.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(120))
+                now = Date()
+            }
+        }
+        .onChange(of: session.conversations) { _, _ in now = Date() }
+        .onChange(of: order(feed), initial: true) { _, next in
+            if session.agentOrder != next { session.agentOrder = next }
+        }
         .sheet(isPresented: $composing) {
             Composer(target: nil, targetName: nil) { id in
                 composing = false
@@ -105,142 +173,272 @@ struct AgentsView: View {
         }
     }
 
+    // MARK: pinch
+
+    /// A little give while pinching, so the fingers feel the screen answer
+    /// before it changes.
+    private var give: CGFloat { 1 + max(-0.05, min(0.05, (pinch - 1) * 0.12)) }
+
+    /// Where you are: the page showing one at a time, else the agent
+    /// mid-screen (or the first one showing).
+    private var here: String? {
+        density == .one ? page : frames.agent(at: CGPoint(x: width * 0.25, y: height * 0.45))
+    }
+
+    /// Brings an agent into view in the density showing.
+    private func place(_ id: String, _ proxy: ScrollViewProxy, _ feed: AgentFeed) {
+        if density == .one { page = id } else { proxy.scrollTo(anchor(id, feed), anchor: .center) }
+    }
+
+    private var zoom: some Gesture {
+        MagnifyGesture(minimumScaleDelta: 0.01)
+            .onChanged { value in
+                if pinch == 1 { pinchAnchor = value.startAnchor }
+                pinch = value.magnification
+            }
+            .onEnded { value in
+                let next = value.magnification > 1.25 ? density.closer : (value.magnification < 0.8 ? density.further : nil)
+                // The agent under the fingers is where the next view opens.
+                if next != nil { placing = frames.agent(at: value.startLocation) }
+                withAnimation(Motion.room) {
+                    pinch = 1
+                    if let next { densityRaw = next.rawValue }
+                }
+            }
+    }
+
+    // MARK: the grid and one at a time
+
+    private func scroll(_ feed: AgentFeed) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Space.m, pinnedViews: density == .grid ? [.sectionHeaders] : []) {
+                if offersNotices {
+                    NoticesOffer()
+                        .padding(Space.l)
+                        .surface()
+                }
+                if feed.sections.isEmpty && !feed.earlier.isEmpty { nothingToday }
+                ForEach(feed.sections) { group in
+                    Section {
+                        items(group.conversations, named: group.section.title)
+                    } header: {
+                        if density == .grid { SectionHeading(title: group.section.title, count: group.conversations.count) }
+                    }
+                }
+                earlier(feed)
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, Space.page)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.group)
+            .frame(maxWidth: density == .one ? Space.measure : 1100)
+            .frame(maxWidth: .infinity)
+            .animation(Motion.settle, value: feed.order)
+        }
+        .modifier(OneByOne(on: density == .one, page: $page))
+        .transition(.opacity)
+    }
+
+    /// One section's agents, at the current density.
     @ViewBuilder
-    private func group(_ title: String, _ list: [Conversation]) -> some View {
-        if !list.isEmpty {
-            Text(title)
-                .font(.sectionTitle)
-                .foregroundStyle(Palette.ink)
-                .padding(.top, Space.l)
-                .padding(.bottom, Space.hair)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(list) { conversation in
-                AgentCard(conversation: conversation, asks: session.asks.filter { $0.conversation == conversation.id })
-                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+    private func items(_ list: [Conversation], named section: String) -> some View {
+        if density == .one {
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, conversation in
+                AgentPage(conversation: conversation, asks: asks(conversation.id), label: "\(section) · \(i + 1) of \(list.count)")
+                    // A page is the screen, less a sliver of the next one,
+                    // which says there is more.
+                    .containerRelativeFrame(.vertical) { length, _ in max(320, length - Space.l) }
+                    .contextMenu { AgentMenu(conversation: conversation) }
+                    .agentFrame(conversation.id, in: frames)
+                    .id(conversation.id)
+            }
+        } else {
+            // Rows, each a child of the stack, so the tab can scroll to any
+            // agent before it has been drawn.
+            let across = columns
+            ForEach(Array(stride(from: 0, to: list.count, by: across)), id: \.self) { start in
+                let row = Array(list[start..<min(start + across, list.count)])
+                HStack(alignment: .top, spacing: Space.m) {
+                    ForEach(row) { conversation in
+                        AgentTile(conversation: conversation, asks: asks(conversation.id))
+                            .agentFrame(conversation.id, in: frames)
+                    }
+                    ForEach(0..<(across - row.count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                    }
+                }
+                .id(row[0].id)
             }
         }
     }
-}
 
-/// One conversation as a card. Its head says where the work is (the
-/// folder's mark in the folder's colour) and what it is called; its body is
-/// the widget its newest turn drew, or a question to answer, or the last
-/// thing it said; its foot says how it stands. The card sits on a wash of
-/// the folder's colour, the way the Drive page's folders do.
-struct AgentCard: View {
-    let conversation: Conversation
-    var asks: [Ask] = []
+    private var nothingToday: some View {
+        Text("Nothing yet today.")
+            .font(.subheadline)
+            .foregroundStyle(Palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Space.m)
+    }
 
-    @Environment(DriveSession.self) private var session
-    @Environment(\.openRoute) private var openRoute
-    @Environment(\.openZoomed) private var openZoomed
-
-    private var glance: CardGlance? { session.glances[conversation.id] }
-    private var place: String? { glance?.place ?? conversation.target }
-    private var accent: Color { DriveColors.accent(for: place) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { open() } label: { head }
+    /// Earlier days: each put away in a stack, or opened in place.
+    @ViewBuilder
+    private func earlier(_ feed: AgentFeed) -> some View {
+        if !feed.earlier.isEmpty {
+            if density == .grid {
+                SectionHeading(title: "Earlier")
+            } else {
+                Text("Earlier")
+                    .font(.sectionTitle)
+                    .foregroundStyle(Palette.ink)
+                    .padding(.top, Space.l)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(shown(feed)) { day in
+                let title = AgentDay.title(day.id, now: now)
+                if openDays.contains(day.id) {
+                    Section {
+                        items(day.conversations, named: title)
+                    } header: {
+                        SectionHeading(title: title, count: day.conversations.count) { close(day.id) }
+                    }
+                } else {
+                    DayStack(day: day, title: title) { openDay(day.id) }
+                        .padding(.bottom, Space.s)
+                }
+            }
+            if feed.earlier.count > daysShown {
+                Button {
+                    withAnimation(Motion.settle) { daysShown += 7 }
+                } label: {
+                    Text("Show older days")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Palette.accentInk)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
                 .buttonStyle(.plain)
-            content
-            Button { open() } label: { foot }
-                .buttonStyle(.plain)
-        }
-        .surface(DriveColors.wash(accent))
-        .zoomSource(.conversation(conversation.id))
-        .contextMenu { menu }
-        .task(id: conversation.updatedAt) { session.wantGlance(conversation) }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func open() {
-        openZoomed(.conversation(conversation.id))
-    }
-
-    private var head: some View {
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
-            HStack(spacing: 6) {
-                WorkPlace(path: place, accent: accent)
-                Spacer(minLength: Space.s)
-                Text(Ago.short(conversation.updatedAt))
-                    .font(.age)
-                    .foregroundStyle(Palette.faint)
             }
-            Text(conversation.displayTitle)
-                .font(.headline)
-                .foregroundStyle(Palette.ink)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
         }
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.l)
-        .padding(.bottom, Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if !asks.isEmpty {
-            VStack(alignment: .leading, spacing: Space.m) {
-                ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
+    private func openDay(_ id: Date) {
+        withAnimation(Motion.room) { _ = openDays.insert(id) }
+    }
+
+    private func close(_ id: Date) {
+        withAnimation(Motion.room) { _ = openDays.remove(id) }
+    }
+
+    // MARK: the list
+
+    private func list(_ feed: AgentFeed) -> some View {
+        List {
+            if offersNotices {
+                Section { NoticesOffer() }
             }
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xs)
-        } else if let drawing = glance?.drawing {
-            LiveCard(html: drawing, flush: true, accent: DriveColors.hasColour(place) ? accent : nil, answer: { reply($0) })
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.xs)
-        } else if let said = glance?.said ?? conversation.lastStep {
-            Text(said.previewMarkdown)
-                .font(.subheadline)
-                .foregroundStyle(Palette.muted)
-                .lineLimit(4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.l)
-        }
-    }
-
-    private var foot: some View {
-        HStack(spacing: 8) {
-            StatusLine(conversation: conversation, asking: !asks.isEmpty, said: glance?.said != nil && glance?.drawing != nil)
-            Spacer(minLength: 6)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.faint)
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.m)
-        .padding(.bottom, Space.l)
-        .contentShape(.rect)
-    }
-
-    @ViewBuilder
-    private var menu: some View {
-        Button("Open", systemImage: "bubble.left.and.text.bubble.right") { open() }
-        if let target = conversation.target, !DriveColors.system.contains(target) {
-            Button("Open the page", systemImage: "doc.text") { openRoute(.document(target)) }
-        }
-        if conversation.needsReview == true {
-            Button("Mark as read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
-        }
-        if conversation.state != .working && conversation.state != .asking {
-            Button("Archive", systemImage: "archivebox") {
-                Task {
-                    try? await session.client?.archive(conversation.id)
-                    await session.refreshAgents()
+            if feed.sections.isEmpty && !feed.earlier.isEmpty {
+                Section { nothingToday }
+            }
+            ForEach(feed.sections) { group in
+                Section {
+                    ForEach(group.conversations) { row($0) }
+                } header: {
+                    listHeading(group.section.title, count: group.conversations.count)
+                }
+            }
+            ForEach(shown(feed)) { day in
+                let title = AgentDay.title(day.id, now: now)
+                if openDays.contains(day.id) {
+                    Section {
+                        ForEach(day.conversations) { row($0) }
+                    } header: {
+                        listHeading(title, count: day.conversations.count) { close(day.id) }
+                    }
+                } else {
+                    Section {
+                        DayStack(day: day, title: title) { openDay(day.id) }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden, edges: .all)
+                    } header: {
+                        if day.id == shown(feed).first?.id { listHeading("Earlier") }
+                    }
+                    .listSectionSeparator(.hidden, edges: .all)
+                }
+            }
+            if feed.earlier.count > daysShown {
+                Section {
+                    Button("Show older days") { withAnimation(Motion.settle) { daysShown += 7 } }
+                        .foregroundStyle(Palette.accentInk)
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, Space.xs, for: .scrollContent)
+        .transition(.opacity)
     }
 
-    /// A press on one of the widget's answers is the next message.
-    private func reply(_ text: String) {
-        guard let client = session.client else { return }
-        Task {
-            try? await client.send(text, in: conversation.id, target: conversation.target)
-            await session.refreshAgents()
+    private func listHeading(_ title: String, count: Int? = nil, close: (() -> Void)? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Palette.ink)
+                .textCase(nil)
+            if let count {
+                Text("\(count)")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Palette.faint)
+            }
+            Spacer(minLength: 0)
+            if let close {
+                Button("Show less", action: close)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Palette.accentInk)
+                    .textCase(nil)
+                    .buttonStyle(.borderless)
+            }
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ conversation: Conversation) -> some View {
+        NavigationLink(value: Route.conversation(conversation.id)) {
+            AgentRow(conversation: conversation, asks: asks(conversation.id))
+        }
+        .agentFrame(conversation.id, in: frames)
+        .id(conversation.id)
+        // Archive is shown by a swipe and done by a press: a long swipe
+        // never archives, and there is no unarchive.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if conversation.state != .working && conversation.state != .asking {
+                Button("Archive", systemImage: "archivebox") { session.archive(conversation.id) }
+                    .tint(Palette.accentInk)
+            }
+        }
+        .swipeActions(edge: .leading) {
+            if conversation.needsReview == true {
+                Button("Mark as read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
+                    .tint(Palette.accentInk)
+            }
+        }
+        .contextMenu { AgentMenu(conversation: conversation) }
+    }
+}
+
+/// One agent per flick, landing square on the next.
+private struct OneByOne: ViewModifier {
+    let on: Bool
+    @Binding var page: String?
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+                .scrollPosition(id: $page, anchor: .top)
+        } else {
+            content
         }
     }
 }
@@ -250,8 +448,12 @@ struct AgentCard: View {
 struct WorkPlace: View {
     let path: String?
     let accent: Color
+    var glyph: CGFloat = 14
+    var font: Font = .footnote.weight(.medium)
 
-    private var words: String {
+    /// "Ai2 › AstaUI": the last two steps of the folder a page is in, or the
+    /// page's own name when it is the drive's.
+    static func words(_ path: String?) -> String {
         guard let path, !path.isEmpty else { return "Drive" }
         if DriveColors.system.contains(path) { return path == "drive" ? "Drive" : path }
         let parts = path.split(separator: "/").map { $0.replacingOccurrences(of: ".mrbl", with: "") }
@@ -260,13 +462,9 @@ struct WorkPlace: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if let path, path.contains("/") {
-                DriveGlyph(kind: .folder, size: 14, color: accent)
-            } else {
-                DriveGlyph(kind: .doc, size: 14, color: accent)
-            }
-            Text(words)
-                .font(.footnote.weight(.medium))
+            DriveGlyph(kind: path?.contains("/") == true ? .folder : .doc, size: glyph, color: accent)
+            Text(Self.words(path))
+                .font(font)
                 .foregroundStyle(accent)
                 .lineLimit(1)
         }

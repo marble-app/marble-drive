@@ -153,7 +153,15 @@ struct RootView: View {
         case "folder": drivePath = [.folder(arg)]
         case "today", "story": drivePath = [.today]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
-        case "agents": tab = .agents
+        case "agents":
+            tab = .agents
+            // `agents:c5` brings that agent into view, for the screenshots.
+            if !arg.isEmpty {
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    session.agentFocus = arg
+                }
+            }
         case "chat":
             tab = .agents
             agentsPath = [.conversation(arg)]
@@ -187,10 +195,13 @@ struct RouteView: View {
     let route: Route
     /// Set when the screen grows out of the card that opened it.
     var zoom: Namespace.ID? = nil
+    /// The conversation stepped to from this one: going back shrinks into
+    /// its card, not the first one's.
+    @State private var stepped: String?
 
     var body: some View {
         screen
-            .modifier(ZoomDestination(route: route, space: zoom))
+            .modifier(ZoomDestination(route: stepped.map { Route.conversation($0) } ?? route, space: zoom))
             // A list keeps the tab bar; what a list opens has the screen.
             .toolbar(route.isList ? .automatic : .hidden, for: .tabBar)
     }
@@ -202,12 +213,7 @@ struct RouteView: View {
         case .document(let path): DocumentScreen(path: path).id(path)
         case .place(let path, let key): DocumentScreen(path: path, reveal: key ?? "").id("\(path)#\(key ?? "")")
         case .conversation(let id):
-            ConversationView(id: id)
-                .onAppear {
-                    Notifier.shared.onScreen = id
-                    Notifier.shared.cleared(thread: "chat:\(id)")
-                }
-                .onDisappear { if Notifier.shared.onScreen == id { Notifier.shared.onScreen = nil } }
+            ConversationView(id: id, onShown: { stepped = $0 })
         case .today: TodayView()
         }
     }

@@ -166,19 +166,56 @@ through the native text view, with the page's formatting bar above the keyboard.
 
 ## Agents
 
-The Agents tab is a feed of cards, one a conversation, each the widget its
-newest turn drew. They are grouped by what is ready for you: a question
-waiting, work finished and not yet read, work under way, then the rest. A card
-wears the colour of the folder its agent works in, the same colour the Drive
-page gives the folder, so work in one folder reads apart from work in another.
+The Agents tab shows today's agents, in four sections by what each needs from
+you: Needs you (a question waiting), Working, Ready to read (finished, not yet
+read, or stopped with an error), then Done. The day turns at 4 a.m., so a late
+night's work is still tonight's until morning, and anything waiting on you or
+still running is always today's. Earlier days fold into stacks under Earlier,
+newest first, each saying how many conversations it holds and how many are
+new; tap one to lay it out like today, and Show less to fold it again.
 
-A conversation reads turn by turn: what you asked, the work done folded into
-one line (the words the agent said on the way, and its steps when they are
-shown), the widget it drew, and the answer it ended on, in full. While a turn
-runs, how it stands sits above the composer, its live widget with it. The
-composer takes pictures (the library, the camera, the clipboard) and sends them
-as the drive's own composer does, and its model menu changes the model, the
-effort and the Claude login for the next turn.
+It shows them at one of three densities, from the toolbar's menu or by pinching:
+
+- **One at a time**: a page per agent, the screen's height, its widget large and
+  live (its buttons work), what it said filling the rest. A flick moves exactly
+  one page.
+- **Grid**: two tiles across (more on an iPad), each the agent's widget drawn
+  small, an ask's answers, or its last words.
+- **List**: a row per agent. Swipe left to archive, right to mark as read.
+
+Pinch out to come closer (list, grid, one), in to see more; the agent under
+your fingers stays in view. Long-press a tile or a page for a preview and
+Open, Open the page, Mark as read and Archive. Everything wears the colour of
+the folder its agent works in, as the Drive page gives it: a folder with no
+colour of its own wears its nearest coloured ancestor's, so work in
+`Ai2/AstaUI` is Ai2's pink. The colours are read from the Drive page the host
+serves (`/a/drive`, its `#folder-tints` list).
+
+A card opens into its conversation by growing out of it. The conversation is
+built around the widget: each turn reads what you asked, the work done folded
+into one line (the words the agent said on the way, and its steps when they
+are shown), the answer it ended on in full, and then the widget it drew. The
+newest widget is the screen's hero, washed in its folder's colour and live
+while the turn runs, and the screen opens on it: its foot at the foot of the
+screen, or its top when it is taller than the screen. Scroll up for the
+history.
+
+The composer waits folded into a glass capsule: Reply when the agent is idle;
+what it is doing, for how long, and Stop while it works. Tap it for the full
+composer, which takes pictures (the library, the camera, the clipboard) and
+sends them as the drive's own composer does, and whose model menu changes the
+model, the effort and the Claude login for the next turn. A question the agent
+asks waits above the capsule, answered in place. Swipe the capsule left for the
+next agent and right for the previous one, in the order the tab showed when
+you opened the conversation; going back shrinks into the card of the agent you
+ended on. A swipe anywhere else still goes back.
+
+`MarbleUITests` drives that path on the sample drive (open, step both ways,
+Stop, compose, back). It has a scheme of its own that CI does not run:
+
+```sh
+xcodebuild test -project Marble.xcodeproj -scheme MarbleFlow -destination 'platform=iOS Simulator,name=iPhone 17'
+```
 
 ## How it looks and moves
 
@@ -303,7 +340,13 @@ Launch with `-MarbleDemo YES` (or press "Look around a sample drive") to open a
 drive that lives in the app: sample pages in `Marble/Resources/Fixtures` (a notes app and a day page among them)
 and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `story`, `folder:Home`,
 `web:Groceries`, `agents`, `chat:c1`, `search`, `signin`) opens a screen at
-launch; `-MarbleStoryAt 3` starts the story at its fourth screen and
+launch; `agents:c3` opens the Agents tab with that agent in view, and
+`-agents.density one` (or `grid`, `list`) sets its density and holds it: while
+the argument is given, the View menu and a pinch cannot change it. Its
+conversations span today, yesterday and three days ago, with one in
+`Home/Garden/Seed Plan`, a folder that wears Home's colour, and
+`-MarbleOpenDays YES` opens the earlier days. Archiving one hides it until the
+app quits, and `chat:c7` has a widget taller than the screen. `-MarbleStoryAt 3` starts the story at its fourth screen and
 `-MarbleOpenNote YES` opens the Notebook's note. `-MarbleWrite "words⏎more"` types into the page's note through the
 native text view (⏎ a return, ⌫ the delete key) and logs what the page made
 of it.
@@ -312,6 +355,8 @@ of it.
 
 `.github/workflows/ios.yml` builds the app on a macOS runner, runs the unit
 tests and photographs every screen of the sample drive in the Simulator, in
-light and dark. The pictures are the `shots` artifact of each run. It also
+light and dark, the Agents tab at each density (`agents@one`, `agents@grid`,
+`agents@list`; `SCREENS="agents@grid chat:c3" tools/screenshots.sh …` takes
+just those). The pictures are the `shots` artifact of each run. It also
 makes the Release build for a phone, unsigned. `ios-testflight.yml` is the
 upload (see TestFlight).
