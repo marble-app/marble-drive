@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000007",
- "head": "Only the shop order is waiting on you",
+ "head": "Shop order is the one thing waiting on you",
  "n": {
   "ask": 1,
   "work": 2,
@@ -138,8 +138,9 @@
    "k": "cols",
    "a": [
     {
-     "k": "ask",
-     "id": "f00000000007"
+     "k": "hero",
+     "id": "f00000000007",
+     "rows": 0
     }
    ],
    "b": [
@@ -155,6 +156,10 @@
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Shop order is the one thing waiting on you"
+  },
   {
    "k": "label",
    "text": "Needs you"

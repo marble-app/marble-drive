@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000003",
- "head": "Groceries wants to know your aisle order",
+ "head": "Groceries asks your shop order",
  "n": {
   "ask": 1,
   "work": 0,
@@ -17,7 +17,7 @@
   {
    "id": "f00000000003",
    "t": "Tidy the grocery list",
-   "s": "Grocery list",
+   "s": "Groceries",
    "ph": "ask",
    "p": "Home › Groceries",
    "now": "Asking which aisle order you shop in",
@@ -28,6 +28,10 @@
   }
  ],
  "lock": [
+  {
+   "k": "head",
+   "text": "Groceries asks your shop order"
+  },
   {
    "k": "ask",
    "id": "f00000000003"
@@ -56,10 +60,19 @@
      "rows": 0
     }
    ],
-   "b": []
+   "b": [
+    {
+     "k": "note",
+     "text": "Running 10 min"
+    }
+   ]
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Groceries asks your shop order"
+  },
   {
    "k": "label",
    "text": "Needs you"
@@ -67,14 +80,6 @@
   {
    "k": "ask",
    "id": "f00000000003"
-  },
-  {
-   "k": "label",
-   "text": "Working"
-  },
-  {
-   "k": "note",
-   "text": "Nothing else is running."
   }
  ]
 }

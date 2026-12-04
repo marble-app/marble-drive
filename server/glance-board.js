@@ -294,7 +294,7 @@ export function planRules(agents) {
 
 // Average widths of a letter in each type, set from what BoardTests measured
 // on the phone: a little wide, so a line wraps here no later than there.
-const charW = { caption2: 5.9, caption: 6.5, footnote: 7.2, subheadline: 8.4, headline: 9.0 };
+const charW = { caption2: 5.9, caption: 6.5, footnote: 7.6, subheadline: 8.4, headline: 9.0 };
 /** Points left unfilled at the foot of every surface, for what an estimate misses. */
 const SLACK = 4;
 
@@ -350,12 +350,12 @@ export function heightOf(block, board, surface, width = SURFACES[surface].w) {
       // A question takes the room on a small widget: its title gets one line.
       h += 4 + linesOf(a.t, width, titleFont, small && a.ph !== 'ask' ? 2 : 1) * LINE[titleFont];
       if (a.ph === 'ask') return h + 4 + linesOf(a.q, width, 'caption', small ? 3 : 2) * LINE.caption + 4 + LINE.caption;
-      if (fraction(a) !== null) h += 5 + LINE.caption;
+      if (fraction(a) !== null) h += 4 + LINE.caption;
       const rows = Math.min(block.rows ?? 0, a.g?.rows?.length ?? 0);
-      if (rows) h += 5 + rows * LINE.caption + (rows - 1) * 4 + 1;
-      if (a.ph === 'work' && surface === 'lock' && a.turn && !small) h += 5 + 28; // its line, and Stop
+      if (rows) h += 4 + rows * LINE.caption + (rows - 1) * 4 + 1;
+      if (a.ph === 'work' && surface === 'lock' && a.turn && !small) h += 4 + 25; // its line, and Stop (measured)
       // Narrow, the line may wrap to two, unless a bar already says how far.
-      else if (a.now || a.g?.now || a.ph !== 'work') h += 5 + linesOf(statusOf(a), width, 'caption', small && fraction(a) === null ? 2 : 1) * LINE.caption;
+      else if (a.now || a.g?.now || a.ph !== 'work') h += 4 + linesOf(statusOf(a), width, 'caption', small && fraction(a) === null ? 2 : 1) * LINE.caption;
       return h;
     }
     case 'ask': {
@@ -631,6 +631,28 @@ export function layoutRules(plan, agents, surface) {
 
 export const BOARD_SURFACES = ['lock', 'island', 'small', 'medium', 'large'];
 
+/** Every agent a surface's blocks name, in its columns too. */
+function namedOn(blocks) {
+  return new Set(blocks.flatMap((b) => [b.id, ...(b.ids ?? []), ...namedOn(b.a ?? []), ...namedOn(b.b ?? [])]).filter(Boolean));
+}
+
+/** The blocks and, where there is room, a line of chips for the agents
+ *  they leave out; a tally already counts every agent, so none then. */
+export function fillWithChips(blocks, board, surface) {
+  if (!blocks.length || blocks.some((b) => b.k === 'tally' || b.k === 'chips' || b.k === 'note')) return blocks;
+  const named = namedOn(blocks);
+  const left = board.agents.filter((a) => !named.has(a.id)).map((a) => a.id);
+  if (!left.length) return blocks;
+  const chips = { k: 'chips', ids: left };
+  const filled = fitBlocks([...blocks, chips], board, surface);
+  if (filled.length > blocks.length) return filled;
+  // Every agent in sight is worth more than one more step of one of them:
+  // the heroes give up their steps for the chips, if that makes room.
+  const lighter = blocks.map((b) => (b.k === 'hero' && b.rows ? { ...b, rows: 0 } : b));
+  const roomier = fitBlocks([...lighter, chips], board, surface);
+  return roomier.length > blocks.length ? roomier : blocks;
+}
+
 /** A board for these agents: the model's design where it gave one that
  *  holds, the rules' everywhere else. */
 export function composeBoard(agents, { now = Date.now(), design = null } = {}) {
@@ -666,6 +688,9 @@ export function composeBoard(agents, { now = Date.now(), design = null } = {}) {
     board[surface] = kept ?? fitBlocks(layoutRules(plan, named, surface), board, surface);
     // Whatever else, a surface says how the work stands.
     if (!board[surface].length) board[surface] = fitBlocks([{ k: 'head', text: board.head ?? 'Agents' }], board, surface);
+    // The Live Activity is every agent's: room left over names the ones a
+    // design left out, as chips.
+    if (surface === 'lock' || surface === 'island') board[surface] = fillWithChips(board[surface], board, surface);
   }
   if (fromModel) board.by = 'model';
   return board;

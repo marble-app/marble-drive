@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000002",
- "head": "Nothing needs you while it works",
+ "head": "It is reading through the notes now",
  "n": {
   "ask": 0,
   "work": 1,
@@ -27,6 +27,10 @@
   }
  ],
  "lock": [
+  {
+   "k": "head",
+   "text": "It is reading through the notes now"
+  },
   {
    "k": "hero",
    "id": "f00000000002",
@@ -54,24 +58,23 @@
    "k": "cols",
    "a": [
     {
-     "k": "head",
-     "text": "Nothing needs you while it works"
+     "k": "hero",
+     "id": "f00000000002",
+     "rows": 0
     }
    ],
    "b": [
     {
-     "k": "hero",
-     "id": "f00000000002",
-     "rows": 0
+     "k": "rows",
+     "ids": [
+      "f00000000002"
+     ],
+     "show": "now"
     }
    ]
   }
  ],
  "large": [
-  {
-   "k": "head",
-   "text": "Nothing needs you while it works"
-  },
   {
    "k": "label",
    "text": "Working"

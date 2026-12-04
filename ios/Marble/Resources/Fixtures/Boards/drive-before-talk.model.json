@@ -4,8 +4,8 @@
  "at": 1796425500,
  "by": "model",
  "part": "day",
- "head": "Lab talk at 3:30, results slide still open",
- "sub": "Reading group at 5, then a quiet evening",
+ "head": "Lab talk at 3:30, results slide not done",
+ "sub": "Fellowship forms due 2026-12-06",
  "n": {
   "ask": 0,
   "work": 3,
@@ -129,21 +129,10 @@
      "at": 1796427000
     },
     {
-     "k": "sky",
-     "now": 64,
-     "hi": 68,
-     "lo": 54,
-     "label": "Partly cloudy",
-     "sky": "partly-cloudy",
-     "rain": 10,
-     "city": "San Diego",
-     "tomorrow": {
-      "hi": 66,
-      "lo": 52,
-      "label": "Showers",
-      "sky": "rain",
-      "rain": 60
-     }
+     "k": "tally",
+     "of": [
+      "work"
+     ]
     }
    ],
    "b": [
@@ -161,15 +150,6 @@
        "done": false
       }
      ]
-    },
-    {
-     "k": "ahead",
-     "items": [
-      {
-       "date": "2026-12-06",
-       "t": "Fellowship forms due"
-      }
-     ]
     }
    ]
   }
@@ -177,13 +157,22 @@
  "large": [
   {
    "k": "head",
-   "text": "Lab talk at 3:30, results slide still open",
-   "sub": "Reading group at 5, then a quiet evening"
+   "text": "Lab talk at 3:30, results slide not done",
+   "sub": "Fellowship forms due 2026-12-06"
   },
   {
    "k": "next",
    "t": "Lab talk",
    "at": 1796427000
+  },
+  {
+   "k": "hours",
+   "items": [
+    {
+     "at": 1796432400,
+     "t": "Reading group"
+    }
+   ]
   },
   {
    "k": "label",
@@ -206,24 +195,19 @@
      "id": "r4",
      "t": "Return the two library books",
      "done": false
-    },
-    {
-     "id": "r5",
-     "t": "Call the dentist to move Tuesday",
-     "done": false
     }
    ]
   },
   {
    "k": "label",
-   "text": "Later today"
+   "text": "Ahead"
   },
   {
-   "k": "hours",
+   "k": "ahead",
    "items": [
     {
-     "at": 1796427000,
-     "t": "Lab talk"
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
     }
    ]
   }

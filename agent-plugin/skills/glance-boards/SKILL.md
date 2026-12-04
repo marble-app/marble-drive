@@ -161,6 +161,11 @@ Times, temperatures and ids come from the facts, never from you: name the
 item and the host fills in the rest. A block about something the facts do
 not hold is dropped.
 
+The headline and `sub` follow the same rule: every name, time, number and
+condition in them is in the facts. The sky's `now` is null once the page's
+reading is old; then say nothing about the weather right now, only what the
+day's `label`, `hi` and `lo` (or tomorrow's) say.
+
 ## Examples
 
 Two agents under way, one nearly done, one waiting on the person:

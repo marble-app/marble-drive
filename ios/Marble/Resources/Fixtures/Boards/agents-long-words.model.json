@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000027",
- "head": "Both moving, onboarding on its welcome screen",
+ "head": "Onboarding is on the welcome screen now",
  "n": {
   "ask": 0,
   "work": 2,
@@ -48,7 +48,7 @@
   {
    "id": "f00000000028",
    "t": "Reconcile the November receipts against the card statement…",
-   "s": "Receipts",
+   "s": "Nov receipts",
    "ph": "work",
    "p": "Receipts › November Receipts and Statem…",
    "now": "Matching the forty-one receipts to their lines on the statement",
@@ -65,7 +65,13 @@
   {
    "k": "hero",
    "id": "f00000000027",
-   "rows": 1
+   "rows": 0
+  },
+  {
+   "k": "chips",
+   "ids": [
+    "f00000000028"
+   ]
   }
  ],
  "island": [
@@ -107,6 +113,10 @@
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Onboarding is on the welcome screen now"
+  },
   {
    "k": "label",
    "text": "Working"

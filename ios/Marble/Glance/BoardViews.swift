@@ -619,14 +619,18 @@ struct SkyBlock: View {
         let rain = tomorrow?.rain ?? block.rain
         let rainy = (rain ?? 0) >= 30
         let temps = "H \(degrees(tomorrow?.hi ?? block.hi))  L \(degrees(tomorrow?.lo ?? block.lo))"
-        let line = [tomorrow == nil ? nil : "Tomorrow", label.isEmpty ? nil : label, temps, rainy ? "rain \(Int(rain!))%" : nil].compactMap { $0 }.joined(separator: " · ")
+        // The big number: now when the drive's reading is fresh, else the
+        // day's high (or tomorrow's), with a word saying which.
+        let big = tomorrow != nil ? degrees(tomorrow?.hi) : block.now != nil ? degrees(block.now) : degrees(block.hi)
+        let which: String? = tomorrow != nil ? "tomorrow" : block.now == nil ? "high" : nil
+        let line = [tomorrow == nil ? (block.now == nil ? "High" : nil) : "Tomorrow", label.isEmpty ? nil : label, temps, rainy ? "rain \(Int(rain!))%" : nil].compactMap { $0 }.joined(separator: " · ")
         if narrow {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: Self.symbol(sky)).symbolRenderingMode(.hierarchical).foregroundStyle(Palette.accentInk).font(.system(size: 18, weight: .semibold))
-                    Text(tomorrow == nil ? degrees(block.now) : degrees(tomorrow?.hi)).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
-                    if tomorrow != nil {
-                        Text("tomorrow").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                    Text(big).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
+                    if let which {
+                        Text(which).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                     }
                 }
                 .frame(height: 28)
@@ -635,7 +639,7 @@ struct SkyBlock: View {
         } else {
             HStack(spacing: 8) {
                 Image(systemName: Self.symbol(sky)).symbolRenderingMode(.hierarchical).foregroundStyle(Palette.accentInk).font(.system(size: 17, weight: .semibold)).frame(width: 22)
-                Text(tomorrow == nil ? degrees(block.now) : degrees(tomorrow?.hi)).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
+                Text(big).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
                 Text(line).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
             }
             .frame(height: 25)
