@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "review",
  "focus": "f00000000024",
- "head": "The upload test timed out; Kyoto is planned",
+ "head": "Sync tests timed out on upload",
  "n": {
   "ask": 0,
   "work": 0,
@@ -66,7 +66,7 @@
  "lock": [
   {
    "k": "head",
-   "text": "The upload test timed out; Kyoto is planned"
+   "text": "Sync tests timed out on upload"
   },
   {
    "k": "tally",
@@ -84,9 +84,14 @@
  ],
  "island": [
   {
-   "k": "hero",
-   "id": "f00000000024",
-   "rows": 0
+   "k": "head",
+   "text": "Sync tests timed out on upload"
+  },
+  {
+   "k": "tally",
+   "of": [
+    "new"
+   ]
   }
  ],
  "small": [
@@ -121,16 +126,21 @@
  "large": [
   {
    "k": "head",
-   "text": "The upload test timed out; Kyoto is planned"
+   "text": "Sync tests timed out on upload",
+   "sub": "Two more are ready to read"
   },
   {
    "k": "label",
-   "text": "Ready to read"
+   "text": "Stopped"
   },
   {
    "k": "hero",
    "id": "f00000000024",
    "rows": 0
+  },
+  {
+   "k": "label",
+   "text": "Ready to read"
   },
   {
    "k": "rows",

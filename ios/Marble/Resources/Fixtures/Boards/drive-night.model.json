@@ -4,7 +4,7 @@
  "at": 1796455200,
  "by": "model",
  "part": "night",
- "head": "Tomorrow opens with the farmers market, in showers",
+ "head": "Showers tomorrow; Farmers market comes first",
  "sub": "Fellowship forms are due Sunday",
  "n": {
   "ask": 0,
@@ -69,10 +69,6 @@
    ],
    "b": [
     {
-     "k": "label",
-     "text": "Coming up"
-    },
-    {
      "k": "ahead",
      "items": [
       {
@@ -80,8 +76,8 @@
        "t": "Fellowship forms due"
       },
       {
-       "date": "2026-12-08",
-       "t": "Dentist, 2:30pm"
+       "date": "2026-12-11",
+       "t": "Kyoto deposit due"
       }
      ]
     }
@@ -91,7 +87,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Tomorrow opens with the farmers market, in showers",
+   "text": "Showers tomorrow; Farmers market comes first",
    "sub": "Fellowship forms are due Sunday"
   },
   {
@@ -118,10 +114,6 @@
    "show": "tomorrow"
   },
   {
-   "k": "label",
-   "text": "Coming up"
-  },
-  {
    "k": "ahead",
    "items": [
     {
@@ -139,20 +131,16 @@
    ]
   },
   {
-   "k": "label",
-   "text": "Still to do"
-  },
-  {
    "k": "todo",
    "items": [
     {
-     "id": "r1",
-     "t": "Finish the results slide before the lab talk",
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
      "done": false
     },
     {
-     "id": "r2",
-     "t": "Answer the ryokan about April dates",
+     "id": "r4",
+     "t": "Return the two library books",
      "done": false
     }
    ]

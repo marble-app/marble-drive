@@ -28,6 +28,12 @@ struct BoardContext {
     var links = true
     /// Whether a Live Activity is drawing: its own Stop is offered.
     var activity = false
+    /// Drawn in one of two columns, half the surface's width.
+    var column = false
+
+    /// A small widget or a column: titles wrap, tallies stack, rows take two
+    /// lines. The drive measures the same way (by width under 200 points).
+    var narrow: Bool { surface == .small || column }
 }
 
 // MARK: - The stack
@@ -56,11 +62,18 @@ struct BoardStack: View {
 
     private func column(_ list: [GlanceBlock]) -> some View {
         VStack(alignment: .leading, spacing: context.surface.gap) {
-            ForEach(Array(list.enumerated()), id: \.offset) { _, block in
+            ForEach(Array(Self.trimmed(list).enumerated()), id: \.offset) { _, block in
                 BlockView(block: block, context: context, strict: strict)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// The blocks less any section name left with nothing of its section under it.
+    static func trimmed(_ list: [GlanceBlock]) -> [GlanceBlock] {
+        list.enumerated().filter { i, block in
+            block.k != "label" || (i + 1 < list.count && list[i + 1].k != "label")
+        }.map(\.element)
     }
 }
 
@@ -74,30 +87,36 @@ struct BlockView: View {
 
     var body: some View {
         switch block.k {
-        case "head": HeadBlock(text: block.text ?? board.head ?? "", sub: block.sub, narrow: context.surface.narrow)
+        case "head": HeadBlock(text: block.text ?? board.head ?? "", sub: block.sub, narrow: context.narrow)
         case "label": Text(block.text ?? "").font(.caption.weight(.semibold)).foregroundStyle(Palette.muted).lineLimit(1)
-        case "note": Text(block.text ?? "").font(.caption).foregroundStyle(Palette.muted).lineLimit(context.surface.narrow ? 2 : 1)
-        case "tally": TallyBlock(of: block.of ?? ["ask", "work", "new"], counts: board.counts, narrow: context.surface.narrow)
+        case "note": Text(block.text ?? "").font(.caption).foregroundStyle(Palette.muted).lineLimit(context.narrow ? 2 : 1)
+        case "tally": TallyBlock(of: block.of ?? ["ask", "work", "new"], counts: board.counts, narrow: context.narrow)
         case "hero": if let agent = board.agent(block.id) { linked(agent) { HeroBlock(agent: agent, rows: block.rows ?? 0, context: context) } }
-        case "ask": if let agent = board.agent(block.id) { linked(agent) { AskBlock(agent: agent, lines: context.surface == .island ? 1 : context.surface.narrow ? 3 : 2) } }
+        case "ask": if let agent = board.agent(block.id) { linked(agent) { AskBlock(agent: agent, lines: context.surface == .island ? 1 : context.narrow ? 3 : 2, narrow: context.narrow) } }
         case "rows": RowsBlock(agents: (block.ids ?? []).compactMap { board.agent($0) }, show: block.show ?? "bar", context: context)
         case "rings": RingsBlock(agents: (block.ids ?? []).compactMap { board.agent($0) }, context: context)
         case "chips": ChipsBlock(agents: (block.ids ?? []).compactMap { board.agent($0) }, more: block.more ?? 0, context: context)
         case "steps": if let agent = board.agent(block.id), let rows = agent.g?.rows { GlanceRows(rows: rows, tint: agent.tint, limit: block.rows ?? 3) }
         case "cols":
             HStack(alignment: .top, spacing: 14) {
-                BoardStack(blocks: block.a ?? [], context: context, strict: strict)
-                BoardStack(blocks: block.b ?? [], context: context, strict: strict)
+                BoardStack(blocks: block.a ?? [], context: columned, strict: strict)
+                BoardStack(blocks: block.b ?? [], context: columned, strict: strict)
             }
         case "next": NextBlock(block: block, context: context)
         case "hours": HoursBlock(items: block.items ?? [], context: context)
-        case "sky": SkyBlock(block: block, narrow: context.surface.narrow)
+        case "sky": SkyBlock(block: block, narrow: context.narrow)
         case "todo": TodoBlock(items: block.items ?? [], context: context)
-        case "proj": ProjectsBlock(items: block.items ?? [], narrow: context.surface.narrow)
+        case "proj": ProjectsBlock(items: block.items ?? [], narrow: context.narrow)
         case "ahead": AheadBlock(items: block.items ?? [])
         case "news": NewsBlock(kicker: block.kicker, text: block.text ?? "")
         default: EmptyView()
         }
+    }
+
+    private var columned: BoardContext {
+        var c = context
+        c.column = true
+        return c
     }
 
     @ViewBuilder
@@ -122,7 +141,7 @@ struct HeadBlock: View {
             Text(text)
                 .font(narrow ? .subheadline.weight(.semibold) : .headline)
                 .foregroundStyle(Palette.ink)
-                .lineLimit(narrow ? 2 : 1)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if let sub, !sub.isEmpty {
                 Text(sub)
@@ -197,8 +216,8 @@ struct HeroBlock: View {
     var rows = 0
     let context: BoardContext
 
-    private var narrow: Bool { context.surface.narrow }
-    private var roomy: Bool { context.surface == .lock || context.surface == .large || context.surface == .island }
+    private var narrow: Bool { context.narrow }
+    private var roomy: Bool { !narrow && (context.surface == .lock || context.surface == .large || context.surface == .island) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -207,7 +226,8 @@ struct HeroBlock: View {
                 GlancePlace(place: agent.p, tint: agent.tint)
                     .layoutPriority(-1)
                 if agent.ph == "work", let started = agent.started, !narrow {
-                    Text("·").font(.caption2).foregroundStyle(Palette.faint)
+                    // How long it has run, marked so it never reads as the time of day.
+                    Image(systemName: "timer").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.faint)
                     RunningClock(since: started, font: .caption2.monospacedDigit())
                         .foregroundStyle(Palette.muted)
                         .frame(maxWidth: 46, alignment: .leading)
@@ -240,7 +260,7 @@ struct HeroBlock: View {
                     GlanceRows(rows: list, tint: agent.tint, limit: rows)
                         .padding(.top, 1)
                 }
-                if context.activity, agent.ph == "work", let turn = agent.turn {
+                if context.activity, !narrow, agent.ph == "work", let turn = agent.turn {
                     // Stop, on the Lock Screen: the composer's stop button, without opening the app.
                     HStack(spacing: 10) {
                         Text(statusLine ?? "").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
@@ -282,29 +302,44 @@ struct AskBlock: View {
     let agent: BoardAgent
     /// Lines of the question: one in the island, three on a small widget.
     var lines = 2
+    /// On a small widget or in a column the mark sits beside the title, so
+    /// the words have the card's width.
+    var narrow = false
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: "questionmark.bubble.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.caution)
-                .widgetAccentable()
-                .frame(width: 18)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 3) {
+    private var mark: some View {
+        Image(systemName: "questionmark.bubble.fill")
+            .font(.system(size: narrow ? 12 : 15, weight: .semibold))
+            .foregroundStyle(Palette.caution)
+            .widgetAccentable()
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                if narrow { mark }
                 Text(agent.t)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
-                Text(agent.q ?? "It has a question for you.")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(lines)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Open to answer")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Palette.caution)
             }
+            Text(agent.q ?? "It has a question for you.")
+                .font(.footnote)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(lines)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Open to answer")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Palette.caution)
+                .lineLimit(1)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            if !narrow {
+                mark.frame(width: 18).padding(.top, 1)
+            }
+            words
             Spacer(minLength: 0)
         }
         .padding(8)
@@ -361,7 +396,7 @@ struct RowsBlock: View {
 
     @ViewBuilder
     private func row(_ agent: BoardAgent) -> some View {
-        if context.surface.narrow {
+        if context.narrow {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 PhaseMark(phase: agent.phase, tint: agent.tint, size: 7)
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
@@ -483,35 +518,53 @@ struct NextBlock: View {
     let block: GlanceBlock
     let context: BoardContext
 
+    /// "in 25 min", "in 2 hr 10 min": worked out for the widget's entry
+    /// (the timeline has one every five minutes), so no seconds tick.
+    static func until(_ at: Date, from now: Date) -> String {
+        let minutes = Int((at.timeIntervalSince(now) / 60).rounded())
+        if minutes <= 0 { return "now" }
+        if minutes < 10 { return "in \(minutes) min" }
+        if minutes < 60 { return "in \(Int((Double(minutes) / 5).rounded()) * 5) min" }
+        let h = minutes / 60, m = (minutes % 60) / 5 * 5
+        return m == 0 ? "in \(h) hr" : "in \(h) hr \(m) min"
+    }
+
     var body: some View {
         let at = block.at.map { Date(timeIntervalSince1970: $0) }
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                if let at {
-                    Text(at, format: .dateTime.hour().minute())
-                        .font(.caption2.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Palette.accentInk)
-                        .widgetAccentable()
-                    if at <= context.date {
-                        Text("· now").font(.caption2.weight(.semibold)).foregroundStyle(Palette.accentInk)
-                    } else {
-                        Text("· in \(at, style: .relative)")
-                            .font(.caption2)
-                            .foregroundStyle(Palette.muted)
+            if let at {
+                let soon = at.timeIntervalSince(context.date) < 3 * 3600
+                HStack(spacing: 4) {
+                    // Narrow, one of the two: how soon when it is soon, else when.
+                    if !context.narrow || !soon {
+                        Text(at, format: .dateTime.hour().minute())
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Palette.accentInk)
+                            .widgetAccentable()
+                    }
+                    if !context.narrow || soon {
+                        Text(context.narrow ? Self.until(at, from: context.date).capitalizedFirst : "· \(Self.until(at, from: context.date))")
+                            .font(.caption2.weight(context.narrow ? .semibold : .regular))
+                            .foregroundStyle(context.narrow ? Palette.accentInk : Palette.muted)
                             .lineLimit(1)
                     }
                 }
             }
             Text(block.t ?? "")
-                .font(context.surface.narrow ? .subheadline.weight(.semibold) : .headline)
+                .font(context.narrow ? .subheadline.weight(.semibold) : .headline)
                 .foregroundStyle(Palette.ink)
-                .lineLimit(context.surface.narrow ? 2 : 1)
+                .lineLimit(context.narrow ? 2 : 1)
                 .fixedSize(horizontal: false, vertical: true)
             if let place = block.`where`, !place.isEmpty {
                 Text(place).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
             }
         }
     }
+}
+
+extension String {
+    /// "in 25 min" → "In 25 min".
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// What is left of the day: a time and a name each; what has passed is left off.
@@ -564,15 +617,19 @@ struct SkyBlock: View {
         let label = tomorrow?.label ?? block.label ?? ""
         let rain = tomorrow?.rain ?? block.rain
         let rainy = (rain ?? 0) >= 30
-        let line = [tomorrow == nil ? nil : "Tomorrow", label.isEmpty ? nil : label, "H \(degrees(tomorrow?.hi ?? block.hi))  L \(degrees(tomorrow?.lo ?? block.lo))", rainy ? "rain \(Int(rain!))%" : nil].compactMap { $0 }.joined(separator: " · ")
+        let temps = "H \(degrees(tomorrow?.hi ?? block.hi))  L \(degrees(tomorrow?.lo ?? block.lo))"
+        let line = [tomorrow == nil ? nil : "Tomorrow", label.isEmpty ? nil : label, temps, rainy ? "rain \(Int(rain!))%" : nil].compactMap { $0 }.joined(separator: " · ")
         if narrow {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: Self.symbol(sky)).symbolRenderingMode(.hierarchical).foregroundStyle(Palette.accentInk).font(.system(size: 18, weight: .semibold))
                     Text(tomorrow == nil ? degrees(block.now) : degrees(tomorrow?.hi)).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(Palette.ink)
+                    if tomorrow != nil {
+                        Text("tomorrow").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                    }
                 }
                 .frame(height: 28)
-                Text(line).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                Text(rainy ? "\(temps) · \(Int(rain!))%" : temps).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
             }
         } else {
             HStack(spacing: 8) {
@@ -604,13 +661,13 @@ struct TodoBlock: View {
                         mark(item.done ?? false)
                     }
                     Text(item.t ?? "")
-                        .font(context.surface.narrow ? .caption : .footnote)
+                        .font(context.narrow ? .caption : .footnote)
                         .foregroundStyle(item.done == true ? Palette.faint : Palette.ink)
                         .strikethrough(item.done == true, color: Palette.faint)
-                        .lineLimit(context.surface.narrow ? 2 : 1)
+                        .lineLimit(context.narrow ? 2 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(minHeight: context.surface.narrow ? 0 : 22, alignment: .topLeading)
+                .frame(minHeight: context.narrow ? 0 : 22, alignment: .topLeading)
             }
         }
     }
@@ -800,7 +857,11 @@ struct BoardIslandTrailing: View {
                 RunningClock(since: started, font: .caption.weight(.semibold).monospacedDigit()).frame(maxWidth: 44)
             }
         } else if n.work > 1 {
-            Text(n.toRead > 0 ? "+\(n.toRead) new" : "at work").font(.caption.weight(.medium))
+            if let lead = board.lead, lead.ph == "work", let done = lead.g?.done, let of = lead.g?.of {
+                Text("\(lead.short) \(done)/\(of)").font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1).frame(maxWidth: 110)
+            } else {
+                Text(n.toRead > 0 ? "+\(n.toRead) new" : "\(n.work) at work").font(.caption.weight(.medium))
+            }
         } else {
             Text(n.toRead > 0 ? "\(n.toRead) to read" : "Done").font(.caption.weight(.medium))
         }

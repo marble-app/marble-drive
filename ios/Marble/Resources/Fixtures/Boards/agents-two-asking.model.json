@@ -4,8 +4,8 @@
  "at": 1796421600,
  "by": "model",
  "mode": "ask",
- "focus": "f00000000012",
- "head": "The ryokan wants to know if April 9–12 still works",
+ "focus": "f00000000011",
+ "head": "Two questions wait, starting with the bike form",
  "n": {
   "ask": 2,
   "work": 2,
@@ -110,12 +110,12 @@
  "lock": [
   {
    "k": "ask",
-   "id": "f00000000012"
+   "id": "f00000000011"
   },
   {
    "k": "chips",
    "ids": [
-    "f00000000011",
+    "f00000000012",
     "f00000000013"
    ],
    "more": 1
@@ -124,13 +124,13 @@
  "island": [
   {
    "k": "ask",
-   "id": "f00000000012"
+   "id": "f00000000011"
   }
  ],
  "small": [
   {
    "k": "ask",
-   "id": "f00000000012"
+   "id": "f00000000011"
   }
  ],
  "medium": [
@@ -139,13 +139,14 @@
    "a": [
     {
      "k": "ask",
-     "id": "f00000000012"
+     "id": "f00000000011"
     }
    ],
    "b": [
     {
      "k": "rows",
      "ids": [
+      "f00000000012",
       "f00000000013",
       "f00000000014"
      ],
@@ -156,16 +157,20 @@
  ],
  "large": [
   {
+   "k": "head",
+   "text": "Two questions wait, starting with the bike form"
+  },
+  {
    "k": "label",
    "text": "Needs you"
   },
   {
    "k": "ask",
-   "id": "f00000000012"
+   "id": "f00000000011"
   },
   {
    "k": "ask",
-   "id": "f00000000011"
+   "id": "f00000000012"
   },
   {
    "k": "label",
@@ -174,9 +179,9 @@
   {
    "k": "rows",
    "ids": [
-    "f00000000014"
+    "f00000000013"
    ],
-   "show": "now"
+   "show": "bar"
   }
  ]
 }

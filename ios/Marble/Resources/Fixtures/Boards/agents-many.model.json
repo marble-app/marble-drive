@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "many",
  "focus": "f00000000015",
- "head": "Sync tests are past halfway; three quotes are ready",
+ "head": "Chapter two quotes are ready to read",
  "n": {
   "ask": 0,
   "work": 6,
@@ -169,7 +169,7 @@
  "lock": [
   {
    "k": "head",
-   "text": "Sync tests are past halfway; three quotes are ready"
+   "text": "Chapter two quotes are ready to read"
   },
   {
    "k": "tally",
@@ -192,7 +192,7 @@
  "island": [
   {
    "k": "head",
-   "text": "Sync tests are past halfway; three quotes are ready"
+   "text": "Chapter two quotes are ready to read"
   },
   {
    "k": "tally",
@@ -214,7 +214,7 @@
  "medium": [
   {
    "k": "head",
-   "text": "Sync tests are past halfway; three quotes are ready"
+   "text": "Chapter two quotes are ready to read"
   },
   {
    "k": "tally",
@@ -226,8 +226,8 @@
   {
    "k": "chips",
    "ids": [
-    "f00000000016",
-    "f00000000017"
+    "f00000000015",
+    "f00000000016"
    ],
    "more": 4
   }
@@ -235,35 +235,25 @@
  "large": [
   {
    "k": "head",
-   "text": "Sync tests are past halfway; three quotes are ready",
-   "sub": "Six agents still going, all moving"
+   "text": "Chapter two quotes are ready to read"
   },
   {
    "k": "label",
    "text": "Working"
   },
   {
+   "k": "hero",
+   "id": "f00000000015",
+   "rows": 2
+  },
+  {
    "k": "rows",
    "ids": [
-    "f00000000015",
     "f00000000016",
     "f00000000017",
-    "f00000000018",
-    "f00000000019",
-    "f00000000020"
+    "f00000000018"
    ],
    "show": "bar"
-  },
-  {
-   "k": "label",
-   "text": "Ready to read"
-  },
-  {
-   "k": "rows",
-   "ids": [
-    "f00000000021"
-   ],
-   "show": "now"
   }
  ]
 }

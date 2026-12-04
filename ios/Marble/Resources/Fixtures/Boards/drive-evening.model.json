@@ -5,7 +5,7 @@
  "by": "model",
  "part": "evening",
  "head": "Fellowship forms are due Sunday",
- "sub": "Tomorrow: Farmers market, then showers",
+ "sub": "Tomorrow starts with the farmers market",
  "n": {
   "ask": 0,
   "work": 0,
@@ -65,6 +65,11 @@
  ],
  "small": [
   {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
+  },
+  {
    "k": "ahead",
    "items": [
     {
@@ -72,11 +77,6 @@
      "t": "Fellowship forms due"
     }
    ]
-  },
-  {
-   "k": "next",
-   "t": "Farmers market",
-   "at": 1796490000
   }
  ],
  "medium": [
@@ -87,6 +87,15 @@
      "k": "next",
      "t": "Farmers market",
      "at": 1796490000
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
     },
     {
      "k": "sky",
@@ -120,15 +129,11 @@
        "id": "r2",
        "t": "Answer the ryokan about April dates",
        "done": false
-      }
-     ]
-    },
-    {
-     "k": "ahead",
-     "items": [
+      },
       {
-       "date": "2026-12-06",
-       "t": "Fellowship forms due"
+       "id": "r4",
+       "t": "Return the two library books",
+       "done": false
       }
      ]
     }
@@ -139,43 +144,12 @@
   {
    "k": "head",
    "text": "Fellowship forms are due Sunday",
-   "sub": "Tomorrow: Farmers market, then showers"
-  },
-  {
-   "k": "ahead",
-   "items": [
-    {
-     "date": "2026-12-06",
-     "t": "Fellowship forms due"
-    }
-   ]
+   "sub": "Tomorrow starts with the farmers market"
   },
   {
    "k": "next",
    "t": "Farmers market",
    "at": 1796490000
-  },
-  {
-   "k": "sky",
-   "now": 64,
-   "hi": 68,
-   "lo": 54,
-   "label": "Partly cloudy",
-   "sky": "partly-cloudy",
-   "rain": 10,
-   "city": "San Diego",
-   "tomorrow": {
-    "hi": 66,
-    "lo": 52,
-    "label": "Showers",
-    "sky": "rain",
-    "rain": 60
-   },
-   "show": "tomorrow"
-  },
-  {
-   "k": "label",
-   "text": "Still to do"
   },
   {
    "k": "todo",
@@ -189,16 +163,15 @@
      "id": "r2",
      "t": "Answer the ryokan about April dates",
      "done": false
-    },
+    }
+   ]
+  },
+  {
+   "k": "ahead",
+   "items": [
     {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
-    },
-    {
-     "id": "r5",
-     "t": "Call the dentist to move Tuesday",
-     "done": false
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
     }
    ]
   }

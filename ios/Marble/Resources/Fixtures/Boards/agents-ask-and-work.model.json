@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000007",
- "head": "Groceries wants to know your aisle order",
+ "head": "The grocery list is waiting on your aisle order",
  "n": {
   "ask": 1,
   "work": 2,
@@ -99,7 +99,7 @@
   {
    "id": "f00000000010",
    "t": "Pull quotes from chapter two",
-   "s": "Quotes ch. 2",
+   "s": "Ch. 2 quotes",
    "ph": "new",
    "p": "Reading › Reading Notes",
    "now": "Three quotes, pages 41 to 52",
@@ -115,9 +115,9 @@
    "k": "chips",
    "ids": [
     "f00000000008",
-    "f00000000009",
-    "f00000000010"
-   ]
+    "f00000000009"
+   ],
+   "more": 1
   }
  ],
  "island": [
@@ -149,6 +149,12 @@
       "f00000000009"
      ],
      "show": "bar"
+    },
+    {
+     "k": "chips",
+     "ids": [
+      "f00000000010"
+     ]
     }
    ]
   }
@@ -169,7 +175,7 @@
   {
    "k": "hero",
    "id": "f00000000008",
-   "rows": 2
+   "rows": 1
   },
   {
    "k": "rows",

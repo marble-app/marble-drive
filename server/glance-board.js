@@ -67,7 +67,7 @@ const GAP = { lock: 7, island: 6, small: 6, medium: 7, large: 9 };
 /** Line heights of the type each part is drawn in (Dynamic Type at its default). */
 export const LINE = { caption2: 14, caption: 16, footnote: 18, subheadline: 20, headline: 22, title3: 25, title2: 28 };
 
-const MAX = { title: 60, short: 18, place: 40, now: 90, question: 140, head: 52, sub: 64, note: 64, label: 24, agents: 8, lockAgents: 6 };
+const MAX = { title: 60, short: 18, place: 40, now: 90, question: 140, head: 48, sub: 64, note: 64, label: 24, agents: 8, lockAgents: 6 };
 
 const PHASES = ['ask', 'work', 'new', 'fail', 'done', 'stop'];
 const KINDS = new Set(['head', 'label', 'note', 'tally', 'hero', 'ask', 'rows', 'rings', 'chips', 'steps', 'cols']);
@@ -232,6 +232,17 @@ export function countsOf(agents) {
 
 const fraction = (a) => (a?.g?.of ? a.g.done / a.g.of : null);
 
+/** The line a hero shows under an agent (BoardViews.swift HeroBlock.statusLine). */
+function statusOf(a) {
+  switch (a.ph) {
+    case 'work': return a.g?.now ?? a.now ?? 'Working';
+    case 'new': return a.now ? `Finished · ${a.now}` : 'Finished · ready to read';
+    case 'fail': return 'Stopped with an error';
+    case 'stop': return 'Stopped';
+    default: return a.now ?? 'Finished';
+  }
+}
+
 // MARK: - the plan, by rule
 
 /** Which agent goes in front: a question first; else the work with a
@@ -283,10 +294,30 @@ export function planRules(agents) {
 
 const charW = { caption2: 5.6, caption: 6.2, footnote: 6.8, subheadline: 7.8, headline: 8.8 };
 
-/** Lines a text takes at a width, in a type, up to `most`. */
-function linesOf(text, width, font, most) {
-  const w = String(text ?? '').length * (charW[font] ?? 6.5);
-  return Math.max(1, Math.min(most, Math.ceil(w / Math.max(1, width))));
+/** Lines a text takes at a width, in a type, up to `most`: words laid
+ *  into lines one by one, as the phone wraps them, so a narrow column loses
+ *  the end of each line to the word that did not fit. */
+export function linesOf(text, width, font, most) {
+  const per = charW[font] ?? 6.5;
+  const room = Math.max(1, width);
+  const space = per * 0.55;
+  let lines = 1;
+  let used = 0;
+  for (const word of String(text ?? '').split(/\s+/).filter(Boolean)) {
+    const w = word.length * per;
+    if (used === 0) used = w;
+    else if (used + space + w <= room) used += space + w;
+    else {
+      lines += 1;
+      used = w;
+    }
+    // A word longer than the line is broken across lines.
+    while (used > room) {
+      lines += 1;
+      used -= room;
+    }
+  }
+  return Math.max(1, Math.min(most, lines));
 }
 
 const narrow = (surface) => SURFACES[surface].w < 200;
@@ -297,7 +328,7 @@ export function heightOf(block, board, surface, width = SURFACES[surface].w) {
   const small = width < 200;
   switch (block.k) {
     case 'head': {
-      const text = linesOf(block.text, width, small ? 'subheadline' : 'headline', small ? 2 : 1) * (small ? LINE.subheadline : LINE.headline);
+      const text = linesOf(block.text, width, small ? 'subheadline' : 'headline', 2) * (small ? LINE.subheadline : LINE.headline);
       return text + (block.sub ? 2 + linesOf(block.sub, width, 'caption', small ? 2 : 1) * LINE.caption : 0);
     }
     case 'label': return LINE.caption;
@@ -310,6 +341,7 @@ export function heightOf(block, board, surface, width = SURFACES[surface].w) {
       const a = agent(block.id);
       if (!a) return 0;
       const titleFont = small || surface === 'medium' ? 'subheadline' : 'headline';
+      // (The phone draws the title in the same type: roomy only on a wide Lock Screen, island or large widget.)
       let h = 18; // where, and the clock
       // A question takes the room on a small widget: its title gets one line.
       h += 4 + linesOf(a.t, width, titleFont, small && a.ph !== 'ask' ? 2 : 1) * LINE[titleFont];
@@ -317,15 +349,17 @@ export function heightOf(block, board, surface, width = SURFACES[surface].w) {
       if (fraction(a) !== null) h += 5 + LINE.caption;
       const rows = Math.min(block.rows ?? 0, a.g?.rows?.length ?? 0);
       if (rows) h += 5 + rows * LINE.caption + (rows - 1) * 4 + 1;
-      if (a.ph === 'work' && surface === 'lock' && a.turn) h += 5 + 28; // its line, and Stop
-      else if (a.now || a.g?.now || a.ph !== 'work') h += 5 + LINE.caption;
+      if (a.ph === 'work' && surface === 'lock' && a.turn && !small) h += 5 + 28; // its line, and Stop
+      else if (a.now || a.g?.now || a.ph !== 'work') h += 5 + linesOf(statusOf(a), width, 'caption', small ? 2 : 1) * LINE.caption;
       return h;
     }
     case 'ask': {
       const a = agent(block.id);
       if (!a) return 0;
       const most = surface === 'island' ? 1 : small ? 3 : 2;
-      return LINE.footnote + 3 + linesOf(a.q, width - 43, 'footnote', most) * LINE.footnote + 3 + LINE.caption + 16;
+      // Narrow, the mark sits beside the title and the question takes the
+      // card's width; wide, the mark has a column of its own.
+      return LINE.footnote + 3 + linesOf(a.q, width - (small ? 16 : 43), 'footnote', most) * LINE.footnote + 3 + LINE.caption + 16;
     }
     case 'rows': {
       const n = (block.ids ?? []).filter(agent).length;
@@ -358,7 +392,8 @@ function chipsAcross(agents, width, more) {
   let used = more ? 34 : 0;
   let n = 0;
   for (const a of agents) {
-    const w = 22 + a.s.length * charW.caption;
+    const count = a.ph === 'work' && a.g?.of ? 5 + `${a.g.done}/${a.g.of}`.length * charW.caption2 : 0;
+    const w = 22 + a.s.length * charW.caption + count;
     if (used + w > width) break;
     used += w + 6;
     n += 1;
@@ -393,7 +428,12 @@ export function fitBlocks(blocks, board, surface, width = SURFACES[surface].w, h
       }
     }
   }
-  return out;
+  return dropOrphanLabels(out);
+}
+
+/** A section's name with nothing of its section under it goes too. */
+export function dropOrphanLabels(blocks) {
+  return blocks.filter((b, i) => b.k !== 'label' || (blocks[i + 1] && blocks[i + 1].k !== 'label'));
 }
 
 function tidyBlock(raw, ids, surface, width, board) {
@@ -492,7 +532,7 @@ export function layoutRules(plan, agents, surface) {
         case 'focus':
           return [{ k: 'rows', ids: ids(live).slice(0, 3), show: 'bar' }];
         case 'many':
-          return [...head, { k: 'tally', of: tallyOf(plan.n) }];
+          return [...head, { k: 'chips', ids: ids(by(['work'])) }];
         case 'ask':
           return [{ k: 'ask', id: lead.id }];
         case 'review':
@@ -528,7 +568,7 @@ export function layoutRules(plan, agents, surface) {
         case 'ask':
           return [{ k: 'hero', id: lead.id, rows: 0 }];
         case 'many':
-          return [{ k: 'tally', of: tallyOf(plan.n) }];
+          return [{ k: 'tally', of: tallyOf(plan.n) }, { k: 'rows', ids: ids(by(['work'])).slice(0, 2), show: 'bar' }];
         default:
           return [...head, { k: 'rows', ids: ids(plan.mode === 'wrap' ? done : review).slice(0, 2), show: 'bar' }];
       }

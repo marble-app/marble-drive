@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000001",
- "head": "Only the tea house is left to place",
+ "head": "Tea at Hakusasonso is the last stop",
  "n": {
   "ask": 0,
   "work": 1,
@@ -100,8 +100,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Only the tea house is left to place",
-   "sub": "Tea at Hakusasonso is the last stop"
+   "text": "Tea at Hakusasonso is the last stop"
   },
   {
    "k": "label",

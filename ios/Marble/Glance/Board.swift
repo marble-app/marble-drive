@@ -240,7 +240,17 @@ extension Board {
         collect(large)
         let end = until ?? now.addingTimeInterval(3600).timeIntervalSince1970
         let later = Set(times.filter { $0 > now.timeIntervalSince1970 && $0 <= end + 1 }).sorted().prefix(most)
-        return [now] + later.map { Date(timeIntervalSince1970: $0) }
+        // And every five minutes while a countdown shows, so "in 25 min"
+        // stays true without a clock that ticks seconds.
+        var steps: [Double] = []
+        if times.contains(where: { $0 > now.timeIntervalSince1970 }) {
+            var t = now.timeIntervalSince1970 + 300
+            while t < min(end, now.timeIntervalSince1970 + 3900), steps.count < 13 {
+                steps.append(t)
+                t += 300
+            }
+        }
+        return [now] + Set(later + steps).sorted().map { Date(timeIntervalSince1970: $0) }
     }
 
     /// The same board with every time moved by `seconds`: the gallery's

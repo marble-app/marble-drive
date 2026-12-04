@@ -106,10 +106,6 @@
    "show": "tomorrow"
   },
   {
-   "k": "label",
-   "text": "Tomorrow"
-  },
-  {
    "k": "hours",
    "items": [
     {
@@ -121,10 +117,6 @@
      "t": "Call home"
     }
    ]
-  },
-  {
-   "k": "label",
-   "text": "Coming up"
   },
   {
    "k": "ahead",

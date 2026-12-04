@@ -50,7 +50,8 @@ The headline (`head`) never repeats a tally or a title already on the board.
 It says the one thing a person would want said aloud: "Kyoto plan is one
 stop from done", "Groceries wants to know your aisle order", "Three ready
 to read, one failed". Plain words, no hype, no exclamation, sentence case,
-52 characters at most.
+48 characters at most. Under about 36 it stays on one line on the Lock
+Screen; longer takes two and leaves less room for the blocks under it.
 
 `short` names each agent for chips and rings, 14 characters or fewer, in
 the person's terms: the thing the work is about, not the verb ("Kyoto plan",
@@ -78,7 +79,7 @@ leave out.
 
 | block | what it draws | height |
 |---|---|---|
-| `{"k":"head","text":"…","sub":"…"}` | the headline; `sub` a second, smaller line | 22, +18 with sub |
+| `{"k":"head","text":"…","sub":"…"}` | the headline, up to two lines; `sub` a second, smaller line | 22 a line, +18 with sub |
 | `{"k":"label","text":"Needs you"}` | a section's name | 16 |
 | `{"k":"note","text":"…"}` | one plain line | 16 |
 | `{"k":"tally","of":["ask","work","new","done"]}` | the counts as numerals, in that order; leave out the zeros | 43 (a column of 22 each on small) |
@@ -90,7 +91,8 @@ leave out.
 | `{"k":"steps","id":"…","rows":3}` | one agent's steps: done, now, next | 16 a row |
 | `{"k":"cols","a":[…],"b":[…]}` | two columns, each fitted on its own; medium and large only | the taller column |
 
-Blocks stack top to bottom with 7 points between them.
+Blocks stack top to bottom with 7 points between them. A `label` whose
+section does not fit is dropped with it.
 
 ### The rooms
 

@@ -4,7 +4,7 @@
  "at": 1796425500,
  "by": "model",
  "part": "day",
- "head": "Lab talk at 3:30; the results slide is still open",
+ "head": "Lab talk at 3:30, results slide still open",
  "sub": "Fellowship forms are due Sunday",
  "n": {
   "ask": 0,
@@ -146,15 +146,6 @@
        "done": false
       }
      ]
-    },
-    {
-     "k": "ahead",
-     "items": [
-      {
-       "date": "2026-12-06",
-       "t": "Fellowship forms due"
-      }
-     ]
     }
    ]
   }
@@ -162,17 +153,13 @@
  "large": [
   {
    "k": "head",
-   "text": "Lab talk at 3:30; the results slide is still open",
+   "text": "Lab talk at 3:30, results slide still open",
    "sub": "Fellowship forms are due Sunday"
   },
   {
    "k": "next",
    "t": "Lab talk",
    "at": 1796427000
-  },
-  {
-   "k": "label",
-   "text": "Still to do"
   },
   {
    "k": "todo",
@@ -191,12 +178,13 @@
      "id": "r4",
      "t": "Return the two library books",
      "done": false
+    },
+    {
+     "id": "r5",
+     "t": "Call the dentist to move Tuesday",
+     "done": false
     }
    ]
-  },
-  {
-   "k": "label",
-   "text": "Later today"
   },
   {
    "k": "hours",
@@ -208,8 +196,13 @@
    ]
   },
   {
-   "k": "label",
-   "text": "Coming up"
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    }
+   ]
   }
  ],
  "until": 1796427000

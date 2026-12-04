@@ -4,8 +4,8 @@
  "at": 1796415000,
  "by": "model",
  "part": "day",
- "head": "Lunch with Ana at 1, and an agent needs you",
- "sub": "Results slide still due before the lab talk",
+ "head": "Lunch at 1, and the grocery list needs you",
+ "sub": "Results slide before the lab talk at 3:30",
  "n": {
   "ask": 1,
   "work": 2,
@@ -158,8 +158,8 @@
  "large": [
   {
    "k": "head",
-   "text": "Lunch with Ana at 1, and an agent needs you",
-   "sub": "Results slide still due before the lab talk"
+   "text": "Lunch at 1, and the grocery list needs you",
+   "sub": "Results slide before the lab talk at 3:30"
   },
   {
    "k": "next",
@@ -167,16 +167,8 @@
    "at": 1796418000
   },
   {
-   "k": "label",
-   "text": "Needs you"
-  },
-  {
    "k": "note",
-   "text": "Grocery list: which order do you walk the shop in?"
-  },
-  {
-   "k": "label",
-   "text": "Still to do"
+   "text": "Grocery list: which order do you walk the shop?"
   },
   {
    "k": "todo",
@@ -190,11 +182,19 @@
      "id": "r2",
      "t": "Answer the ryokan about April dates",
      "done": false
+    }
+   ]
+  },
+  {
+   "k": "hours",
+   "items": [
+    {
+     "at": 1796427000,
+     "t": "Lab talk"
     },
     {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
+     "at": 1796432400,
+     "t": "Reading group"
     }
    ]
   },

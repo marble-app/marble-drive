@@ -5,7 +5,7 @@
  "by": "rules",
  "mode": "ask",
  "focus": "f00000000007",
- "head": "Tidy the grocery needs you · 2 at work · 1 to read",
+ "head": "Tidy the grocery needs you · 2 at work · 1 to r…",
  "n": {
   "ask": 1,
   "work": 2,
@@ -114,10 +114,9 @@
   {
    "k": "chips",
    "ids": [
-    "f00000000008",
-    "f00000000009"
+    "f00000000008"
    ],
-   "more": 1
+   "more": 2
   }
  ],
  "island": [
@@ -180,10 +179,6 @@
     "f00000000009"
    ],
    "show": "bar"
-  },
-  {
-   "k": "label",
-   "text": "Ready to read"
   }
  ]
 }

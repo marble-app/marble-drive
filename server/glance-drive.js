@@ -33,7 +33,7 @@
 //   ahead  { items: [{ date, t }] }         dates coming up
 //   news   { kicker, text }                 one line off the front page
 
-import { clip, countsOf, fitBlocks as fitAgentBlocks, heightOf as agentHeight, LINE, SURFACES, tallyOf } from './glance-board.js';
+import { clip, countsOf, dropOrphanLabels, fitBlocks as fitAgentBlocks, heightOf as agentHeight, LINE, linesOf, SURFACES, tallyOf } from './glance-board.js';
 
 const DRIVE_SURFACES = ['small', 'medium', 'large'];
 const KINDS = new Set(['head', 'label', 'note', 'tally', 'chips', 'rows', 'cols', 'next', 'hours', 'sky', 'todo', 'proj', 'ahead', 'news']);
@@ -149,8 +149,6 @@ export function driveFacts({ day = null, agents = null, projects = null, now = D
 
 // MARK: - room
 
-const charW = { caption2: 5.6, caption: 6.2, footnote: 6.8, subheadline: 7.8, headline: 8.8 };
-const linesOf = (text, width, font, most) => Math.max(1, Math.min(most, Math.ceil((String(text ?? '').length * (charW[font] ?? 6.5)) / Math.max(1, width))));
 
 /** Points a drive block takes; the agents' kinds are measured as there. */
 export function driveHeight(block, board, surface, width) {
@@ -159,13 +157,13 @@ export function driveHeight(block, board, surface, width) {
     case 'next': return LINE.caption2 + 2 + linesOf(block.t, width, small ? 'subheadline' : 'headline', small ? 2 : 1) * (small ? LINE.subheadline : LINE.headline) + (block.where ? 2 + LINE.caption : 0);
     case 'hours': return (block.items?.length ?? 0) * LINE.footnote + Math.max(0, (block.items?.length ?? 0) - 1) * 3;
     case 'sky': return small ? LINE.title2 + LINE.caption : LINE.title3;
-    case 'todo': return (block.items?.length ?? 0) * (small ? 2 * LINE.caption : LINE.footnote + 4) + Math.max(0, (block.items?.length ?? 0) - 1) * 4;
+    case 'todo': return (block.items ?? []).reduce((h, i) => h + (small ? Math.max(18, linesOf(i.t, width - 23, 'caption', 2) * LINE.caption) : LINE.footnote + 4), 0) + Math.max(0, (block.items?.length ?? 0) - 1) * 4;
     case 'proj': return (block.items?.length ?? 0) * (LINE.caption + 6) + Math.max(0, (block.items?.length ?? 0) - 1) * 5;
     case 'ahead': return (block.items?.length ?? 0) * LINE.caption + Math.max(0, (block.items?.length ?? 0) - 1) * 3;
     case 'news': return LINE.caption2 + 1 + linesOf(block.text, width, 'footnote', 2) * LINE.footnote;
     case 'head': {
       const text = linesOf(block.text, width, small ? 'subheadline' : 'headline', 2) * (small ? LINE.subheadline : LINE.headline);
-      return text + (block.sub ? 2 + linesOf(block.sub, width, 'caption', 2) * LINE.caption : 0);
+      return text + (block.sub ? 2 + linesOf(block.sub, width, 'caption', small ? 2 : 1) * LINE.caption : 0);
     }
     case 'cols': {
       const half = (width - 14) / 2;
@@ -229,7 +227,7 @@ function tidyDrive(raw, board, surface, width, facts) {
       return f ? { k: 'news', kicker: f.kicker, text: f.text } : null;
     }
     case 'head': {
-      const text = clip(raw.text, 52);
+      const text = clip(raw.text, 48);
       if (!text) return null;
       const sub = clip(raw.sub, 72);
       return sub ? { k: 'head', text, sub } : { k: 'head', text };
@@ -267,7 +265,7 @@ export function fitDrive(blocks, board, surface, facts, width = SURFACES[surface
       }
     }
   }
-  return out;
+  return dropOrphanLabels(out);
 }
 
 // MARK: - the rules
@@ -354,7 +352,7 @@ export function composeDrive(facts, { now = Date.now(), design = null } = {}) {
     n: facts.agents?.n ?? countsOf([]),
     agents: facts.agents?.list ?? [],
   };
-  if (design?.head) board.head = clip(design.head, 52);
+  if (design?.head) board.head = clip(design.head, 48);
   if (design && 'sub' in design) board.sub = design.sub ? clip(design.sub, 72) : null;
   let fromModel = 0;
   for (const surface of DRIVE_SURFACES) {

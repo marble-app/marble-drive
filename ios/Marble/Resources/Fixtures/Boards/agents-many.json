@@ -195,11 +195,11 @@
    "text": "Pull quotes from is ready to read"
   },
   {
-   "k": "tally",
-   "of": [
-    "work",
-    "new"
-   ]
+   "k": "chips",
+   "ids": [
+    "f00000000015"
+   ],
+   "more": 5
   }
  ],
  "small": [
@@ -209,6 +209,14 @@
     "work",
     "new"
    ]
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000015",
+    "f00000000016"
+   ],
+   "show": "bar"
   }
  ],
  "medium": [
