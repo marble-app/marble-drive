@@ -1,13 +1,55 @@
 import SwiftUI
 
-/// One conversation with an agent, read turn by turn: what you asked, the
-/// work it did folded into one line (the words it said on the way, and its
-/// steps when asked for), the widget it drew, and the answer it ended on, in
-/// full. While a turn runs, how it stands sits at the foot of the screen
-/// above the composer, the live widget with it, so it is always in sight.
+/// One conversation, and a way to the next: the screen below, and a swipe
+/// on its reply capsule that steps to the next or previous agent in the
+/// Agents tab's order, the content sliding the way the finger went. The tab
+/// scrolls to the agent shown underneath, so going back zooms into its card.
 struct ConversationView: View {
     let id: String
     var compact = false
+    /// Told which conversation is showing, after a step.
+    var onShown: (String) -> Void = { _ in }
+
+    @Environment(DriveSession.self) private var session
+    @State private var current: String?
+    @State private var edge: Edge = .trailing
+    /// The tab's order as it stood when this opened. Reading a conversation
+    /// moves it from Ready to Done there; the steps keep to the order you saw.
+    @State private var order: [String] = []
+
+    var body: some View {
+        let showing = current ?? id
+        ZStack {
+            ConversationScreen(id: showing, compact: compact, step: compact ? nil : { move($0, from: showing) })
+                .id(showing)
+                .transition(.push(from: edge))
+        }
+        .clipped()
+        .sensoryFeedback(.selection, trigger: current)
+        .onAppear { if order.isEmpty { order = session.agentOrder } }
+    }
+
+    private func move(_ step: Int, from: String) {
+        let steps = order.contains(from) ? order : session.agentOrder
+        guard let next = AgentFeed.neighbour(in: steps, of: from, step: step) else { return }
+        edge = step > 0 ? .trailing : .leading
+        withAnimation(Motion.room) { current = next }
+        session.agentFocus = next
+        onShown(next)
+    }
+}
+
+/// One conversation with an agent, built around the widget it drew. A turn
+/// reads: what you asked, the work folded into one line (the words it said on
+/// the way, and its steps when asked for), the answer it ended on, then the
+/// widget, last. The newest widget is the screen's hero, and the screen opens
+/// on it; scrolling up is the history. The composer waits folded into a
+/// capsule at the foot, which says how a running turn stands and stops it.
+struct ConversationScreen: View {
+    let id: String
+    var compact = false
+    /// Steps to the next (1) or previous (-1) agent; nil where there is no order.
+    var step: ((Int) -> Void)? = nil
 
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
@@ -21,8 +63,12 @@ struct ConversationView: View {
     @FocusState private var focused: Bool
     /// Every tool step as a line in a turn's work, as the drive's "Technical steps" shows them.
     @AppStorage("conversation.steps") private var showSteps = false
-    /// The live widget open above the composer, or folded to its one line.
-    @AppStorage("conversation.dock") private var dockOpen = true
+    /// The full composer, opened from the capsule.
+    @State private var composing = false
+    /// How tall the hero is, and the screen it is read on: a hero taller
+    /// than the screen opens at its top, not its foot.
+    @State private var heroHeight: CGFloat = 0
+    @State private var viewport: CGFloat = 0
     /// Turns whose work has been unfolded.
     @State private var unfolded: Set<String> = []
     /// Bumped to bring the newest words into view while cards finish
@@ -53,12 +99,14 @@ struct ConversationView: View {
                         TurnView(
                             turn: turn,
                             live: turn.id == live,
+                            hero: turn.id == blocks.last?.id,
                             showSteps: showSteps,
                             accent: accent,
                             open: Binding(get: { unfolded.contains(turn.id) }, set: { on in if on { unfolded.insert(turn.id) } else { unfolded.remove(turn.id) } }),
                             answer: { reply($0) },
                             draft: { draft = $0; focused = true },
-                            openPage: { openRoute(.document($0)) }
+                            openPage: { openRoute(.document($0)) },
+                            heroHeight: { heroHeight = $0 }
                         )
                         .id(turn.id)
                     }
@@ -71,49 +119,63 @@ struct ConversationView: View {
                 .frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.bottom)
-            // Cards measure themselves after they load; the newest words stay
-            // in view while they grow.
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            // Cards measure themselves after they load; the hero stays in view
+            // while they grow, its foot at the foot of the screen unless it is
+            // taller than the screen.
+            .defaultScrollAnchor(heroIsTall ? nil : .bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: events.count) { _, _ in withAnimation(Motion.settle) { proxy.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: settle) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { reading = true } }
-            .onChange(of: streaming) { _, _ in if !reading { proxy.scrollTo("end", anchor: .bottom) } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+            .onChange(of: events.count) { _, _ in withAnimation(Motion.settle) { land(proxy) } }
+            .onChange(of: settle) { _, _ in if !reading { land(proxy) } }
+            // Once the hero turns out taller than the screen, open on its top.
+            .onChange(of: heroIsTall) { _, _ in if !reading { land(proxy) } }
+            .onScrollPhaseChange { _, phase in
+                guard phase == .interacting else { return }
+                reading = true
+                // Reading the history folds an empty composer back to its capsule.
+                if composing, !focused, draft.isEmpty, attachments.isEmpty { withAnimation(Motion.settle) { composing = false } }
+            }
+            .onChange(of: streaming) { _, _ in if !reading { land(proxy) } }
         }
         .background(Palette.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
-                if !asks.isEmpty || live != nil {
-                    StatusDock(
-                        conversation: conversation,
-                        turn: blocks.first { $0.id == live },
-                        asks: asks,
-                        accent: accent,
-                        open: $dockOpen,
-                        stop: { stop(live) },
-                        answer: { reply($0) },
-                        draft: { draft = $0; focused = true }
-                    )
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                if !asks.isEmpty {
+                    StatusDock(asks: asks, accent: accent)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                ChatComposer(
-                    draft: $draft,
-                    attachments: $attachments,
-                    placeholder: "Reply",
-                    picks: picks,
-                    pick: { choose($0) },
-                    running: live != nil,
-                    sending: sending,
-                    focus: $focused,
-                    send: { reply(draft) },
-                    stop: { stop(live) }
-                )
+                if composerOpen {
+                    ChatComposer(
+                        draft: $draft,
+                        attachments: $attachments,
+                        placeholder: "Reply",
+                        picks: picks,
+                        pick: { choose($0) },
+                        running: live != nil,
+                        sending: sending,
+                        focus: $focused,
+                        send: { reply(draft) },
+                        stop: { stop(live) }
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                } else {
+                    ReplyCapsule(
+                        conversation: conversation,
+                        startedAt: blocks.first { $0.id == live }?.startedAt ?? conversation?.turnStartedAt,
+                        running: live != nil,
+                        open: openComposer,
+                        stop: { stop(live) },
+                        step: step
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                }
             }
             .padding(.horizontal, Space.m)
             .padding(.bottom, Space.xs)
             .frame(maxWidth: Space.measure)
             .animation(Motion.settle, value: live)
             .animation(Motion.settle, value: asks.count)
+            .animation(Motion.settle, value: composerOpen)
         }
         .navigationTitle(conversation?.displayTitle ?? "Conversation")
         .navigationBarTitleDisplayMode(.inline)
@@ -145,11 +207,38 @@ struct ConversationView: View {
         }
         .task(id: id) { await follow() }
         .task { if session.setup.providers.isEmpty { await session.loadSetup() } }
-        .onAppear { session.markRead(id) }
+        .onAppear {
+            session.markRead(id)
+            Notifier.shared.onScreen = id
+            Notifier.shared.cleared(thread: "chat:\(id)")
+        }
+        .onDisappear { if Notifier.shared.onScreen == id { Notifier.shared.onScreen = nil } }
         .onChange(of: conversation?.needsReview) { _, now in if now == true { session.markRead(id) } }
     }
 
+    // MARK: where it opens
+
+    private var heroIsTall: Bool { turns.last?.drawing != nil && heroHeight > 0 && viewport > 0 && heroHeight > viewport - 120 }
+
+    /// The hero in view: its foot at the foot of the screen, or its top at
+    /// the top when it is taller than the screen; with no widget, the end.
+    private func land(_ proxy: ScrollViewProxy) {
+        if heroIsTall {
+            proxy.scrollTo("hero", anchor: .top)
+        } else {
+            proxy.scrollTo("end", anchor: .bottom)
+        }
+    }
+
     // MARK: writing
+
+    /// The composer is open while asked for, or while anything is written.
+    private var composerOpen: Bool { composing || focused || !draft.isEmpty || !attachments.isEmpty }
+
+    private func openComposer() {
+        withAnimation(Motion.settle) { composing = true }
+        focused = true
+    }
 
     private func stop(_ turn: String?) {
         guard let turn else { return }
@@ -183,6 +272,8 @@ struct ConversationView: View {
         attachments = []
         sending = true
         reading = false
+        focused = false
+        withAnimation(Motion.settle) { composing = false }
         events.append(TranscriptEvent(type: "user", turn: nil, seq: nil, fields: ["text": .string(prompt)]))
         Task {
             try? await client.send(prompt, in: id, target: conversation?.target)
@@ -321,7 +412,7 @@ struct TurnBlock: Identifiable, Equatable {
                 guard let text = event.text, !text.isEmpty else { continue }
                 out[index(event)].items.append(Item(id: event.id, kind: .said, text: text))
             case "tool.call":
-                out[index(event)].items.append(Item(id: event.id, kind: .step, text: ConversationView.step(event)))
+                out[index(event)].items.append(Item(id: event.id, kind: .step, text: ConversationScreen.step(event)))
             case "progress.drawn":
                 if let html = event.body["html"]?.string, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out[index(event)].drawing = html }
             case "ops.applied", "document.changed":
@@ -361,12 +452,15 @@ struct TurnBlock: Identifiable, Equatable {
 struct TurnView: View {
     let turn: TurnBlock
     let live: Bool
+    /// The newest turn: its widget is the screen's hero.
+    var hero = false
     let showSteps: Bool
     let accent: Color?
     @Binding var open: Bool
     var answer: (String) -> Void
     var draft: (String) -> Void
     var openPage: (String) -> Void
+    var heroHeight: (CGFloat) -> Void = { _ in }
 
     private var settled: Bool { !live && turn.outcome != .running }
 
@@ -375,11 +469,6 @@ struct TurnView: View {
             if let prompt = turn.prompt { YouSaid(message: prompt) }
             if live || !turn.work(steps: showSteps).isEmpty || (turn.final == nil && turn.streaming != nil) {
                 WorkFold(turn: turn, live: live, showSteps: showSteps, open: $open)
-            }
-            if let drawing = turn.drawing, !live {
-                LiveCard(html: drawing, flush: true, accent: accent, answer: answer, draft: draft)
-                    .padding(Space.l - 2)
-                    .surface()
             }
             if let final = turn.final, !live {
                 AgentText(text: final.text, answer: answer, draft: draft)
@@ -399,6 +488,22 @@ struct TurnView: View {
                     .foregroundStyle(Palette.muted)
             default:
                 EmptyView()
+            }
+            // The widget comes last: the work made visible, under the words
+            // that explain it. The newest is the hero, live while it runs.
+            if let drawing = turn.drawing {
+                if hero {
+                    LiveCard(html: drawing, flush: true, accent: accent, answer: answer, draft: draft)
+                        .padding(Space.l)
+                        .surface(accent.map { DriveColors.wash($0) } ?? Palette.card)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight($0) }
+                        .id("hero")
+                        .padding(.top, Space.xs)
+                } else {
+                    LiveCard(html: drawing, flush: true, accent: accent, answer: answer, draft: draft)
+                        .padding(Space.l - 2)
+                        .surface()
+                }
             }
         }
         .animation(Motion.settle, value: turn.outcome)
@@ -571,85 +676,23 @@ struct ChangedPages: View {
 
 // MARK: - The foot of the screen
 
-/// How the running turn stands, at the foot of the conversation where it is
-/// always in sight: a question waiting on you first; else the widget the
-/// turn is drawing, over one line of what it is doing, how long it has
-/// been at it, and a way to stop it. The widget folds away to the line.
+/// A question or a permission waiting on you, at the foot of the
+/// conversation above the reply capsule, answered in place.
 struct StatusDock: View {
-    let conversation: Conversation?
-    let turn: TurnBlock?
     let asks: [Ask]
     let accent: Color?
-    @Binding var open: Bool
-    var stop: () -> Void
-    var answer: (String) -> Void
-    var draft: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !asks.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
-                    }
-                    .padding(14)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: 340)
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
-                if open, let drawing = turn?.drawing {
-                    LiveCard(html: drawing, flush: true, accent: accent, maxHeight: 240, answer: answer, draft: draft)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 12)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
-                line
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
             }
+            .padding(14)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 340)
+        .fixedSize(horizontal: false, vertical: true)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.float))
-        .animation(Motion.settle, value: open)
-    }
-
-    private var line: some View {
-        HStack(spacing: 10) {
-            ProgressView().controlSize(.small)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(conversation?.activity ?? conversation?.lastStep ?? "Working")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(1)
-                    if let start = turn?.startedAt ?? conversation?.turnStartedAt {
-                        Text("For \(Elapsed.short(context.date.timeIntervalSince(start)))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(Palette.muted)
-                    }
-                }
-            }
-            Spacer(minLength: 6)
-            if turn?.drawing != nil {
-                Button {
-                    open.toggle()
-                } label: {
-                    Image(systemName: open ? "chevron.down" : "chevron.up")
-                        .font(.footnote.weight(.semibold))
-                        .frame(width: 32, height: 32)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.muted)
-                .accessibilityLabel(open ? "Fold the widget away" : "Show the widget")
-            }
-            Button("Stop", action: stop)
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .tint(Palette.ink)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
     }
 }
 
