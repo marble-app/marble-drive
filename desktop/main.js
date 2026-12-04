@@ -1,0 +1,300 @@
+// Marble for Mac.
+//
+// The drive stays on your PC (Notes and Sketches/Drive and Sharing/Marble for
+// Mac). This app opens it the way the web does, in Chromium, the engine the
+// drive is built and tested in, so every page, the drive's sidebar and bar,
+// and the agent drawer look and behave exactly as they do in Chrome. What the
+// app adds is the frame: tabs in the title bar, windows that come back where
+// they were, the Mac's menus and shortcuts, and signing in with your passkey.
+//
+// Pages load from the drive's own address. Later phases put a cache and Keep
+// offline between them and the PC, on that same address.
+
+const path = require('node:path');
+const { app, clipboard, Menu, ipcMain, nativeTheme, session, shell } = require('electron');
+const { Store } = require('./lib/store');
+const { DriveWindow } = require('./lib/window');
+const signin = require('./lib/signin');
+const { buildMenu } = require('./lib/menu');
+
+// Tests (and a second copy run side by side) keep their state apart.
+if (process.env.MARBLE_DESKTOP_DATA) app.setPath('userData', process.env.MARBLE_DESKTOP_DATA);
+app.setName('Marble');
+
+class Controller {
+  constructor() {
+    this.store = null;
+    this.session = null;
+    this.windows = new Set();
+    this.focused = null;
+    this.quitting = false;
+    this.saveTimer = null;
+  }
+
+  start() {
+    this.store = new Store();
+    const forced = signin.originFrom(process.env.MARBLE_DESKTOP_DRIVE);
+    if (forced) this.store.setDrive(forced);
+    this.session = session.fromPartition('persist:marble');
+    this.session.setUserAgent(`${this.session.getUserAgent()} MarbleDesktop/${app.getVersion()}`);
+    // The key a passkey sign-in gave this Mac goes on every request to the
+    // drive, the way the iPhone app's does; nowhere else.
+    this.session.webRequest.onBeforeSendHeaders((details, done) => {
+      const key = this.store.key();
+      if (key && this.isDrive(details.url)) details.requestHeaders.Authorization = `Bearer ${key}`;
+      done({ requestHeaders: details.requestHeaders });
+    });
+    this.session.setPermissionRequestHandler((_wc, permission, allow) => {
+      allow(['clipboard-sanitized-write', 'clipboard-read', 'media', 'notifications', 'fullscreen', 'pointerLock'].includes(permission));
+    });
+
+    nativeTheme.on('updated', () => {
+      for (const w of this.windows) w.themed();
+    });
+
+    Menu.setApplicationMenu(buildMenu(this));
+    this.restore();
+  }
+
+  // ---- the drive
+
+  get origin() {
+    return this.store.drive;
+  }
+
+  isDrive(url) {
+    if (!this.origin) return false;
+    try {
+      return new URL(url).origin === this.origin;
+    } catch {
+      return false;
+    }
+  }
+
+  home() {
+    return this.origin ? `${this.origin}/` : null;
+  }
+
+  /** A page's favicon as a data URL the strip can draw, fetched with the
+   *  drive's session so a signed-in icon comes back. */
+  async iconData(url) {
+    if (!url) return null;
+    if (url.startsWith('data:')) return url;
+    try {
+      const res = await this.session.fetch(url);
+      if (!res.ok) return null;
+      const type = res.headers.get('content-type') || 'image/png';
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length > 256 * 1024) return null;
+      return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
+    } catch {
+      return null;
+    }
+  }
+
+  // ---- windows
+
+  restore() {
+    if (!this.origin) {
+      this.newWindow({ welcome: true });
+      return;
+    }
+    const saved = this.store.windows.filter((w) => w.tabs?.length);
+    if (!saved.length) {
+      this.newWindow();
+      return;
+    }
+    for (const w of saved) {
+      const tabs = w.tabs.filter((url) => this.isDrive(url));
+      this.windows.add(new DriveWindow(this, { bounds: w.bounds, tabs: tabs.length ? tabs : [this.home()], active: w.active }));
+    }
+  }
+
+  newWindow({ welcome = false, url = null } = {}) {
+    const w = new DriveWindow(this, {});
+    this.windows.add(w);
+    if (welcome || !this.origin) w.open(null, { local: 'welcome' });
+    else w.open(url ?? this.home());
+    return w;
+  }
+
+  current() {
+    if (this.focused && this.windows.has(this.focused)) return this.focused;
+    return [...this.windows].at(-1) ?? null;
+  }
+
+  newTab(url = null) {
+    const w = this.current();
+    if (!w) return this.newWindow({ url });
+    if (!this.origin) return w.open(null, { local: 'welcome' });
+    return w.open(url ?? this.home());
+  }
+
+  reopenClosed() {
+    const url = this.store.popClosed();
+    if (url && this.isDrive(url)) this.newTab(url);
+  }
+
+  windowClosing() {
+    this.saveNow();
+  }
+
+  windowClosed(w) {
+    this.windows.delete(w);
+    if (this.focused === w) this.focused = null;
+    // Closing the last window leaves the app open, as Mac apps do; what is
+    // saved is the last window, so the next launch opens it again.
+    if (!this.quitting && this.windows.size) this.saveSoon();
+  }
+
+  saveSoon() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveNow(), 400);
+  }
+
+  saveNow() {
+    clearTimeout(this.saveTimer);
+    if (!this.store) return;
+    const open = [...this.windows].filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()).filter((s) => s.tabs.length);
+    if (open.length) this.store.setWindows(open);
+    this.store.saveNow();
+  }
+
+  // ---- signing in
+
+  /** From the welcome tab: this is the drive's address. Opens it, signed in
+   *  with the passphrase on the drive's own page if it asks. */
+  useDrive(typed, sender) {
+    const origin = signin.originFrom(typed);
+    if (!origin) return { error: 'That isn’t a drive address.' };
+    this.store.setDrive(origin);
+    this.replaceWelcome(sender, this.home());
+    return { ok: true };
+  }
+
+  passkey(typed) {
+    const origin = signin.originFrom(typed);
+    if (!origin) return { error: 'That isn’t a drive address.' };
+    signin.begin(origin);
+    return { ok: true, waiting: true };
+  }
+
+  async signedIn(callback) {
+    try {
+      const { origin, key } = await signin.finish(callback);
+      this.store.setDrive(origin);
+      this.store.setKey(key);
+      let replaced = false;
+      for (const w of this.windows) {
+        for (const t of [...w.tabs]) {
+          if (t.local === 'welcome') {
+            w.open(this.home(), { after: t });
+            w.close(t.id);
+            replaced = true;
+          } else {
+            t.view.webContents.reload();
+          }
+        }
+      }
+      if (!replaced && !this.windows.size) this.newWindow();
+      this.current()?.win.focus();
+    } catch (error) {
+      if (error.cancelled) return;
+      for (const w of this.windows) for (const t of w.tabs) if (t.local === 'welcome') t.view.webContents.send('welcome:error', error.message);
+    }
+  }
+
+  replaceWelcome(sender, url) {
+    for (const w of this.windows) {
+      const tab = w.tabs.find((t) => t.view.webContents === sender);
+      if (tab) {
+        w.open(url, { after: tab });
+        w.close(tab.id);
+        return;
+      }
+    }
+    this.newTab(url);
+  }
+
+  signOut() {
+    this.store.setKey(null);
+    this.session.clearStorageData({ storages: ['cookies'] }).catch(() => {});
+    for (const w of this.windows) for (const t of w.tabs) if (!t.local) t.view.webContents.reload();
+  }
+
+  changeDrive() {
+    const w = this.current();
+    if (w) w.open(null, { local: 'welcome' });
+    else this.newWindow({ welcome: true });
+  }
+
+  /** A link out of the drive: your browser. One place, so tests can watch it. */
+  openExternal(url) {
+    shell.openExternal(url);
+  }
+
+  // ---- menus inside a page
+
+  pageMenu(tab, params) {
+    const items = [];
+    if (params.linkURL && this.isDrive(params.linkURL)) {
+      items.push({ label: 'Open in New Tab', click: () => tab.win.open(params.linkURL, { after: tab, activate: false }) });
+    } else if (params.linkURL) {
+      items.push({ label: 'Open in Browser', click: () => this.openExternal(params.linkURL) });
+    }
+    if (params.linkURL) items.push({ label: 'Copy Link', click: () => clipboard.writeText(params.linkURL) }, { type: 'separator' });
+    if (params.isEditable) {
+      items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste });
+      if (params.misspelledWord && params.dictionarySuggestions?.length) {
+        items.unshift(...params.dictionarySuggestions.slice(0, 4).map((s) => ({ label: s, click: () => tab.view.webContents.replaceMisspelling(s) })), { type: 'separator' });
+      }
+    } else if (params.selectionText) {
+      items.push({ role: 'copy' });
+    }
+    if (!items.length) return; // A page that draws its own menu has already shown it.
+    Menu.buildFromTemplate(items).popup({ window: tab.win.win });
+  }
+}
+
+const controller = new Controller();
+// For the tests, which drive the app from its main process (test/app.test.js).
+globalThis.marbleDesktop = controller;
+
+// Sign-in comes back on marble-drive://signed-in?code=… from the browser.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  if (url.startsWith('marble-drive://')) app.whenReady().then(() => controller.signedIn(url));
+});
+if (!app.isDefaultProtocolClient('marble-drive')) app.setAsDefaultProtocolClient('marble-drive');
+
+const single = app.requestSingleInstanceLock();
+if (!single) app.quit();
+app.on('second-instance', () => controller.current()?.win.focus());
+
+// The strip's buttons, and the welcome tab.
+const windowOf = (sender) => [...controller.windows].find((w) => w.strip.webContents === sender);
+ipcMain.on('tab:select', (e, id) => windowOf(e.sender)?.select(id));
+ipcMain.on('tab:close', (e, id) => windowOf(e.sender)?.close(id));
+ipcMain.on('tab:new', (e) => {
+  const w = windowOf(e.sender);
+  if (w && controller.origin) w.open(controller.home());
+});
+ipcMain.on('tab:move', (e, id, to) => windowOf(e.sender)?.move(id, to));
+ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
+ipcMain.handle('welcome:open', (e, address) => controller.useDrive(address, e.sender));
+ipcMain.handle('welcome:passkey', (_e, address) => controller.passkey(address));
+ipcMain.handle('welcome:drive', () => controller.origin);
+
+app.whenReady().then(() => controller.start());
+app.on('activate', () => {
+  if (!controller.windows.size) controller.restore();
+});
+app.on('before-quit', () => {
+  controller.quitting = true;
+  controller.saveNow();
+});
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+module.exports = { controller };

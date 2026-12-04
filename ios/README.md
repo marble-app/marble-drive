@@ -430,29 +430,3 @@ light and dark, the Agents tab at each density (`agents@one`, `agents@grid`,
 just those). The pictures are the `shots` artifact of each run. It also
 makes the Release build for a phone, unsigned. `ios-testflight.yml` is the
 upload (see TestFlight).
-
-## Marble for Mac
-
-`MarbleMac/` is the Mac app, in this project as the `MarbleMac` target and
-scheme (the plan is the drive's Notes and Sketches/Drive and Sharing/Marble
-for Mac). The drive stays on the PC: the app opens each page from it in
-WebKit, as the web and this app do, under a native frame (a sidebar with the
-drive's tree, the page, the title in the toolbar). It shares this app's
-drive client and models (`Marble/Net`) and its passkey sign-in, and it runs
-no host.
-
-What it will keep offline is applied with the drive's own sync engine:
-`MarbleMac/Engine/marble-sync.js` is `@bdhmin/marble/sync` bundled for
-JavaScriptCore by `tools/mac-engine/build.mjs` (run it after a new
-`@bdhmin/marble` release and commit the result). `.github/workflows/mac.yml`
-fails when the bundle is stale, and runs the seeded edits in
-`tools/mac-engine/parity.js` in Node and in JavaScriptCore and compares
-every byte. The same workflow builds the app, runs `MarbleMacTests` (the
-engine in the app, the local server, and the origin check that decides how
-the cache is built; look for `SPIKE` lines in the log), makes a sandboxed
-Release build and photographs the sample drive (the `mac` artifact).
-
-To run it: `xcodegen generate`, open the project, choose the `MarbleMac`
-scheme and My Mac. `-MarbleDemo YES` opens the sample drive and
-`-MarblePage Home/Groceries` opens a page at launch. It has the iPhone app's
-bundle id, so in App Store Connect it is the same app with macOS added.

@@ -1,9 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// Signing the app in with a passkey, through the drive's own page.
 ///
@@ -44,19 +42,7 @@ enum PasskeySignIn {
         base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
     }
 
-    #if os(iOS)
     static func startURL(origin: URL, challenge: String, name: String = UIDevice.current.model) -> URL {
-        startURL(origin: origin, challenge: challenge, deviceName: name)
-    }
-    #else
-    /// On a Mac (Marble for Mac shares this file), the name it is listed by
-    /// on the drive's Passkeys page.
-    static func startURL(origin: URL, challenge: String, name: String = Host.current().localizedName ?? "Mac") -> URL {
-        startURL(origin: origin, challenge: challenge, deviceName: name)
-    }
-    #endif
-
-    private static func startURL(origin: URL, challenge: String, deviceName name: String) -> URL {
         var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
         parts.path = "/gate/app"
         parts.queryItems = [URLQueryItem(name: "challenge", value: challenge), URLQueryItem(name: "name", value: name)]

@@ -1,0 +1,73 @@
+{
+  "name": "marble-desktop",
+  "productName": "Marble",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Marble for Mac: your drive, as on the web, in a window with tabs.",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test --test-concurrency=1 test/app.test.js",
+    "dist": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.65.2"
+  },
+  "build": {
+    "appId": "app.marbledrive.desktop",
+    "productName": "Marble",
+    "copyright": "Marble",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "lib/**",
+      "preload/**",
+      "ui/**",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Marble sign-in",
+        "schemes": [
+          "marble-drive"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "darkModeSupport": true,
+      "minimumSystemVersion": "13.0",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "A page you open may take dictation, and asks for the microphone first."
+      }
+    },
+    "dmg": {
+      "title": "Marble"
+    }
+  }
+}
