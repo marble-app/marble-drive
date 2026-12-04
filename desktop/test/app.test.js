@@ -3,10 +3,9 @@
 // titles, icons and links). The drive's own interface is tested in the
 // drive's suites; these test the frame around it.
 
-const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
-const { launch, state, until, strip, tabPage } = require('./helpers');
+const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
 
 test('the drive opens in a tab, and the strip names it with its icon', async () => {
   const drive = await fakeDrive();
@@ -18,7 +17,7 @@ test('the drive opens in a tab, and the strip names it with its icon', async () 
     await until(async () => (await s.locator('.tab img.icon').count()) === 1, 'the page icon');
     assert.equal(await s.locator('.tab[aria-selected="true"]').count(), 1);
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -55,7 +54,7 @@ test('tabs open, switch, close, reopen and reorder', async () => {
     await app.evaluate(() => globalThis.marbleDesktop.reopenClosed());
     await until(async () => (await state(app)).tabs.some((t) => t.title === closing), 'the closed tab back');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -80,7 +79,7 @@ test('a link to another page of the drive opens beside it; a link out goes to th
     await (await tabPage(app, '/a/Home')).evaluate(() => document.querySelector('#same').click());
     await until(async () => (await state(app)).tabs[0].title === 'Garden', 'Home went on to Garden in place');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -92,7 +91,7 @@ test('the windows and tabs come back at the next launch', async () => {
   await until(async () => (await state(first.app))?.tabs.length === 1, 'one tab');
   await first.app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
   await until(async () => (await state(first.app)).tabs[1]?.title === 'Garden', 'the Garden tab');
-  await first.app.close();
+  await close(first.app);
   const again = await launch({ drive: drive.origin, data: first.data });
   try {
     const s = await until(async () => {
@@ -102,7 +101,7 @@ test('the windows and tabs come back at the next launch', async () => {
     assert.deepEqual(s.tabs.map((t) => t.title), ['Home', 'Garden']);
     assert.equal(s.active, 1);
   } finally {
-    await again.app.close();
+    await close(again.app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -118,7 +117,7 @@ test('a first launch asks for the drive, and its address opens it', async () => 
     await welcome.click('.here');
     await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home', 'the drive in place of the welcome');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -135,7 +134,7 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
     await until(() => drive.seen.find((r) => r.url === '/a/Home'), 'the reload');
     assert.equal(drive.seen.find((r) => r.url === '/a/Home').auth, 'Bearer mdk_test');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -153,6 +152,6 @@ test('a page never opened, when the drive does not answer, gets a page that says
     assert.match(await down.textContent('h1'), /Can’t reach your drive/);
     assert.match(await down.getAttribute('.again', 'href'), /\/a\/Never%20opened$/);
   } finally {
-    await app.close();
+    await close(app);
   }
 });

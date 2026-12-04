@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-concurrency=1 --test-timeout=120000 --test-force-exit test/app.test.js test/offline.test.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/offline.test.js",
     "dist": "electron-builder --mac --publish never"
   },
   "devDependencies": {

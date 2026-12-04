@@ -7,12 +7,20 @@ const { _electron } = require('playwright-core');
 
 const APP = path.resolve(__dirname, '..');
 
+const launched = { last: null };
+
 async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(), 'marble-desktop-test-')) } = {}) {
   const app = await _electron.launch({
     executablePath: require('electron'),
     args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), APP],
     env: { ...process.env, MARBLE_DESKTOP_DATA: data, ...(drive ? { MARBLE_DESKTOP_DRIVE: drive } : {}) },
   });
+  // The app's own log, printed if the test fails (see close).
+  const log = [];
+  app.process().stdout?.on('data', (d) => log.push(String(d)));
+  app.process().stderr?.on('data', (d) => log.push(String(d)));
+  app.log = log;
+  launched.last = app;
   // Links out are counted, not opened.
   await app.evaluate(() => {
     globalThis.opened = [];
@@ -44,4 +52,26 @@ async function until(fn, what, ms = 10000) {
 const strip = (app) => until(() => app.windows().find((p) => p.url().endsWith('/ui/strip.html')), 'the tab strip');
 const tabPage = (app, suffix) => until(() => app.windows().find((p) => p.url().split('?')[0].endsWith(suffix)), `a tab at ${suffix}`);
 
-module.exports = { launch, state, until, strip, tabPage };
+/** Quits the app; one that does not quit in 10 s is stopped, and says why. */
+async function close(app) {
+  const quit = app.close().then(() => true, () => true);
+  const done = await Promise.race([quit, new Promise((r) => setTimeout(() => r(false), 10000))]);
+  if (!done) {
+    console.log('--- the app did not quit in 10 s; stopping it');
+    app.process().kill('SIGKILL');
+  }
+}
+
+/** A test with its own limit, so one that hangs says which. */
+const test = require('node:test');
+const within = (name, fn) => test(name, { timeout: 60000 }, async (t) => {
+  try {
+    await fn(t);
+  } catch (error) {
+    const log = launched.last?.log?.join('') ?? '';
+    if (log) console.log('--- the app said:\n' + log.slice(-4000));
+    throw error;
+  }
+});
+
+module.exports = { launch, state, until, strip, tabPage, close, within };

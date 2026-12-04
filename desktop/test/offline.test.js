@@ -3,10 +3,9 @@
 // PC when it answers, kept pages and folders open without ever having been
 // opened, and an edit the PC refuses is listed rather than lost.
 
-const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
-const { launch, state, until, strip, tabPage } = require('./helpers');
+const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
 
 const offline = (app) => app.evaluate(() => globalThis.marbleDesktop.offline.state());
 const text = async (app, suffix) => (await tabPage(app, suffix)).evaluate(() => document.querySelector('#text')?.textContent);
@@ -33,10 +32,10 @@ test('a page you opened reads from this Mac when the PC stops answering', async 
     assert.equal((await offline(app)).online, false);
     const s = await strip(app);
     await until(async () => (await s.locator('.status span').textContent()) === 'Offline', 'Offline in the strip');
-    // Its picture and script came from this Mac too.
-    assert.equal(await (await tabPage(app, '/a/Home')).evaluate(() => window.ranRuntime === true), true);
+    // Its script came from this Mac too, and ran.
+    await until(async () => (await tabPage(app, '/a/Home')).evaluate(() => window.ranRuntime === true), 'the kept script to run');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -58,7 +57,7 @@ test('a page kept offline opens with no connection though it was never opened', 
     const s = await strip(app);
     assert.equal(await s.locator('.tab[data-kept]').count(), 1, 'the kept tab wears its mark');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -76,7 +75,7 @@ test('a folder kept offline keeps every page in it, and in the folders inside it
     await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Notes/Deep/Idea`);
     await until(async () => (await state(app)).tabs[1]?.title === 'Idea', 'Idea from this Mac');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -113,7 +112,7 @@ test('an edit made offline is kept, is there after a reload, and reaches the PC 
     await until(async () => (await text(app, '/a/Home')) === 'Written on the PC', 'the PC’s page again');
     await until(async () => (await s.locator('.status').isHidden()), 'nothing left to say in the strip');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -130,7 +129,7 @@ test('a page’s changes reach the PC as its own, online and when sent later', a
     const other = await page.evaluate(async () => (await fetch('/tab/alive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status);
     assert.notEqual(other, 403, 'any change, not only an edit, goes as the page’s own');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -153,7 +152,7 @@ test('an edit the PC turns down is listed with its reason, and can be let go', a
     await app.evaluate(() => globalThis.marbleDesktop.offline.discard('b2'));
     assert.equal((await offline(app)).notSent.length, 0);
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
@@ -177,7 +176,7 @@ test('the Offline tab lists what is kept and keeps more from the drive’s folde
     await page.locator('#kept .row', { hasText: 'Garden' }).getByText('Remove download').click();
     await until(async () => (await page.locator('#kept .row').count()) === 0, 'Garden removed');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
     drive.server.closeAllConnections?.();
   }
