@@ -229,10 +229,10 @@ test('the chip goes on the next action, and a kind dismissed twice stops; Agent 
   await page.evaluate(() => localStorage.removeItem('marble-nudge:papers'));
   await page.evaluate(() => window.marble.agent.openSettings('chat'));
   const sheet = page.locator('marble-agent-settings');
-  const offers = sheet.getByRole('checkbox', { name: 'Offer a next step after I edit' });
+  const offers = sheet.getByRole('switch', { name: 'Offer a next step after I edit' });
   assert.equal(await offers.isChecked(), true, 'on by default');
   await offers.uncheck();
-  await sheet.getByRole('button', { name: 'Save' }).click();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
   await edit(page, 'c51', 'Voyager 2');
   await page.waitForTimeout(2200);

@@ -42,7 +42,7 @@ async function openVoice(on, tab = 'voice') {
   await page.waitForFunction(() => Boolean(window.marble?.agent?.openSettings));
   await page.evaluate((which) => window.marble.agent.openSettings(which), tab);
   const settings = page.locator('marble-agent-settings');
-  await settings.locator('h2', { hasText: 'Agent settings' }).waitFor();
+  await settings.locator('h2', { hasText: 'Settings' }).waitFor();
   return { page, errors, settings };
 }
 
@@ -54,10 +54,10 @@ test('the Voice tab lists the voices; choosing Cedar is what the next reply is s
   assert.equal(voices[0], 'Marin');
   assert.ok(voices.includes('Cedar'));
   assert.equal(await select.inputValue(), 'marin');
-  assert.match(await settings.locator('.pane-voice').textContent(), /Replies are read by an OpenAI voice\. What you say is sent to OpenAI to be written down, and is not kept\./);
+  assert.match(await settings.locator('.content').textContent(), /Replies are read by an OpenAI voice\. What you say is sent to OpenAI to be written down, and is not kept\./);
+  // Kept as it is chosen: no Save.
   await select.selectOption('cedar');
-  await settings.locator('button.save').click();
-  await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
+  await settings.locator('[data-key="voice-voice"] .tick[data-on]').waitFor();
   const saved = await (await fetch(`${host.base}/agent/settings`)).json();
   assert.equal(saved.voice.voice, 'cedar');
   assert.ok(!JSON.stringify(saved).includes('sk-proj-settings-voice'));
@@ -97,7 +97,6 @@ test('turning Talk to chats off takes Talk out of every composer', async () => {
   const view = page.locator('body > marble-conversation');
   await view.getByRole('button', { name: 'Talk' }).waitFor();
   await settings.locator('input[name="voice-on"]').uncheck();
-  await settings.locator('button.save').click();
   await page.waitForFunction(() => !document.querySelector('body > marble-conversation').shadowRoot.querySelector('.talk:not([hidden])'));
   assert.equal(await view.getByRole('button', { name: 'Talk' }).count(), 0);
   assert.equal((await (await fetch(`${host.base}/agent/voice`)).json()).on, false);
@@ -106,9 +105,9 @@ test('turning Talk to chats off takes Talk out of every composer', async () => {
 
 test('a friend’s drive with no OpenAI key of its own says voice needs one, and offers the field', async () => {
   const { settings } = await openVoice(tester);
-  const pane = settings.locator('.pane-voice');
+  const pane = settings.locator('.content');
   await pane.locator('input[name="key-openai-voice"]').waitFor();
-  assert.match(await pane.textContent(), /Voice needs an OpenAI key on this drive\./);
+  assert.match(await pane.textContent(), /No key saved\. Voice needs one\./);
   assert.equal(await settings.getByRole('button', { name: 'Play sample' }).isDisabled(), true);
 });
 
@@ -116,7 +115,7 @@ test('Usage counts the minutes heard and spoken this month', async () => {
   const month = new Date().toISOString().slice(0, 7);
   await fsp.writeFile(path.join(host.root, '.marble', 'agents', 'voice-usage.json'), JSON.stringify({ month, heardSeconds: 240, spokenChars: 1800 }));
   const { settings } = await openVoice(host, 'usage');
-  const line = settings.locator('.voice-usage p');
+  const line = settings.locator('.voice-usage .detail');
   await line.waitFor();
   assert.equal(await line.textContent(), '4 min heard · 2 min spoken');
 });

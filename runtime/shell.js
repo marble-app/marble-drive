@@ -2694,6 +2694,12 @@
       const opening = this.settingsPop.hidden;
       this.hidePops();
       if (!opening) return;
+      // The Settings window (runtime/agent-ui.js) holds everything, these
+      // choices included. The popover stays for a drive without agents.
+      if (window.marble?.agent?.openSettings) {
+        window.marble.agent.openSettings();
+        return;
+      }
       const button = this.$('[data-act="settings"]');
       this.fillSettings();
       this.settingsPop.hidden = false;
@@ -2769,6 +2775,23 @@
 
     bindSettings() {
       const pop = this.settingsPop;
+      // The Settings window shows the drive's own choices beside the agents',
+      // and these are the shell's to read and file, so it asks here.
+      window.marbleDriveSettings = {
+        builtin: () => this.builtin,
+        canChooseBuiltin: () => Boolean(HOME_DOC),
+        chooseBuiltin: async (next) => {
+          await this.chooseBuiltin(next);
+          if (this.builtin !== next) throw new Error('That did not change. Try again.');
+        },
+        apps: () => {
+          const order = [HOME_DOC, 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"];
+          return this.docs().filter((d) => this.isSystem(d))
+            .sort((a, b) => (order.indexOf(a.path) + 1 || 99) - (order.indexOf(b.path) + 1 || 99))
+            .map((d) => ({ name: d.path === HOME_DOC ? 'Drive' : nameOf(d.path), href: window.marble?.href?.(d.path) ?? '#', current: d.path === this.here }));
+        },
+        ready: () => (this.tree ? Promise.resolve() : this.load()),
+      };
       pop.querySelector('.buildmode').addEventListener('click', (event) => {
         const row = event.target.closest('.level');
         if (!row || row.dataset.build === buildMode()) return;
