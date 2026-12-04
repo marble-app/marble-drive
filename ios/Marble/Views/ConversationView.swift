@@ -24,7 +24,6 @@ struct ConversationView: View {
                 .id(showing)
                 .transition(.push(from: edge))
         }
-        .clipped()
         .sensoryFeedback(.selection, trigger: current)
         .onAppear { if order.isEmpty { order = session.agentOrder } }
     }
@@ -116,7 +115,11 @@ struct ConversationScreen: View {
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.l)
                 .frame(maxWidth: Space.measure)
-                .frame(maxWidth: .infinity)
+                // Never shorter than the screen, and sat at its foot: a short
+                // conversation is laid out with its widget just above the
+                // capsule, not aligned there by the scroll view, which does
+                // not re-align it when the widget grows as it loads.
+                .frame(maxWidth: .infinity, minHeight: viewport, alignment: .bottom)
             }
             .defaultScrollAnchor(.bottom)
             // Cards measure themselves after they load; the hero stays in view

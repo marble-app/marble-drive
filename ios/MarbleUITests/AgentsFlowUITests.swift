@@ -76,6 +76,26 @@ final class AgentsFlowUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Agents"].waitForExistence(timeout: 5), "a swipe on the conversation goes back")
     }
 
+    /// A conversation opens on its newest widget, whole, between the bar and
+    /// the capsule: short ones (the widget still loading as it opens) and long.
+    func testAConversationOpensOnItsWidget() {
+        for chat in ["chat:c1", "chat:c3"] {
+            app.terminate()
+            app.launchArguments = ["-MarbleDemo", "YES", "-MarbleScreen", chat]
+            app.launch()
+            let capsule = app.descendants(matching: .any)["reply-capsule"]
+            XCTAssertTrue(capsule.waitForExistence(timeout: 10), chat)
+            sleep(4) // the widget loads and measures itself
+            let hero = app.webViews.allElementsBoundByIndex.last
+            XCTAssertNotNil(hero, chat)
+            guard let hero else { continue }
+            let bar = app.navigationBars.firstMatch.frame
+            XCTAssertGreaterThan(hero.frame.height, 100, "\(chat): the widget has drawn")
+            XCTAssertGreaterThanOrEqual(hero.frame.minY, bar.maxY - 1, "\(chat): the widget's top is below the bar")
+            XCTAssertLessThanOrEqual(hero.frame.maxY, capsule.frame.minY + 1, "\(chat): the widget's foot is above the capsule")
+        }
+    }
+
     func testListAndOneOpenTheirAgents() {
         for density in ["list", "one"] {
             app.terminate()
