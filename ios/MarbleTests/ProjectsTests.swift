@@ -365,4 +365,13 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(ProjectScreen.shown("Groceries", board: board, floor: [home], kept: nil)?.name, "Groceries")
         XCTAssertNil(ProjectScreen.shown("Nowhere", board: board, floor: [home], kept: nil))
     }
+
+    /// The picture opens projects as often as it is pressed: only answers
+    /// that start a turn are capped at a dozen.
+    func testThePictureOpensProjectsAsOftenAsItIsPressed() {
+        XCTAssertTrue(LiveFrame.admits(sends: 40, since: 1, navigates: true))
+        XCTAssertFalse(LiveFrame.admits(sends: 40, since: 0.2, navigates: true), "a double press is still one")
+        XCTAssertFalse(LiveFrame.admits(sends: 12, since: 1, navigates: false), "answers that start turns stay capped")
+        XCTAssertTrue(LiveFrame.admits(sends: 3, since: 1, navigates: false))
+    }
 }

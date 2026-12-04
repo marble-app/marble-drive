@@ -22,7 +22,7 @@ struct ProjectsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let visual = board.visual {
-                        LiveCard(html: visual, answer: { open($0, on: board) })
+                        LiveCard(html: visual, answer: { open($0, on: board) }, navigates: true)
                             .surface()
                     }
                     ProjectList(projects: board.projects)
