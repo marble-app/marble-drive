@@ -6,6 +6,9 @@ import WidgetKit
 /// Home Screen and Lock Screen cannot be photographed from a script, so this
 /// is how CI shows what they look like, in both schemes.
 struct GlanceGallery: View {
+    /// The Home Screen's widgets, or the Lock Screen's and the island
+    /// (`-MarbleScreen glance:lock`): one screen's worth each, for a picture.
+    var lock = false
     @Environment(DriveSession.self) private var session
     @State private var agents: [AgentGlance] = AgentsSnapshot.sample.agents
 
@@ -15,6 +18,23 @@ struct GlanceGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if lock { lockScreen } else { homeScreen }
+            }
+            .padding(Space.page)
+        }
+        .background(Palette.well.ignoresSafeArea())
+        .task {
+            // The sample drive's own agents, once its cards have been read.
+            await session.refresh()
+            for conversation in session.conversations { session.wantGlance(conversation) }
+            try? await Task.sleep(for: .milliseconds(900))
+            let read = LiveAgents.glances(session)
+            if !read.isEmpty { agents = read }
+        }
+    }
+
+    @ViewBuilder
+    private var homeScreen: some View {
                 label("Home Screen")
                 HStack(spacing: 14) {
                     tile(width: 165, height: 165) { AgentSmallView(agent: first) }
@@ -22,7 +42,10 @@ struct GlanceGallery: View {
                 }
                 tile(width: 344, height: 165) { AgentMediumView(agents: [first] + agents.filter { $0.id != first.id }) }
                 tile(width: 344, height: 360) { AgentLargeView(agents: agents) }
+    }
 
+    @ViewBuilder
+    private var lockScreen: some View {
                 label("Lock Screen")
                 AgentActivityView(attributes: first.activityAttributes, state: first.activityState)
                     .frame(width: 360)
@@ -74,18 +97,6 @@ struct GlanceGallery: View {
                 .background(.black, in: .rect(cornerRadius: 44, style: .continuous))
                 .environment(\.colorScheme, .dark)
                 .frame(maxWidth: .infinity)
-            }
-            .padding(Space.page)
-        }
-        .background(Palette.well.ignoresSafeArea())
-        .task {
-            // The sample drive's own agents, once its cards have been read.
-            await session.refresh()
-            for conversation in session.conversations { session.wantGlance(conversation) }
-            try? await Task.sleep(for: .milliseconds(900))
-            let read = LiveAgents.glances(session)
-            if !read.isEmpty { agents = read }
-        }
     }
 
     private func label(_ text: String) -> some View {

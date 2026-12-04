@@ -44,9 +44,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if startScreen == "glance" {
-                // CI's picture of the widgets and the Lock Screen.
-                GlanceGallery()
+            if startScreen.hasPrefix("glance") {
+                // CI's pictures of the widgets and the Lock Screen.
+                GlanceGallery(lock: startScreen == "glance:lock")
             } else if session.phase == .ready && startScreen != "signin" {
                 tabs
             } else {

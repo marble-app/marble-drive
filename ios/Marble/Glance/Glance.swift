@@ -220,11 +220,9 @@ enum GlanceFetch {
                   (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             return try? JSONSerialization.jsonObject(with: data)
         }
-        async let chats = get("/agent/conversations")
-        async let waiting = get("/agent/asks")
-        guard let list = await chats as? [[String: Any]] else { return nil }
+        guard let list = await get("/agent/conversations") as? [[String: Any]] else { return nil }
         var questions: [String: String] = [:]
-        if let asks = (await waiting as? [String: Any])?["asks"] as? [[String: Any]] {
+        if let asks = (await get("/agent/asks") as? [String: Any])?["asks"] as? [[String: Any]] {
             for ask in asks {
                 guard let id = ask["conversation"] as? String else { continue }
                 let request = ask["request"] as? [String: Any]

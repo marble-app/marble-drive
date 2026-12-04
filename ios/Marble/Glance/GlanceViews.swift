@@ -211,6 +211,8 @@ struct AgentSmallView: View {
                 Spacer(minLength: 8)
                 GlanceStanding(agent: agent)
             }
+            // A link's label centres its lines; a widget's words start at the left.
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             GlanceQuiet(signedIn: signedIn)
@@ -242,7 +244,7 @@ struct AgentMediumView: View {
                 } else if agents.count > 1 {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(agents.dropFirst().prefix(3)) { agent in
-                            Link(destination: agent.link) { AgentLine(agent: agent) }
+                            Link(destination: agent.link) { AgentLine(agent: agent).multilineTextAlignment(.leading) }
                         }
                         Spacer(minLength: 0)
                     }
@@ -293,6 +295,7 @@ struct AgentLargeView: View {
                     }
                     Link(destination: agent.link) {
                         AgentBlock(agent: agent, rows: agents.count == 1 ? 5 : 2)
+                            .multilineTextAlignment(.leading)
                     }
                 }
                 Spacer(minLength: 0)
