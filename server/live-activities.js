@@ -64,6 +64,23 @@ export function livePayload({ event = 'update', state, at = Date.now(), dismissA
   return { aps };
 }
 
+/** The push that starts the agents' board on a phone (iOS 17.2 and later):
+ *  the activity's type and its fixed attributes, its first state, and the
+ *  alert Apple requires a start to carry. */
+export function startPayload({ state, title, body = '', at = Date.now() }) {
+  return {
+    aps: {
+      timestamp: Math.floor(at / 1000),
+      event: 'start',
+      'attributes-type': 'AgentsBoardAttributes',
+      attributes: { drive: 'Marble' },
+      'content-state': state,
+      'stale-date': Math.floor((at + 15 * 60_000) / 1000),
+      alert: { title: String(title).slice(0, 80), body: String(body).slice(0, 140) },
+    },
+  };
+}
+
 export function createLiveActivities({ dir, apns = null, log = console, now = Date.now }) {
   const file = path.join(dir, 'live-activities.json');
   let list = null;
@@ -81,7 +98,8 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
       list = [];
     }
     // Apple ends an activity after eight hours; its token is no use after.
-    list = list.filter((a) => now() - (a.since ?? 0) < MAX_AGE_MS);
+    // A start token lasts until the phone gives a new one.
+    list = list.filter((a) => a.kind === 'start' || now() - (a.since ?? 0) < MAX_AGE_MS);
     return list;
   };
   const save = () => queue(async () => {
@@ -90,8 +108,12 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
   });
 
   async function send(conversation, body, priority) {
+    return sendTo((a) => !a.kind && a.conversation === conversation, body, priority);
+  }
+
+  async function sendTo(which, body, priority) {
     if (!apns?.live) return;
-    const mine = (await loaded()).filter((a) => a.conversation === conversation);
+    const mine = (await loaded()).filter(which);
     let changed = false;
     for (const activity of mine) {
       const r = await apns.live(activity, body, priority);
@@ -111,14 +133,50 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
       return Boolean(apns?.live);
     },
 
-    async register({ token, conversation, turn = null, env = 'production' } = {}) {
+    /** A token from the phone: an activity's own (one conversation's, or the
+     *  agents' board's with `kind: 'board'`), or, with `kind: 'start'`, the
+     *  token that lets the drive start the board's activity by push. */
+    async register({ token, conversation = null, turn = null, env = 'production', kind = 'conversation', device = null } = {}) {
       if (!token || typeof token !== 'string' || !/^[0-9a-f]{16,512}$/i.test(token)) throw new Error('a Live Activity needs its push token');
-      if (!conversation || typeof conversation !== 'string') throw new Error('a Live Activity belongs to a conversation');
+      if (kind !== 'board' && kind !== 'start' && (!conversation || typeof conversation !== 'string')) throw new Error('a Live Activity belongs to a conversation');
       await loaded();
+      const where = env === 'sandbox' ? 'sandbox' : 'production';
       list = list.filter((a) => a.token !== token);
-      list.push({ token, conversation, turn, env: env === 'sandbox' ? 'sandbox' : 'production', since: now() });
+      if (kind === 'start') {
+        // One start token per phone: a new one replaces the one before it from the same server.
+        const phone = typeof device === 'string' && device ? device.slice(0, 64) : null;
+        if (phone) list = list.filter((a) => !(a.kind === 'start' && a.device === phone));
+        list.push({ token, kind: 'start', env: where, since: now(), ...(phone ? { device: phone } : {}) });
+      } else if (kind === 'board') {
+        list.push({ token, kind: 'board', env: where, since: now() });
+      } else {
+        list.push({ token, conversation, turn, env: where, since: now() });
+      }
       await save();
       return { ok: true, pushing: Boolean(apns?.live) };
+    },
+
+    /** Whether a board activity is showing that the drive can reach. */
+    async hasBoard() {
+      return (await loaded()).some((a) => a.kind === 'board');
+    },
+
+    /** The agents' board, to every board activity. */
+    async updateBoard(state, { urgent = false } = {}) {
+      await sendTo((a) => a.kind === 'board', livePayload({ state: { board: state }, at: now(), staleAt: now() + 15 * 60_000 }), urgent ? 10 : 5);
+    },
+
+    async endBoard(state) {
+      await sendTo((a) => a.kind === 'board', livePayload({ event: 'end', state: { board: state }, at: now(), dismissAt: now() + 60_000 }), 10);
+      await loaded();
+      list = list.filter((a) => a.kind !== 'board');
+      await save();
+    },
+
+    /** Starts the board's activity on every phone that gave a start token. */
+    async startBoard(state, { title = 'Agents at work', body = null } = {}) {
+      const payload = startPayload({ state: { board: state }, title, body: body ?? state.head ?? '', at: now() });
+      await sendTo((a) => a.kind === 'start', payload, 10);
     },
 
     async unregister(token) {
@@ -142,7 +200,7 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
       await send(conversation, livePayload({ event: 'end', state, at: now(), dismissAt: now() + LINGER_S * 1000 }), 10);
       await loaded();
       const before = list.length;
-      list = list.filter((a) => a.conversation !== conversation);
+      list = list.filter((a) => a.kind || a.conversation !== conversation);
       if (list.length !== before) await save();
     },
   };

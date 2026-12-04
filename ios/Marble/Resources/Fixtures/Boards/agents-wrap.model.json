@@ -1,0 +1,112 @@
+{
+ "v": 1,
+ "kind": "agents",
+ "at": 1796421600,
+ "by": "model",
+ "mode": "wrap",
+ "focus": "f00000000025",
+ "head": "Kyoto is set; groceries sorted",
+ "n": {
+  "ask": 0,
+  "work": 0,
+  "new": 0,
+  "fail": 0,
+  "done": 2
+ },
+ "agents": [
+  {
+   "id": "f00000000025",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Kyoto trip",
+   "ph": "done",
+   "p": "Trips › Kyoto Trip",
+   "now": "April 10 is planned",
+   "up": 1796421240
+  },
+  {
+   "id": "f00000000026",
+   "t": "Tidy the grocery list",
+   "s": "Grocery list",
+   "ph": "done",
+   "p": "Home › Groceries",
+   "now": "Sorted by aisle",
+   "up": 1796419200
+  }
+ ],
+ "lock": [
+  {
+   "k": "head",
+   "text": "Kyoto is set; groceries sorted"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ],
+ "island": [
+  {
+   "k": "chips",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ]
+  }
+ ],
+ "small": [
+  {
+   "k": "head",
+   "text": "Kyoto is set; groceries sorted"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "head",
+     "text": "Kyoto is set; groceries sorted"
+    }
+   ],
+   "b": [
+    {
+     "k": "rows",
+     "ids": [
+      "f00000000025",
+      "f00000000026"
+     ],
+     "show": "now"
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Kyoto is set; groceries sorted"
+  },
+  {
+   "k": "label",
+   "text": "Ready to read"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ]
+}

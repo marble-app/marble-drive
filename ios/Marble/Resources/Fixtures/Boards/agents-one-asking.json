@@ -1,0 +1,72 @@
+{
+ "v": 1,
+ "kind": "agents",
+ "at": 1796421600,
+ "by": "rules",
+ "mode": "ask",
+ "focus": "f00000000003",
+ "head": "Tidy the grocery needs you",
+ "n": {
+  "ask": 1,
+  "work": 0,
+  "new": 0,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000003",
+   "t": "Tidy the grocery list",
+   "s": "Tidy the grocery",
+   "ph": "ask",
+   "p": "Home › Groceries",
+   "now": "Asking which aisle order you shop in",
+   "q": "Which order do you walk the shop in: produce first, or the back wall?",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000003-t2"
+  }
+ ],
+ "lock": [
+  {
+   "k": "ask",
+   "id": "f00000000003"
+  }
+ ],
+ "island": [
+  {
+   "k": "ask",
+   "id": "f00000000003"
+  }
+ ],
+ "small": [
+  {
+   "k": "hero",
+   "id": "f00000000003",
+   "rows": 0
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "hero",
+     "id": "f00000000003",
+     "rows": 0
+    }
+   ],
+   "b": []
+  }
+ ],
+ "large": [
+  {
+   "k": "label",
+   "text": "Needs you"
+  },
+  {
+   "k": "ask",
+   "id": "f00000000003"
+  }
+ ]
+}

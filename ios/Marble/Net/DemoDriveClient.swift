@@ -533,6 +533,15 @@ final class DemoDriveClient: DriveClient {
     func unregisterDevice(token: String) async throws {}
 
     func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws {}
+
+    /// The sample drive composes no boards: the phone makes the agents' own.
+    func glanceBoard(_ kind: String) async throws -> Board {
+        throw DriveError.status(404, "no boards on the sample drive")
+    }
+
+    func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws {}
+
+    func sendProjects(_ items: [[String: JSONValue]]) async throws {}
 }
 
 /// Serves the sample pages from the app bundle to the demo's web views.

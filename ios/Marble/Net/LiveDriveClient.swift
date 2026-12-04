@@ -1,5 +1,8 @@
 import Foundation
 import WebKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// A Marble host, reached over HTTPS (or plain HTTP on a local network).
 ///
@@ -256,6 +259,26 @@ final class LiveDriveClient: DriveClient {
         var body: [String: Any] = ["token": token, "conversation": conversation, "env": sandbox ? "sandbox" : "production"]
         if let turn { body["turn"] = turn }
         _ = try await data(request("/drive/push/live", method: "POST", json: body))
+    }
+
+    func glanceBoard(_ kind: String) async throws -> Board {
+        try await get(kind == "drive" ? "/drive/glance/drive?wait=6000" : "/drive/glance/agents", as: Board.self)
+    }
+
+    func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws {
+        var body: [String: Any] = ["token": token, "kind": start ? "start" : "board", "env": sandbox ? "sandbox" : "production"]
+        // One start token per phone: the drive replaces this phone's last one.
+        #if canImport(UIKit)
+        if start, let device = UIDevice.current.identifierForVendor?.uuidString { body["device"] = device }
+        #endif
+        _ = try await data(request("/drive/push/live", method: "POST", json: body))
+    }
+
+    func sendProjects(_ items: [[String: JSONValue]]) async throws {
+        var post = request("/drive/glance/projects", method: "POST")
+        post.httpBody = try JSONEncoder().encode(["items": items])
+        post.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        _ = try await data(post)
     }
 
     func registerDevice(token: String, sandbox: Bool, kinds: [String: Bool], name: String) async throws -> DeviceAnswer {

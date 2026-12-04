@@ -7,6 +7,14 @@ const KEEPALIVE = 25_000;
 
 export function createHub() {
   const listeners = new Map();
+  // Code in the host that wants every summary and ask as it is published
+  // (server/glance-keeper.js), without a stream of its own.
+  const watchers = new Set();
+  const tell = (summary, event) => {
+    for (const fn of watchers) {
+      try { fn(summary, event); } catch { /* a watcher's trouble is its own */ }
+    }
+  };
 
   function subscribe(key, res) {
     if (!listeners.has(key)) listeners.set(key, new Set());
@@ -30,6 +38,7 @@ export function createHub() {
     for (const res of listeners.get(conversationId) ?? []) write(res, `${idLine}data: ${JSON.stringify(event)}\n\n`);
     if (summary) {
       for (const res of listeners.get('*') ?? []) write(res, `event: summary\ndata: ${JSON.stringify(summary)}\n\n`);
+      tell(summary, event);
     }
   }
 
@@ -45,6 +54,7 @@ export function createHub() {
     for (const res of listeners.get('*') ?? []) {
       write(res, `event: ${kind}\ndata: ${JSON.stringify(payload)}\n\n`);
     }
+    tell(null, { type: kind, ...payload });
   }
 
   const beat = setInterval(() => {
@@ -57,9 +67,15 @@ export function createHub() {
     publish,
     publishFolders,
     publishAsk,
+    /** Hears every summary and ask published; returns how to stop. */
+    watch(fn) {
+      watchers.add(fn);
+      return () => watchers.delete(fn);
+    },
     close() {
       clearInterval(beat);
       listeners.clear();
+      watchers.clear();
     },
   };
 }

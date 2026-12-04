@@ -1,0 +1,223 @@
+{
+ "v": 1,
+ "kind": "drive",
+ "at": 1796415000,
+ "by": "model",
+ "part": "day",
+ "head": "Lunch at 1, and the grocery list needs you",
+ "sub": "Results slide first, then the lab talk at 3:30",
+ "n": {
+  "ask": 1,
+  "work": 2,
+  "new": 1,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000007",
+   "t": "Tidy the grocery list",
+   "s": "Tidy the grocery",
+   "ph": "ask",
+   "p": "Home › Groceries",
+   "now": "Asking which aisle order you shop in",
+   "q": "Which order do you walk the shop in?",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000007-t2"
+  },
+  {
+   "id": "f00000000008",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "work",
+   "p": "Trips › Kyoto Trip",
+   "now": "Placing the tea house",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000008-t2",
+   "g": {
+    "title": "April 10",
+    "now": "Placing the tea house",
+    "done": 3,
+    "of": 4,
+    "rows": [
+     {
+      "t": "Nishiki market",
+      "s": "done"
+     },
+     {
+      "t": "Long lunch, Okazaki",
+      "s": "done"
+     },
+     {
+      "t": "Philosopher’s Path",
+      "s": "done"
+     },
+     {
+      "t": "Tea at Hakusasonso",
+      "s": "now"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f00000000009",
+   "t": "Fix the sync tests",
+   "s": "Fix the sync tests",
+   "ph": "work",
+   "p": "Code › Sync",
+   "now": "Running the sync suite",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000009-t2",
+   "g": {
+    "title": "Unit tests",
+    "now": "Running the sync suite",
+    "done": 41,
+    "of": 58,
+    "rows": [
+     {
+      "t": "Parser",
+      "s": "done"
+     },
+     {
+      "t": "Merge",
+      "s": "done"
+     },
+     {
+      "t": "Sync",
+      "s": "now"
+     },
+     {
+      "t": "Upload",
+      "s": "next"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f00000000010",
+   "t": "Pull quotes from chapter two",
+   "s": "Pull quotes from",
+   "ph": "new",
+   "p": "Reading › Reading Notes",
+   "now": "Three quotes, pages 41 to 52",
+   "up": 1796420880
+  }
+ ],
+ "small": [
+  {
+   "k": "next",
+   "t": "Lunch with Ana",
+   "at": 1796418000
+  },
+  {
+   "k": "tally",
+   "of": [
+    "ask",
+    "work"
+   ]
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "next",
+     "t": "Lunch with Ana",
+     "at": 1796418000
+    },
+    {
+     "k": "tally",
+     "of": [
+      "ask",
+      "work",
+      "new"
+     ]
+    }
+   ],
+   "b": [
+    {
+     "k": "todo",
+     "items": [
+      {
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
+       "done": false
+      },
+      {
+       "id": "r2",
+       "t": "Answer the ryokan about April dates",
+       "done": false
+      }
+     ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Lunch at 1, and the grocery list needs you",
+   "sub": "Results slide first, then the lab talk at 3:30"
+  },
+  {
+   "k": "next",
+   "t": "Lunch with Ana",
+   "at": 1796418000
+  },
+  {
+   "k": "label",
+   "text": "Needs you"
+  },
+  {
+   "k": "note",
+   "text": "Grocery list: which order do you walk the shop in?"
+  },
+  {
+   "k": "label",
+   "text": "Still to do"
+  },
+  {
+   "k": "todo",
+   "items": [
+    {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
+     "done": false
+    },
+    {
+     "id": "r5",
+     "t": "Call the dentist to move Tuesday",
+     "done": false
+    }
+   ]
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    }
+   ]
+  }
+ ],
+ "until": 1796418000
+}

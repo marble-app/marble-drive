@@ -1,0 +1,213 @@
+{
+ "v": 1,
+ "kind": "drive",
+ "at": 1796441400,
+ "by": "model",
+ "part": "evening",
+ "head": "Fellowship forms are due Sunday",
+ "sub": "Farmers market tomorrow, with showers likely",
+ "n": {
+  "ask": 0,
+  "work": 0,
+  "new": 2,
+  "fail": 1,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000024",
+   "t": "Fix the sync tests",
+   "s": "Fix the sync tests",
+   "ph": "fail",
+   "p": "Code › Sync",
+   "now": "The upload test timed out",
+   "up": 1796418900
+  },
+  {
+   "id": "f00000000022",
+   "t": "Pull quotes from chapter two",
+   "s": "Pull quotes from",
+   "ph": "new",
+   "p": "Reading › Reading Notes",
+   "now": "Three quotes, pages 41 to 52",
+   "up": 1796421120
+  },
+  {
+   "id": "f00000000023",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "new",
+   "p": "Trips › Kyoto Trip",
+   "now": "April 10 is planned, tea at four",
+   "up": 1796419800,
+   "g": {
+    "title": "April 10",
+    "rows": [
+     {
+      "t": "Nishiki market",
+      "s": "done"
+     },
+     {
+      "t": "Long lunch, Okazaki",
+      "s": "done"
+     },
+     {
+      "t": "Philosopher’s Path",
+      "s": "done"
+     },
+     {
+      "t": "Tea at Hakusasonso",
+      "s": "done"
+     }
+    ]
+   }
+  }
+ ],
+ "small": [
+  {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    }
+   ]
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "next",
+     "t": "Farmers market",
+     "at": 1796490000
+    },
+    {
+     "k": "sky",
+     "now": 64,
+     "hi": 68,
+     "lo": 54,
+     "label": "Partly cloudy",
+     "sky": "partly-cloudy",
+     "rain": 10,
+     "city": "San Diego",
+     "tomorrow": {
+      "hi": 66,
+      "lo": 52,
+      "label": "Showers",
+      "sky": "rain",
+      "rain": 60
+     },
+     "show": "tomorrow"
+    }
+   ],
+   "b": [
+    {
+     "k": "label",
+     "text": "Still open"
+    },
+    {
+     "k": "todo",
+     "items": [
+      {
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
+       "done": false
+      },
+      {
+       "id": "r2",
+       "t": "Answer the ryokan about April dates",
+       "done": false
+      }
+     ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Fellowship forms are due Sunday",
+   "sub": "Farmers market tomorrow, with showers likely"
+  },
+  {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
+  },
+  {
+   "k": "sky",
+   "now": 64,
+   "hi": 68,
+   "lo": 54,
+   "label": "Partly cloudy",
+   "sky": "partly-cloudy",
+   "rain": 10,
+   "city": "San Diego",
+   "tomorrow": {
+    "hi": 66,
+    "lo": 52,
+    "label": "Showers",
+    "sky": "rain",
+    "rain": 60
+   },
+   "show": "tomorrow"
+  },
+  {
+   "k": "label",
+   "text": "Still open"
+  },
+  {
+   "k": "todo",
+   "items": [
+    {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
+     "done": false
+    }
+   ]
+  },
+  {
+   "k": "label",
+   "text": "Coming up"
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    },
+    {
+     "date": "2026-12-08",
+     "t": "Dentist, 2:30pm"
+    },
+    {
+     "date": "2026-12-11",
+     "t": "Kyoto deposit due"
+    }
+   ]
+  }
+ ],
+ "until": 1796443200
+}

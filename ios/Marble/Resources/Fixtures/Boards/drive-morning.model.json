@@ -1,0 +1,200 @@
+{
+ "v": 1,
+ "kind": "drive",
+ "at": 1796398800,
+ "by": "model",
+ "part": "morning",
+ "head": "Morning: results slide, then the lab talk",
+ "sub": "Stand-up first; fellowship forms due Sunday",
+ "n": {
+  "ask": 0,
+  "work": 1,
+  "new": 0,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000001",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "work",
+   "p": "Trips › Kyoto Trip",
+   "now": "Placing the tea house",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000001-t2",
+   "g": {
+    "title": "April 10",
+    "now": "Placing the tea house",
+    "done": 3,
+    "of": 4,
+    "rows": [
+     {
+      "t": "Nishiki market",
+      "s": "done"
+     },
+     {
+      "t": "Long lunch, Okazaki",
+      "s": "done"
+     },
+     {
+      "t": "Philosopher’s Path",
+      "s": "done"
+     },
+     {
+      "t": "Tea at Hakusasonso",
+      "s": "now"
+     }
+    ]
+   }
+  }
+ ],
+ "small": [
+  {
+   "k": "next",
+   "t": "Stand-up",
+   "at": 1796407200
+  },
+  {
+   "k": "sky",
+   "now": 64,
+   "hi": 68,
+   "lo": 54,
+   "label": "Partly cloudy",
+   "sky": "partly-cloudy",
+   "rain": 10,
+   "city": "San Diego",
+   "tomorrow": {
+    "hi": 66,
+    "lo": 52,
+    "label": "Showers",
+    "sky": "rain",
+    "rain": 60
+   }
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "next",
+     "t": "Stand-up",
+     "at": 1796407200
+    },
+    {
+     "k": "sky",
+     "now": 64,
+     "hi": 68,
+     "lo": 54,
+     "label": "Partly cloudy",
+     "sky": "partly-cloudy",
+     "rain": 10,
+     "city": "San Diego",
+     "tomorrow": {
+      "hi": 66,
+      "lo": 52,
+      "label": "Showers",
+      "sky": "rain",
+      "rain": 60
+     }
+    }
+   ],
+   "b": [
+    {
+     "k": "todo",
+     "items": [
+      {
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
+       "done": false
+      },
+      {
+       "id": "r2",
+       "t": "Answer the ryokan about April dates",
+       "done": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Morning: results slide, then the lab talk",
+   "sub": "Stand-up first; fellowship forms due Sunday"
+  },
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "next",
+     "t": "Stand-up",
+     "at": 1796407200
+    }
+   ],
+   "b": [
+    {
+     "k": "sky",
+     "now": 64,
+     "hi": 68,
+     "lo": 54,
+     "label": "Partly cloudy",
+     "sky": "partly-cloudy",
+     "rain": 10,
+     "city": "San Diego",
+     "tomorrow": {
+      "hi": 66,
+      "lo": 52,
+      "label": "Showers",
+      "sky": "rain",
+      "rain": 60
+     }
+    }
+   ]
+  },
+  {
+   "k": "label",
+   "text": "Today's focus"
+  },
+  {
+   "k": "todo",
+   "items": [
+    {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
+     "done": false
+    }
+   ]
+  },
+  {
+   "k": "hours",
+   "items": [
+    {
+     "at": 1796407200,
+     "t": "Stand-up"
+    },
+    {
+     "at": 1796418000,
+     "t": "Lunch with Ana"
+    },
+    {
+     "at": 1796427000,
+     "t": "Lab talk"
+    },
+    {
+     "at": 1796432400,
+     "t": "Reading group"
+    }
+   ]
+  }
+ ],
+ "until": 1796400000
+}
