@@ -1,14 +1,14 @@
 {
   "name": "marble-desktop",
   "productName": "Marble",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Marble for Mac: your drive, as on the web, in a window with tabs.",
   "main": "main.js",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-concurrency=1 test/app.test.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/offline.test.js",
     "dist": "electron-builder --mac --publish never"
   },
   "devDependencies": {
@@ -69,5 +69,8 @@
     "dmg": {
       "title": "Marble"
     }
+  },
+  "dependencies": {
+    "@bdhmin/marble": "0.2.6"
   }
 }

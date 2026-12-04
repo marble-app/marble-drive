@@ -1,0 +1,77 @@
+// Shared by the app's tests: launching the real app on a stand-in drive, and
+// reading what its windows and tabs hold.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { _electron } = require('playwright-core');
+
+const APP = path.resolve(__dirname, '..');
+
+const launched = { last: null };
+
+async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(), 'marble-desktop-test-')) } = {}) {
+  const app = await _electron.launch({
+    executablePath: require('electron'),
+    args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), APP],
+    env: { ...process.env, MARBLE_DESKTOP_DATA: data, ...(drive ? { MARBLE_DESKTOP_DRIVE: drive } : {}) },
+  });
+  // The app's own log, printed if the test fails (see close).
+  const log = [];
+  app.process().stdout?.on('data', (d) => log.push(String(d)));
+  app.process().stderr?.on('data', (d) => log.push(String(d)));
+  app.log = log;
+  launched.last = app;
+  // Links out are counted, not opened.
+  await app.evaluate(() => {
+    globalThis.opened = [];
+    globalThis.marbleDesktop.openExternal = (url) => globalThis.opened.push(url);
+  });
+  return { app, data };
+}
+
+const state = (app) =>
+  app.evaluate(() => {
+    const w = globalThis.marbleDesktop.current();
+    return w ? { tabs: w.tabs.map((t) => ({ url: t.url, title: t.name, local: t.local })), active: w.tabs.findIndex((t) => t.id === w.activeId) } : null;
+  });
+
+async function until(fn, what, ms = 10000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    // A page mid-load throws when asked; that is a "not yet".
+    last = await Promise.resolve()
+      .then(fn)
+      .catch((error) => `(${error.message.split('\n')[0]})`);
+    if (last && !(typeof last === 'string' && last.startsWith('('))) return last;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out waiting for ${what}: ${JSON.stringify(last)}`);
+}
+
+const strip = (app) => until(() => app.windows().find((p) => p.url().endsWith('/ui/strip.html')), 'the tab strip');
+const tabPage = (app, suffix) => until(() => app.windows().find((p) => p.url().split('?')[0].endsWith(suffix)), `a tab at ${suffix}`);
+
+/** Quits the app; one that does not quit in 10 s is stopped, and says why. */
+async function close(app) {
+  const quit = app.close().then(() => true, () => true);
+  const done = await Promise.race([quit, new Promise((r) => setTimeout(() => r(false), 10000))]);
+  if (!done) {
+    console.log('--- the app did not quit in 10 s; stopping it');
+    app.process().kill('SIGKILL');
+  }
+}
+
+/** A test with its own limit, so one that hangs says which. */
+const test = require('node:test');
+const within = (name, fn) => test(name, { timeout: 60000 }, async (t) => {
+  try {
+    await fn(t);
+  } catch (error) {
+    const log = launched.last?.log?.join('') ?? '';
+    if (log) console.log('--- the app said:\n' + log.slice(-4000));
+    throw error;
+  }
+});
+
+module.exports = { launch, state, until, strip, tabPage, close, within };

@@ -39,6 +39,9 @@ function buildMenu(c) {
         { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => c.newWindow() },
         { label: 'Reopen Closed Tab', accelerator: 'CmdOrCtrl+Shift+T', click: () => c.reopenClosed() },
         { type: 'separator' },
+        { id: 'keep-page', label: 'Keep Page Offline', type: 'checkbox', enabled: false, click: (item) => c.keepCurrent(item.checked) },
+        { label: 'Offline…', accelerator: 'Alt+CmdOrCtrl+O', click: () => c.openOffline() },
+        { type: 'separator' },
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => {
           const w = c.current();
           const t = w?.active();

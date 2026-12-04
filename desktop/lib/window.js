@@ -26,7 +26,7 @@ class Tab {
     const controller = win.controller;
     this.view = new WebContentsView({
       webPreferences: local
-        ? { preload: path.join(__dirname, '../preload/welcome.js'), contextIsolation: true, sandbox: true }
+        ? { preload: path.join(__dirname, `../preload/${local}.js`), contextIsolation: true, sandbox: true }
         : {
             session: controller.session,
             preload: path.join(__dirname, '../preload/page.js'),
@@ -111,8 +111,27 @@ class Tab {
     this.win.changed();
   }
 
+  /** The drive path of the page this tab shows, or null. */
+  get doc() {
+    if (this.local || !this.url || !this.win.controller.isDrive(this.url)) return null;
+    const p = new URL(this.url).pathname;
+    if (!p.startsWith('/a/')) return null;
+    try {
+      return decodeURIComponent(p.slice(3));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Whether this tab is showing one of these kept copies (cache keys). */
+  fromKept(keys) {
+    const doc = this.doc;
+    return Boolean(doc && keys.includes(`/a/${doc}`));
+  }
+
   get name() {
     if (this.local === 'welcome') return 'Open your drive';
+    if (this.local === 'offline') return 'Offline';
     if (this.title) return this.title;
     try {
       const last = decodeURIComponent(new URL(this.url).pathname.split('/').filter(Boolean).pop() ?? '');
@@ -211,6 +230,7 @@ class DriveWindow {
     this.layout();
     next.view.webContents.focus();
     this.changed();
+    this.controller.syncMenu?.();
   }
 
   close(id) {
@@ -261,8 +281,10 @@ class DriveWindow {
     if (this.strip.webContents.isDestroyed()) return;
     const tab = this.active();
     this.win.setTitle(tab ? tab.name : 'Marble');
+    const kept = this.controller.offline?.cache;
     this.strip.webContents.send('tabs', {
       dark: nativeTheme.shouldUseDarkColors,
+      status: this.controller.status?.() ?? null,
       inset: this.fullScreen ? 12 : 84,
       tabs: this.tabs.map((t) => ({
         id: t.id,
@@ -270,9 +292,10 @@ class DriveWindow {
         icon: t.icon,
         loading: t.loading,
         failed: Boolean(t.failed),
-        local: Boolean(t.local),
+        local: t.local ?? null,
         active: t.id === this.activeId,
         tone: t.tone,
+        kept: Boolean(kept && t.doc && kept.isKeptDoc(t.doc)),
       })),
     });
     this.controller.saveSoon();
@@ -286,6 +309,13 @@ class DriveWindow {
       { label: 'New Tab to the Right', click: () => this.open(this.controller.home(), { after: tab }) },
       { label: 'Reload', click: () => tab.view.webContents.reload() },
       { label: 'Duplicate', enabled: !tab.local, click: () => this.open(tab.url, { after: tab }) },
+      {
+        label: 'Keep Offline',
+        type: 'checkbox',
+        enabled: Boolean(tab.doc),
+        checked: Boolean(tab.doc && this.controller.offline.cache.isKeptDoc(tab.doc)),
+        click: (item) => this.controller.offline.keepDoc(tab.doc, item.checked),
+      },
       { type: 'separator' },
       { label: 'Close Tab', click: () => this.close(tab.id) },
       { label: 'Close Other Tabs', enabled: others.length > 0, click: () => others.forEach((t) => this.close(t.id)) },

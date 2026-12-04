@@ -6,6 +6,7 @@
 const tabsEl = document.querySelector('.tabs');
 const addEl = document.querySelector('.add');
 const strip = document.querySelector('.strip');
+const statusEl = document.querySelector('.status');
 const byId = new Map();
 let state = { tabs: [], inset: 84 };
 
@@ -38,6 +39,7 @@ function paint(el, tab) {
   el.tabIndex = tab.active ? 0 : -1;
   el.toggleAttribute('data-loading', tab.loading);
   el.toggleAttribute('data-failed', tab.failed);
+  el.toggleAttribute('data-kept', Boolean(tab.kept));
   if (tab.tone) el.style.setProperty('--tone', tab.tone);
   else el.style.removeProperty('--tone');
   const title = el.querySelector('.title');
@@ -87,7 +89,12 @@ function render(next) {
     const el = byId.get(tab.id);
     if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] ?? null);
   });
-  addEl.hidden = next.tabs.some((t) => t.local);
+  addEl.hidden = next.tabs.some((t) => t.local === 'welcome');
+  statusEl.hidden = !next.status;
+  if (next.status) {
+    statusEl.querySelector('span').textContent = next.status.label;
+    statusEl.dataset.tone = next.status.tone;
+  }
 }
 
 // ---- pressing and dragging
@@ -185,4 +192,5 @@ addEventListener('keydown', (e) => {
 });
 
 addEl.addEventListener('click', () => window.marbleTabs.add());
+statusEl.addEventListener('click', () => window.marbleStatus.open());
 window.marbleTabs.onState(render);

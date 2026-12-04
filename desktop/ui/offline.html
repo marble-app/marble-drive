@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Offline</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body class="doc">
+<main>
+  <h1>Offline</h1>
+  <p class="lede" id="now"></p>
+
+  <section id="waiting" hidden>
+    <h2>Waiting for your PC</h2>
+    <p class="hint">Edits you made while your PC wasn’t answering. They are saved on this Mac and go to your PC, in order, as soon as it answers.</p>
+    <ul class="rows"></ul>
+  </section>
+
+  <section id="refused" hidden>
+    <h2>Not sent</h2>
+    <p class="hint">Your PC turned these edits down, with the reason it gave. Try again once the page is as it should be, or let them go.</p>
+    <ul class="rows"></ul>
+  </section>
+
+  <section>
+    <h2>Kept on this Mac</h2>
+    <p class="hint" id="kept-hint"></p>
+    <ul class="rows" id="kept"></ul>
+  </section>
+
+  <section>
+    <h2>Keep more</h2>
+    <p class="hint">Your drive, as your PC has it. Keeping a folder keeps every page in it, and pages added to it later.</p>
+    <ul class="tree" id="tree"></ul>
+  </section>
+
+  <section>
+    <h2>Opened lately</h2>
+    <p class="hint" id="cache-line"></p>
+    <button class="small" id="empty" type="button">Remove these copies</button>
+  </section>
+</main>
+<script src="offline.js"></script>
+</body>
+</html>

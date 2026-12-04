@@ -3,49 +3,9 @@
 // titles, icons and links). The drive's own interface is tested in the
 // drive's suites; these test the frame around it.
 
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { _electron } = require('playwright-core');
-
-const APP = path.resolve(__dirname, '..');
 const { fakeDrive } = require('./fake-drive');
-
-async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(), 'marble-desktop-test-')) } = {}) {
-  const app = await _electron.launch({
-    executablePath: require('electron'),
-    args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), APP],
-    env: { ...process.env, MARBLE_DESKTOP_DATA: data, ...(drive ? { MARBLE_DESKTOP_DRIVE: drive } : {}) },
-  });
-  // Links out are counted, not opened.
-  await app.evaluate(() => {
-    globalThis.opened = [];
-    globalThis.marbleDesktop.openExternal = (url) => globalThis.opened.push(url);
-  });
-  return { app, data };
-}
-
-const state = (app) =>
-  app.evaluate(() => {
-    const w = globalThis.marbleDesktop.current();
-    return w ? { tabs: w.tabs.map((t) => ({ url: t.url, title: t.name, local: t.local })), active: w.tabs.findIndex((t) => t.id === w.activeId) } : null;
-  });
-
-async function until(fn, what, ms = 10000) {
-  const end = Date.now() + ms;
-  let last;
-  while (Date.now() < end) {
-    last = await fn();
-    if (last) return last;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`timed out waiting for ${what}: ${JSON.stringify(last)}`);
-}
-
-const strip = (app) => until(() => app.windows().find((p) => p.url().endsWith('/ui/strip.html')), 'the tab strip');
-const tabPage = (app, suffix) => until(() => app.windows().find((p) => p.url().split('?')[0].endsWith(suffix)), `a tab at ${suffix}`);
+const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
 
 test('the drive opens in a tab, and the strip names it with its icon', async () => {
   const drive = await fakeDrive();
@@ -57,8 +17,9 @@ test('the drive opens in a tab, and the strip names it with its icon', async () 
     await until(async () => (await s.locator('.tab img.icon').count()) === 1, 'the page icon');
     assert.equal(await s.locator('.tab[aria-selected="true"]').count(), 1);
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
@@ -93,8 +54,9 @@ test('tabs open, switch, close, reopen and reorder', async () => {
     await app.evaluate(() => globalThis.marbleDesktop.reopenClosed());
     await until(async () => (await state(app)).tabs.some((t) => t.title === closing), 'the closed tab back');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
@@ -117,8 +79,9 @@ test('a link to another page of the drive opens beside it; a link out goes to th
     await (await tabPage(app, '/a/Home')).evaluate(() => document.querySelector('#same').click());
     await until(async () => (await state(app)).tabs[0].title === 'Garden', 'Home went on to Garden in place');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
@@ -128,7 +91,7 @@ test('the windows and tabs come back at the next launch', async () => {
   await until(async () => (await state(first.app))?.tabs.length === 1, 'one tab');
   await first.app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
   await until(async () => (await state(first.app)).tabs[1]?.title === 'Garden', 'the Garden tab');
-  await first.app.close();
+  await close(first.app);
   const again = await launch({ drive: drive.origin, data: first.data });
   try {
     const s = await until(async () => {
@@ -138,8 +101,9 @@ test('the windows and tabs come back at the next launch', async () => {
     assert.deepEqual(s.tabs.map((t) => t.title), ['Home', 'Garden']);
     assert.equal(s.active, 1);
   } finally {
-    await again.app.close();
+    await close(again.app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
@@ -153,8 +117,9 @@ test('a first launch asks for the drive, and its address opens it', async () => 
     await welcome.click('.here');
     await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home', 'the drive in place of the welcome');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
@@ -169,23 +134,24 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
     await until(() => drive.seen.find((r) => r.url === '/a/Home'), 'the reload');
     assert.equal(drive.seen.find((r) => r.url === '/a/Home').auth, 'Bearer mdk_test');
   } finally {
-    await app.close();
+    await close(app);
     drive.server.close();
+    drive.server.closeAllConnections?.();
   }
 });
 
-test('a drive that does not answer gets a page that says so, and offers it again', async () => {
+test('a page never opened, when the drive does not answer, gets a page that says so', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
     await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
     await new Promise((resolve) => drive.server.close(resolve));
     drive.server.closeAllConnections?.();
-    await app.evaluate(() => globalThis.marbleDesktop.current().active().view.webContents.reload());
+    await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Never%20opened`);
     const down = await tabPage(app, '/ui/unreachable.html');
     assert.match(await down.textContent('h1'), /Can’t reach your drive/);
-    assert.match(await down.getAttribute('.again', 'href'), /\/a\/Home$/);
+    assert.match(await down.getAttribute('.again', 'href'), /\/a\/Never%20opened$/);
   } finally {
-    await app.close();
+    await close(app);
   }
 });
