@@ -1,0 +1,143 @@
+# Builds Marble, signs it for the App Store and sends it to TestFlight.
+#
+# .github/workflows/ios-testflight.yml runs `fastlane beta` on every push to
+# main that touches ios/, so a new build reaches the phone through the
+# TestFlight app. `fastlane check` is the same archive without signing; a pull
+# request that changes this file or the workflow runs it. The one-time setup
+# (Apple account, App Store Connect, the six secrets) is in ios/README.md under
+# "TestFlight".
+
+default_platform(:ios)
+
+ROOT = ENV["MARBLE_IOS"] || File.expand_path("..", __dir__)
+PROJECT = File.join(ROOT, "Marble.xcodeproj")
+OUT = File.join(ROOT, "build-tf")
+APP_ID = "app.marbledrive.Marble"
+# Each target that is signed, with its bundle id. The widgets extension needs a
+# profile of its own, carrying the same App Group as the app.
+TARGETS = {
+  "Marble" => APP_ID,
+  "MarbleWidgets" => "#{APP_ID}.Widgets"
+}.freeze
+
+platform :ios do
+  # The project is generated, so this copy can be set up for the App Store:
+  # notices come from Apple's production servers, not the sandbox a Run from
+  # Xcode uses. (Xcode's own export makes the same swap.)
+  private_lane :generate do
+    spec = File.join(ROOT, "project.yml")
+    yml = File.read(spec)
+    unless yml.include?("aps-environment: development")
+      UI.user_error!("project.yml has no `aps-environment: development` line to switch to production")
+    end
+    File.write(spec, yml.sub("aps-environment: development", "aps-environment: production"))
+    Dir.chdir(ROOT) { sh("xcodegen", "generate") }
+  end
+
+  desc "Archive for a phone without signing: checks the pipeline needs no secrets"
+  lane :check do
+    generate
+    build_app(
+      project: PROJECT,
+      scheme: "Marble",
+      configuration: "Release",
+      clean: true,
+      skip_codesigning: true,
+      skip_package_ipa: true,
+      archive_path: File.join(OUT, "Marble.xcarchive"),
+      output_directory: OUT,
+      xcargs: "CURRENT_PROJECT_VERSION=1"
+    )
+  end
+
+  desc "Build, sign and send to TestFlight"
+  lane :beta do
+    team = ENV.fetch("APPLE_TEAM_ID").strip
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID").strip,
+      issuer_id: ENV.fetch("ASC_ISSUER_ID").strip,
+      key_content: ENV.fetch("ASC_KEY_P8")
+    )
+
+    # The distribution certificate, in a keychain that lives as long as the run.
+    setup_ci(force: true)
+    p12 = File.join(Dir.tmpdir, "marble-distribution.p12")
+    File.binwrite(p12, ENV.fetch("IOS_DIST_P12").unpack1("m"))
+    import_certificate(
+      certificate_path: p12,
+      certificate_password: ENV.fetch("IOS_DIST_P12_PASSWORD"),
+      keychain_name: ENV.fetch("MATCH_KEYCHAIN_NAME"),
+      keychain_password: ""
+    )
+    File.delete(p12)
+
+    generate
+
+    # An App Store profile for each target, made or renewed through the API
+    # when the app's capabilities have changed, and set on that target.
+    profiles = {}
+    TARGETS.each do |target, bundle_id|
+      get_provisioning_profile(
+        api_key: api_key,
+        app_identifier: bundle_id,
+        output_path: OUT,
+        filename: "#{target}.mobileprovision"
+      )
+      name = lane_context[SharedValues::SIGH_NAME]
+      profiles[bundle_id] = name
+      update_code_signing_settings(
+        path: PROJECT,
+        use_automatic_signing: false,
+        targets: [target],
+        build_configurations: ["Release"],
+        team_id: team,
+        code_sign_identity: "Apple Distribution",
+        profile_name: name,
+        bundle_identifier: bundle_id
+      )
+    end
+
+    # One more than the last build App Store Connect has, so no two uploads
+    # share a number and nothing has to be committed back.
+    build = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      initial_build_number: 0
+    ).to_i + 1
+
+    build_app(
+      project: PROJECT,
+      scheme: "Marble",
+      configuration: "Release",
+      clean: true,
+      output_directory: OUT,
+      output_name: "Marble.ipa",
+      export_method: "app-store",
+      export_team_id: team,
+      export_options: {
+        teamID: team,
+        signingStyle: "manual",
+        provisioningProfiles: profiles,
+        manageAppVersionAndBuildNumber: false,
+        uploadSymbols: true
+      },
+      xcargs: "CURRENT_PROJECT_VERSION=#{build}"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: lane_context[SharedValues::IPA_OUTPUT_PATH],
+      skip_waiting_for_build_processing: true
+    )
+
+    version = File.read(File.join(ROOT, "project.yml"))[/MARKETING_VERSION:\s*"?([\d.]+)/, 1]
+    summary = ENV["GITHUB_STEP_SUMMARY"]
+    if summary
+      File.open(summary, "a") do |f|
+        f.puts "Sent Marble #{version} (#{build}) to TestFlight from #{ENV['GITHUB_SHA'].to_s[0, 7]}."
+        f.puts "It shows in the TestFlight app once Apple has processed it, usually 5 to 15 minutes."
+      end
+    end
+  end
+end
+

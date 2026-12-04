@@ -56,15 +56,12 @@ each one), pick your iPhone and press Run. With a free Apple ID the app runs
 for seven days before it needs installing again; a paid developer membership
 lifts that and allows TestFlight.
 
-To send a build to TestFlight, raise `CURRENT_PROJECT_VERSION` in
-`project.yml` above the last build you uploaded (App Store Connect refuses a
-number it has seen), generate the project, choose "Any iOS Device" and use
-Product › Archive, then Distribute App › TestFlight & App Store. CI makes the
-same Release build for a phone on every push, without signing, so a failure
-there shows before you archive. `Marble/PrivacyInfo.xcprivacy` gives the
-reason the app reads UserDefaults, which App Store Connect asks of every
-upload. It says the app collects no data, which holds while it talks only to
-your own drive; look at it again before a public release.
+You only need Xcode to try something before it merges: every push to main
+that touches `ios/` reaches the phone through TestFlight (below).
+`Marble/PrivacyInfo.xcprivacy` gives the reason the app reads UserDefaults,
+which App Store Connect asks of every upload. It says the app collects no
+data, which holds while it talks only to your own drive; look at it again
+before a public release.
 
 Sign in with your drive's address (for example `name.marbledrive.app`, or
 `192.168.1.20:4401` on the same network) and its passphrase. The passphrase is
@@ -80,6 +77,53 @@ allows the app there, and the drive hands back a one-time code on
 for a key of its own (`Marble/App/PasskeySignIn.swift`). The key takes the
 passphrase's place in the Keychain, and the drive lists it under Signed-in apps
 with a Sign out.
+
+## TestFlight
+
+Every push to main that touches `ios/` builds the app, signs it and sends it
+to TestFlight (`.github/workflows/ios-testflight.yml`, `ios/fastlane/Fastfile`).
+Its build number is one more than the last one App Store Connect has, so
+nothing is committed back. The phone gets it from the TestFlight app, by
+itself when that app's Automatic Updates is on, usually 15 to 30 minutes after
+the merge. Each run's summary names the build. A pull request that changes
+the pipeline runs the same archive unsigned. Until the secrets below are set,
+a push only leaves a notice on its run.
+
+CI signs by hand with one distribution certificate you export once, because
+Xcode's automatic signing would make a new certificate on every run. The App
+Store profiles for the app and the widgets extension are made, and renewed
+when the app's capabilities change, through the API.
+
+Once, in this order:
+
+1. Join the Apple Developer Program at developer.apple.com/programs/enroll.
+   Your Team ID is under developer.apple.com/account › Membership details.
+2. Run the app once from Xcode (above) with your team chosen on both targets.
+   Automatic signing registers the two bundle ids, the App Group, push and
+   time-sensitive notices with Apple, and the pipeline's profiles take them
+   from there. Do it again only when the app gains a capability.
+3. In appstoreconnect.apple.com › Apps › + › New App: iOS, any name the store
+   has free (the Home Screen still says Marble), bundle id
+   `app.marbledrive.Marble`, SKU `marble-ios`, Full Access.
+4. In that app › TestFlight › Internal Testing › +, make a group with
+   automatic distribution on and add yourself. Install TestFlight on the
+   iPhone, accept the invite, and turn on Automatic Updates for Marble.
+5. In App Store Connect › Users and Access › Integrations › App Store Connect
+   API › Team Keys › + (press Request Access first if it asks): name it
+   GitHub, access Admin, since it makes the signing profiles. Download the
+   `.p8`, which Apple offers once, and note its Key ID and the Issuer ID shown
+   above the list.
+6. In Xcode › Settings › Accounts › your team › Manage Certificates › + ›
+   Apple Distribution. Then in Keychain Access › login › My Certificates,
+   right-click "Apple Distribution: …" › Export, as a `.p12` with a password.
+7. On the Mac, run `ios/tools/testflight-secrets.sh`. It asks for the Team ID,
+   Key ID, Issuer ID, the two files and the password, stores them as the
+   repository's Actions secrets (`APPLE_TEAM_ID`, `ASC_KEY_ID`,
+   `ASC_ISSUER_ID`, `ASC_KEY_P8`, `IOS_DIST_P12`, `IOS_DIST_P12_PASSWORD`) and
+   offers to start the first build. To set them by hand instead: the
+   repository › Settings › Secrets and variables › Actions.
+
+The certificate lasts a year. When it runs out, repeat steps 6 and 7.
 
 ## Today
 
@@ -231,8 +275,9 @@ Asks are time-sensitive, so they come through a Focus.
 To turn push on, once:
 
 1. In [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list)
-   › Keys, make a key with **Apple Push Notifications service (APNs)** and
-   download its `.p8` (Apple offers it once). Note its Key ID and your Team ID.
+   › Keys, make a key with **Apple Push Notifications service (APNs)**
+   (Sandbox & Production, if it asks) and download its `.p8` (Apple offers it
+   once). Note its Key ID and your Team ID.
 2. On the computer that runs the drive, keep the key somewhere private and set,
    in the drive's environment:
    ```sh
@@ -243,7 +288,7 @@ To turn push on, once:
    ```
    then restart the drive. `GET /drive/notices` says `"pushing": true` once it
    has read the key.
-3. Run the app from Xcode with your team chosen. It registers this iPhone with
+3. Open the app, from TestFlight or from Xcode. It registers this iPhone with
    the drive the first time notifications are allowed.
 
 With a free Apple ID, Xcode refuses the Push Notifications capability: delete
@@ -267,4 +312,6 @@ of it.
 
 `.github/workflows/ios.yml` builds the app on a macOS runner, runs the unit
 tests and photographs every screen of the sample drive in the Simulator, in
-light and dark. The pictures are the `shots` artifact of each run.
+light and dark. The pictures are the `shots` artifact of each run. It also
+makes the Release build for a phone, unsigned. `ios-testflight.yml` is the
+upload (see TestFlight).
