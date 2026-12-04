@@ -60,6 +60,16 @@ Sign in with your drive's address (for example `name.marbledrive.app`, or
 kept in the Keychain and sent as a bearer token; the live pages get the gate's
 cookie.
 
+**Sign in with a passkey** does the same without the passphrase, and is the
+only way in from outside once the drive's **Only a passkey opens the drive**
+is on (its Passkeys page). It opens the drive's `/gate/app` in the system's
+sign-in sheet, where Face ID and iCloud Keychain work as in Safari; the owner
+allows the app there, and the drive hands back a one-time code on
+`marble-drive://signed-in` that the app trades, with the PKCE verifier it kept,
+for a key of its own (`Marble/App/PasskeySignIn.swift`). The key takes the
+passphrase's place in the Keychain, and the drive lists it under Signed-in apps
+with a Sign out.
+
 ## Today
 
 A drive with a daily page (the one `MARBLE_DRIVE_DAY_TARGET` names, or what
