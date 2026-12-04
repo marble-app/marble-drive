@@ -15,20 +15,20 @@ test('one Claude in settings, a login/API switch, and the key field only for API
   const { page } = await host.newPage();
   await page.goto(`${host.base}/a/garden`);
   await page.waitForFunction(() => Boolean(window.marble?.agent?.openSettings));
-  await page.evaluate(() => window.marble.agent.openSettings());
+  await page.evaluate(() => window.marble.agent.openSettings('agents'));
   const settings = page.locator('marble-agent-settings');
-  await settings.locator('h2', { hasText: 'Agent settings' }).waitFor();
+  await settings.locator('h2', { hasText: 'Settings' }).waitFor();
+  await settings.locator('[data-key="claude-auth"]').waitFor();
 
-  const claudeRows = settings.locator('.agent', { has: page.locator('input[name="claude-auth"]') });
-  assert.equal(await claudeRows.count(), 1, 'one Claude row');
+  assert.equal(await settings.locator('[data-key="claude-auth"]').count(), 1, 'one Claude sign-in choice');
   assert.equal(await settings.locator('input[name="default"][value="claude-api"]').count(), 0, 'no second Claude to pick');
-  const key = settings.locator('.claude-key');
-  assert.equal(await key.isHidden(), true, 'no key field while signed in with the login');
-  assert.equal(await settings.locator('.key input[name="key-anthropic"]').count(), 1);
+  assert.equal(await settings.locator('input[name="key-anthropic"]').count(), 0, 'no key field while signed in with the login');
 
-  await settings.locator('.claude-auth label', { hasText: 'API key' }).click();
-  assert.equal(await key.isVisible(), true, 'key field appears for API key');
-  await settings.locator('button.save').click();
+  // The choice applies as it is made: no Save.
+  await settings.locator('[data-key="claude-auth"] button', { hasText: 'API key' }).click();
+  await settings.locator('.key input[name="key-anthropic"]').waitFor();
+  await page.waitForFunction(async () => (await window.marble.agent.settings()).claudeAuth === 'api');
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
 
   assert.equal((await host.drive.agents.store.settings()).claudeAuth, 'api');

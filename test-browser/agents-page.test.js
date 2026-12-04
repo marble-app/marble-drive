@@ -931,11 +931,11 @@ test('New starts a conversation with the default agent', async () => {
   assert.equal(await page.locator(`.conv[data-id="${id}"]`).count(), 1);
 });
 
-test('Settings on the Agents page opens the agent settings panel', async () => {
+test('Settings on the Agents page opens the Settings window', async () => {
   const { page } = await openAgents();
   await page.locator('button.settings').click();
   const settings = page.locator('marble-agent-settings');
-  await settings.locator('h2', { hasText: 'Agent settings' }).waitFor();
+  await settings.locator('h2', { hasText: 'Settings' }).waitFor();
   assert.equal(await settings.getAttribute('data-open'), 'true');
 });
 
@@ -1072,10 +1072,11 @@ test('weekly bars are stacked by model, labelled, and have a table view', async 
 test('the sheet is wider on the Usage tab, and the live limit bars are still there', async () => {
   const { page, settings } = await openUsage();
   await settings.locator('.uh-cell').first().waitFor();
-  const usageWidth = (await settings.locator('.sheet').boundingBox()).width;
-  await settings.locator('[role="tab"]', { hasText: 'Settings' }).click();
-  const settingsWidth = (await settings.locator('.sheet').boundingBox()).width;
-  assert.ok(usageWidth > settingsWidth + 200, `${usageWidth} should be well over ${settingsWidth}`);
+  // One size whatever is showing: nothing under the pointer moves on a switch.
+  const usageBox = await settings.locator('.sheet').boundingBox();
+  await settings.locator('[role="tab"][data-tab="agents"]').click();
+  const agentsBox = await settings.locator('.sheet').boundingBox();
+  assert.deepEqual(agentsBox, usageBox, 'the window keeps its size and place between sections');
   await settings.locator('[role="tab"]', { hasText: 'Usage' }).click();
   await settings.locator('.meter[data-id="fable"]').waitFor();
   assert.equal(await page.locator('marble-agent-settings').getAttribute('data-open'), 'true');

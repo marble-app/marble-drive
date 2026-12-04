@@ -1799,7 +1799,7 @@
     if (!host) return;
     host.replaceChildren();
     if (!meters?.length) {
-      host.append(h('p', 'empty', 'No usage to show. Sign in to Claude Code or Cursor on this Mac.'));
+      host.append(h('p', 'empty', 'No usage to show. Sign in to Claude Code or Cursor on this computer.'));
       return;
     }
     for (const meter of meters) {
@@ -9115,144 +9115,203 @@
   customElements.define('marble-conversation', MarbleConversation);
 
   // ------------------------------------------------------------ settings
+  //
+  // One window for everything a person sets: the drive's own choices, the
+  // agents and what they sign in with, connected accounts, projects, usage,
+  // and how chats look and sound. A sidebar of sections on the left (a list
+  // you tap into on a phone), each section a column of groups, each group a
+  // card of rows, each row a label, one line on what it does, and its
+  // control. Every control applies as it is changed and says so in place;
+  // there is no Save. The window is one size whatever section is showing and
+  // whatever has loaded, so nothing under the pointer moves.
 
   const SETTINGS_CSS = `
-    :host { position: fixed; inset: 0; z-index: 2147483600; display: none; }
+    :host { display: none; }
     :host([data-open="true"]) { display: block; }
-    .backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 28%, transparent); }
-    .sheet { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: min(460px, calc(100vw - 24px)); max-height: min(80vh, 640px); overflow: auto;
+    /* A modal dialog: in the top layer, over Build mode's handle and every
+       popover, with the page behind it inert until it closes. */
+    .sheet::backdrop { background: color-mix(in srgb, #111 32%, transparent); }
+    .sheet {
+      --ok: #2f7a55;
+      position: fixed; inset: 0; margin: auto; padding: 0; max-width: none; max-height: none;
+      width: min(960px, calc(100vw - 48px)); height: min(700px, calc(100dvh - 48px));
       background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px;
-      box-shadow: var(--shadow-lift); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 14px; }
-    .sheet[data-tab="usage"] { width: min(880px, calc(100vw - 24px)); max-height: min(90vh, 900px); }
-    .usage-history { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
-    h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
-    .tabs { display: inline-flex; align-self: start; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--paper-3); }
-    .tabs button { appearance: none; border: 0; background: none; color: var(--muted); padding: .28rem .75rem; cursor: pointer; font: inherit; font-size: .85rem; border-radius: 999px; }
-    .tabs button[aria-selected="true"] { color: var(--accent-ink); background: var(--card); box-shadow: 0 1px 3px rgba(74,66,52,.12); }
-    .tabs button:hover, .tabs button:focus-visible { color: var(--ink); outline: none; }
-    fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-    legend { padding: 0 6px; color: var(--muted); font-size: 12px; }
-    .agent { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
-    .agent label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-    .agent .detail { grid-column: 2; color: var(--faint); font-size: 11.5px; }
-    .agent select { grid-column: 2; }
-    input[type="text"], input[type="password"], select { font: inherit; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; }
-    .key { display: flex; gap: 6px; align-items: center; }
-    /* Claude's one switch: which sign-in pays for it. A segmented pair, and
-       the API key field right under it only while "API key" is on. */
-    .claude-auth { grid-column: 2; display: inline-flex; justify-self: start; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-    .claude-auth label { position: relative; padding: 4px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
-    .claude-auth label + label { border-left: 1px solid var(--line); }
-    .claude-auth input { position: absolute; opacity: 0; pointer-events: none; }
-    .claude-auth label:has(input:checked) { background: var(--paper-2); color: var(--ink); }
-    .claude-auth label:has(input:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-    .claude-key { grid-column: 2; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-    .claude-key[hidden] { display: none; }
-    /* Starter credit: whose it is and how much is used, then the two ways
-       off it. Quiet until it matters, so no colour and no meter. */
-    .claude-credit { grid-column: 2; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-    .claude-credit[hidden] { display: none; }
-    .claude-credit p { margin: 0; }
-    .claude-credit .credit-used { color: var(--muted); font-size: 12px; }
-    .credit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
-    .claude-plan, .codex-plan { grid-column: 2; display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: var(--muted); }
-    .claude-plan[hidden] { display: none; }
-    .claude-plan button.link, .codex-plan button.link { padding-left: 0; font-size: 12px; }
-    .claude-plan span + button.link, .codex-plan span + button.link { padding-left: 6px; }
-    .hint { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
-    .project { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-    .project code { font-size: 11.5px; color: var(--faint); overflow-wrap: anywhere; }
-    .project-add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-    .project-add input { flex: 1; min-width: 8em; }
-    .key input { flex: 1; }
-    .actions { display: flex; justify-content: flex-end; gap: 8px; }
-    button { font: inherit; cursor: pointer; border-radius: 8px; padding: 6px 12px; border: 1px solid var(--line); background: var(--paper-2); color: var(--ink); }
-    button.save { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-    button.link { border: 0; background: none; color: var(--muted); padding: 4px 6px; }
-    button.link[hidden] { display: none; }
-    .status { font-size: 12px; color: var(--faint); min-height: 1.2em; }
-    .status.error { color: var(--danger); }
-    .pane-usage { display: flex; flex-direction: column; gap: 16px; }
-    .pane-voice { display: flex; flex-direction: column; gap: 14px; }
-    .pane-voice[hidden] { display: none; }
-    .pane-voice .empty { margin: 0; color: var(--faint); font-size: 13px; }
-    .pane-voice select { flex: 1; }
-    .voice-usage h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
-    .voice-usage p { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .pane-usage[hidden], .body[hidden], .pane-chat[hidden] { display: none; }
-    .sheet[data-tab="accounts"] { width: min(560px, calc(100vw - 24px)); }
-    .usage-group.account .who { margin: -4px 0 2px; font-size: 12.5px; color: var(--ink); }
-    .usage-group.account .where { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-    .usage-group.account .account-actions { justify-content: flex-start; margin: -4px 0 8px -6px; }
-    .tabs button[hidden] { display: none; }
-    /* Chat: how agents show up on the page, and the keys. */
-    .pane-chat { display: flex; flex-direction: column; gap: 14px; }
-    .pref { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; font-size: 13px; cursor: pointer; }
-    .pref input { margin: 3px 0 0; accent-color: var(--accent-ink); }
-    .pref .detail { grid-column: 2; color: var(--muted); font-size: 12px; }
-    .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
-    .keys dt { font-family: inherit; font-size: 13px; line-height: 1.5; letter-spacing: .06em; color: var(--muted); }
-    .keys dd { margin: 0; }
-    .pane-usage .empty { margin: 0; color: var(--faint); font-size: 13px; }
+      box-shadow: var(--shadow-lift); overflow: hidden;
+      display: grid; grid-template-columns: 232px minmax(0, 1fr);
+    }
+    @media (prefers-color-scheme: dark) { .sheet { --ok: #79c49a; } }
+    .sheet:not([open]) { display: none; }
+    .sheet:focus { outline: none; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+    svg { display: block; }
+
+    /* The sidebar: the window's name, search, and the sections. */
+    .side { background: var(--paper-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+    .side-head { padding: 18px 16px 10px; display: grid; gap: 12px; }
+    .side-head h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+    .search { position: relative; }
+    .search svg { position: absolute; left: 9px; top: 50%; translate: 0 -50%; width: 14px; height: 14px; color: var(--faint); pointer-events: none; }
+    .search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--ink);
+      background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 6px 28px; height: 32px; }
+    .search input::placeholder { color: var(--placeholder, var(--faint)); }
+    .nav { flex: 1; min-height: 0; overflow: auto; padding: 4px 10px 16px; overscroll-behavior: contain; }
+    .nav-group { margin: 12px 6px 4px; font-size: 11.5px; font-weight: 600; color: var(--faint); letter-spacing: .02em; }
+    .nav-group:first-child { margin-top: 2px; }
+    .nav button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px;
+      border: 0; background: none; border-radius: 8px; color: var(--muted); font-size: 13.5px; text-align: left; }
+    .nav button svg { width: 16px; height: 16px; flex: none; }
+    .nav button:hover { background: var(--paper-3); color: var(--ink); }
+    .nav button:focus-visible { outline-offset: -2px; }
+    .nav button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 500;
+      box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.04); }
+    .nav button[hidden] { display: none; }
+    .nav .chev { margin-left: auto; width: 14px; height: 14px; color: var(--faint); display: none; }
+    .found { display: grid; gap: 2px; }
+    .found button { height: auto; min-height: 34px; padding: 6px 10px; flex-direction: column; align-items: flex-start; gap: 1px; }
+    .found .in { font-size: 11.5px; color: var(--faint); font-weight: 400; }
+    .found .none { margin: 8px 10px; font-size: 13px; color: var(--faint); }
+
+    /* The section: a bar with its name and Close, then the groups. */
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; height: 56px; padding: 0 12px 0 20px;
+      border-bottom: 1px solid transparent; flex: none; }
+    .bar[data-edge="true"] { border-bottom-color: var(--line); }
+    .bar h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .back, .close { width: 36px; height: 36px; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; color: var(--muted); padding: 0; }
+    .back:hover, .close:hover { background: var(--paper-2); color: var(--ink); }
+    .back svg, .close svg { width: 18px; height: 18px; }
+    .back { display: none; grid-column: 1; }
+    .close { grid-column: 3; }
+    .content { flex: 1; min-height: 0; overflow: auto; padding: 0 28px 32px; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    .lede { margin: 2px 0 6px; font-size: 13px; color: var(--muted); max-width: 60ch; text-wrap: pretty; }
+
+    /* Groups and rows: one shape for every setting. */
+    .group { margin-top: 22px; }
+    .group > h4 { margin: 0 0 8px 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+    .card { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+    .foot { margin: 8px 2px 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+    .foot a, .detail a { color: var(--accent-ink); }
+    .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px;
+      min-height: 52px; box-sizing: border-box; padding: 9px 14px; }
+    .row + .row, .row + .usage-group, .usage-group + .row { border-top: 1px solid var(--line); }
+    .row-text { min-width: 0; display: grid; gap: 1px; }
+    .label { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+    .detail { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; text-wrap: pretty; }
+    .detail.error { color: var(--danger); }
+    .detail code, .label code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+    .row-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+    .row[data-wide] { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+    .row[data-wide] .row-control { justify-content: flex-start; flex-wrap: wrap; }
+    .row[data-off] .label, .row[data-off] .detail { color: var(--faint); }
+    .row[data-flash], .group[data-flash] > .card, .svc[data-flash] { animation: flash 1.6s ease-out; }
+    @keyframes flash { 0%, 35% { background: var(--accent-soft); } 100% { background: transparent; } }
+    /* "Saved", where the change was made, over the row's own space so nothing moves. */
+    .row-control { position: relative; }
+    .tick { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; font-size: 11.5px; color: var(--ok); display: inline-flex; gap: 3px; align-items: center;
+      white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .row > .tick { right: 14px; top: 10px; translate: none; }
+    .tick svg { width: 11px; height: 11px; }
+    .tick[data-on] { opacity: 1; }
+    .empty-row { padding: 14px; font-size: 13px; color: var(--faint); }
+    .skeleton .label, .skeleton .detail { display: block; height: 10px; border-radius: 5px; background: var(--paper-3); }
+    .skeleton .label { width: 38%; margin-bottom: 6px; }
+    .skeleton .detail { width: 62%; }
+
+    /* Controls. */
+    .switch { position: relative; width: 36px; height: 22px; flex: none; margin: 0; }
+    .switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--paper-3); box-shadow: inset 0 0 0 1px var(--line); transition: background .15s; pointer-events: none; }
+    .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: translate .15s; }
+    .switch input:checked + span { background: var(--accent-ink); box-shadow: none; }
+    .switch input:checked + span::after { translate: 14px 0; }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+    .switch input:disabled { cursor: default; }
+    .switch input:disabled + span { opacity: .5; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: var(--paper-2); gap: 2px; max-width: 100%; }
+    .seg button { border: 0; background: none; color: var(--muted); font-size: 12.5px; height: 28px; padding: 0 11px; border-radius: 7px; white-space: nowrap; }
+    .seg button:hover { color: var(--ink); }
+    .seg button[aria-checked="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
+    select, input[type="text"], input[type="password"], input[type="url"] {
+      font: inherit; font-size: 13px; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px;
+      height: 32px; box-sizing: border-box; padding: 0 9px; min-width: 0; }
+    select { padding-right: 26px; max-width: 240px; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23888' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; }
+    .btn { height: 32px; padding: 0 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper-2); font-size: 13px; white-space: nowrap; }
+    .btn:hover:not(:disabled) { border-color: var(--muted); }
+    .btn:disabled { opacity: .5; }
+    .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .btn.danger { color: var(--danger); }
+    .link { border: 0; background: none; padding: 4px 2px; font-size: 13px; color: var(--accent-ink); white-space: nowrap; }
+    .link.danger { color: var(--danger); }
+    .link:hover:not(:disabled) { text-decoration: underline; }
+    .field { display: flex; gap: 8px; align-items: center; width: 100%; }
+    .field input { flex: 1; }
+    .row[data-wide] .field { max-width: 520px; }
+    .radio { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); display: grid; place-items: center; flex: none; }
+    .sr { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
+    label.row.choice { cursor: pointer; }
+    label.row.choice:hover:not(:has(input:disabled)) { background: var(--paper-2); }
+    label.row.choice:has(input:disabled) { cursor: default; }
+    label.row.choice:has(input:disabled) .label, label.row.choice:has(input:disabled) .detail { color: var(--faint); }
+    label.row.choice:has(input:checked) .radio { box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+    label.row.choice:has(input:checked) .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); }
+    label.row.choice:has(input:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: -2px; border-radius: 12px; }
+    a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+    kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+    .apps { display: flex; flex-wrap: wrap; gap: 6px; }
+    .apps a { font-size: 12.5px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--paper-2); }
+    .apps a:hover { border-color: var(--muted); }
+    .apps a[aria-current="page"] { background: var(--accent-soft); }
+    .mono { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* Usage keeps its own bars and charts (fillUsageDetail, the history). */
+    .usage-group { padding: 12px 14px; }
+    .usage-group + .usage-group { border-top: 1px solid var(--line); }
     .usage-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
     .usage-group .subhead { margin: 10px 0 6px; font-size: 11.5px; color: var(--muted); }
     .usage-group .empty { margin: 0; color: var(--faint); font-size: 13px; }
-    .usage-group .meter {
-      display: grid; grid-template-columns: 7.4rem minmax(0, 1fr) 2.5rem;
-      column-gap: .5rem; row-gap: 2px; align-items: center; margin: 0 0 8px;
-    }
+    .usage-group .meter { display: grid; grid-template-columns: 7.4rem minmax(0, 1fr) 2.5rem; column-gap: .5rem; row-gap: 2px; align-items: center; margin: 0 0 8px; }
+    .usage-group .meter:last-child { margin-bottom: 0; }
     .usage-group .meter-label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
-    .usage-group .meter-bar {
-      display: block; width: auto; height: 8px; border-radius: 999px;
-      background: var(--paper-3); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden;
-    }
+    .usage-group .meter-bar { display: block; width: auto; height: 8px; border-radius: 999px; background: var(--paper-3); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
     .usage-group .meter-bar i { display: block; height: 100%; width: 0; background: var(--accent-ink); border-radius: inherit; }
-    .usage-group .meter[data-tone="blue"] .meter-bar i { background: var(--accent-ink); }
     .usage-group .meter[data-tone="yellow"] .meter-bar i { background: #c4a02a; }
     .usage-group .meter[data-tone="orange"] .meter-bar i { background: #c46a28; }
     .usage-group .meter[data-tone="red"] .meter-bar i { background: var(--danger); }
-    .usage-group .meter[data-tone="unavailable"] .meter-label,
-    .usage-group .meter[data-tone="unavailable"] .meter-pct { color: var(--faint); }
+    .usage-group .meter[data-tone="unavailable"] .meter-label, .usage-group .meter[data-tone="unavailable"] .meter-pct { color: var(--faint); }
     .usage-group .meter[data-tone="unavailable"] .meter-bar { background: var(--paper-2); }
-    .usage-group .meter[data-tone="unavailable"] .meter-bar i { width: 0 !important; background: var(--faint); }
+    .usage-group .meter[data-tone="unavailable"] .meter-bar i { width: 0 !important; }
     .usage-group .meter[data-kind="share"] .meter-bar { height: 6px; }
     .usage-group .meter[data-kind="share"] .meter-bar i { background: var(--muted); }
     .usage-group .meter-pct { font-size: 12.5px; font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; }
     .usage-group .reset { grid-column: 2 / 4; font-size: 11.5px; color: var(--faint); }
-    /* Connectors: a row per service with its mark, Connect or a green check,
-       the accounts connected under it, and + for another one. The marks sit
-       on white tiles in both schemes, because GitHub's and Notion's are
-       black. Green is the one hue here outside the drive's palette: the
-       owner asked for a green check on what is connected. */
-    .pane-connectors { --ok: #2f7a55; display: flex; flex-direction: column; gap: 12px; }
-    @media (prefers-color-scheme: dark) { .pane-connectors { --ok: #79c49a; } }
-    .sheet[data-tab="connectors"] { width: min(640px, calc(100vw - 24px)); max-height: min(88vh, 900px); }
-    .pane-connectors[hidden] { display: none; }
-    .services { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .usage-history { padding: 14px; }
+
+    /* Connectors: a row per service with its mark, then the accounts under it. */
+    .services { list-style: none; margin: 0; padding: 0; }
     .svc + .svc { border-top: 1px solid var(--line); }
-    .svc-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; }
+    .svc-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; min-height: 56px; box-sizing: border-box; }
     .logo { width: 36px; height: 36px; box-sizing: border-box; border-radius: 9px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; color: #5a5a5a; }
     .logo img { width: 22px; height: 22px; object-fit: contain; display: block; }
     .logo svg { width: 20px; height: 20px; }
-    .svc-text { min-width: 0; display: grid; }
-    .svc-name { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
-    .svc-about { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .svc-text { min-width: 0; display: grid; gap: 1px; }
     .svc-side { display: flex; align-items: center; gap: 8px; }
-    .svc-side .connect { font-size: 12.5px; padding: 5px 14px; }
-    .svc-side .connect[aria-expanded="true"] { background: var(--card); border-color: var(--ink); }
+    .svc-side .btn[aria-expanded="true"] { border-color: var(--ink); }
     .state { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
     .state svg { width: 16px; height: 16px; flex: none; }
     .state[data-tone="ok"] { color: var(--ok); }
     .state[data-tone="bad"] { color: var(--danger); }
-    .plus { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-radius: 8px; color: var(--muted); }
-    .plus:hover, .plus:focus-visible, .plus[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
+    .plus { width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--paper-2); color: var(--muted); }
+    .plus:hover, .plus[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
     .plus svg { width: 16px; height: 16px; }
-    @media (pointer: coarse) { .plus { width: 44px; height: 44px; } }
-    .accounts { list-style: none; margin: -2px 0 0; padding: 0 12px 8px 60px; display: grid; gap: 2px; }
+    .accounts { list-style: none; margin: -4px 0 0; padding: 0 14px 10px 62px; display: grid; gap: 2px; }
     .acct { border-radius: 8px; }
     .acct[data-open="true"] { background: var(--paper-2); }
-    .acct-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 4px 4px 6px; }
+    .acct-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 6px; min-height: 40px; box-sizing: border-box; }
     .acct-line .mark { display: grid; place-items: center; }
     .acct-line .mark svg { width: 14px; height: 14px; }
     .acct-line .mark[data-tone="ok"] { color: var(--ok); }
@@ -9262,57 +9321,74 @@
     .acct-name { font-size: 13px; overflow-wrap: anywhere; }
     .acct-sub { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
     .acct-sub.bad { color: var(--danger); }
-    .acct-line button.link { font-size: 12px; white-space: nowrap; }
-    .new-token { display: flex; gap: 6px; padding: 0 4px 6px 30px; }
-    .new-token input { flex: 1; }
-    .acct-panel { padding: 2px 6px 8px 30px; display: grid; gap: 4px; }
+    .acct-actions { display: flex; align-items: center; gap: 10px; }
+    .acct-panel { padding: 2px 8px 10px 30px; display: grid; gap: 8px; }
     .acct-panel[hidden] { display: none; }
-    .acct-panel code, .add-form code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--faint); overflow-wrap: anywhere; }
-    .acct-panel .head input { font-size: 13px; padding: 3px 6px; }
-    .conn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-left: -6px; }
-    .conn-actions button.link { font-size: 12px; }
-    .conn-actions button.link.danger { color: var(--danger); }
-    .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 4px 6px; cursor: pointer; }
-    .switch input { margin: 0; accent-color: var(--accent-ink); }
-    .conn-tools { margin: 4px 0 2px; padding: 6px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; max-height: 220px; overflow: auto; font-size: 12px; }
+    .acct-panel .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+    .acct-panel label.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+    .new-token { display: flex; gap: 8px; padding: 0 6px 8px 30px; }
+    .new-token input { flex: 1; }
+    .conn-tools { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; max-height: 220px; overflow: auto; font-size: 12px; }
     .conn-tools li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
     .conn-tools li[data-allowed="false"] { opacity: .55; }
+    .conn-tools code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow-wrap: anywhere; }
     .conn-tools .rw { color: var(--faint); font-size: 11.5px; }
-    .svc-said { margin: -4px 0 0; padding: 0 12px 10px 60px; font-size: 12px; color: var(--muted); }
+    .svc-said { margin: -4px 0 0; padding: 0 14px 10px 62px; font-size: 12.5px; color: var(--muted); }
     .svc-said.error { color: var(--danger); }
     .svc-said[hidden] { display: none; }
     .svc-said a { color: var(--accent-ink); }
-    .add-form { display: grid; gap: 10px; font-size: 13px; padding: 0 12px 12px 60px; }
+    .add-form { display: grid; gap: 10px; font-size: 13px; padding: 2px 14px 14px 62px; }
     .add-form[hidden] { display: none; }
-    .add-form .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-    .add-form .help { margin: 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+    .add-form .f { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+    .add-form .help { margin: 0; font-size: 12.5px; color: var(--muted); text-wrap: pretty; }
     .add-form .help a { color: var(--accent-ink); }
-    .add-form .copyline { display: flex; gap: 6px; }
-    .add-form .copyline input { flex: 1; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .add-form textarea { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; height: 8.5em; resize: vertical; }
-    .add-form .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-    .add-form .checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-    .add-form .checks input { margin: 0; accent-color: var(--accent-ink); }
-    .add-form .client[hidden], .add-form .field[hidden], .add-form .help[hidden] { display: none; }
-    .add-form .client { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .add-form textarea { font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line);
+      border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; height: 8.5em; resize: vertical; }
+    .add-form .checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .add-form .checks label, .add-form label.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .add-form .client { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .add-form .client[hidden] { display: none; }
     .add-form .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-    .add-form .row-actions .said { flex: 1; font-size: 12px; color: var(--muted); }
-    .add-form .row-actions .said.error { color: var(--danger); }
-    @media (max-width: 520px) { .accounts, .add-form, .svc-said { padding-left: 12px; } .svc-about { white-space: normal; } }
-    /* Under a finger. The fields are 16px, or iOS zooms the page in on the
-       key field and leaves it there; the buttons and tabs are 44pt; and the
-       sheet centres on the strip a person can see, so with the keyboard up
-       the field being typed into is not under it. */
-    @media (pointer: coarse) {
-      input:not([type="checkbox"]):not([type="radio"]), select { font-size: 16px; min-height: 44px; }
-      button, .tabs button { min-height: 44px; }
-      .claude-auth label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
-      .sheet { top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh) / 2);
-        max-height: calc(var(--vv-h, 100dvh) - 24px - env(safe-area-inset-top, 0px)); overscroll-behavior: contain; }
-      .sheet[data-tab="usage"] { max-height: calc(var(--vv-h, 100dvh) - 24px - env(safe-area-inset-top, 0px)); }
-    }
-  `;
+    .add-form .said { flex: 1; font-size: 12.5px; color: var(--muted); }
+    .add-form .said.error { color: var(--danger); }
+    .add-form input[type="text"], .add-form input[type="password"], .add-form input[type="url"] { width: 100%; }
 
+    .side-head .close { display: none; }
+
+    /* A phone, or a window too narrow for two columns: the sections are a
+       list, a section opens over it, and Back returns. One size throughout. */
+    @media (max-width: 720px) {
+      .sheet { inset: var(--vv-top, 0px) 0 auto 0; margin: 0; width: 100vw; height: var(--vv-h, 100dvh); border: 0; border-radius: 0;
+        grid-template-columns: minmax(0, 1fr); }
+      .side, .main { grid-area: 1 / 1; }
+      .sheet[data-view="list"] .main { visibility: hidden; }
+      .sheet[data-view="section"] .side { visibility: hidden; }
+      .side { border-right: 0; background: var(--card); }
+      .side-head { padding: 14px 16px 10px; grid-template-columns: 1fr auto; align-items: center; }
+      .side-head .search { grid-column: 1 / -1; }
+      .side-head .close { display: grid; }
+      .nav button { height: 44px; font-size: 15px; color: var(--ink); }
+      .nav button[aria-selected="true"] { background: none; box-shadow: none; font-weight: 400; }
+      .nav .chev { display: block; }
+      .bar { padding: 0 8px; height: 52px; }
+      .back { display: grid; }
+      .bar .close { display: none; }
+      .content { padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+      .row { padding: 10px 12px; }
+      .row:not([data-wide]):has(.seg), .row:not([data-wide]):has(.field) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+      .row:not([data-wide]):has(.seg) .row-control, .row:not([data-wide]):has(.field) .row-control { justify-content: flex-start; }
+      .accounts, .add-form, .svc-said { padding-left: 14px; }
+      .usage-group .meter { grid-template-columns: 6rem minmax(0, 1fr) 2.5rem; }
+    }
+    @media (pointer: coarse) {
+      select, input[type="text"], input[type="password"], input[type="url"], .search input { font-size: 16px; height: 44px; }
+      .btn { height: 44px; }
+      .seg button { height: 38px; }
+      .plus { width: 44px; height: 44px; }
+      .back, .close { width: 44px; height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .switch span, .switch span::after, .tick { transition: none; } .row[data-flash] { animation: none; } }
+  `;
   // How agents show up on the page, in this browser. Until v4 these were
   // switches in the launcher's tray; a switch is a setting, and the tray keeps
   // to things to do. Each layer reads its own key (agent-nudge.js,
@@ -9324,7 +9400,7 @@
     { key: 'marble-agent-dots', byDefault: false, label: 'Show agent dots', detail: 'A dot where an agent is working, and on the parts agents changed.' },
     // Off unless asked for: dragging one part to change every part like it is
     // a power tool, not something every page offers (change-rules.js).
-    { key: 'marble-reshape', byDefault: false, label: 'Reshape by hand', detail: 'Reshape in the chat button\'s menu: drag a part\'s corner or edge and every part like it follows.' },
+    { key: 'marble-reshape', byDefault: false, label: 'Reshape by hand', detail: 'Reshape in the chat button’s menu: drag a part’s corner or edge and every part like it follows.' },
   ];
   const prefOn = (pref) => {
     try {
@@ -9332,13 +9408,86 @@
       return value === null ? pref.byDefault : value === '1';
     } catch { return pref.byDefault; }
   };
-  const TABS = new Set(['settings', 'chat', 'voice', 'usage', 'accounts', 'connectors']);
   const CHAT_KEYS = [
     ['⌘J', 'Ask about the selection, or what the pointer is on'],
     ['⌘⇧J', 'Show or hide the chat'],
     ['⌘⇧O', 'New chat'],
     ['⌘⇧D', 'Describe a change by drawing on the page'],
   ];
+  // Build mode (runtime/build-mode.js), for this browser.
+  const buildModeOn = () => { try { return localStorage.getItem('marble-build') !== 'off'; } catch { return true; } };
+  const BUILTIN_CHOICES = [
+    ['hidden', 'Hidden', 'Out of sight in the tree. Search still finds them.'],
+    ['sidebar', 'In the tree', 'In a Built-in section of their own in the tree.'],
+    ['listing', 'With my files', 'Listed in the tree like any document.'],
+  ];
+
+  // The sections, in the order the sidebar has them. `lede` is the one line
+  // under a section's name: what is in it, never a restatement of the name.
+  const SETTINGS_SECTIONS = [
+    { id: 'general', group: 'Drive', label: 'General', icon: 'general', lede: 'Where the drive’s own pages show, and how you change an app.' },
+    { id: 'security', group: 'Drive', label: 'Sign-in', icon: 'lock', lede: 'How you open this drive away from this computer.', optional: true },
+    { id: 'agents', group: 'Agents', label: 'Agents', icon: 'agents', lede: 'Which agent a new chat uses, its model, and what it signs in with.' },
+    { id: 'connectors', group: 'Agents', label: 'Connectors', icon: 'plug', lede: 'Accounts on other services that agents can use. Each account is its own set of tools, so two of one service never mix.', optional: true },
+    { id: 'projects', group: 'Agents', label: 'Projects', icon: 'folder', lede: 'Folders outside the drive where a chat can work, such as a code repository.' },
+    { id: 'accounts', group: 'Agents', label: 'Claude accounts', icon: 'person', lede: 'Each chat runs on the account picked in its setup. Auto uses the account of the folder the page is in, and Personal everywhere else.', optional: true },
+    { id: 'usage', group: 'Agents', label: 'Usage', icon: 'usage', lede: 'How much of each plan the agents have used, and when it resets.' },
+    { id: 'chat', group: 'Chat', label: 'Chat', icon: 'chat', lede: 'How agents show up on the page, in this browser.' },
+    { id: 'voice', group: 'Chat', label: 'Voice', icon: 'mic', lede: 'Talking to chats, and hearing their replies.', optional: true },
+  ];
+  // The tabs of the sheet this replaced, as callers still name them.
+  const SECTION_ALIASES = { settings: 'agents', keys: 'agents', models: 'agents' };
+  const SECTION_KEY = 'marble-settings:section';
+  const SHOWN_KEY = 'marble-settings:shown';
+
+  // Every setting, for the search: [section, row key, what it is called, other words for it].
+  const SETTINGS_INDEX = [
+    ['general', 'builtin', 'Where built-in apps show', 'drive agents projects chat board hidden tree sidebar files system pages'],
+    ['general', 'build-mode', 'Build mode', 'describe mark build edit typing'],
+    ['security', 'passkeys', 'Passkeys', 'face id touch id passphrase password sign in lock security'],
+    ['agents', 'default', 'New chats use', 'default agent provider claude codex cursor'],
+    ['agents', 'model-claude', 'Claude model', 'opus sonnet haiku fable model'],
+    ['agents', 'effort-claude', 'Effort', 'thinking reasoning low medium high max'],
+    ['agents', 'mode-claude', 'Permission mode', 'auto accept edits plan bypass permissions'],
+    ['agents', 'claude-auth', 'Claude signs in with', 'login api key starter credit plan connect disconnect subscription'],
+    ['agents', 'key-anthropic', 'Claude API key', 'anthropic key'],
+    ['agents', 'key-openai', 'OpenAI API key', 'codex chatgpt openai key'],
+    ['agents', 'key-cursor', 'Cursor API key', 'cursor key'],
+    ['connectors', 'connectors', 'Connectors', 'mcp integrations accounts services'],
+    ...[['google', 'Google', 'gmail calendar drive'], ['slack', 'Slack', 'workspace'], ['notion', 'Notion', ''], ['github', 'GitHub', 'repositories'],
+      ['linear', 'Linear', ''], ['atlassian', 'Jira and Confluence', 'atlassian'], ['asana', 'Asana', ''], ['granola', 'Granola', 'meetings'],
+      ['airtable', 'Airtable', ''], ['todoist', 'Todoist', 'tasks'], ['custom', 'Another MCP server', 'mcp custom']]
+      .map(([id, name, more]) => ['connectors', `svc-${id}`, name, `${more} connector`]),
+    ['projects', 'projects', 'Projects', 'repository repo folder path code workspace'],
+    ['accounts', 'accounts', 'Claude accounts', 'login personal ai2 folder plan'],
+    ['usage', 'limits', 'Usage limits', 'usage weekly short-term reset quota plan'],
+    ['usage', 'history', 'Usage history', 'heatmap tokens messages activity'],
+    ...PAGE_PREFS.map((pref) => ['chat', pref.key, pref.label, pref.detail]),
+    ['chat', 'keys', 'Keyboard shortcuts', 'keys shortcut hotkey ⌘J'],
+    ['voice', 'voice-on', 'Talk to chats', 'microphone speak dictate voice'],
+    ['voice', 'voice-send', 'Send when I stop', 'microphone send'],
+    ['voice', 'voice-read', 'Read replies aloud', 'speak spoken audio'],
+    ['voice', 'voice-running', 'While a chat is working', 'steer queue'],
+    ['voice', 'voice-voice', 'Voice', 'marin cedar sample sound'],
+  ];
+
+  // The few drawn marks the window uses, in currentColor.
+  const SETTINGS_ICONS = {
+    general: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg>',
+    lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="10" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+    agents: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.25l1.3 3.45 3.45 1.3-3.45 1.3L8 11.75 6.7 8.3 3.25 7l3.45-1.3z"/><path d="M12.25 10.75l.45 1.05 1.05.45-1.05.45-.45 1.05-.45-1.05-1.05-.45 1.05-.45z"/></svg>',
+    plug: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v3M10 2v3"/><path d="M4 5h8v2.5a4 4 0 0 1-8 0z"/><path d="M8 11.5V14"/></svg>',
+    folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>',
+    person: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.3 2.7-3.5 5-3.5s4.2 1.2 5 3.5"/></svg>',
+    usage: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 13.5V9M6.5 13.5V5M10 13.5V7.5M13.5 13.5V3"/></svg>',
+    chat: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.75 13.25V11h-.25A1.5 1.5 0 0 1 3 9.5z"/></svg>',
+    mic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2.25" width="4" height="7.5" rx="2"/><path d="M3.75 8a4.25 4.25 0 0 0 8.5 0M8 12.25v1.5"/></svg>',
+    search: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25L13.5 13.5"/></svg>',
+    close: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/></svg>',
+    back: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4L6 9l5 5"/></svg>',
+    chevron: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L9 7l-3.5 3.5"/></svg>',
+    tick: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.25l2.25 2.25L9.5 3.5"/></svg>',
+  };
 
   // Settings › Connectors' few drawn marks, in currentColor.
   const CONNECTOR_ICONS = {
@@ -9355,46 +9504,50 @@
     airtable: 'Airtable account', todoist: 'Todoist account', custom: 'MCP server',
   };
 
+  const sentence = (text) => {
+    const said = String(text ?? '').trim();
+    return said ? said[0].toUpperCase() + said.slice(1) : said;
+  };
+
+  const svgNode = (markup) => {
+    const span = document.createElement('span');
+    span.innerHTML = markup;
+    return span.firstElementChild;
+  };
+
   class MarbleAgentSettings extends HTMLElement {
     constructor() {
       super();
       const root = this.attachShadow({ mode: 'open' });
       root.innerHTML = `<style>${TOKENS}${SETTINGS_CSS}</style>
-        <div class="backdrop" part="backdrop"></div>
-        <div class="sheet" role="dialog" aria-labelledby="agent-settings-title" aria-modal="true">
-          <h2 id="agent-settings-title">Agent settings</h2>
-          <div class="tabs" role="tablist" aria-label="Settings sections">
-            <button type="button" role="tab" data-tab="settings" aria-selected="true">Settings</button>
-            <button type="button" role="tab" data-tab="chat" aria-selected="false">Chat</button>
-            <button type="button" role="tab" data-tab="voice" aria-selected="false">Voice</button>
-            <button type="button" role="tab" data-tab="usage" aria-selected="false">Usage</button>
-            <button type="button" role="tab" data-tab="accounts" aria-selected="false" hidden>Accounts</button>
-            <button type="button" role="tab" data-tab="connectors" aria-selected="false" hidden>Connectors</button>
-          </div>
-          <div class="body" data-pane="settings"></div>
-          <div class="pane-chat" data-pane="chat" hidden></div>
-          <div class="pane-voice" data-pane="voice" hidden></div>
-          <div class="pane-usage" data-pane="usage" hidden></div>
-          <div class="pane-usage pane-accounts" data-pane="accounts" hidden></div>
-          <div class="pane-connectors" data-pane="connectors" hidden></div>
-          <p class="status"></p>
-          <div class="actions">
-            <button type="button" class="close">Cancel</button>
-            <button type="button" class="save">Save</button>
-          </div>
-        </div>`;
-      this.body = root.querySelector('.body');
-      this.chatPane = root.querySelector('.pane-chat');
-      this.voicePane = root.querySelector('.pane-voice');
-      this.usagePane = root.querySelector('[data-pane="usage"]');
-      this.accountsPane = root.querySelector('[data-pane="accounts"]');
-      this.accountsTab = root.querySelector('[data-tab="accounts"]');
-      this.connectorsPane = root.querySelector('[data-pane="connectors"]');
-      this.connectorsTab = root.querySelector('[data-tab="connectors"]');
-      this.status = root.querySelector('.status');
-      this.saveButton = root.querySelector('.save');
-      this.closeButton = root.querySelector('.close');
-      this.tab = 'settings';
+        <dialog class="sheet" aria-labelledby="settings-title" data-view="list" tabindex="-1">
+          <aside class="side">
+            <div class="side-head">
+              <h2 id="settings-title">Settings</h2>
+              <button type="button" class="close" aria-label="Close settings" title="Close (Esc)">${SETTINGS_ICONS.close}</button>
+              <label class="search">${SETTINGS_ICONS.search}<input type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <nav class="nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections"></nav>
+          </aside>
+          <section class="main" role="tabpanel" aria-labelledby="settings-section-title">
+            <div class="bar">
+              <button type="button" class="back" aria-label="All settings">${SETTINGS_ICONS.back}</button>
+              <h3 id="settings-section-title"></h3>
+              <button type="button" class="close" aria-label="Close settings" title="Close (Esc)">${SETTINGS_ICONS.close}</button>
+            </div>
+            <div class="content"></div>
+          </section>
+        </dialog>`;
+      this.sheet = root.querySelector('.sheet');
+      this.nav = root.querySelector('.nav');
+      this.content = root.querySelector('.content');
+      this.bar = root.querySelector('.bar');
+      this.sectionTitle = root.querySelector('#settings-section-title');
+      this.searchField = root.querySelector('.search input');
+      this.section = null;
+      this.data = {};
+      this.openAccounts = new Set();
+      this.drawNav();
     }
 
     get api() {
@@ -9406,332 +9559,1097 @@
       this.setAttribute('data-open', this.getAttribute('data-open') || 'false');
       this.onOpen = (event) => this.open(event?.detail?.tab);
       addEventListener('marble:agent-settings', this.onOpen);
+      const root = this.shadowRoot;
+      // A press on the dim around the window lands on the dialog itself.
+      this.sheet.addEventListener('click', (event) => { if (event.target === this.sheet) this.close(); });
+      // Escape is decided below (a field's own Escape first), not by the dialog.
+      this.sheet.addEventListener('cancel', (event) => event.preventDefault());
+      this.sheet.addEventListener('close', () => this.setAttribute('data-open', 'false'));
+      for (const button of root.querySelectorAll('.close')) button.addEventListener('click', () => this.close());
+      root.querySelector('.back').addEventListener('click', () => this.showList());
+      this.nav.addEventListener('click', (event) => {
+        const item = event.target.closest('button[data-tab]');
+        if (item) this.go(item.dataset.tab, { key: item.dataset.key || null });
+      });
+      this.nav.addEventListener('keydown', (event) => this.navKey(event));
+      this.searchField.addEventListener('input', () => this.drawNav());
+      this.searchField.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          this.nav.querySelector('button[data-tab]')?.click();
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          this.nav.querySelector('button[data-tab]')?.focus();
+        } else if (event.key === 'Escape' && this.searchField.value) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.searchField.value = '';
+          this.drawNav();
+        }
+      });
+      // A redraw held back while someone typed happens once they leave the field.
+      this.content.addEventListener('focusout', () => {
+        setTimeout(() => { if (this.stale && !this.busy()) this.render(); }, 0);
+      });
+      // The bar takes a hairline once the section has scrolled under it.
+      this.content.addEventListener('scroll', () => {
+        this.bar.dataset.edge = String(this.content.scrollTop > 2);
+      }, { passive: true });
+      this.onKey = (event) => {
+        if (this.getAttribute('data-open') !== 'true') return;
+        if (event.key !== 'Escape') return;
+        const target = event.composedPath()[0];
+        // A field's own Escape comes first: search clears, a rename is let go.
+        if (target === this.searchField && this.searchField.value) return;
+        if (target?.classList?.contains('rename')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+      };
+      addEventListener('keydown', this.onKey, true);
       // A sign-in finishes in the tab it opened (server/connections), which says so here.
       try {
         this.connectionsChannel = new BroadcastChannel('marble-connections');
         this.connectionsChannel.onmessage = () => {
           if (this.getAttribute('data-open') === 'true') this.loadConnections({ keepForm: false });
         };
-      } catch { /* no BroadcastChannel: Refresh by reopening */ }
-      this.shadowRoot.querySelector('.backdrop').addEventListener('click', () => this.close());
-      this.closeButton.addEventListener('click', () => this.close());
-      this.saveButton.addEventListener('click', () => this.save());
-      this.shadowRoot.querySelector('.tabs').addEventListener('click', (event) => {
-        const tab = event.target.closest?.('[data-tab]');
-        if (tab) this.setTab(tab.dataset.tab);
-      });
-      this.onKey = (event) => {
-        if (event.key === 'Escape' && this.getAttribute('data-open') === 'true') {
-          event.preventDefault();
-          event.stopPropagation();
-          this.close();
-        }
-      };
-      addEventListener('keydown', this.onKey, true);
+      } catch { /* no BroadcastChannel: reopening shows it */ }
     }
 
     disconnectedCallback() {
       this.unwatchTheme?.();
       this.unwatchTheme = null;
       removeEventListener('marble:agent-settings', this.onOpen);
+      removeEventListener('keydown', this.onKey, true);
       this.connectionsChannel?.close();
       this.connectionsChannel = null;
-      removeEventListener('keydown', this.onKey, true);
     }
 
+    // ---------------------------------------------------------- the window
+
     open(tab) {
-      if (tab) this.tab = TABS.has(tab) ? tab : 'settings';
+      const wanted = SECTION_ALIASES[tab] ?? tab;
+      let remembered = null;
+      try { remembered = localStorage.getItem(SECTION_KEY); } catch { /* private mode */ }
+      // Voice is here when this page can hear; that is known at once.
+      this.presence = { ...(this.presence ?? {}), voice: Boolean(this.api?.voice) };
+      // A section asked for by name opens, and steps aside only if this
+      // drive turns out not to have it (setShown).
+      const named = SETTINGS_SECTIONS.find((s) => s.id === wanted);
+      if (named?.optional && this.presence[named.id] === undefined) this.presence[named.id] = true;
+      const first = this.known(wanted) ? wanted : this.known(remembered) ? remembered : 'agents';
+      this.searchField.value = '';
+      // What was read last time is drawn at once; load() brings it up to date.
+      this.section = null;
       this.setAttribute('data-open', 'true');
-      this.fill();
+      if (!this.sheet.open) {
+        try { this.sheet.showModal(); } catch { this.sheet.setAttribute('open', ''); }
+      }
+      this.drawNav();
+      this.go(first, { focus: false });
+      // On a phone a plain open shows the list; a named section opens itself.
+      if (!wanted && this.narrow()) this.showList();
+      this.load();
+      // Focus on the section in the sidebar, so the arrows move through
+      // them; on a phone on the window itself, so no keyboard rises.
+      if (this.narrow()) this.sheet.focus({ preventScroll: true });
+      else this.nav.querySelector('button[aria-selected="true"]')?.focus({ preventScroll: true });
     }
 
     close() {
       this.setAttribute('data-open', 'false');
+      if (this.sheet.open) this.sheet.close();
       hideTip();
     }
 
-    setTab(tab) {
-      this.tab = TABS.has(tab) ? tab : 'settings';
-      for (const button of this.shadowRoot.querySelectorAll('[role="tab"]')) {
-        button.setAttribute('aria-selected', String(button.dataset.tab === this.tab));
-      }
-      this.body.hidden = this.tab !== 'settings';
-      this.chatPane.hidden = this.tab !== 'chat';
-      this.voicePane.hidden = this.tab !== 'voice';
-      this.usagePane.hidden = this.tab !== 'usage';
-      this.accountsPane.hidden = this.tab !== 'accounts';
-      this.connectorsPane.hidden = this.tab !== 'connectors';
-      this.shadowRoot.querySelector('.sheet').dataset.tab = this.tab;
-      // Accounts and connectors change as they are pressed; there is nothing to save.
-      const readOnly = this.tab === 'usage' || this.tab === 'accounts' || this.tab === 'connectors';
-      this.saveButton.hidden = readOnly;
-      this.closeButton.textContent = readOnly ? 'Close' : 'Cancel';
+    narrow() {
+      return matchMedia('(max-width: 720px)').matches;
     }
 
-    /** Read straight from this browser, so it is there before the host answers. */
-    fillChat() {
-      const page = document.createElement('fieldset');
-      page.append(h('legend', '', 'On the page'));
-      for (const pref of PAGE_PREFS) {
-        const row = h('label', 'pref');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.dataset.pref = pref.key;
-        box.checked = prefOn(pref);
-        row.append(box, h('span', '', pref.label), h('span', 'detail', pref.detail));
-        page.append(row);
-      }
-      const keys = document.createElement('fieldset');
-      keys.append(h('legend', '', 'Keys'));
-      const list = h('dl', 'keys');
-      for (const [key, what] of CHAT_KEYS) list.append(h('dt', '', key), h('dd', '', what));
-      keys.append(list);
-      this.chatPane.replaceChildren(page, keys);
+    known(id) {
+      return SETTINGS_SECTIONS.some((s) => s.id === id) && this.shown(id);
     }
 
-    async fill() {
-      this.status.textContent = '';
-      this.status.classList.remove('error');
-      this.loaded = false;
-      this.fillChat();
-      this.body.replaceChildren(h('p', 'status', 'Loading…'));
-      this.usagePane.replaceChildren(h('p', 'empty', 'Loading…'));
-      this.accountsPane.replaceChildren(h('p', 'empty', 'Loading…'));
-      this.loadAccounts();
-      this.loadConnections();
-      this.setTab(this.tab);
-      let providers = [];
-      let settings = { defaultProvider: '', models: {}, keys: { anthropic: false, claude: false, cursor: false, openai: false } };
-      let usage = { meters: [] };
-      let voice = null;
-      this.voicePane.replaceChildren(h('p', 'empty', 'Loading…'));
-      this.voiceLoaded = false;
+    /** Whether a section has anything here: some only exist on some drives.
+     *  Until this visit has asked, the last answer stands, so the sidebar
+     *  does not grow under the pointer a moment after it opens. */
+    shown(id) {
+      const section = SETTINGS_SECTIONS.find((s) => s.id === id);
+      if (!section?.optional) return true;
+      if (this.presence?.[id] !== undefined) return this.presence[id];
+      try { return Boolean(JSON.parse(localStorage.getItem(SHOWN_KEY) || '{}')[id]); } catch { return false; }
+    }
+
+    setShown(id, on) {
+      this.presence = { ...(this.presence ?? {}), [id]: Boolean(on) };
       try {
-        [providers, settings, usage, voice] = await Promise.all([
-          this.api.providers(),
-          this.api.settings(),
-          this.api.usage().catch(() => ({ meters: [] })),
-          this.api.voice ? this.api.voice().catch(() => null) : null,
-        ]);
-      } catch (err) {
-        this.body.replaceChildren();
-        this.usagePane.replaceChildren();
-        this.status.textContent = err.message;
-        this.status.classList.add('error');
+        const kept = JSON.parse(localStorage.getItem(SHOWN_KEY) || '{}');
+        kept[id] = Boolean(on);
+        localStorage.setItem(SHOWN_KEY, JSON.stringify(kept));
+      } catch { /* private mode: asked each visit */ }
+      this.drawNav();
+      if (!on && this.section === id) this.go('agents', { focus: false });
+    }
+
+    drawNav() {
+      const query = this.searchField.value.trim().toLowerCase();
+      if (query) {
+        const words = query.split(/\s+/);
+        const hits = SETTINGS_INDEX.filter(([section, , label, more]) => {
+          if (!this.shown(section)) return false;
+          const text = `${label} ${more} ${SETTINGS_SECTIONS.find((s) => s.id === section)?.label ?? ''}`.toLowerCase();
+          return words.every((word) => text.includes(word));
+        });
+        const list = h('div', 'found');
+        for (const [section, key, label] of hits) {
+          const item = h('button');
+          item.type = 'button';
+          item.setAttribute('role', 'tab');
+          item.dataset.tab = section;
+          item.dataset.key = key;
+          const where = SETTINGS_SECTIONS.find((s) => s.id === section).label;
+          item.append(h('span', '', label));
+          if (where !== label) item.append(h('span', 'in', where));
+          list.append(item);
+        }
+        if (!hits.length) list.append(h('p', 'none', 'No setting by that name.'));
+        this.nav.replaceChildren(list);
         return;
       }
-      const agents = document.createElement('fieldset');
-      agents.append(h('legend', '', 'Default agent and model'));
-      for (const provider of sortProviders(providers)) {
-        const row = document.createElement('div');
-        row.className = 'agent';
-        const label = document.createElement('label');
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'default';
-        radio.value = provider.id;
-        radio.checked = provider.default || provider.id === settings.defaultProvider;
-        radio.disabled = !(provider.installed && provider.signedIn);
-        label.append(radio, document.createTextNode(provider.label));
-        const detail = h('span', 'detail', provider.detail || (provider.installed ? '' : 'not installed'));
-        const model = document.createElement('select');
-        model.name = `model-${provider.id}`;
-        model.dataset.model = provider.id;
-        model.setAttribute('aria-label', `Model for ${provider.label}`);
-        fillSelect(model, provider.models ?? [], { value: settings.models?.[provider.id] ?? '' });
-        row.append(label, detail, model);
+      const parts = [];
+      let group = null;
+      for (const section of SETTINGS_SECTIONS) {
+        if (section.group !== group) {
+          group = section.group;
+          parts.push(h('div', 'nav-group', group));
+        }
+        const item = h('button');
+        item.type = 'button';
+        item.setAttribute('role', 'tab');
+        item.dataset.tab = section.id;
+        item.id = `settings-tab-${section.id}`;
+        item.setAttribute('aria-selected', String(section.id === this.section));
+        item.tabIndex = section.id === this.section ? 0 : -1;
+        item.hidden = !this.shown(section.id);
+        item.append(svgNode(SETTINGS_ICONS[section.icon]), h('span', '', section.label), svgNode(SETTINGS_ICONS.chevron));
+        item.lastElementChild.classList.add('chev');
+        parts.push(item);
+      }
+      this.nav.replaceChildren(...parts);
+    }
+
+    navKey(event) {
+      const items = [...this.nav.querySelectorAll('button[data-tab]:not([hidden])')];
+      const at = items.indexOf(this.shadowRoot.activeElement);
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) {
+        event.preventDefault();
+        if (at === 0 && step < 0 && this.searchField) return this.searchField.focus();
+        const next = items[Math.max(0, Math.min(items.length - 1, at + step))];
+        next?.focus();
+        if (next && !this.searchField.value && !this.narrow()) this.go(next.dataset.tab, { focus: false });
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        items[event.key === 'Home' ? 0 : items.length - 1]?.focus();
+      }
+    }
+
+    showList() {
+      this.sheet.dataset.view = 'list';
+    }
+
+    /** Show one section; with `key`, bring that setting into view and mark it. */
+    go(id, { key = null, focus = true } = {}) {
+      const section = SETTINGS_SECTIONS.find((s) => s.id === id);
+      if (!section) return;
+      const changed = this.section !== id;
+      this.section = id;
+      try { localStorage.setItem(SECTION_KEY, id); } catch { /* private mode */ }
+      for (const item of this.nav.querySelectorAll('button[data-tab]')) {
+        const on = item.dataset.tab === id && !item.dataset.key;
+        item.setAttribute('aria-selected', String(on));
+        if (!item.dataset.key) item.tabIndex = on ? 0 : -1;
+      }
+      this.sheet.dataset.view = 'section';
+      this.sheet.dataset.tab = id;
+      this.sectionTitle.textContent = section.label;
+      this.shadowRoot.querySelector('.main').setAttribute('aria-labelledby', 'settings-section-title');
+      if (changed || key) {
+        this.render({ keepScroll: false });
+        this.content.scrollTop = 0;
+        this.bar.dataset.edge = 'false';
+      }
+      if (key) {
+        requestAnimationFrame(() => {
+          const row = this.content.querySelector(`[data-key="${CSS.escape(key)}"]`);
+          if (!row) return;
+          row.scrollIntoView({ block: 'center' });
+          row.removeAttribute('data-flash');
+          void row.offsetWidth;
+          row.setAttribute('data-flash', '');
+        });
+      }
+      if (focus && this.narrow()) this.shadowRoot.querySelector('.back').focus({ preventScroll: true });
+    }
+
+    /** Draw the open section from what has loaded, keeping where it was scrolled. */
+    render({ keepScroll = true } = {}) {
+      const top = this.content.scrollTop;
+      const section = SETTINGS_SECTIONS.find((s) => s.id === this.section);
+      if (!section) return;
+      this.stale = false;
+      // The control that had focus has it again in the new drawing.
+      const active = this.shadowRoot.activeElement;
+      const had = active && this.content.contains(active)
+        ? { key: active.closest('[data-key]')?.dataset.key ?? null, name: active.name || null, value: active.dataset?.value ?? active.value ?? null, text: active.textContent }
+        : null;
+      const parts = [h('p', 'lede', section.lede)];
+      const draw = {
+        general: () => this.drawGeneral(),
+        security: () => this.drawSecurity(),
+        agents: () => this.drawAgents(),
+        connectors: () => this.drawConnectors(),
+        projects: () => this.drawProjects(),
+        accounts: () => this.drawAccounts(),
+        usage: () => this.drawUsage(),
+        chat: () => this.drawChat(),
+        voice: () => this.drawVoice(),
+      }[section.id];
+      parts.push(...draw());
+      this.content.replaceChildren(...parts);
+      if (keepScroll) this.content.scrollTop = top;
+      if (had) {
+        const scope = had.key ? [...this.content.querySelectorAll(`[data-key="${CSS.escape(had.key)}"]`)] : [this.content];
+        const found = scope.flatMap((el) => [...el.querySelectorAll('button, input, select, a')])
+          .find((el) => (had.name && el.name === had.name && (el.type !== 'radio' || el.value === had.value))
+            || (el.dataset?.value && el.dataset.value === had.value)
+            || (!had.name && el.textContent === had.text));
+        found?.focus({ preventScroll: true });
+      }
+    }
+
+    /** Redraw only if that section is the one showing, and not while
+     *  someone is typing in it or has a menu open: what arrived is kept for
+     *  the next draw, and nothing is pulled out from under them. */
+    redraw(id) {
+      if (this.section !== id || this.getAttribute('data-open') !== 'true') return;
+      if (this.busy()) {
+        this.stale = true;
+        return;
+      }
+      this.render();
+    }
+
+    busy() {
+      const active = this.shadowRoot.activeElement;
+      if (active && this.content.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName)
+        && !['checkbox', 'radio'].includes(active.type)) return true;
+      return [...this.content.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([readonly]), textarea:not([readonly])')]
+        .some((field) => field.value.trim());
+    }
+
+    /** Everything the sections read, each as its own request, so a slow one
+     *  (claude auth status, the usage scan) holds up nothing else. */
+    load() {
+      const token = (this.loadToken = (this.loadToken ?? 0) + 1);
+      const fresh = () => token === this.loadToken;
+      const api = this.api;
+      if (!api) return;
+      const take = (key, sections, promise) => promise
+        .then((value) => {
+          if (!fresh()) return;
+          this.data[key] = value;
+          for (const id of sections) this.redraw(id);
+        })
+        .catch((err) => {
+          if (!fresh()) return;
+          this.data[key] = { error: err?.message || 'Could not be read' };
+          for (const id of sections) this.redraw(id);
+        });
+      take('providers', ['agents'], api.providers());
+      take('settings', ['agents', 'voice'], api.settings());
+      take('projects', ['projects'], api.projects ? api.projects() : Promise.resolve([]));
+      take('usage', ['usage'], api.usage());
+      take('history', ['usage'], api.usageHistory ? api.usageHistory(26) : Promise.resolve(null));
+      if (api.voice) take('voice', ['voice', 'usage'], api.voice().then((v) => v ?? { error: 'none' }));
+      api.accounts?.().then((answer) => {
+        if (!fresh()) return;
+        this.data.accounts = answer?.accounts ?? [];
+        this.setShown('accounts', this.data.accounts.length > 1);
+        this.redraw('accounts');
+      }).catch(() => fresh() && this.setShown('accounts', false));
+      api.connections?.().then((view) => {
+        if (!fresh()) return;
+        this.data.connections = view;
+        this.setShown('connectors', Boolean(view));
+        this.redraw('connectors');
+      }).catch(() => fresh() && this.setShown('connectors', false));
+      // Passkeys are the owner's, on a drive with a passphrase: anyone else
+      // gets no answer and an open host says it is open (server/passkeys.js).
+      fetch('/gate/passkeys/list', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((view) => {
+          if (!fresh()) return;
+          this.data.passkeys = view;
+          this.setShown('security', Boolean(view && view.open !== true));
+          this.redraw('security');
+        })
+        .catch(() => fresh() && this.setShown('security', false));
+    }
+
+    // ---------------------------------------------------------- parts
+
+    /** A titled card of rows, with an optional line under it. */
+    group(title, rows, foot = null) {
+      const group = h('section', 'group');
+      if (title) group.append(h('h4', '', title));
+      const card = h('div', 'card');
+      card.append(...rows.filter(Boolean));
+      group.append(card);
+      if (foot) group.append(typeof foot === 'string' ? h('p', 'foot', foot) : foot);
+      return group;
+    }
+
+    /** One setting: what it is called, one line on what it does, and its control. */
+    row({ key = null, label, detail = null, control = null, wide = false, tag = 'div' }) {
+      const row = h(tag, 'row');
+      if (key) row.dataset.key = key;
+      if (wide) row.dataset.wide = '';
+      const text = h('div', 'row-text');
+      text.append(typeof label === 'string' ? h('span', 'label', label) : label);
+      if (detail) text.append(typeof detail === 'string' ? h('span', 'detail', detail) : detail);
+      row.append(text);
+      if (control) {
+        const box = h('div', 'row-control');
+        box.append(...[control].flat().filter(Boolean));
+        row.append(box);
+      }
+      return row;
+    }
+
+    skeleton(count = 3) {
+      return Array.from({ length: count }, () => {
+        const row = h('div', 'row skeleton');
+        row.setAttribute('aria-hidden', 'true');
+        const text = h('div', 'row-text');
+        text.append(h('span', 'label'), h('span', 'detail'));
+        row.append(text);
+        return row;
+      });
+    }
+
+    switchControl(checked, onChange, { name = null, label = '', disabled = false } = {}) {
+      const wrap = h('label', 'switch');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.setAttribute('role', 'switch');
+      if (name) box.name = name;
+      box.checked = checked;
+      box.disabled = disabled;
+      if (label) box.setAttribute('aria-label', label);
+      box.addEventListener('change', () => onChange(box.checked, box));
+      wrap.append(box, h('span'));
+      return wrap;
+    }
+
+    segmented(options, value, onChange, { label = '', name = null } = {}) {
+      const group = h('div', 'seg');
+      group.setAttribute('role', 'radiogroup');
+      if (label) group.setAttribute('aria-label', label);
+      const buttons = options.map(([id, text]) => {
+        const button = h('button', '', text);
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.dataset.value = id;
+        if (name) button.name = name;
+        button.setAttribute('aria-checked', String(id === value));
+        button.tabIndex = id === value ? 0 : -1;
+        return button;
+      });
+      const pick = (button) => {
+        if (button.getAttribute('aria-checked') === 'true') return;
+        for (const other of buttons) {
+          const on = other === button;
+          other.setAttribute('aria-checked', String(on));
+          other.tabIndex = on ? 0 : -1;
+        }
+        onChange(button.dataset.value, button);
+      };
+      for (const button of buttons) button.addEventListener('click', () => pick(button));
+      group.addEventListener('keydown', (event) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const at = buttons.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+        const next = buttons[(at + step + buttons.length) % buttons.length];
+        next.focus();
+        pick(next);
+      });
+      group.append(...buttons);
+      return group;
+    }
+
+    selectControl(items, value, onChange, { label = '', name = null, empty = 'Default' } = {}) {
+      const select = document.createElement('select');
+      if (name) select.name = name;
+      if (label) select.setAttribute('aria-label', label);
+      fillSelect(select, items, { empty, value });
+      select.addEventListener('change', () => onChange(select.value, select));
+      return select;
+    }
+
+    button(text, onClick, className = 'btn') {
+      const button = h('button', className, text);
+      button.type = 'button';
+      button.addEventListener('click', () => onClick(button));
+      return button;
+    }
+
+    /** "Saved", over the row that changed, for a moment. */
+    saved(row) {
+      if (!row) return;
+      // Beside the control that changed; over the row's corner where it has none.
+      const home = (!row.hasAttribute('data-wide') && row.querySelector(':scope > .row-control')) || row;
+      let tick = home.querySelector(':scope > .tick');
+      if (!tick) {
+        tick = h('span', 'tick');
+        tick.setAttribute('role', 'status');
+        tick.append(svgNode(SETTINGS_ICONS.tick), 'Saved');
+        home.append(tick);
+      }
+      row.querySelector(':scope .detail.error')?.remove();
+      tick.setAttribute('data-on', '');
+      clearTimeout(tick.timer);
+      tick.timer = setTimeout(() => tick.removeAttribute('data-on'), 1400);
+    }
+
+    /** What went wrong, in the row it went wrong in. */
+    failed(row, message) {
+      if (!row) return this.say(message, true);
+      const text = row.querySelector('.row-text') ?? row;
+      let line = text.querySelector('.detail.error');
+      if (!line) {
+        line = h('span', 'detail error');
+        line.setAttribute('role', 'alert');
+        text.append(line);
+      }
+      line.textContent = message;
+    }
+
+    /** A message that belongs to no one row: the first row of the section. */
+    say(message, error = false) {
+      const row = this.content.querySelector('.row');
+      if (error) this.failed(row, message);
+    }
+
+    /** Tell the pages that read the agent settings (the drawer, the Agents page). */
+    told() {
+      dispatchEvent(new CustomEvent('marble:agent-settings-saved'));
+    }
+
+    async saveSettings(patch, row) {
+      try {
+        const next = await this.api.saveSettings(patch);
+        if (next) this.data.settings = next;
+        this.told();
+        this.saved(row);
+        return next;
+      } catch (err) {
+        this.failed(row, err.message);
+        throw err;
+      }
+    }
+
+    /** A pasted key: Save keeps it, Clear forgets it. Never shows what is kept. */
+    keyRow(name, label, set, { key = `key-${name}`, field: fieldName = `key-${name}`, detail = null, check = null } = {}) {
+      const input = document.createElement('input');
+      input.type = 'password';
+      input.name = fieldName;
+      input.autocomplete = 'off';
+      input.autocapitalize = 'off';
+      input.setAttribute('autocorrect', 'off');
+      input.spellcheck = false;
+      input.placeholder = set ? 'Set — paste to replace' : 'Paste a key';
+      input.setAttribute('aria-label', label);
+      const save = this.button('Save', async () => {
+        const value = input.value.trim();
+        if (!value) return input.focus();
+        save.disabled = true;
+        try {
+          if (check) await check(value);
+          else await this.api.saveSettings({ keys: { [name]: value } });
+          this.data.settings = await this.api.settings();
+          this.told();
+          this.render();
+          this.saved(this.content.querySelector(`[data-key="${key}"]`));
+        } catch (err) {
+          save.disabled = false;
+          this.failed(row, err.message);
+        }
+      });
+      save.disabled = true;
+      input.addEventListener('input', () => { save.disabled = !input.value.trim(); });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          save.click();
+        }
+      });
+      const clear = this.button('Clear', async () => {
+        clear.disabled = true;
+        try {
+          await this.api.saveSettings({ keys: { [name]: '' } });
+          this.data.settings = await this.api.settings();
+          this.told();
+          this.render();
+          this.saved(this.content.querySelector(`[data-key="${key}"]`));
+        } catch (err) {
+          clear.disabled = false;
+          this.failed(row, err.message);
+        }
+      }, 'link danger');
+      clear.hidden = !set;
+      const field = h('div', 'field key');
+      field.append(input, save, clear);
+      const row = this.row({ key, label, detail: detail ?? (set ? 'A key is saved.' : 'No key saved.'), control: field, wide: true });
+      return row;
+    }
+
+    // ---------------------------------------------------------- General
+
+    drawGeneral() {
+      const shell = window.marbleDriveSettings ?? null;
+      const groups = [];
+      if (shell) {
+        const now = shell.builtin();
+        const said = h('span', 'detail', BUILTIN_CHOICES.find(([id]) => id === now)?.[2] ?? '');
+        const choose = this.segmented(BUILTIN_CHOICES.map(([id, name]) => [id, name]), now, async (next) => {
+          said.textContent = BUILTIN_CHOICES.find(([id]) => id === next)?.[2] ?? '';
+          try {
+            await shell.chooseBuiltin(next);
+            this.saved(where);
+          } catch (err) {
+            this.failed(where, err?.message || 'That did not change.');
+          }
+        }, { label: 'Where built-in apps show' });
+        if (!shell.canChooseBuiltin()) for (const b of choose.querySelectorAll('button')) b.disabled = true;
+        const where = this.row({ key: 'builtin', label: 'Where they show', detail: said, control: choose });
+        const apps = h('div', 'apps');
+        // The tree may not be read yet: the links follow once it is.
+        if (!shell.apps().length && shell.ready && !this.waitedForTree) {
+          this.waitedForTree = true;
+          shell.ready().then(() => this.redraw('general')).catch(() => {});
+        }
+        for (const app of shell.apps()) {
+          const a = h('a', '', app.name);
+          a.href = app.href;
+          if (app.current) a.setAttribute('aria-current', 'page');
+          apps.append(a);
+        }
+        groups.push(this.group('Built-in apps', [
+          where,
+          apps.childElementCount ? this.row({ label: 'Open one', control: apps, wide: true }) : null,
+        ], 'The pages this drive runs on. They are yours to open and change either way.'));
+      }
+      const was = buildModeOn();
+      const words = (on) => (on
+        ? 'Turn it on in an app to mark it up and press Build. Out of it, you type only where the app is made for writing.'
+        : 'Describe is a mode you turn on, the chat makes the change, and all text stays editable.');
+      const detail = h('span', 'detail', words(was));
+      const reload = this.button('Reload page', () => location.reload());
+      reload.hidden = true;
+      const build = this.row({
+        key: 'build-mode',
+        label: 'Build mode',
+        detail,
+        control: [reload, this.switchControl(was, (on) => {
+          try {
+            if (on) localStorage.removeItem('marble-build');
+            else localStorage.setItem('marble-build', 'off');
+          } catch { /* private mode: nothing to keep it in */ }
+          detail.textContent = `${words(on)} Reload the page to use it.`;
+          // The tools are set up as a page opens: the next one opens with it.
+          reload.hidden = on === was;
+          if (on === was) detail.textContent = words(on);
+          this.saved(build);
+        }, { label: 'Build mode' })],
+      });
+      groups.push(this.group('Changing apps', [build], 'In this browser.'));
+      return groups;
+    }
+
+    // ---------------------------------------------------------- Sign-in
+
+    drawSecurity() {
+      const view = this.data.passkeys;
+      if (view === undefined) return [this.group('Passkeys', this.skeleton(1))];
+      if (!view) return [this.group('Passkeys', [h('p', 'empty-row', 'Passkeys can’t be read right now.')])];
+      const n = view.passkeys?.length ?? 0;
+      const state = view.required
+        ? `${n} added. Only a passkey opens the drive away from this computer.`
+        : n ? `${n} added. Face ID, Touch ID or a security key opens the drive.` : 'None yet. Add one to open the drive with Face ID or Touch ID.';
+      const manage = h('a', 'btn', n ? 'Manage passkeys' : 'Add a passkey');
+      manage.href = '/gate/passkeys';
+      manage.target = '_blank';
+      manage.rel = 'noopener';
+      return [this.group('Passkeys', [this.row({ key: 'passkeys', label: 'Passkeys', detail: state, control: manage })], 'They open in their own page, where your browser asks for the passkey.')];
+    }
+
+    // ---------------------------------------------------------- Agents
+
+    drawAgents() {
+      const { providers, settings } = this.data;
+      if (!providers || !settings) return [this.group('New chats use', this.skeleton(3)), this.group('Claude', this.skeleton(3))];
+      if (providers.error || settings.error) {
+        return [this.group('New chats use', [h('p', 'empty-row', providers.error || settings.error)])];
+      }
+      const list = sortProviders(providers);
+      const groups = [];
+      // Which agent a new chat starts on: one radio row each.
+      const radios = list.map((provider) => {
+        const ready = provider.installed && provider.signedIn;
+        const on = provider.default || provider.id === settings.defaultProvider;
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.className = 'sr';
+        input.name = 'default';
+        input.value = provider.id;
+        input.checked = on;
+        input.disabled = !ready;
+        const row = this.row({
+          tag: 'label',
+          key: 'default',
+          label: provider.label,
+          detail: sentence(ready ? (provider.detail || 'Ready') : provider.installed ? (provider.detail || 'Not signed in') : 'Not installed on this computer'),
+          control: [input, h('span', 'radio')],
+        });
+        row.classList.add('choice');
+        input.addEventListener('change', async () => {
+          if (!input.checked) return;
+          try {
+            await this.saveSettings({ defaultProvider: provider.id }, row);
+          } catch { /* said in the row */ }
+        });
+        return row;
+      });
+      groups.push(this.group('New chats use', radios, 'A chat can switch agent from its own menu.'));
+
+      for (const provider of list) {
+        if (!provider.installed) continue;
+        const rows = [];
+        const short = provider.id.startsWith('claude') ? 'claude' : provider.id;
+        const pick = (field, label, items, value, placeholder) => {
+          const row = this.row({ key: `${field}-${short}`, label, detail: placeholder });
+          const control = this.selectControl(items, value, async (next) => {
+            try {
+              await this.saveSettings({ [`${field}s`]: { [provider.id]: next } }, row);
+            } catch { /* said in the row */ }
+          }, { label: `${label} for ${provider.label}`, name: `${field}-${provider.id}` });
+          control.dataset[field] = provider.id;
+          const box = h('div', 'row-control');
+          box.append(control);
+          row.append(box);
+          return row;
+        };
+        rows.push(pick('model', 'Model', provider.models ?? [], settings.models?.[provider.id] ?? '', 'Default is the agent’s own setting.'));
         if (provider.efforts?.length) {
-          const effort = document.createElement('select');
-          effort.name = `effort-${provider.id}`;
-          effort.dataset.effort = provider.id;
-          effort.setAttribute('aria-label', `Effort for ${provider.label}`);
-          fillSelect(effort, provider.efforts.map((level) => ({ id: level, label: level })), {
-            value: settings.efforts?.[provider.id] ?? '',
-          });
-          row.append(effort);
+          rows.push(pick('effort', 'Effort', provider.efforts.map((level) => ({ id: level, label: level[0].toUpperCase() + level.slice(1) })), settings.efforts?.[provider.id] ?? '', 'How long it thinks before it answers.'));
         }
         if (provider.modes?.length) {
-          const mode = document.createElement('select');
-          mode.name = `mode-${provider.id}`;
-          mode.dataset.mode = provider.id;
-          mode.setAttribute('aria-label', `Permission mode for ${provider.label}`);
-          fillSelect(mode, provider.modes, { value: settings.modes?.[provider.id] ?? '' });
-          row.append(mode);
+          rows.push(pick('mode', 'Permission mode', provider.modes, settings.modes?.[provider.id] ?? '', 'What it may do before it asks you.'));
         }
-        if (provider.id.startsWith('claude')) row.append(...this.claudeSwitch(settings));
-        // A key, when set, is what Codex runs on; without one, the ChatGPT login.
-        if (provider.id === 'codex' && provider.installed && !settings.keys?.openai) row.append(this.codexPlan(settings));
-        agents.append(row);
+        if (short === 'claude') rows.push(...this.claudeRows(settings));
+        if (provider.id === 'codex') {
+          if (!settings.keys?.openai) rows.push(this.planRow('codex', settings));
+          rows.push(this.openaiKeyRow(settings, 'Codex runs on this key when one is saved, and on your ChatGPT plan when not. Voice uses it too.'));
+        }
+        if (provider.id === 'cursor') rows.push(this.keyRow('cursor', 'Cursor API key', settings.keys?.cursor));
+        groups.push(this.group(provider.label, rows));
       }
-      const keys = document.createElement('fieldset');
-      keys.append(h('legend', '', 'API keys'));
-      // Codex runs on this key when one is set, and on the ChatGPT login when not.
-      keys.append(this.keyRow('openai', 'OpenAI API key, for Codex', settings.keys?.openai));
-      keys.append(this.keyRow('cursor', 'Cursor API key', settings.keys?.cursor));
-      const projects = document.createElement('fieldset');
-      projects.append(h('legend', '', 'Projects'));
-      projects.append(h('p', 'hint', 'A full agent runs with your own Claude Code, Codex or Cursor configuration — your plugins, skills, hooks, MCP servers and permission rules — in the project you choose. It is exactly as capable, and as powerful, as the terminal. What it may run is decided there, not here: in Auto, Claude Code\u2019s classifier refuses some commands outright, and the cure is a permission rule in your own settings.'));
-      let list = [];
-      try {
-        list = await this.api.projects();
-      } catch { /* listed as none */ }
-      for (const p of list) {
-        const row = h('div', 'project');
-        row.append(h('span', 'name', p.name), h('code', 'path', p.path));
+      return groups;
+    }
+
+    /** Claude signs in with its login, an API key, or starter credit: one
+     *  choice, and under it what that choice needs. */
+    claudeRows(settings) {
+      const credit = settings.credit ?? null;
+      const ways = [...(credit ? [['credit', 'Starter credit']] : []), ['login', 'Claude login'], ['api', 'API key']];
+      const auth = ways.some(([value]) => value === settings.claudeAuth) ? settings.claudeAuth : 'login';
+      const row = this.row({
+        key: 'claude-auth',
+        label: 'Signs in with',
+        detail: { credit: 'Credit the drive was given to start with.', login: 'Your Claude plan, as Claude Code is signed in.', api: 'An Anthropic API key, billed by use.' }[auth],
+        control: this.segmented(ways, auth, async (next) => {
+          try {
+            await this.saveSettings({ claudeAuth: next }, row);
+            // Which Claude the default is follows the switch (server/agent/routes.js).
+            this.data.providers = await this.api.providers();
+            this.render();
+            this.saved(this.content.querySelector('[data-key="claude-auth"]'));
+            if (next === 'api' && !this.data.settings?.keys?.anthropic) this.content.querySelector('input[name="key-anthropic"]')?.focus();
+          } catch { /* said in the row */ }
+        }, { label: 'Claude signs in with', name: 'claude-auth' }),
+      });
+      const rows = [row];
+      if (auth === 'api') rows.push(this.keyRow('anthropic', 'Claude API key', settings.keys?.anthropic));
+      if (auth === 'login') rows.push(this.planRow('claude', settings));
+      if (auth === 'credit' && credit) {
+        const line = this.row({
+          key: 'credit',
+          label: h('span', 'label credit-whose', creditWhose(credit)),
+          detail: h('span', 'detail credit-used', creditUsed(credit)),
+          control: this.button('Connect your Claude', () => {
+            // The Connect sheet takes over from here.
+            if (connectClaude()) this.close();
+          }),
+        });
+        line.classList.add('claude-credit');
+        rows.push(line);
+      }
+      return rows;
+    }
+
+    /** One of the person's own plans: "On your Claude plan" and Disconnect
+     *  where the drive may end it, or the way to connect it. */
+    planRow(which, settings) {
+      const claude = which === 'claude';
+      const on = claude ? Boolean(settings.keys?.claude || settings.logins?.claude) : Boolean(settings.logins?.chatgpt);
+      const canEnd = Boolean(settings.signOut?.[claude ? 'claude' : 'codex']);
+      const name = claude ? 'Claude' : 'ChatGPT';
+      let control = null;
+      if (on && canEnd) {
+        control = this.button('Disconnect', async (button) => {
+          button.disabled = true;
+          try {
+            await (claude ? this.api.claudeSignOut() : this.api.codexSignOut());
+            this.told();
+            this.data.settings = await this.api.settings();
+            this.data.providers = await this.api.providers();
+            this.render();
+          } catch (err) {
+            button.disabled = false;
+            this.failed(row, err.message);
+          }
+        });
+      } else if (!on) {
+        control = this.button(`Connect your ${name}`, () => {
+          this.close();
+          if (claude) document.dispatchEvent(new CustomEvent('marble:connect-claude', { cancelable: true }));
+          else document.dispatchEvent(new CustomEvent('marble:connect-agent', { cancelable: true, detail: { agent: 'codex' } }));
+        });
+      }
+      const row = this.row({
+        key: `${which}-plan`,
+        label: `${name} plan`,
+        detail: on ? `On your ${name} plan.` : `Not connected. Connect it to run ${claude ? 'Claude' : 'Codex'} on your own plan.`,
+        control,
+      });
+      row.classList.add(`${which}-plan`);
+      return row;
+    }
+
+    /** The OpenAI key is one key for Codex and voice. Given for voice, it is
+     *  checked with OpenAI before it is kept (/agent/voice/key). */
+    openaiKeyRow(settings, detail, { voice = false } = {}) {
+      return this.keyRow('openai', 'OpenAI API key', settings.keys?.openai, {
+        detail: settings.keys?.openai ? `A key is saved. ${detail}` : `No key saved. ${detail}`,
+        ...(voice ? { field: 'key-openai-voice', check: this.api.voiceKey ? (value) => this.api.voiceKey(value) : null } : {}),
+      });
+    }
+
+    // ---------------------------------------------------------- Projects
+
+    drawProjects() {
+      const list = this.data.projects;
+      if (list === undefined) return [this.group('Projects', this.skeleton(2))];
+      const rows = (Array.isArray(list) ? list : []).map((p) => {
+        let control = null;
         if (!p.builtIn) {
-          const remove = h('button', 'link', 'Remove');
-          remove.type = 'button';
-          remove.addEventListener('click', async () => {
+          control = this.button('Remove', async (button) => {
+            if (button.dataset.sure !== 'true') {
+              button.dataset.sure = 'true';
+              button.textContent = `Remove ${p.name}`;
+              setTimeout(() => { if (button.isConnected) { button.dataset.sure = 'false'; button.textContent = 'Remove'; } }, 4000);
+              return;
+            }
+            button.disabled = true;
             try {
               await this.api.removeProject(p.id);
-              await this.fill();
+              this.data.projects = await this.api.projects();
+              this.render();
             } catch (err) {
-              this.status.textContent = err.message;
-              this.status.classList.add('error');
+              button.disabled = false;
+              this.failed(row, err.message);
             }
-          });
-          row.append(remove);
+          }, 'link danger');
         }
-        projects.append(row);
-      }
-      const add = h('div', 'project-add');
+        const detail = h('span', 'detail mono', p.path);
+        const row = this.row({ label: p.name, detail, control });
+        return row;
+      });
+      if (list?.error) rows.push(h('p', 'empty-row', list.error));
       const name = document.createElement('input');
+      name.type = 'text';
       name.placeholder = 'Name';
       name.name = 'project-name';
       name.setAttribute('aria-label', 'Project name');
+      name.style.maxWidth = '160px';
       const dir = document.createElement('input');
-      dir.placeholder = '/absolute/path/to/repo';
+      dir.type = 'text';
+      dir.placeholder = '/absolute/path/to/folder';
       dir.name = 'project-path';
-      // A path, typed on a phone: no capital, no correction, no spelling.
       dir.autocapitalize = 'off';
       dir.setAttribute('autocorrect', 'off');
       dir.spellcheck = false;
-      dir.setAttribute('aria-label', 'Project path');
-      const button = h('button', 'link', 'Add project');
-      button.type = 'button';
-      button.addEventListener('click', async () => {
+      dir.setAttribute('aria-label', 'Project folder');
+      const add = this.button('Add project', async () => {
+        if (!dir.value.trim()) return dir.focus();
+        add.disabled = true;
         try {
           await this.api.addProject({ name: name.value.trim(), path: dir.value.trim() });
-          await this.fill();
+          this.data.projects = await this.api.projects();
+          this.render();
+          this.saved(this.content.querySelector('[data-key="projects"]'));
         } catch (err) {
-          this.status.textContent = err.message;
-          this.status.classList.add('error');
+          add.disabled = false;
+          this.failed(adder, err.message);
         }
       });
-      add.append(name, dir, button);
-      projects.append(add);
-      this.body.replaceChildren(agents, keys, projects);
-      this.loaded = true;
-      this.fillVoice(voice, settings);
-      fillUsageDetail(this.usagePane, usage.meters ?? []);
-      this.fillVoiceUsage(voice);
-      this.loadHistory();
+      const field = h('div', 'field');
+      field.append(name, dir, add);
+      const adder = this.row({ key: 'projects', label: 'Add a project', detail: 'A folder on this computer, by its full path.', control: field, wide: true });
+      rows.push(adder);
+      return [this.group('Projects', rows, 'A chat on a project runs your own Claude Code, Codex or Cursor in that folder, with your settings, plugins and permission rules. In Auto, Claude Code’s own classifier decides what it may run.')];
     }
 
-    /** Settings › Accounts: each Claude login the drive runs on, who it is
-     *  signed in as, where it is used without being asked, and its limits.
-     *  Its own request, like the history: `claude auth status` per login is
-     *  slow the first time and must not hold up the other tabs. */
-    async loadAccounts() {
-      const token = (this.accountsToken = (this.accountsToken ?? 0) + 1);
-      let list = [];
-      try {
-        list = (await this.api.accounts?.())?.accounts ?? [];
-      } catch { /* shown as none */ }
-      if (token !== this.accountsToken) return;
-      // One login has nothing to choose between; the tab stays away.
-      this.accountsTab.hidden = list.length < 2;
-      if (list.length < 2 && this.tab === 'accounts') this.setTab('usage');
-      const pane = this.accountsPane;
-      pane.replaceChildren(h('p', 'hint', 'Each chat runs on the account picked under Account in its setup. Auto uses the account of the folder the page is in, and Personal everywhere else.'));
+    // ---------------------------------------------------------- Claude accounts
+
+    drawAccounts() {
+      const list = this.data.accounts;
+      if (list === undefined) return [this.group('', this.skeleton(3))];
+      const groups = [];
       for (const account of list) {
-        const group = h('section', 'usage-group account');
-        group.dataset.account = account.id;
-        group.append(h('h3', '', account.label));
-        group.append(h('p', 'who', accountWho(account)));
+        const rows = [];
         const folders = (account.folders ?? []).map((folder) => `${folder}/`);
         const backup = account.fallback ? list.find((item) => item.id === account.fallback) : null;
         const out = account.outUntil && account.outUntil > Date.now();
         const where = account.id === 'personal'
-          ? 'Auto uses it for pages outside the other accounts\u2019 folders.'
+          ? 'Auto uses it for pages outside the other accounts’ folders.'
           : !folders.length ? 'Only chats that pick it use it.'
-            : account.paused ? `Switched off by hand: pages in ${folders.join(', ')} use ${list[0]?.label || 'Personal'}.`
+            : account.paused ? `Switched off: pages in ${folders.join(', ')} use ${list[0]?.label || 'Personal'}.`
               : `Auto uses it for pages in ${folders.join(', ')}.${backup ? ` If it runs out, they use ${backup.label}.` : ''}`;
-        group.append(h('p', 'where', where));
+        rows.push(this.row({ key: 'accounts', label: accountWho(account), detail: where }));
+        if (account.id !== 'personal' && folders.length && this.api?.setAccount) {
+          const row = this.row({
+            label: `Use ${account.label} for ${folders.join(', ')}`,
+            detail: `Off, those pages use ${list[0]?.label || 'Personal'}.`,
+            control: this.switchControl(!account.paused, async (on, box) => {
+              box.disabled = true;
+              try {
+                await this.api.setAccount(account.id, { paused: !on });
+                this.data.accounts = (await this.api.accounts())?.accounts ?? [];
+                this.render();
+              } catch (err) {
+                box.disabled = false;
+                this.failed(row, err.message);
+              }
+            }, { label: `Use ${account.label} for ${folders.join(', ')}` }),
+          });
+          rows.push(row);
+        }
         if (out && backup) {
           const back = formatReset(new Date(account.outUntil).toISOString());
-          group.append(h('p', 'where', `Out of usage, so its chats are on ${backup.label}${back ? `. ${back.replace(/^Resets/, 'Comes back')}` : ''}.`));
-        }
-        if (account.id !== 'personal' && folders.length && this.api?.setAccount) {
-          const actions = h('div', 'actions account-actions');
-          const toggle = h('button', 'link', account.paused
-            ? `Use ${account.label} for ${folders.join(', ')} again`
-            : `Use ${list[0]?.label || 'Personal'} for ${folders.join(', ')}`);
-          toggle.addEventListener('click', async () => {
-            toggle.disabled = true;
-            try {
-              await this.api.setAccount(account.id, { paused: !account.paused });
-            } catch { /* the reload says how it stands */ }
-            this.loadAccounts();
-          });
-          actions.append(toggle);
-          if (out) {
-            const retry = h('button', 'link', `Try ${account.label} now`);
-            retry.addEventListener('click', async () => {
-              retry.disabled = true;
+          const row = this.row({
+            label: 'Out of usage',
+            detail: `Its chats are on ${backup.label}${back ? `. ${back.replace(/^Resets/, 'Comes back')}` : ''}.`,
+            control: this.api?.setAccount ? this.button(`Try ${account.label} now`, async (button) => {
+              button.disabled = true;
               try {
                 await this.api.setAccount(account.id, { out: false });
-              } catch { /* the reload says how it stands */ }
-              this.loadAccounts();
-            });
-            actions.append(retry);
-          }
-          group.append(actions);
+                this.data.accounts = (await this.api.accounts())?.accounts ?? [];
+                this.render();
+              } catch (err) {
+                button.disabled = false;
+                this.failed(row, err.message);
+              }
+            }) : null,
+          });
+          rows.push(row);
         }
         const meter = account.meter;
-        if (account.present === false) {
-          group.append(h('p', 'empty', 'Its sign-in folder is not on this computer.'));
-        } else if (!meter || !usageAvailable(meter)) {
-          group.append(h('p', 'empty', meter?.detail || 'Limits unavailable'));
-        } else {
+        const limits = h('div', 'usage-group');
+        if (account.present === false) limits.append(h('p', 'empty', 'Its sign-in folder is not on this computer.'));
+        else if (!meter || !usageAvailable(meter)) limits.append(h('p', 'empty', meter?.detail || 'Limits unavailable'));
+        else {
           const quotas = (meter.windows ?? []).filter((item) => item.kind !== 'share');
-          const rows = quotas.length ? quotas : [{ id: meter.id, label: meter.window || 'Limit', used: meter.used, resetsAt: meter.resetsAt, kind: 'quota' }];
-          for (const window of rows) group.append(usageRow(window));
-          if (meter.stale) group.append(h('p', 'subhead', formatAsOf(meter.at)));
+          const windows = quotas.length ? quotas : [{ id: meter.id, label: meter.window || 'Limit', used: meter.used, resetsAt: meter.resetsAt, kind: 'quota' }];
+          for (const window of windows) limits.append(usageRow(window));
+          if (meter.stale) limits.append(h('p', 'subhead', formatAsOf(meter.at)));
         }
-        pane.append(group);
+        rows.push(limits);
+        const group = this.group(account.label, rows);
+        group.dataset.account = account.id;
+        groups.push(group);
+      }
+      return groups;
+    }
+
+    // ---------------------------------------------------------- Usage
+
+    drawUsage() {
+      const { usage, history, voice } = this.data;
+      const limits = h('div', 'limits');
+      if (usage === undefined) limits.append(...this.skeleton(3));
+      else if (usage?.error) limits.append(h('p', 'empty-row', usage.error));
+      else fillUsageDetail(limits, usage.meters ?? []);
+      const groups = [this.group('Limits', [limits])];
+      groups[0].dataset.key = 'limits';
+      const spoken = voice?.usage;
+      if (spoken && (spoken.heardSeconds || spoken.spokenChars)) {
+        const minutes = (n) => (n < 1 ? 'under a minute' : `${Math.round(n)} min`);
+        // About 15 characters a second, at the pace the voice is asked for.
+        const line = `${minutes(spoken.heardSeconds / 60)} heard · ${minutes(spoken.spokenChars / 900)} spoken`;
+        const group = this.group('Voice', [this.row({ label: 'This month', detail: line[0].toUpperCase() + line.slice(1) })]);
+        group.classList.add('voice-usage');
+        groups.push(group);
+      }
+      const charts = window.marbleUsageCharts;
+      if (charts) {
+        if (!this.shadowRoot.querySelector('style.uh-css')) {
+          const style = document.createElement('style');
+          style.className = 'uh-css';
+          style.textContent = charts.CSS;
+          this.shadowRoot.append(style);
+        }
+        const host = h('section', 'usage-history');
+        if (history === undefined) charts.renderLoading(host);
+        else if (!history || history.error) charts.renderMessage(host, "Couldn't read usage history.");
+        else charts.render(host, history);
+        const group = this.group('History', [host]);
+        group.dataset.key = 'history';
+        groups.push(group);
+      }
+      return groups;
+    }
+
+    // ---------------------------------------------------------- Chat
+
+    drawChat() {
+      const prefs = PAGE_PREFS.map((pref) => {
+        const row = this.row({
+          key: pref.key,
+          label: pref.label,
+          detail: pref.detail,
+          control: this.switchControl(prefOn(pref), (on) => {
+            try { localStorage.setItem(pref.key, on ? '1' : '0'); } catch { /* private mode */ }
+            dispatchEvent(new CustomEvent('marble-agent-prefs', { detail: { key: pref.key, on } }));
+            this.saved(row);
+          }, { label: pref.label }),
+        });
+        row.querySelector('input').dataset.pref = pref.key;
+        return row;
+      });
+      const keys = CHAT_KEYS.map(([key, what]) => this.row({ key: 'keys', label: what, control: h('kbd', '', key) }));
+      const keyboard = this.group('Keyboard', keys);
+      keyboard.classList.add('keys');
+      return [this.group('On the page', prefs, 'In this browser.'), keyboard];
+    }
+
+    // ---------------------------------------------------------- Voice
+
+    drawVoice() {
+      const { voice: info, settings } = this.data;
+      if (info === undefined || settings === undefined) return [this.group('Talking', this.skeleton(2)), this.group('Replies', this.skeleton(3))];
+      if (!info || info.error || settings.error) return [this.group('Talking', [h('p', 'empty-row', "Couldn't read the voice settings.")])];
+      const chosen = settings.voice ?? info;
+      const change = async (patch, row) => {
+        try {
+          await this.saveSettings({ voice: patch }, row);
+          dispatchEvent(new CustomEvent('marble:voice'));
+        } catch { /* said in the row */ }
+      };
+      const toggle = (name, label, detail, on, field) => {
+        const row = this.row({ key: name, label, detail, control: this.switchControl(on, (next) => change({ [field]: next }, row), { name, label }) });
+        return row;
+      };
+      const choice = (name, label, options, value, field) => {
+        const detail = h('span', 'detail', options.find(([id]) => id === value)?.[2] ?? '');
+        const row = this.row({
+          key: name,
+          label,
+          detail,
+          control: this.segmented(options.map(([id, text]) => [id, text]), value, (next) => {
+            detail.textContent = options.find(([id]) => id === next)?.[2] ?? '';
+            change({ [field]: next }, row);
+          }, { label, name }),
+        });
+        return row;
+      };
+      const talking = [
+        toggle('voice-on', 'Talk to chats', 'A microphone left of Send. What you say goes in as the message.', chosen.on !== false, 'on'),
+        toggle('voice-send', 'Send when I stop', 'Off, the words wait in the box for a look before they go.', chosen.sendWhenStop !== false, 'sendWhenStop'),
+      ];
+      const replies = [
+        choice('voice-read', 'Read replies aloud', [
+          ['spoken', 'When I spoke', 'A reply to something you said is said back.'],
+          ['always', 'Always', 'Every reply to a message sent from this page.'],
+          ['never', 'Never', 'Read aloud under a reply still reads it.'],
+        ], chosen.readAloud ?? 'spoken', 'readAloud'),
+        choice('voice-running', 'While a chat is working', [
+          ['steer', 'Steer it', 'What you say reaches the agent while it works.'],
+          ['queue', 'Queue it', 'What you say waits until it is done.'],
+        ], chosen.whileRunning ?? 'steer', 'whileRunning'),
+      ];
+      const voices = (info.voices ?? ['marin', 'cedar']).map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }));
+      const select = document.createElement('select');
+      select.name = 'voice-voice';
+      select.setAttribute('aria-label', 'Voice');
+      for (const item of voices) {
+        const option = h('option', '', item.label);
+        option.value = item.id;
+        select.append(option);
+      }
+      select.value = chosen.voice ?? 'marin';
+      const sample = this.button('Play sample', (button) => this.playSample(select.value, button, voiceRow));
+      sample.disabled = !info.available;
+      const voiceRow = this.row({ key: 'voice-voice', label: 'Voice', detail: info.available ? 'The voice that reads replies.' : 'Needs the OpenAI key below.', control: [select, sample] });
+      select.addEventListener('change', () => change({ voice: select.value }, voiceRow));
+      replies.push(voiceRow);
+      const key = this.openaiKeyRow(settings, info.available ? 'Codex uses it too.' : 'Voice needs one. Codex uses it too.', { voice: true });
+      return [
+        this.group('Talking', talking),
+        this.group('Replies', replies),
+        this.group('OpenAI key', [key], 'Replies are read by an OpenAI voice. What you say is sent to OpenAI to be written down, and is not kept.'),
+      ];
+    }
+
+    async playSample(voice, button, row) {
+      const V = globalThis.marbleVoice;
+      if (!V) return;
+      V.unlock();
+      button.disabled = true;
+      try {
+        const response = await fetch('/agent/voice/sample', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ voice }),
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "OpenAI didn't answer. Try again.");
+        const url = URL.createObjectURL(await response.blob());
+        V.play(url, { onEnd: () => { URL.revokeObjectURL(url); button.disabled = false; } });
+      } catch (err) {
+        button.disabled = false;
+        this.failed(row, err.message);
       }
     }
 
-    /** Settings › Connectors (server/connections): one row per service, with
-     *  its mark and Connect, or a green check and + for another account once
-     *  one is connected; the accounts under it, each opening to its controls.
-     *  Changes are made as they are pressed. */
-    async loadConnections({ keepForm = true } = {}) {
-      const token = (this.connectionsToken = (this.connectionsToken ?? 0) + 1);
-      let view = null;
-      try {
-        view = await this.api.connections?.();
-      } catch { /* no connectors on this drive */ }
-      if (token !== this.connectionsToken) return;
-      // A drive without them (hosted for someone else, agents off) has no tab.
-      this.connectorsTab.hidden = !view;
-      if (!view) {
-        if (this.tab === 'connectors') this.setTab('settings');
-        return;
-      }
-      this.connectionsView = view;
-      this.openAccounts ??= new Set();
-      const pane = this.connectorsPane;
-      // A form being filled in, or a sign-in being waited on, stays as it was.
-      const kept = new Map();
-      if (keepForm) {
-        for (const row of pane.querySelectorAll('.svc')) {
-          const form = row.querySelector('.add-form');
-          const said = row.querySelector('.svc-said');
-          if ((form && !form.hidden) || (said && !said.hidden)) kept.set(row.dataset.kind, { form, said });
-        }
-      }
+    // ---------------------------------------------------------- Connectors
+
+    drawConnectors() {
+      const view = this.data.connections;
+      if (view === undefined) return [this.group('', this.skeleton(4))];
+      if (!view) return [this.group('', [h('p', 'empty-row', 'Connectors are not on for this drive.')])];
       const byKind = new Map(view.kinds.map((kind) => [kind.id, []]));
       for (const connection of view.connections) byKind.get(connection.kind)?.push(connection);
       // What is connected first, in the catalog's order; another server last.
@@ -9739,17 +10657,36 @@
         const rank = (kind) => (kind.id === 'custom' ? 2 : byKind.get(kind.id).length ? 0 : 1);
         return rank(a) - rank(b);
       });
+      const kept = this.keptForms ?? new Map();
+      this.keptForms = null;
       const list = h('ul', 'services');
       for (const kind of kinds) list.append(this.serviceRow(kind, byKind.get(kind.id), view, kept.get(kind.id)));
-      pane.replaceChildren(
-        h('p', 'hint', 'Agents can use these accounts in every chat, from the next message on. Each account is its own set of tools, so two of one service never mix.'),
-        list,
-      );
+      const group = this.group('', [list]);
+      group.dataset.key = 'connectors';
+      return [group];
+    }
+
+    /** Reload the connections; a form being filled in, or a sign-in being waited on, stays as it was. */
+    async loadConnections({ keepForm = true } = {}) {
+      const kept = new Map();
+      if (keepForm) {
+        for (const row of this.content.querySelectorAll('.svc')) {
+          const form = row.querySelector('.add-form');
+          const said = row.querySelector('.svc-said');
+          if ((form && !form.hidden) || (said && !said.hidden)) kept.set(row.dataset.kind, { form, said });
+        }
+      }
+      try {
+        this.data.connections = await this.api.connections();
+      } catch { return; }
+      this.keptForms = kept;
+      this.redraw('connectors');
     }
 
     serviceRow(kind, connections, view, kept = null) {
       const row = h('li', 'svc');
       row.dataset.kind = kind.id;
+      row.dataset.key = `svc-${kind.id}`;
       const head = h('div', 'svc-head');
       const logo = h('span', 'logo');
       if (kind.logo) {
@@ -9757,12 +10694,14 @@
         img.src = kind.logo;
         img.alt = '';
         img.decoding = 'async';
+        img.width = 22;
+        img.height = 22;
         logo.append(img);
       } else {
         logo.innerHTML = CONNECTOR_ICONS.plug;
       }
       const text = h('div', 'svc-text');
-      text.append(h('span', 'svc-name', kind.name), h('span', 'svc-about', kind.about));
+      text.append(h('span', 'label', kind.name), h('span', 'detail', kind.about));
       const side = h('div', 'svc-side');
       head.append(logo, text, side);
       row.append(head);
@@ -9796,7 +10735,7 @@
         opener.title = `Connect another ${another}`;
         side.append(state, opener);
       } else {
-        opener = h('button', 'connect', 'Connect');
+        opener = h('button', 'btn connect', 'Connect');
         opener.type = 'button';
         opener.setAttribute('aria-label', `Connect ${kind.name}`);
         side.append(opener);
@@ -9839,28 +10778,20 @@
       if (lapsed) who.append(h('span', 'acct-sub bad', connection.needsSignIn ? 'Its sign-in ran out.' : 'Not signed in yet.'));
       else if (broken) who.append(h('span', 'acct-sub bad', connection.error));
 
-      const actions = h('div', 'conn-actions');
+      const actions = h('div', 'acct-actions');
       if (lapsed && connection.canSignIn) {
-        const again = h('button', 'link', 'Sign in again');
-        again.type = 'button';
-        again.addEventListener('click', () => this.signInConnection(connection, again));
-        actions.append(again);
+        actions.append(this.button('Sign in again', (button) => this.signInConnection(connection, button), 'link'));
       }
-      const manage = h('button', 'link', 'Manage');
       // A pasted token that stopped working is replaced the way it came in.
       if ((lapsed || broken) && connection.usesToken) {
-        const replace = h('button', 'link', 'Paste a new token');
-        replace.type = 'button';
-        replace.addEventListener('click', () => {
-          if (item.querySelector('.new-token')) return;
-          const row = h('div', 'copyline new-token');
+        actions.append(this.button('Paste a new token', () => {
+          if (item.querySelector('.new-token')) return item.querySelector('.new-token input').focus();
+          const box = h('div', 'new-token');
           const field = document.createElement('input');
           field.type = 'password';
           field.autocomplete = 'off';
           field.setAttribute('aria-label', `New token for ${shown}`);
-          const save = h('button', 'save', 'Save');
-          save.type = 'button';
-          save.addEventListener('click', async () => {
+          const save = this.button('Save', async () => {
             const value = field.value.trim();
             if (!value) return field.focus();
             save.disabled = true;
@@ -9868,17 +10799,25 @@
               await this.api.setConnection(connection.id, { token: value });
               await this.api.checkConnection(connection.id).catch(() => {});
             } catch (err) {
-              this.say(err.message, true);
+              save.disabled = false;
+              return this.connectionError(err.message);
             }
             this.loadConnections();
-          });
-          row.append(field, save);
-          line.after(row);
+          }, 'btn primary');
+          field.addEventListener('keydown', (event) => { if (event.key === 'Enter') save.click(); });
+          box.append(field, save);
+          line.after(box);
           field.focus();
-        });
-        actions.append(replace);
+        }, 'link'));
       }
-      manage.type = 'button';
+      const manage = this.button('Manage', () => {
+        const next = panel.hidden;
+        panel.hidden = !next;
+        item.dataset.open = String(next);
+        manage.setAttribute('aria-expanded', String(next));
+        if (next) this.openAccounts.add(connection.id);
+        else this.openAccounts.delete(connection.id);
+      }, 'link');
       actions.append(manage);
       line.append(mark, who, actions);
       item.append(line);
@@ -9888,57 +10827,50 @@
       panel.hidden = !open;
       item.dataset.open = String(open);
       manage.setAttribute('aria-expanded', String(open));
-      manage.addEventListener('click', () => {
-        const next = panel.hidden;
-        panel.hidden = !next;
-        item.dataset.open = String(next);
-        manage.setAttribute('aria-expanded', String(next));
-        if (next) this.openAccounts.add(connection.id);
-        else this.openAccounts.delete(connection.id);
-      });
       item.append(panel);
       return item;
     }
 
-    /** One account's controls, behind its Manage. */
+    connectionError(message) {
+      const first = this.content.querySelector('.svc');
+      let said = first?.querySelector('.svc-said');
+      if (!said) return;
+      said.hidden = false;
+      said.textContent = message;
+      said.classList.add('error');
+    }
+
+    /** One connected account's controls, behind its Manage. */
     accountPanel(connection) {
       const panel = h('div', 'acct-panel');
-      const toolsLine = h('span', 'acct-sub', 'Agents see its tools as ');
-      toolsLine.append(h('code', '', `mcp__${connection.name}`));
-      const toggles = h('div', 'conn-actions');
+      const named = h('span', 'acct-sub', 'Agents see its tools as ');
+      named.append(h('code', 'mono', `mcp__${connection.name}`));
+      const toggles = h('div', 'line');
       const toggle = (label, checked, patch) => {
-        const wrap = h('label', 'switch');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.checked = checked;
-        box.addEventListener('change', async () => {
+        const wrap = h('label', 'toggle');
+        wrap.append(this.switchControl(checked, async (on, box) => {
           box.disabled = true;
           try {
-            await this.api.setConnection(connection.id, patch(box.checked));
+            await this.api.setConnection(connection.id, patch(on));
           } catch (err) {
-            this.say(err.message, true);
+            this.connectionError(err.message);
           }
           this.loadConnections();
-        });
-        wrap.append(box, h('span', '', label));
+        }, { label }), h('span', '', label));
         return wrap;
       };
       toggles.append(toggle('Agents can use it', connection.on, (on) => ({ on })));
       toggles.append(toggle('Read only', connection.policy === 'read', (read) => ({ policy: read ? 'read' : 'all' })));
-      const actions = h('div', 'conn-actions');
-      const see = h('button', 'link', 'See tools');
-      see.type = 'button';
-      see.addEventListener('click', () => this.showConnectionTools(connection, panel, see));
-      const rename = h('button', 'link', 'Rename');
-      rename.type = 'button';
-      rename.addEventListener('click', () => {
+      const actions = h('div', 'line');
+      const see = this.button('See tools', () => this.showConnectionTools(connection, panel, see), 'link');
+      const rename = this.button('Rename', () => {
+        if (panel.querySelector('.rename')) return;
         const field = document.createElement('input');
         field.type = 'text';
+        field.className = 'rename';
         field.value = connection.label;
         field.setAttribute('aria-label', 'Name');
-        const line = h('div', 'head');
-        line.append(field);
-        actions.before(line);
+        actions.before(field);
         field.focus();
         field.select();
         let done = false;
@@ -9950,7 +10882,7 @@
             try {
               await this.api.setConnection(connection.id, { label });
             } catch (err) {
-              this.say(err.message, true);
+              this.connectionError(err.message);
             }
           }
           this.loadConnections();
@@ -9960,17 +10892,10 @@
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
         });
         field.addEventListener('blur', () => finish(true));
-      });
+      }, 'link');
       actions.append(see, rename);
-      if (connection.canSignIn) {
-        const again = h('button', 'link', 'Sign in again');
-        again.type = 'button';
-        again.addEventListener('click', () => this.signInConnection(connection, again));
-        actions.append(again);
-      }
-      const remove = h('button', 'link danger', 'Remove');
-      remove.type = 'button';
-      remove.addEventListener('click', async () => {
+      if (connection.canSignIn) actions.append(this.button('Sign in again', (button) => this.signInConnection(connection, button), 'link'));
+      const remove = this.button('Remove', async () => {
         if (remove.dataset.sure !== 'true') {
           remove.dataset.sure = 'true';
           remove.textContent = `Remove ${connection.account || connection.label}`;
@@ -9987,12 +10912,12 @@
           await this.api.removeConnection(connection.id);
           this.openAccounts.delete(connection.id);
         } catch (err) {
-          this.say(err.message, true);
+          this.connectionError(err.message);
         }
         this.loadConnections();
-      });
+      }, 'link danger');
       actions.append(remove);
-      panel.append(toolsLine, toggles, actions);
+      panel.append(named, toggles, actions);
       return panel;
     }
 
@@ -10041,11 +10966,6 @@
       opener.disabled = false;
     }
 
-    say(text, error = false) {
-      this.status.textContent = text;
-      this.status.classList.toggle('error', Boolean(error));
-    }
-
     /** A blank tab opened while the press still counts as one, so the browser lets it open; pointed at the sign-in once the host answers. */
     openSignInTab() {
       let tab = null;
@@ -10074,11 +10994,16 @@
       button.disabled = true;
       try {
         const { signIn } = await this.api.signInConnection(connection.id);
-        this.say(`Finish signing in to ${connection.kindName} in the new tab.`);
-        this.sendToSignIn(tab, signIn, this.status);
+        const row = this.content.querySelector(`.svc[data-kind="${CSS.escape(connection.kind)}"] .svc-said`);
+        if (row) {
+          row.hidden = false;
+          row.classList.remove('error');
+          row.textContent = `Finish signing in to ${connection.kindName} in the new tab.`;
+        }
+        this.sendToSignIn(tab, signIn, row ?? h('span'));
       } catch (err) {
         tab?.close();
-        this.say(err.message, true);
+        this.connectionError(err.message);
       }
       button.disabled = false;
     }
@@ -10106,7 +11031,7 @@
         panel.append(list);
         button.textContent = 'Hide tools';
       } catch (err) {
-        this.say(err.message, true);
+        this.connectionError(err.message);
         button.textContent = 'See tools';
         this.loadConnections();
       }
@@ -10117,7 +11042,7 @@
      *  token, an address, or the client of an app the owner made there. */
     fillConnectionForm(form, kind, view, opener) {
       const field = (label, input, note = '') => {
-        const wrap = h('label', 'field');
+        const wrap = h('label', 'f');
         wrap.append(h('span', '', label), input);
         if (note) wrap.append(h('span', 'help', note));
         return wrap;
@@ -10142,9 +11067,7 @@
         return p;
       };
       const copyButton = (label, value, fallback) => {
-        const copy = h('button', '', label);
-        copy.type = 'button';
-        copy.addEventListener('click', async () => {
+        const copy = this.button(label, async () => {
           try {
             await navigator.clipboard.writeText(value());
             copy.textContent = 'Copied';
@@ -10155,10 +11078,11 @@
         return copy;
       };
       const copyLine = (value, label) => {
-        const line = h('div', 'copyline');
+        const line = h('div', 'field');
         const shown = input();
         shown.readOnly = true;
         shown.value = value;
+        shown.className = 'mono';
         shown.setAttribute('aria-label', label);
         line.append(shown, copyButton('Copy', () => value, shown));
         return line;
@@ -10224,28 +11148,18 @@
       const name = input('text', kind.id === 'custom' ? 'Team wiki' : `${kind.name} · Work`);
       parts.push(field('Name (optional)', name, 'Left empty, it is named after the account it signs in as.'));
 
-      const readOnly = h('label', 'switch');
-      const readBox = document.createElement('input');
-      readBox.type = 'checkbox';
-      readOnly.append(readBox, h('span', '', 'Read only: agents can look, but not send, post, change or delete'));
+      const readOnly = h('label', 'toggle');
+      let readOn = false;
+      readOnly.append(this.switchControl(false, (on) => { readOn = on; }, { label: 'Read only' }), h('span', '', 'Read only: agents can look, but not send, post, change or delete'));
       readOnly.style.justifySelf = 'start';
       parts.push(readOnly);
 
       const said = h('span', 'said');
-      const cancel = h('button', '', 'Cancel');
-      cancel.type = 'button';
-      const connect = h('button', 'save', 'Connect');
-      connect.type = 'button';
-      const actions = h('div', 'row-actions');
-      actions.append(said, cancel, connect);
-      parts.push(actions);
-      form.replaceChildren(...parts);
-
-      cancel.addEventListener('click', () => {
+      const cancel = this.button('Cancel', () => {
         form.hidden = true;
         opener?.setAttribute('aria-expanded', 'false');
       });
-      connect.addEventListener('click', async () => {
+      const connect = this.button('Connect', async () => {
         said.classList.remove('error');
         const typedToken = token?.value.trim() ?? '';
         const typedClient = clientId.value.trim();
@@ -10272,7 +11186,7 @@
           const body = {
             kind: kind.id,
             label: name.value.trim(),
-            policy: readBox.checked ? 'read' : 'all',
+            policy: readOn ? 'read' : 'all',
             ...(server ? { server: server.value.trim() } : {}),
             ...(typedToken ? { token: typedToken } : {}),
             ...(products.length ? { products: products.filter((b) => b.checked).map((b) => b.value) } : {}),
@@ -10298,368 +11212,11 @@
           }
         }
         connect.disabled = false;
-      });
-    }
-
-    // The daily picture under the live limits. It is its own request so a slow
-    // or failed scan never holds up the limit bars above it.
-    async loadHistory() {
-      const charts = window.marbleUsageCharts;
-      if (!charts || !this.api?.usageHistory) return;
-      if (!this.shadowRoot.querySelector('style.uh-css')) {
-        const style = document.createElement('style');
-        style.className = 'uh-css';
-        style.textContent = charts.CSS;
-        this.shadowRoot.append(style);
-      }
-      const token = (this.historyToken = (this.historyToken ?? 0) + 1);
-      const host = h('section', 'usage-history');
-      this.usagePane.append(host);
-      charts.renderLoading(host);
-      try {
-        const history = await this.api.usageHistory(26);
-        if (token === this.historyToken) charts.render(host, history);
-      } catch {
-        if (token === this.historyToken) charts.renderMessage(host, "Couldn't read usage history.");
-      }
-    }
-
-
-    /** Settings › Voice: whether chats listen, when replies are read aloud,
-     *  in which voice, and the OpenAI key they need (the one Codex uses). */
-    fillVoice(info, settings) {
-      if (!info) {
-        this.voicePane.replaceChildren(h('p', 'empty', "Couldn't read the voice settings."));
-        return;
-      }
-      const chosen = settings.voice ?? info;
-      const speech = document.createElement('fieldset');
-      speech.append(h('legend', '', 'Speech'));
-      const check = (name, label, detail, on) => {
-        const row = h('label', 'pref');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.name = name;
-        box.checked = on;
-        row.append(box, h('span', '', label), h('span', 'detail', detail));
-        return row;
-      };
-      speech.append(
-        check('voice-on', 'Talk to chats', 'A microphone left of Send. What you say goes in as the prompt.', chosen.on !== false),
-        check('voice-send', 'Send when I stop', 'Off, the words wait in the box for a look before they go.', chosen.sendWhenStop !== false),
-      );
-      const choice = (legend, name, options, value) => {
-        const set = document.createElement('fieldset');
-        set.append(h('legend', '', legend));
-        for (const [id, label, detail] of options) {
-          const row = h('label', 'pref');
-          const radio = document.createElement('input');
-          radio.type = 'radio';
-          radio.name = name;
-          radio.value = id;
-          radio.checked = id === value;
-          row.append(radio, h('span', '', label));
-          if (detail) row.append(h('span', 'detail', detail));
-          set.append(row);
-        }
-        return set;
-      };
-      const reading = choice('Read replies aloud', 'voice-read', [
-        ['spoken', 'When I spoke', 'A reply to something you said is said back.'],
-        ['always', 'Always', 'Every reply to a message sent from this page.'],
-        ['never', 'Never', 'Read aloud under a reply still reads it.'],
-      ], chosen.readAloud ?? 'spoken');
-      const running = choice('Said while a chat is working', 'voice-running', [
-        ['steer', 'Steer it', 'The words reach the agent while it works.'],
-        ['queue', 'Queue it', 'The words wait until it is done.'],
-      ], chosen.whileRunning ?? 'steer');
-      const sound = document.createElement('fieldset');
-      sound.append(h('legend', '', 'Voice'));
-      const row = h('div', 'key');
-      const select = document.createElement('select');
-      select.name = 'voice-voice';
-      select.setAttribute('aria-label', 'Voice');
-      for (const id of info.voices ?? ['marin', 'cedar']) {
-        const option = h('option', '', id[0].toUpperCase() + id.slice(1));
-        option.value = id;
-        select.append(option);
-      }
-      select.value = chosen.voice ?? 'marin';
-      const sample = h('button', 'link', 'Play sample');
-      sample.type = 'button';
-      sample.disabled = !info.available;
-      sample.addEventListener('click', () => this.playSample(select.value, sample));
-      row.append(select, sample);
-      sound.append(row, h('p', 'hint', 'Replies are read by an OpenAI voice. What you say is sent to OpenAI to be written down, and is not kept.'));
-      const key = document.createElement('fieldset');
-      key.append(h('legend', '', 'OpenAI key'));
-      if (!info.available) key.append(h('p', 'hint', 'Voice needs an OpenAI key on this drive.'));
-      key.append(this.keyRow('openai', 'OpenAI API key, shared with Codex', settings.keys?.openai, { field: 'key-openai-voice' }));
-      this.voicePane.replaceChildren(speech, reading, running, sound, key);
-      this.voiceLoaded = true;
-    }
-
-    /** Minutes heard and spoken this month, from the host's counts. */
-    fillVoiceUsage(info) {
-      const usage = info?.usage;
-      if (!usage || (!usage.heardSeconds && !usage.spokenChars)) return;
-      const minutes = (n) => (n < 1 ? 'under a minute' : `${Math.round(n)} min`);
-      // About 15 characters a second, at the pace the voice is asked for.
-      const line = `${minutes(usage.heardSeconds / 60)} heard · ${minutes(usage.spokenChars / 900)} spoken`;
-      const section = h('section', 'voice-usage');
-      section.append(h('h3', '', 'Voice this month'), h('p', '', line[0].toUpperCase() + line.slice(1)));
-      this.usagePane.prepend(section);
-    }
-
-    async playSample(voice, button) {
-      const V = globalThis.marbleVoice;
-      if (!V) return;
-      V.unlock();
-      button.disabled = true;
-      try {
-        const response = await fetch('/agent/voice/sample', {
-          method: 'POST',
-          cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ voice }),
-        });
-        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "OpenAI didn't answer. Try again.");
-        const url = URL.createObjectURL(await response.blob());
-        V.play(url, { onEnd: () => { URL.revokeObjectURL(url); button.disabled = false; } });
-      } catch (err) {
-        button.disabled = false;
-        this.status.textContent = err.message;
-        this.status.classList.add('error');
-      }
-    }
-
-    /** Claude signs in with the Claude login or an API key: one agent, one
-     *  switch. The key field shows only while "API key" is on; under the
-     *  login, the person's own plan, connected from here (Connect your
-     *  Claude) or disconnected. A drive the door gave starter credit has a
-     *  third way, and while it is on, the line says whose credit and how much
-     *  of it is used. */
-    claudeSwitch(settings) {
-      const credit = settings.credit ?? null;
-      const ways = [...(credit ? [['credit', 'Starter credit']] : []), ['login', 'Claude login'], ['api', 'API key']];
-      const auth = ways.some(([value]) => value === settings.claudeAuth) ? settings.claudeAuth : 'login';
-      const group = document.createElement('div');
-      group.className = 'claude-auth';
-      group.setAttribute('role', 'radiogroup');
-      group.setAttribute('aria-label', 'Claude signs in with');
-      const key = document.createElement('div');
-      key.className = 'claude-key';
-      key.append(this.keyRow('anthropic', 'Claude API key', settings.keys?.anthropic));
-      key.hidden = auth !== 'api';
-      const onCredit = credit ? this.creditLine(credit, () => choose('api')) : null;
-      if (onCredit) onCredit.hidden = auth !== 'credit';
-      const plan = this.claudePlan(settings);
-      plan.hidden = auth !== 'login';
-      const radios = new Map();
-      const choose = (value) => {
-        const radio = radios.get(value);
-        if (radio) radio.checked = true;
-        key.hidden = value !== 'api';
-        if (onCredit) onCredit.hidden = value !== 'credit';
-        plan.hidden = value !== 'login';
-        if (value === 'api') key.querySelector('input')?.focus();
-      };
-      for (const [value, text] of ways) {
-        const label = document.createElement('label');
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = 'claude-auth';
-        radio.value = value;
-        radio.checked = value === auth;
-        radio.addEventListener('change', () => {
-          key.hidden = value !== 'api';
-          if (onCredit) onCredit.hidden = value !== 'credit';
-          plan.hidden = value !== 'login';
-        });
-        radios.set(value, radio);
-        label.append(radio, document.createTextNode(text));
-        group.append(label);
-      }
-      return onCredit ? [group, onCredit, key, plan] : [group, key, plan];
-    }
-
-    /** "On Bryan's starter credit · $3.90 of $5 used", with the two ways off
-     *  it: the person's own Claude plan, or a key. */
-    creditLine(credit, useKey) {
-      const line = h('div', 'claude-credit');
-      line.append(h('p', 'credit-whose', creditWhose(credit)), h('p', 'credit-used', creditUsed(credit)));
-      const actions = h('div', 'credit-actions');
-      const connect = h('button', '', 'Connect your Claude');
-      connect.type = 'button';
-      connect.addEventListener('click', () => {
-        // Nothing drew the sheet: the key is the other way in.
-        if (connectClaude()) this.close();
-        else useKey();
-      });
-      const instead = h('button', 'link', 'Use an API key instead');
-      instead.type = 'button';
-      instead.addEventListener('click', useKey);
-      actions.append(connect, instead);
-      line.append(actions);
-      return line;
-    }
-
-    /** One of the person's own plans, under its agent: "On your Claude plan"
-     *  with Disconnect (the CLI's own logout) when it is signed in, or the
-     *  way to connect it, the connect sheet. Disconnect is there only where
-     *  the host says the login is this drive's to end. */
-    planLine(className, { on, onWords, canEnd, end, connectWords, connect }) {
-      const plan = h('div', className);
-      if (on) {
-        plan.append(h('span', '', onWords));
-        if (!canEnd) return plan;
-        const off = h('button', 'link', 'Disconnect');
-        off.type = 'button';
-        off.addEventListener('click', async () => {
-          off.disabled = true;
-          try {
-            await end();
-            dispatchEvent(new CustomEvent('marble:agent-settings-saved'));
-            await this.fill();
-          } catch (err) {
-            off.disabled = false;
-            this.status.textContent = err.message;
-            this.status.classList.add('error');
-          }
-        });
-        plan.append(off);
-        return plan;
-      }
-      const button = h('button', 'link', connectWords);
-      button.type = 'button';
-      button.addEventListener('click', () => {
-        this.close();
-        connect();
-      });
-      plan.append(button);
-      return plan;
-    }
-
-    /** The plan Claude's login runs on: Claude Code's own login, or a token
-     *  an older Connect kept. */
-    claudePlan(settings) {
-      return this.planLine('claude-plan', {
-        on: Boolean(settings.keys?.claude || settings.logins?.claude),
-        onWords: 'On your Claude plan',
-        canEnd: Boolean(settings.signOut?.claude),
-        end: () => this.api.claudeSignOut(),
-        connectWords: 'Connect your Claude',
-        connect: () => document.dispatchEvent(new CustomEvent('marble:connect-claude', { cancelable: true })),
-      });
-    }
-
-    /** The plan Codex runs on when it has no key: the ChatGPT login. */
-    codexPlan(settings) {
-      return this.planLine('codex-plan', {
-        on: Boolean(settings.logins?.chatgpt),
-        onWords: 'On your ChatGPT plan',
-        canEnd: Boolean(settings.signOut?.codex),
-        end: () => this.api.codexSignOut(),
-        connectWords: 'Connect your ChatGPT',
-        connect: () => document.dispatchEvent(new CustomEvent('marble:connect-agent', { cancelable: true, detail: { agent: 'codex' } })),
-      });
-    }
-
-    keyRow(name, label, set, { field = `key-${name}` } = {}) {
-      const wrap = document.createElement('label');
-      wrap.append(document.createTextNode(label));
-      const row = document.createElement('div');
-      row.className = 'key';
-      const input = document.createElement('input');
-      input.type = 'password';
-      input.name = field;
-      input.autocomplete = 'off';
-      input.autocapitalize = 'off';
-      input.setAttribute('autocorrect', 'off');
-      input.spellcheck = false;
-      input.placeholder = set ? 'Set — paste to replace' : 'Not set';
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'link';
-      clear.textContent = 'Clear';
-      clear.hidden = !set;
-      clear.addEventListener('click', async () => {
-        try {
-          await this.api.saveSettings({ keys: { [name]: '' } });
-          dispatchEvent(new CustomEvent('marble:agent-settings-saved'));
-          await this.fill();
-        } catch (err) {
-          this.status.textContent = err.message;
-          this.status.classList.add('error');
-        }
-      });
-      row.append(input, clear);
-      wrap.append(row);
-      return wrap;
-    }
-
-    async save() {
-      this.status.classList.remove('error');
-      for (const pref of PAGE_PREFS) {
-        const box = this.chatPane.querySelector(`input[data-pref="${pref.key}"]`);
-        if (!box || box.checked === prefOn(pref)) continue;
-        try { localStorage.setItem(pref.key, box.checked ? '1' : '0'); } catch { /* private mode */ }
-        dispatchEvent(new CustomEvent('marble-agent-prefs', { detail: { key: pref.key, on: box.checked } }));
-      }
-      // The agent half is only sent once it has been read: saving a form that
-      // never loaded would clear every model it did not show.
-      if (!this.loaded) {
-        this.close();
-        return;
-      }
-      const defaultProvider = this.shadowRoot.querySelector('input[name="default"]:checked')?.value;
-      const models = {};
-      for (const input of this.shadowRoot.querySelectorAll('[data-model]')) {
-        models[input.dataset.model] = input.value.trim();
-      }
-      const efforts = {};
-      for (const input of this.shadowRoot.querySelectorAll('[data-effort]')) {
-        efforts[input.dataset.effort] = input.value.trim();
-      }
-      const modes = {};
-      for (const input of this.shadowRoot.querySelectorAll('[data-mode]')) {
-        modes[input.dataset.mode] = input.value.trim();
-      }
-      const patch = { models, efforts, modes };
-      if (defaultProvider) patch.defaultProvider = defaultProvider;
-      const claudeAuth = this.shadowRoot.querySelector('input[name="claude-auth"]:checked')?.value;
-      if (claudeAuth) patch.claudeAuth = claudeAuth;
-      const keys = {};
-      const anthropic = this.shadowRoot.querySelector('input[name="key-anthropic"]')?.value.trim();
-      const cursor = this.shadowRoot.querySelector('input[name="key-cursor"]')?.value.trim();
-      const openai = this.shadowRoot.querySelector('input[name="key-openai"]')?.value.trim();
-      if (anthropic) keys.anthropic = anthropic;
-      if (cursor) keys.cursor = cursor;
-      if (openai) keys.openai = openai;
-      if (Object.keys(keys).length) patch.keys = keys;
-      const $ = (selector) => this.shadowRoot.querySelector(selector);
-      if (this.voiceLoaded) {
-        patch.voice = {
-          on: Boolean($('input[name="voice-on"]')?.checked),
-          sendWhenStop: Boolean($('input[name="voice-send"]')?.checked),
-          readAloud: $('input[name="voice-read"]:checked')?.value ?? 'spoken',
-          whileRunning: $('input[name="voice-running"]:checked')?.value ?? 'steer',
-          voice: $('select[name="voice-voice"]')?.value ?? 'marin',
-        };
-      }
-      // A key given for voice is checked with OpenAI before it is kept, as
-      // Codex's is; it is the same key.
-      const voiceKey = $('input[name="key-openai-voice"]')?.value.trim();
-      try {
-        if (voiceKey && !keys.openai) await this.api.voiceKey(voiceKey);
-        await this.api.saveSettings(patch);
-        dispatchEvent(new CustomEvent('marble:agent-settings-saved'));
-        dispatchEvent(new CustomEvent('marble:voice'));
-        this.close();
-      } catch (err) {
-        this.status.textContent = err.message;
-        this.status.classList.add('error');
-      }
+      }, 'btn primary');
+      const actions = h('div', 'row-actions');
+      actions.append(said, cancel, connect);
+      parts.push(actions);
+      form.replaceChildren(...parts);
     }
   }
 

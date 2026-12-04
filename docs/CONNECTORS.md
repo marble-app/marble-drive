@@ -2,8 +2,8 @@
 
 Settings › Connectors is where the owner connects accounts on other services,
 so that every agent turn can use them. That covers Slack workspaces, Google
-accounts, Notion, GitHub, Linear and any other MCP server. It lives in the Agent settings
-sheet, and the shell's Settings menu has a Connectors line that opens it.
+accounts, Notion, GitHub, Linear and any other MCP server. It is a section of
+the Settings window (docs/SETTINGS.md), which the gear in the drive's bar opens.
 
 Each connected account is its own MCP server for agents, named after the
 account: `mcp__slack_ai2`, `mcp__slack_ucsd`, `mcp__google_bryanm_allenai_org`.
