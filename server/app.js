@@ -26,6 +26,7 @@ import { agentsAllowed, createAgents } from './agent/index.js';
 import { backupNow, scheduleBackups } from './backup.js';
 import { applyOps as applyToSource, bytesOf, chooseProvider, diffSources, enginePath, examine, idsOfOps, openDocument, shaOf } from './engine.js';
 import { rebase, settleFixes } from './rebase.js';
+import { ownStrings } from './own-strings.js';
 import { byOf, createVersions } from './versions.js';
 import { dataUri as iconUri, markFor, refreshed, svg as iconSvg } from './favicon.js';
 import { blobsIn, extract, flatten, PLACEHOLDER } from './flatten.js';
@@ -539,9 +540,11 @@ export async function createDrive(config, { log = console, agentProviders = null
       bytes: result.bytes,
       applied: result.applied,
       v: result.v,
-      forks: result.forks ?? [],
-      dropped: result.dropped ?? [],
-      fixes: kept ? fixes : [],
+      // Copies of their own, or each kept fix holds its whole document
+      // (server/own-strings.js).
+      forks: ownStrings(result.forks ?? []),
+      dropped: ownStrings(result.dropped ?? []),
+      fixes: kept ? ownStrings(fixes) : [],
       ...(kept && !result.reset ? {} : { reset: true }),
       ...(result.bumped ? { bumped: true } : {}),
       ...(result.stale ? { stale: true } : {}),

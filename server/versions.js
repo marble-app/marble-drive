@@ -29,6 +29,8 @@
 // Nothing here writes a file. server/app.js does that, inside each document's
 // queue, and tells this module what landed.
 
+import { ownStrings } from './own-strings.js';
+
 const RING_BATCHES = 2000;
 const RING_BYTES = 64 * 1024 * 1024;
 
@@ -104,7 +106,7 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
   // is a reset.
   function landed(state, { client, batch = null, by = byOf(client), ops = null, record = null, reset = false, reload = false }) {
     state.v += 1;
-    const entry = { v: state.v, client: client ?? 'anon', batch, by, ops: reset ? null : ops ?? [], record, reset: Boolean(reset), reload: Boolean(reload) };
+    const entry = { v: state.v, client: client ?? 'anon', batch, by, ops: reset ? null : ownStrings(ops ?? []), record: ownStrings(record), reset: Boolean(reset), reload: Boolean(reload) };
     entry.size = sizeOf(entry);
     state.ring.push(entry);
     state.ringBytes += entry.size;
