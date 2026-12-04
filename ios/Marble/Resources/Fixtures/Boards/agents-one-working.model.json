@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000001",
- "head": "Tea at Hakusasonso is the last stop",
+ "head": "The tea house is the last stop, placing now",
  "n": {
   "ask": 0,
   "work": 1,
@@ -64,18 +64,12 @@
     "f00000000001"
    ],
    "show": "bar"
-  },
-  {
-   "k": "steps",
-   "id": "f00000000001",
-   "rows": 2
   }
  ],
  "small": [
   {
-   "k": "hero",
-   "id": "f00000000001",
-   "rows": 0
+   "k": "head",
+   "text": "The tea house is the last stop, placing now"
   }
  ],
  "medium": [
@@ -100,7 +94,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Tea at Hakusasonso is the last stop"
+   "text": "The tea house is the last stop, placing now"
   },
   {
    "k": "label",

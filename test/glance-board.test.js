@@ -192,6 +192,9 @@ test('the drive’s board follows the day: the sky in the morning, the next thin
   assert.doesNotMatch(kinds(boards['before-talk'], 'large'), /Stand-up/, 'what has passed is not next');
   assert.match(boards.evening.head, /left today|done/);
   assert.match(boards.night.head, /Tomorrow/);
+  // Sections keep their names, and a name never ends a surface.
+  assert.ok(boards.night.large.some((b) => b.k === 'label'), 'the night’s large widget names its sections');
+  for (const board of Object.values(boards)) assert.notEqual(board.large.at(-1).k, 'label');
   for (const [name, board] of Object.entries(boards)) {
     for (const surface of ['small', 'medium', 'large']) {
       assert.ok(board[surface].length > 0, `${name} ${surface}`);

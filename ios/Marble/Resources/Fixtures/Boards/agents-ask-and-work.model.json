@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000007",
- "head": "The grocery list is waiting on your aisle order",
+ "head": "Only the shop order is waiting on you",
  "n": {
   "ask": 1,
   "work": 2,
@@ -149,12 +149,6 @@
       "f00000000009"
      ],
      "show": "bar"
-    },
-    {
-     "k": "chips",
-     "ids": [
-      "f00000000010"
-     ]
     }
    ]
   }

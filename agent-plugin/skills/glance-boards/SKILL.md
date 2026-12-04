@@ -100,10 +100,12 @@ Content boxes in points, at the smallest phone each is drawn on:
 
 - `lock`: 315 × 132. One hero with one or two steps, or an ask and a line
   of chips, or a headline, a tally and rings. Never all of them.
-- `island`: 300 × 84. Half the lock's room: a hero with no steps, or a
-  headline and a tally, or an ask.
-- `small`: 123 × 123. One thing: a hero (no steps), or a tally, or a
-  headline and two rows.
+- `island`: 300 × 84. Half the lock's room: rows of who is at work, or a
+  headline and chips, or an ask. Its top line already gives the counts, so
+  never put a tally here.
+- `small`: 123 × 123. One thing: a hero (no steps), or a tally with the two
+  furthest along as rows under it (a tally alone leaves half the widget
+  empty), or a headline and two rows.
 - `medium`: 297 × 123. A hero beside a column of rows or steps (`cols`), or
   a headline, a tally and chips.
 - `large`: 297 × 313. Sectioned like the app's Agents tab: Needs you,

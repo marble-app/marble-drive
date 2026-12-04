@@ -107,6 +107,7 @@ final class BoardTests: XCTestCase {
         let dates = board.timelineDates(from: now)
         XCTAssertEqual(dates.first, now)
         XCTAssertTrue(dates.dropFirst().allSatisfy { $0 > now && $0.timeIntervalSince1970 <= (board.until ?? .infinity) + 1 })
+        XCTAssertNotNil(board.firstBlock("next"), "the accessories find the next event, in a column or not")
         let shifted = board.shifted(by: 3600)
         XCTAssertEqual(shifted.at, board.at + 3600)
         XCTAssertEqual(shifted.until, board.until.map { $0 + 3600 })

@@ -188,6 +188,19 @@ struct Board: Codable, Hashable {
     var isLive: Bool { counts.live > 0 }
     var composed: Date { Date(timeIntervalSince1970: at) }
 
+    /// The first block of a kind anywhere on the board, columns too: what
+    /// the drive's Lock Screen accessories read the next event and the sky from.
+    func firstBlock(_ kind: String) -> GlanceBlock? {
+        func find(_ blocks: [GlanceBlock]?) -> GlanceBlock? {
+            for block in blocks ?? [] {
+                if block.k == kind { return block }
+                if let inner = find(block.a) ?? find(block.b) { return inner }
+            }
+            return nil
+        }
+        return find(large) ?? find(medium) ?? find(small)
+    }
+
     func agent(_ id: String?) -> BoardAgent? {
         guard let id else { return nil }
         return list.first { $0.id == id }

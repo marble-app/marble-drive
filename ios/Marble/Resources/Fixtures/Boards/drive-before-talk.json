@@ -172,6 +172,10 @@
    ]
   },
   {
+   "k": "label",
+   "text": "Still to do"
+  },
+  {
    "k": "todo",
    "items": [
     {
@@ -205,15 +209,6 @@
      "t": "Sync app",
      "state": "waiting",
      "f": 0.45
-    }
-   ]
-  },
-  {
-   "k": "hours",
-   "items": [
-    {
-     "at": 1796427000,
-     "t": "Lab talk"
     }
    ]
   }

@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000003",
- "head": "Which aisle order for the shop?",
+ "head": "Groceries wants your aisle order",
  "n": {
   "ask": 1,
   "work": 0,
@@ -28,6 +28,10 @@
   }
  ],
  "lock": [
+  {
+   "k": "head",
+   "text": "Groceries wants your aisle order"
+  },
   {
    "k": "ask",
    "id": "f00000000003"
@@ -58,13 +62,18 @@
    ],
    "b": [
     {
-     "k": "note",
-     "text": "Waiting 10 min"
+     "k": "head",
+     "text": "Groceries wants your aisle order"
     }
    ]
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Groceries wants your aisle order",
+   "sub": "Nothing moves until you answer."
+  },
   {
    "k": "label",
    "text": "Needs you"

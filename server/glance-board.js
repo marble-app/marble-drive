@@ -292,7 +292,11 @@ export function planRules(agents) {
 
 // MARK: - room
 
-const charW = { caption2: 5.6, caption: 6.2, footnote: 6.8, subheadline: 7.8, headline: 8.8 };
+// Average widths of a letter in each type, set from what BoardTests measured
+// on the phone: a little wide, so a line wraps here no later than there.
+const charW = { caption2: 5.9, caption: 6.5, footnote: 7.2, subheadline: 8.4, headline: 9.0 };
+/** Points left unfilled at the foot of every surface, for what an estimate misses. */
+const SLACK = 4;
 
 /** Lines a text takes at a width, in a type, up to `most`: words laid
  *  into lines one by one, as the phone wraps them, so a narrow column loses
@@ -404,7 +408,7 @@ function chipsAcross(agents, width, more) {
 /** The blocks with every one checked: known kinds, agents that exist, counts
  *  that fit across, and as many as fit down; the rest are dropped from the
  *  end, the way the app would. */
-export function fitBlocks(blocks, board, surface, width = SURFACES[surface].w, height = SURFACES[surface].h) {
+export function fitBlocks(blocks, board, surface, width = SURFACES[surface].w, height = SURFACES[surface].h - SLACK, { orphans = true } = {}) {
   const ids = new Set(board.agents.map((a) => a.id));
   const tidy = [];
   for (const raw of Array.isArray(blocks) ? blocks : []) {
@@ -428,7 +432,7 @@ export function fitBlocks(blocks, board, surface, width = SURFACES[surface].w, h
       }
     }
   }
-  return dropOrphanLabels(out);
+  return orphans ? dropOrphanLabels(out) : out;
 }
 
 /** A section's name with nothing of its section under it goes too. */
@@ -491,7 +495,7 @@ function tidyBlock(raw, ids, surface, width, board) {
       if (narrow(surface) || surface === 'island') return null;
       const half = (width - 14) / 2;
       // Each column is fitted to the room on its own, the way it is drawn.
-      const col = (v) => fitBlocks((Array.isArray(v) ? v : []).filter((b) => b?.k !== 'cols'), board, surface, half, SURFACES[surface].h);
+      const col = (v) => fitBlocks((Array.isArray(v) ? v : []).filter((b) => b?.k !== 'cols'), board, surface, half);
       const a = col(raw.a);
       const b = col(raw.b);
       if (!a.length && !b.length) return null;

@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000011",
- "head": "Two questions wait, starting with the bike form",
+ "head": "Bash needs a yes, and the ryokan needs dates",
  "n": {
   "ask": 2,
   "work": 2,
@@ -29,7 +29,7 @@
   {
    "id": "f00000000012",
    "t": "Book the ryokan",
-   "s": "Kyoto ryokan",
+   "s": "Ryokan",
    "ph": "ask",
    "p": "Trips › Kyoto Trip",
    "now": "Asking about dates",
@@ -129,8 +129,9 @@
  ],
  "small": [
   {
-   "k": "ask",
-   "id": "f00000000011"
+   "k": "hero",
+   "id": "f00000000011",
+   "rows": 0
   }
  ],
  "medium": [
@@ -157,10 +158,6 @@
  ],
  "large": [
   {
-   "k": "head",
-   "text": "Two questions wait, starting with the bike form"
-  },
-  {
    "k": "label",
    "text": "Needs you"
   },
@@ -179,9 +176,9 @@
   {
    "k": "rows",
    "ids": [
-    "f00000000013"
+    "f00000000014"
    ],
-   "show": "bar"
+   "show": "now"
   }
  ]
 }

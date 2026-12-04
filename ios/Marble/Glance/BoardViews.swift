@@ -956,8 +956,8 @@ struct DriveRectangularView: View {
     var date: Date = .now
 
     var body: some View {
-        let next = (board.large ?? board.medium ?? []).first { $0.k == "next" }
-        let sky = (board.large ?? board.medium ?? board.small ?? []).first { $0.k == "sky" }
+        let next = board.firstBlock("next")
+        let sky = board.firstBlock("sky")
         VStack(alignment: .leading, spacing: 1) {
             Text(board.head ?? "Today").font(.headline).lineLimit(1)
             if let next, let at = next.at {
@@ -978,7 +978,7 @@ struct DriveInlineView: View {
     let board: Board
 
     var body: some View {
-        let next = (board.large ?? board.medium ?? []).first { $0.k == "next" }
+        let next = board.firstBlock("next")
         if let next, let at = next.at {
             Label {
                 Text("\(Date(timeIntervalSince1970: at), format: .dateTime.hour().minute()) \(next.t ?? "")")

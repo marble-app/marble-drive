@@ -171,7 +171,7 @@ export function driveHeight(block, board, surface, width) {
     }
     default: {
       // The agents' kinds, by their own measure: fit one alone and see.
-      const kept = fitAgentBlocks([block], board, surface === 'large' ? 'large' : surface, width, 10_000);
+      const kept = fitAgentBlocks([block], board, surface === 'large' ? 'large' : surface, width, 10_000, { orphans: false });
       return kept.length ? agentHeight(kept[0], board, surface, width) : 0;
     }
   }
@@ -235,20 +235,20 @@ function tidyDrive(raw, board, surface, width, facts) {
     case 'cols': {
       if (small) return null;
       const half = (width - 14) / 2;
-      const col = (v) => fitDrive((Array.isArray(v) ? v : []).filter((b) => b?.k !== 'cols'), board, surface, facts, half, SURFACES[surface].h);
+      const col = (v) => fitDrive((Array.isArray(v) ? v : []).filter((b) => b?.k !== 'cols'), board, surface, facts, half);
       const a = col(raw.a);
       const b = col(raw.b);
       return a.length || b.length ? { k: 'cols', a, b } : null;
     }
     default: {
-      const [kept] = fitAgentBlocks([raw], board, surface, width, 10_000);
+      const [kept] = fitAgentBlocks([raw], board, surface, width, 10_000, { orphans: false });
       return kept ?? null;
     }
   }
 }
 
 /** The blocks that are true and fit, in order; the rest dropped from the end. */
-export function fitDrive(blocks, board, surface, facts, width = SURFACES[surface].w, height = SURFACES[surface].h) {
+export function fitDrive(blocks, board, surface, facts, width = SURFACES[surface].w, height = SURFACES[surface].h - 4) {
   const out = [];
   for (const raw of Array.isArray(blocks) ? blocks : []) {
     const b = tidyDrive(raw, board, surface, width, facts);

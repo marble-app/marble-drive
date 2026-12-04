@@ -153,6 +153,10 @@
    "at": 1796407200
   },
   {
+   "k": "label",
+   "text": "Today"
+  },
+  {
    "k": "todo",
    "items": [
     {
@@ -185,10 +189,6 @@
     {
      "at": 1796432400,
      "t": "Reading group"
-    },
-    {
-     "at": 1796490000,
-     "t": "Farmers market"
     }
    ]
   }

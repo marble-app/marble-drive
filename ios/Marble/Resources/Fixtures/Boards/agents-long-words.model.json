@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000027",
- "head": "Receipts are more than halfway matched",
+ "head": "Receipts are over halfway matched",
  "n": {
   "ask": 0,
   "work": 2,
@@ -80,21 +80,14 @@
  ],
  "small": [
   {
-   "k": "hero",
-   "id": "f00000000027",
-   "rows": 0
+   "k": "head",
+   "text": "Receipts are over halfway matched"
   }
  ],
  "medium": [
   {
    "k": "cols",
-   "a": [
-    {
-     "k": "hero",
-     "id": "f00000000027",
-     "rows": 0
-    }
-   ],
+   "a": [],
    "b": [
     {
      "k": "rows",
@@ -109,17 +102,13 @@
  ],
  "large": [
   {
-   "k": "head",
-   "text": "Receipts are more than halfway matched"
-  },
-  {
    "k": "label",
    "text": "Working"
   },
   {
    "k": "hero",
    "id": "f00000000027",
-   "rows": 2
+   "rows": 3
   },
   {
    "k": "rows",

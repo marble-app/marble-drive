@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000002",
- "head": "Nothing needs you; it is reading on",
+ "head": "Still reading your notes; nothing needs you",
  "n": {
   "ask": 0,
   "work": 1,
@@ -28,10 +28,6 @@
  ],
  "lock": [
   {
-   "k": "head",
-   "text": "Nothing needs you; it is reading on"
-  },
-  {
    "k": "hero",
    "id": "f00000000002",
    "rows": 1
@@ -39,9 +35,11 @@
  ],
  "island": [
   {
-   "k": "hero",
-   "id": "f00000000002",
-   "rows": 0
+   "k": "rows",
+   "ids": [
+    "f00000000002"
+   ],
+   "show": "now"
   }
  ],
  "small": [
@@ -67,7 +65,7 @@
      "ids": [
       "f00000000002"
      ],
-     "show": "now"
+     "show": "bar"
     }
    ]
   }
@@ -75,7 +73,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Nothing needs you; it is reading on"
+   "text": "Still reading your notes; nothing needs you"
   },
   {
    "k": "label",
