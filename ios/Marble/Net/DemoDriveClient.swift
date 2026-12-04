@@ -13,6 +13,8 @@ final class DemoDriveClient: DriveClient {
     private let now = Date()
     /// Conversations read here, so the sample moves them on as a drive would.
     private var reviewed: Set<String> = []
+    /// Archived here, so an archive shows as it would on a drive.
+    private var archived: Set<String> = []
 
     func signIn() async throws {}
     func prepareWebSession() async {}
@@ -71,7 +73,7 @@ final class DemoDriveClient: DriveClient {
         for i in list.indices {
             list[i].glance = AgentsSnapshot.sample.agents.first { $0.id == list[i].id }?.drawing
         }
-        return list
+        return list.filter { !archived.contains($0.id) }
     }
 
     func conversations() async throws -> [Conversation] { talk }
@@ -239,6 +241,16 @@ final class DemoDriveClient: DriveClient {
       <div class="row"><b>Field notes</b><span class="meta">12 entries, 3 sightings</span></div>
       <div class="card"><b>Sea stars</b><small>Low tide, the north rocks</small></div>
       <div class="card"><b>Oystercatchers</b><small>A pair, on the sandbar</small></div>
+      <div class="card"><b>Hermit crabs</b><small>In the pools below the steps</small></div>
+      <div class="card"><b>Kelp line</b><small>Higher than last week</small></div>
+      <div class="card"><b>Grey seal</b><small>Hauled out on the far reef</small></div>
+      <div class="card"><b>Limpets</b><small>Counted forty on one boulder</small></div>
+      <div class="card"><b>Curlew</b><small>Calling, not seen</small></div>
+      <div class="card"><b>Anemones</b><small>Closed, the water was cold</small></div>
+      <div class="card"><b>Sand mason worms</b><small>Tubes all along the bar</small></div>
+      <div class="card"><b>Cormorants</b><small>Three, drying their wings</small></div>
+      <div class="card"><b>Moon jellyfish</b><small>Stranded after the storm</small></div>
+      <div class="card"><b>Sanderlings</b><small>Running the edge of the waves</small></div>
     </div>
     """
 
@@ -306,7 +318,7 @@ final class DemoDriveClient: DriveClient {
     func send(_ prompt: String, in conversation: String, target: String?) async throws {}
     func answer(_ ask: Ask, response: JSONValue) async throws {}
     func cancel(turn: String) async throws {}
-    func archive(_ conversation: String) async throws {}
+    func archive(_ conversation: String) async throws { archived.insert(conversation) }
 
     func events(_ pathAndQuery: String) -> AsyncThrowingStream<ServerEvent, Error> {
         AsyncThrowingStream { _ in }

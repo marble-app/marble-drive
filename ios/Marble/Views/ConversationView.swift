@@ -28,8 +28,16 @@ struct ConversationView: View {
         .onAppear { if order.isEmpty { order = session.agentOrder } }
     }
 
+    /// The order to step in: the one seen when this opened. Where the tab
+    /// had none yet (opened from a notice before the list came), the first
+    /// one it has.
+    static func stepOrder(seen: inout [String], live: [String], from: String) -> [String] {
+        if seen.isEmpty { seen = live }
+        return seen.contains(from) ? seen : live
+    }
+
     private func move(_ step: Int, from: String) {
-        let steps = order.contains(from) ? order : session.agentOrder
+        let steps = Self.stepOrder(seen: &order, live: session.agentOrder, from: from)
         guard let next = AgentFeed.neighbour(in: steps, of: from, step: step) else { return }
         edge = step > 0 ? .trailing : .leading
         withAnimation(Motion.room) { current = next }
@@ -128,7 +136,10 @@ struct ConversationScreen: View {
             .defaultScrollAnchor(heroIsTall ? nil : .bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-            .onChange(of: events.count) { _, _ in withAnimation(Motion.settle) { land(proxy) } }
+            .onChange(of: events.count) { _, _ in
+                guard Self.landsOnNews(reading: reading, heroIsTall: heroIsTall) else { return }
+                withAnimation(Motion.settle) { land(proxy) }
+            }
             .onChange(of: settle) { _, _ in if !reading { land(proxy) } }
             // Once the hero turns out taller than the screen, open on its top.
             .onChange(of: heroIsTall) { _, _ in if !reading { land(proxy) } }
@@ -139,6 +150,10 @@ struct ConversationScreen: View {
                 if composing, !focused, draft.isEmpty, attachments.isEmpty { withAnimation(Motion.settle) { composing = false } }
             }
             .onChange(of: streaming) { _, _ in if !reading { land(proxy) } }
+            // The keyboard put away with nothing written: back to the capsule.
+            .onChange(of: focused) { _, now in
+                if !now, composing, draft.isEmpty, attachments.isEmpty { withAnimation(Motion.settle) { composing = false } }
+            }
         }
         .background(Palette.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -220,6 +235,11 @@ struct ConversationScreen: View {
     }
 
     // MARK: where it opens
+
+    /// Whether news from the agent brings the screen back to its widget.
+    static func landsOnNews(reading: Bool, heroIsTall: Bool) -> Bool {
+        !(reading && heroIsTall)
+    }
 
     private var heroIsTall: Bool { turns.last?.drawing != nil && heroHeight > 0 && viewport > 0 && heroHeight > viewport - 120 }
 

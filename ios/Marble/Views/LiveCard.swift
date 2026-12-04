@@ -91,6 +91,9 @@ struct LiveFrame: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+    /// The page's tokens: what a reload is for, past dark and light.
+    var theme: String { LiveDocument.tokens(dark: dark, accent: accent, fontSize: fontSize) }
+
     /// One store for every card: none keeps anything, and one is cheaper
     /// than one each when a grid shows a dozen.
     @MainActor static let store = WKWebsiteDataStore.nonPersistent()
@@ -116,7 +119,7 @@ struct LiveFrame: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         if view.scrollView.isScrollEnabled != scrolls { view.scrollView.isScrollEnabled = scrolls }
-        if dark != coordinator.dark {
+        if coordinator.mustReload(for: self) {
             coordinator.load(view, html: html, dark: dark)
         } else if html != coordinator.html {
             coordinator.redraw(view, html: html)
@@ -132,6 +135,9 @@ struct LiveFrame: UIViewRepresentable {
         var parent: LiveFrame
         var html = ""
         var dark = false
+        /// The theme the page was built with: the folder's colour and the
+        /// type size arrive, or change, after a card has drawn.
+        var theme = ""
         private var ready = false
         private var sends = 0
         private var lastSend = Date.distantPast
@@ -143,8 +149,15 @@ struct LiveFrame: UIViewRepresentable {
         func load(_ view: WKWebView, html: String, dark: Bool) {
             self.html = html
             self.dark = dark
+            theme = parent.theme
             ready = false
             view.loadHTMLString(LiveDocument.page(source: html, dark: dark, flush: parent.flush, accent: parent.accent, fontSize: parent.fontSize), baseURL: nil)
+        }
+
+        /// Whether the page has to be built again for this frame, not only
+        /// given new markup.
+        func mustReload(for frame: LiveFrame) -> Bool {
+            frame.dark != dark || frame.theme != theme
         }
 
         /// A drawing redrawn: the new markup goes into the same page, so

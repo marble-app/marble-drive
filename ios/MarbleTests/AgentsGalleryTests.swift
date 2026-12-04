@@ -1,3 +1,5 @@
+import SwiftUI
+import WebKit
 import XCTest
 @testable import Marble
 
@@ -64,6 +66,23 @@ final class AgentsGalleryTests: XCTestCase {
         let asked = try XCTUnwrap(StubDrive.seen.last)
         XCTAssertEqual(asked.url?.path, "/a/drive")
         XCTAssertEqual(asked.value(forHTTPHeaderField: "Sec-Fetch-Dest"), "empty")
+    }
+
+    /// A page that is not the Drive's (a tunnel's error, a drive waking up)
+    /// says nothing about the tints: the ones kept stay.
+    func testAPageThatIsNotTheDrivesHasNoTints() async throws {
+        let waking = "<!doctype html><html><body><h1>Your drive is waking up</h1></body></html>"
+        XCTAssertNil(DriveTints.parse(waking), "not the Drive page: no answer")
+        XCTAssertEqual(DriveTints.parse(#"<html data-marble="1"><main data-marble-id="root"></main></html>"#), [:], "the Drive page with no tints: none")
+
+        StubDrive.routes = ["/a/drive": (200, waking)]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubDrive.self]
+        let client = LiveDriveClient(origin: URL(string: "https://drive.example")!, secret: "s", configuration: configuration)
+        do {
+            _ = try await client.driveTints()
+            XCTFail("a waking page is not an empty list of tints")
+        } catch {}
     }
 
     func testANestedFolderWearsItsNearestTintedAncestor() {
@@ -169,6 +188,14 @@ final class AgentsGalleryTests: XCTestCase {
         XCTAssertNil(AgentFeed.neighbour(in: order, of: "zzz", step: 1))
     }
 
+    /// Opened before the list came, a conversation takes the first order the
+    /// tab has, and keeps it while reading re-sorts the tab.
+    func testStepsKeepTheFirstOrderSeen() {
+        var seen: [String] = []
+        XCTAssertEqual(ConversationView.stepOrder(seen: &seen, live: ["a", "b", "c"], from: "a"), ["a", "b", "c"])
+        XCTAssertEqual(ConversationView.stepOrder(seen: &seen, live: ["b", "c", "a"], from: "b"), ["a", "b", "c"], "the re-sorted tab does not move the steps")
+    }
+
     func testDayTitles() {
         let calendar = Self.pacific
         XCTAssertEqual(AgentDay.title(Self.at(12, 2, 4), now: Self.now, calendar: calendar), "Yesterday")
@@ -193,6 +220,25 @@ final class AgentsGalleryTests: XCTestCase {
         XCTAssertTrue(small.contains("--visual-font-size: 12px;"))
         let full = LiveDocument.page(source: "<p>hi</p>", dark: false, flush: true)
         XCTAssertTrue(full.contains("--visual-font-size: 15px;"))
+    }
+
+    /// The folder colours arrive after the first cards have drawn: a card
+    /// already drawn takes its folder's colour then, not only when next made.
+    func testANewFolderColourReloadsACardAlreadyDrawn() {
+        var frame = LiveFrame(html: "<p>x</p>", flush: false, dark: false, height: .constant(0))
+        let coordinator = frame.makeCoordinator()
+        coordinator.load(WKWebView(), html: frame.html, dark: false)
+        XCTAssertFalse(coordinator.mustReload(for: frame), "nothing changed")
+        frame.accent = Color(red: 0.82, green: 0.4, blue: 0.74)
+        XCTAssertTrue(coordinator.mustReload(for: frame), "the folder's colour came")
+    }
+
+    /// News from the agent brings the screen back to its widget, except
+    /// when the widget is taller than the screen and you are reading it.
+    func testNewsDoesNotPullAReaderOffATallWidget() {
+        XCTAssertFalse(ConversationScreen.landsOnNews(reading: true, heroIsTall: true))
+        XCTAssertTrue(ConversationScreen.landsOnNews(reading: false, heroIsTall: true))
+        XCTAssertTrue(ConversationScreen.landsOnNews(reading: false, heroIsTall: false))
     }
 
     /// A tile's widget is laid out in smaller type than the conversation's, so

@@ -23,8 +23,13 @@ struct AgentsView: View {
     @State private var pinchAnchor: UnitPoint = .center
     /// The page at the top, one at a time: set to bring one into view.
     @State private var page: String?
-    /// The tab's width, for how many tiles fit across.
+    /// The tab's size: its width for how many tiles fit across, and both
+    /// for the agent mid-screen.
     @State private var width: CGFloat = 390
+    @State private var height: CGFloat = 700
+    /// The agent to bring into view once the next density has laid out:
+    /// where you were, so a change of view keeps your place.
+    @State private var placing: String?
 
     /// Tiles across: two on a phone, more on an iPad.
     private var columns: Int {
@@ -67,7 +72,7 @@ struct AgentsView: View {
             }
             .coordinateSpace(.named(AgentFrames.space))
             .scaleEffect(give, anchor: pinchAnchor)
-            .simultaneousGesture(zoom(proxy, feed))
+            .simultaneousGesture(zoom)
             // Stepping between conversations: the agent shown is in view
             // here when the conversation shrinks back into it.
             .onChange(of: session.agentFocus) { _, id in
@@ -89,7 +94,20 @@ struct AgentsView: View {
                     proxy.scrollTo(target, anchor: .center)
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: {
+                width = $0.width
+                height = $0.height
+            }
+            // A new density, by pinch or from the menu: open it where you were.
+            .onChange(of: densityRaw) { _, _ in
+                guard let id = placing else { return }
+                placing = nil
+                Task {
+                    // Once the new density has laid itself out.
+                    try? await Task.sleep(for: .milliseconds(60))
+                    place(id, proxy, feed)
+                }
+            }
         }
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
@@ -101,7 +119,11 @@ struct AgentsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Picker("View", selection: Binding(get: { density }, set: { next in withAnimation(Motion.crossfade) { densityRaw = next.rawValue } })) {
+                    Picker("View", selection: Binding(get: { density }, set: { next in
+                        guard next != density else { return }
+                        placing = here
+                        withAnimation(Motion.crossfade) { densityRaw = next.rawValue }
+                    })) {
                         ForEach(AgentDensity.allCases) { d in
                             Label(d.label, systemImage: d.symbol).tag(d)
                         }
@@ -157,7 +179,18 @@ struct AgentsView: View {
     /// before it changes.
     private var give: CGFloat { 1 + max(-0.05, min(0.05, (pinch - 1) * 0.12)) }
 
-    private func zoom(_ proxy: ScrollViewProxy, _ feed: AgentFeed) -> some Gesture {
+    /// Where you are: the page showing one at a time, else the agent
+    /// mid-screen (or the first one showing).
+    private var here: String? {
+        density == .one ? page : frames.agent(at: CGPoint(x: width * 0.25, y: height * 0.45))
+    }
+
+    /// Brings an agent into view in the density showing.
+    private func place(_ id: String, _ proxy: ScrollViewProxy, _ feed: AgentFeed) {
+        if density == .one { page = id } else { proxy.scrollTo(anchor(id, feed), anchor: .center) }
+    }
+
+    private var zoom: some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.01)
             .onChanged { value in
                 if pinch == 1 { pinchAnchor = value.startAnchor }
@@ -165,16 +198,11 @@ struct AgentsView: View {
             }
             .onEnded { value in
                 let next = value.magnification > 1.25 ? density.closer : (value.magnification < 0.8 ? density.further : nil)
-                let anchor = frames.agent(at: value.startLocation)
+                // The agent under the fingers is where the next view opens.
+                if next != nil { placing = frames.agent(at: value.startLocation) }
                 withAnimation(Motion.room) {
                     pinch = 1
                     if let next { densityRaw = next.rawValue }
-                }
-                guard let next, let anchor else { return }
-                // Once the new density has laid itself out.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(60))
-                    if next == .one { page = anchor } else { proxy.scrollTo(self.anchor(anchor, feed), anchor: .center) }
                 }
             }
     }
@@ -381,7 +409,9 @@ struct AgentsView: View {
         }
         .agentFrame(conversation.id, in: frames)
         .id(conversation.id)
-        .swipeActions(edge: .trailing) {
+        // Archive is shown by a swipe and done by a press: a long swipe
+        // never archives, and there is no unarchive.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if conversation.state != .working && conversation.state != .asking {
                 Button("Archive", systemImage: "archivebox") { session.archive(conversation.id) }
                     .tint(Palette.accentInk)

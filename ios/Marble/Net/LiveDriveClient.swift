@@ -196,7 +196,11 @@ final class LiveDriveClient: DriveClient {
         asking.setValue("empty", forHTTPHeaderField: "Sec-Fetch-Dest")
         do {
             let page = try await data(asking)
-            return DriveTints.parse(String(decoding: page, as: UTF8.self))
+            // Not the Drive page: keep the tints there are, and ask again.
+            guard let tints = DriveTints.parse(String(decoding: page, as: UTF8.self)) else {
+                throw DriveError.unreachable("The Drive page did not come back.")
+            }
+            return tints
         } catch DriveError.status(let code, _) where code == 404 {
             return [:]
         }
