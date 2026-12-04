@@ -171,8 +171,15 @@ final class Notifier: NSObject {
         }
     }
 
+    /// A board finished compiling is not news; a question it asks is.
+    static func quiet(_ notice: Notice, compiles: Set<String>) -> Bool {
+        guard notice.kind != "ask", let id = notice.route?.conversation else { return false }
+        return compiles.contains(id)
+    }
+
     private func post(_ notice: Notice) async {
         guard allowed, wants(notice.kind) else { return }
+        if Self.quiet(notice, compiles: ProjectsCompiler.knownConversations) { return }
         let content = UNMutableNotificationContent()
         content.title = notice.title
         if let subtitle = notice.subtitle { content.subtitle = subtitle }

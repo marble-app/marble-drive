@@ -109,14 +109,14 @@ final class DemoDriveClient: DriveClient {
     }
 
     func transcript(_ id: String) async throws -> Transcript {
-        if id == Self.projectsConversation {
-            return Transcript(meta: Conversation(id: id, title: "Projects", target: "Agents", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: projectsSent.last?.at), events: projectsEvents(onlyLast: false))
+        if isProjects(id) {
+            return Transcript(meta: Conversation(id: id, title: "Projects", target: "Agents", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: projectsSent.last?.at), events: projectsEvents(id, onlyLast: false))
         }
         return Transcript(meta: talk.first { $0.id == id }, events: events(of: id))
     }
 
     func lastTurn(_ id: String) async throws -> Transcript {
-        if id == Self.projectsConversation { return Transcript(meta: nil, events: projectsEvents(onlyLast: true)) }
+        if isProjects(id) { return Transcript(meta: nil, events: projectsEvents(id, onlyLast: true)) }
         return try await transcript(id)
     }
 
@@ -336,25 +336,36 @@ final class DemoDriveClient: DriveClient {
 
     /// How long the sample drive takes to compile a board.
     var projectsDelay: TimeInterval = 1.5
+    /// What it answers a compile with.
+    var projectsReplyText = DemoDriveClient.projectsReply
+    /// Conversations deleted on the drive, which a send no longer reaches.
+    var projectsGone: Set<String> = []
     static let projectsConversation = "cp1"
-    private var projectsSent: [(turn: String, at: Date, prompt: String)] = []
+    private var projectsMade = 0
+    private var projectsSent: [(conversation: String, turn: String, at: Date, prompt: String)] = []
+    var projectsSentCount: Int { projectsSent.count }
 
-    func createConversation() async throws -> String { Self.projectsConversation }
+    func createConversation() async throws -> String {
+        projectsMade += 1
+        return "cp\(projectsMade)"
+    }
 
     /// A compile's brief is answered with the sample board, `projectsDelay`
     /// later; other messages go nowhere, as before.
     @discardableResult
     func send(_ prompt: String, in conversation: String, target: String?, brief: String?) async throws -> String? {
         guard brief?.contains("marble-projects") == true else { return nil }
-        let turn = "\(conversation)-t\(projectsSent.count + 1)"
-        projectsSent.append((turn, Date(), prompt))
+        if projectsGone.contains(conversation) { throw DriveError.status(404, "no conversation \"\(conversation)\"") }
+        let turn = "\(conversation)-t\(projectsSent.filter { $0.conversation == conversation }.count + 1)"
+        projectsSent.append((conversation, turn, Date(), prompt))
         return turn
     }
 
-    private func projectsEvents(onlyLast: Bool) -> [TranscriptEvent] {
+    private func projectsEvents(_ conversation: String, onlyLast: Bool) -> [TranscriptEvent] {
         var seq = 0
         var out: [TranscriptEvent] = []
-        let sent = onlyLast ? Array(projectsSent.suffix(1)) : projectsSent
+        let mine = projectsSent.filter { $0.conversation == conversation }
+        let sent = onlyLast ? Array(mine.suffix(1)) : mine
         for one in sent {
             func e(_ type: String, _ fields: [String: JSONValue] = [:]) {
                 seq += 1
@@ -365,12 +376,14 @@ final class DemoDriveClient: DriveClient {
             e("user", ["text": .string(one.prompt)])
             e("turn.started")
             if Date().timeIntervalSince(one.at) >= projectsDelay {
-                e("text", ["text": .string(Self.projectsReply)])
+                e("text", ["text": .string(projectsReplyText)])
                 e("turn.completed")
             }
         }
         return out
     }
+
+    private func isProjects(_ id: String) -> Bool { id.hasPrefix("cp") }
 
     /// The board a drive like this one would come back with.
     static let projectsReply = """

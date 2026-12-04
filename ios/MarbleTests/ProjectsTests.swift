@@ -216,4 +216,122 @@ final class ProjectsTests: XCTestCase {
         XCTAssertTrue(board.projects.contains { $0.name == "Kyoto trip" })
         XCTAssertNotNil(board.visual)
     }
+
+    // MARK: the compiler
+
+    private func scratch() -> (URL, UserDefaults) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("projects-\(UUID().uuidString)")
+        let name = "ProjectsTests-\(UUID().uuidString)"
+        return (folder, UserDefaults(suiteName: name)!)
+    }
+
+    private func quick(_ compiler: ProjectsCompiler) -> ProjectsCompiler {
+        compiler.pollEvery = .milliseconds(30)
+        return compiler
+    }
+
+    func testACompileOnTheSampleDriveMakesAndKeepsABoard() async throws {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0.05
+        let compiler = quick(ProjectsCompiler(drive: "Demo drive", folder: folder, defaults: defaults))
+        XCTAssertNil(compiler.board)
+        await compiler.compile(with: demo)
+        XCTAssertEqual(compiler.phase, .idle)
+        XCTAssertTrue(compiler.board?.projects.contains { $0.name == "Kyoto trip" } ?? false)
+        XCTAssertEqual(compiler.conversationId, "cp1")
+        let again = ProjectsCompiler(drive: "Demo drive", folder: folder, defaults: defaults)
+        XCTAssertEqual(again.board, compiler.board, "the board is kept on the phone")
+        XCTAssertEqual(again.conversationId, "cp1")
+    }
+
+    func testABoardIsStaleAfterSixHours() {
+        let (folder, defaults) = scratch()
+        let compiler = ProjectsCompiler(drive: "d", folder: folder, defaults: defaults)
+        XCTAssertTrue(compiler.needsCompile(now: Self.at), "no board yet")
+        compiler.board = ProjectsBoard(headline: "h", projects: [], visual: nil, compiledAt: Self.at, conversation: nil)
+        XCTAssertFalse(compiler.needsCompile(now: Self.at.addingTimeInterval(3600)))
+        XCTAssertTrue(compiler.needsCompile(now: Self.at.addingTimeInterval(7 * 3600)))
+    }
+
+    func testAReplyThatIsNotABoardKeepsTheLastBoard() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        demo.projectsReplyText = "I looked around and everything seems fine."
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        let old = ProjectsBoard(headline: "old", projects: [], visual: nil, compiledAt: Self.at, conversation: nil)
+        compiler.board = old
+        await compiler.compile(with: demo)
+        XCTAssertEqual(compiler.board, old)
+        guard case .failed(let why) = compiler.phase else { return XCTFail("\(compiler.phase)") }
+        XCTAssertTrue(why.contains("not as a board"), why)
+    }
+
+    func testCompilingTwiceAtOnceSendsOneTurn() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0.05
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        async let one: Void = compiler.compile(with: demo)
+        async let two: Void = compiler.compile(with: demo)
+        _ = await (one, two)
+        XCTAssertEqual(demo.projectsSentCount, 1)
+        XCTAssertNotNil(compiler.board)
+    }
+
+    func testAGoneConversationIsReplaced() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        await compiler.compile(with: demo)
+        XCTAssertEqual(compiler.conversationId, "cp1")
+        demo.projectsGone = ["cp1"]
+        await compiler.compile(with: demo)
+        XCTAssertEqual(compiler.conversationId, "cp2")
+        XCTAssertEqual(compiler.phase, .idle)
+        XCTAssertEqual(compiler.board?.conversation, "cp2")
+    }
+
+    func testEachDriveKeepsItsOwnBoard() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let a = quick(ProjectsCompiler(drive: "https://a.example", folder: folder, defaults: defaults))
+        await a.compile(with: demo)
+        XCTAssertNotNil(a.board)
+        let b = ProjectsCompiler(drive: "https://b.example", folder: folder, defaults: defaults)
+        XCTAssertNil(b.board)
+        XCTAssertNil(b.conversationId)
+    }
+
+    func testTheCompileStaysOutOfTheAgentsList() {
+        let list = [Self.talk("c1", "One", "Trips/Kyoto Trip", ago: 1), Self.talk("cp1", "Projects", "Agents", running: true, ago: 1), Self.talk("c2", "Two", "Home/Groceries", ago: 1)]
+        let parts = DriveSession.split(list, projects: "cp1")
+        XCTAssertEqual(parts.shown.map(\.id), ["c1", "c2"])
+        XCTAssertEqual(parts.projects?.id, "cp1")
+        XCTAssertEqual(DriveSession.split(list, projects: nil).shown.count, 3)
+    }
+
+    func testTheOutcomeOfATurn() {
+        func e(_ type: String, _ turn: String, _ fields: [String: JSONValue] = [:]) -> TranscriptEvent { TranscriptEvent(type: type, turn: turn, seq: nil, fields: fields) }
+        let going = Transcript(meta: nil, events: [e("user", "x-t2"), e("turn.started", "x-t2")])
+        XCTAssertNil(ProjectsCompiler.outcome(of: going, turn: "x-t2"))
+        let done = Transcript(meta: nil, events: [e("text", "x-t1", ["text": .string("old")]), e("turn.completed", "x-t1"),
+                                                  e("turn.started", "x-t2"), e("text", "x-t2", ["text": .string("a")]), e("text", "x-t2", ["text": .string("b")]), e("turn.completed", "x-t2")])
+        XCTAssertEqual(ProjectsCompiler.outcome(of: done, turn: "x-t2"), .reply("a\n\nb"))
+        let failed = Transcript(meta: nil, events: [e("turn.started", "x-t2"), e("turn.failed", "x-t2", ["error": .string("Usage limit")])])
+        XCTAssertEqual(ProjectsCompiler.outcome(of: failed, turn: "x-t2"), .failed("Usage limit"))
+        XCTAssertEqual(ProjectsCompiler.outcome(of: done, turn: nil), .reply("a\n\nb"), "no turn named: the newest")
+    }
+
+    func testABoardFinishingIsNotNewsButItsQuestionIs() {
+        let done = Notice(id: "n1", at: 1, kind: "done", title: "Projects", body: "Finished", route: NoticeRoute(conversation: "cpx"), thread: nil)
+        let ask = Notice(id: "n2", at: 1, kind: "ask", title: "Projects", body: "May I read?", route: NoticeRoute(conversation: "cpx"), thread: nil)
+        let other = Notice(id: "n3", at: 1, kind: "done", title: "Kyoto", body: "Finished", route: NoticeRoute(conversation: "c1"), thread: nil)
+        XCTAssertTrue(Notifier.quiet(done, compiles: ["cpx"]))
+        XCTAssertFalse(Notifier.quiet(ask, compiles: ["cpx"]))
+        XCTAssertFalse(Notifier.quiet(other, compiles: ["cpx"]))
+    }
 }
