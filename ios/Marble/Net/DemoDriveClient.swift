@@ -334,8 +334,9 @@ final class DemoDriveClient: DriveClient {
     """
     // MARK: projects
 
-    /// How long the sample drive takes to compile a board.
-    var projectsDelay: TimeInterval = 1.5
+    /// How long the sample drive takes to compile a board
+    /// (`-MarbleProjectsDelay 60` holds it, for a picture of the wait).
+    var projectsDelay: TimeInterval = UserDefaults.standard.object(forKey: "MarbleProjectsDelay") != nil ? UserDefaults.standard.double(forKey: "MarbleProjectsDelay") : 1.5
     /// What it answers a compile with.
     var projectsReplyText = DemoDriveClient.projectsReply
     /// Conversations deleted on the drive, which a send no longer reaches.

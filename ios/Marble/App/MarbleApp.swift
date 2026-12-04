@@ -59,6 +59,10 @@ struct RootView: View {
             if phase == .active, session.phase == .ready {
                 Task {
                     await session.refreshAgents()
+                    // A compile left running when the app went away.
+                    if let client = session.client {
+                        Task { await session.projects.resume(session.projectsConversation, with: client) }
+                    }
                     await session.refreshDay()
                     await notifier.readStatus()
                 }
@@ -167,6 +171,9 @@ struct RootView: View {
             tab = .agents
             agentsPath = [.conversation(arg)]
         case "projects": tab = .projects
+        case "project":
+            tab = .projects
+            projectsPath = [.project(arg)]
         default: break
         }
     }
@@ -216,6 +223,7 @@ struct RouteView: View {
         case .conversation(let id):
             ConversationView(id: id, onShown: { stepped = $0 })
         case .today: TodayView()
+        case .project(let name): ProjectScreen(name: name)
         }
     }
 }

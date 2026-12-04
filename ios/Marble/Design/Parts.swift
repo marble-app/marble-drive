@@ -143,11 +143,15 @@ enum Route: Hashable {
     case place(String, String?)
     case conversation(String)
     case today
+    /// A project on the Projects board, by name.
+    case project(String)
 
     /// A screen that lists things, and so keeps the tab bar.
     var isList: Bool {
-        if case .folder = self { return true }
-        return false
+        switch self {
+        case .folder, .project: return true
+        default: return false
+        }
     }
 }
 

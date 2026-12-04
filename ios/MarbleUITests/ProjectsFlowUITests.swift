@@ -50,4 +50,30 @@ final class ProjectsFlowUITests: XCTestCase {
         let bar = app.navigationBars.firstMatch
         XCTAssertLessThan(heading.frame.minY, bar.frame.maxY - 4, "the heading goes under the bar, not pinned at its foot")
     }
+
+    // MARK: Projects
+
+    func testProjectsOpensOneProjectThenOneItemThenItsPage() {
+        launch(["-MarbleScreen", "projects"])
+        let project = app.buttons["project-Kyoto trip"].firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 20), "the sample board comes back")
+        project.tap()
+        XCTAssertTrue(app.staticTexts["Next"].waitForExistence(timeout: 5), "the project opens on what is next")
+        let item = app.buttons["item-Book the tea house"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        let open = app.buttons["Open Kyoto in April"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "the item opens in place to where it leads")
+        XCTAssertTrue(app.staticTexts["Two near Nanzen-ji fit the afternoon; one closes at four, so book the other for half past two."].exists, "and to what it involves")
+        open.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Kyoto in April"].firstMatch.waitForExistence(timeout: 10), "its page opens")
+    }
+
+    func testAPressOnThePictureOpensAProject() {
+        launch(["-MarbleScreen", "projects"])
+        let garden = app.webViews.buttons["Garden"].firstMatch
+        XCTAssertTrue(garden.waitForExistence(timeout: 20), "the picture is drawn")
+        garden.tap()
+        XCTAssertTrue(app.staticTexts["Order the seeds for spring"].waitForExistence(timeout: 5), "the Garden project opens")
+    }
 }
