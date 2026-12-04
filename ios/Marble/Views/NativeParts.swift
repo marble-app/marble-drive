@@ -44,7 +44,7 @@ struct CheckLine: View {
         HStack(spacing: 10) {
             CheckCircle(on: node.on ?? false) { engine.press(node.key) }
             if node.plainLabel != true {
-                Text(node.t ?? "").font(.doc(.body, serif: theme.serif)).foregroundStyle(theme.ink)
+                Text(node.t ?? "").font(.doc(.body)).foregroundStyle(theme.ink)
             }
             Spacer(minLength: 0)
         }
@@ -77,7 +77,7 @@ struct ToggleLine: View {
                 pending = value
                 Task { await engine.act(node.key, "check", value) }
             })) {
-                Text(node.t ?? "").font(.doc(.body, serif: theme.serif)).foregroundStyle(theme.ink)
+                FormLabel(title: node.t ?? "", note: node.note)
             }
             .tint(theme.accent)
             .onChange(of: node.on) { _, _ in pending = nil }
@@ -116,13 +116,13 @@ struct ListBlock: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(node.ordered == true ? "\(index + 1)." : "•")
-                            .font(.doc(.body, serif: theme.serif).monospacedDigit())
+                            .font(.doc(.body).monospacedDigit())
                             .foregroundStyle(theme.muted)
                             .frame(minWidth: 14, alignment: .trailing)
                         Text((item.t ?? "").marbleAttributed)
-                            .font(.doc(.body, serif: theme.serif))
+                            .font(.doc(.body))
                             .foregroundStyle(theme.ink)
-                            .lineSpacing(theme.serif ? 4 : 2)
+                            .lineSpacing(3)
                             .tint(theme.accent)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -153,7 +153,7 @@ struct ChecklistRow: View {
             }
             if let edit = item.edit {
                 TextField("Item", text: $draft, axis: .vertical)
-                    .font(.doc(.body, serif: theme.serif))
+                    .font(.doc(.body))
                     .foregroundStyle(done ? theme.muted : theme.ink)
                     .strikethrough(done, color: theme.muted)
                     .focused($focused)
@@ -170,7 +170,7 @@ struct ChecklistRow: View {
                     }
             } else {
                 Text((item.t ?? "").marbleAttributed)
-                    .font(.doc(.body, serif: theme.serif))
+                    .font(.doc(.body))
                     .foregroundStyle(done ? theme.muted : theme.ink)
                     .strikethrough(done, color: theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,7 +191,7 @@ struct ChecklistRow: View {
 }
 
 /// The card a list of rows sits on: the page's card colour, a hairline, the
-/// drive's twelve-to-fourteen corner. Never a coloured edge.
+/// card's corner. Never a coloured edge.
 struct CardSurface: ViewModifier {
     var enabled = true
     @Environment(\.docTheme) private var theme
@@ -200,8 +200,7 @@ struct CardSurface: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .background(theme.card, in: .rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
+                .surface(theme.card, line: theme.line)
                 .environment(\.insideCard, true)
         } else {
             content
@@ -279,7 +278,7 @@ struct CardRow: View {
             } else if let img = item.img {
                 RemoteImage(src: img.src)
                     .frame(width: 44, height: 44)
-                    .clipShape(.rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: 8, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -287,14 +286,14 @@ struct CardRow: View {
                         Circle().fill(tint).frame(width: 7, height: 7)
                     }
                     Text((item.title ?? "").marbleAttributed)
-                        .font(.doc(.body, serif: theme.serif, weight: .semibold))
+                        .font(.doc(.body, weight: .medium))
                         .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
                         .strikethrough(item.check?.on == true, color: theme.muted)
                         .lineLimit(2)
                 }
                 if let sub = item.sub, !sub.isEmpty {
                     Text(sub.marbleAttributed)
-                        .font(.doc(.subheadline, serif: theme.serif))
+                        .font(.doc(.subheadline))
                         .foregroundStyle(theme.muted)
                         .lineLimit(2)
                 }
@@ -318,8 +317,8 @@ struct CardRow: View {
                     .foregroundStyle(theme.muted.opacity(0.5))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(minHeight: 52)
         .contentShape(.rect)
 
@@ -338,21 +337,11 @@ struct CardRow: View {
         }
         .contextMenu {
             if canMove { Button("Reorder", systemImage: "arrow.up.arrow.down") { onReorder() } }
-            Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
             if item.removable == true {
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
             }
         }
-    }
-}
-
-/// A row answers a press in colour, on the way down, and never pops.
-struct RowPress: ButtonStyle {
-    @Environment(\.docTheme) private var theme
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? theme.ink.opacity(0.06) : .clear)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
@@ -370,7 +359,7 @@ struct CardTile: View {
                 RemoteImage(src: img.src)
                     .aspectRatio(max(0.6, min(img.ar ?? 1.5, 2)), contentMode: .fill)
                     .frame(maxWidth: .infinity)
-                    .clipShape(.rect(cornerRadius: 10))
+                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
             }
             HStack(alignment: .top, spacing: 6) {
                 if let check = item.check {
@@ -378,13 +367,13 @@ struct CardTile: View {
                         .padding(.leading, -4)
                 }
                 Text((item.title ?? "").marbleAttributed)
-                    .font(.doc(.subheadline, serif: theme.serif, weight: .semibold))
+                    .font(.doc(.subheadline, weight: .semibold))
                     .foregroundStyle(theme.ink)
                     .lineLimit(2)
             }
             if let sub = item.sub, !sub.isEmpty {
                 Text(sub.marbleAttributed)
-                    .font(.doc(.footnote, serif: theme.serif))
+                    .font(.doc(.footnote))
                     .foregroundStyle(theme.muted)
                     .lineLimit(3)
             }
@@ -397,38 +386,28 @@ struct CardTile: View {
                     .lineLimit(1)
             }
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .background(theme.card, in: .rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 0.5))
-        .contentShape(.rect(cornerRadius: 14))
+        .surface(theme.card, line: theme.line)
+        .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
 
         Group {
             if !(item.c ?? []).isEmpty {
                 NavigationLink { CardDetail(item: item, engine: engine, openInPage: openInPage) } label: { tile }
-                    .buttonStyle(TilePress())
+                    .buttonStyle(CardPress())
             } else if item.press == true {
                 Button { engine.press(item.key) } label: { tile }
-                    .buttonStyle(TilePress())
+                    .buttonStyle(CardPress())
             } else {
                 tile
             }
         }
         .contextMenu {
-            Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
             if item.removable == true {
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
             }
         }
-    }
-}
-
-/// A tile is shaped like a thing you can press, so it gives a little.
-struct TilePress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 
@@ -457,7 +436,7 @@ struct CardDetail: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Show in Page", systemImage: "safari") { openInPage(item.key) }
+                    Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
                     if item.removable == true {
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             Task { await engine.act(item.key, "remove") }
@@ -506,9 +485,9 @@ struct BoardBlock: View {
                             }
                         }
                     }
-                    .padding(10)
-                    .background(theme.ink.opacity(0.04), in: .rect(cornerRadius: 16))
-                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.82 }
+                    .padding(Space.s + 2)
+                    .background(theme.ink.opacity(0.04), in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
+                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.84 }
                 }
             }
             .scrollTargetLayout()
@@ -536,6 +515,7 @@ struct ChooseBlock: View {
                 ForEach(options) { option in Text(option.t).tag(option.id) }
             }
             .pickerStyle(.segmented)
+            .sensoryFeedback(.selection, trigger: current)
             .onChange(of: options.first(where: { $0.on == true })?.id) { _, _ in pending = nil }
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -546,20 +526,24 @@ struct ChooseBlock: View {
                             Text(option.t)
                                 .font(.subheadline.weight(on ? .semibold : .regular))
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
+                                .frame(minHeight: 36)
                                 .foregroundStyle(on ? theme.paper : theme.ink)
                                 .background(on ? theme.ink : theme.ink.opacity(0.06), in: .capsule)
+                                .contentShape(.capsule)
                         }
                         .buttonStyle(.plain)
+                        .animation(Motion.colour, value: on)
                     }
                 }
             }
             .scrollClipDisabled()
+            .sensoryFeedback(.selection, trigger: current)
             .onChange(of: options.first(where: { $0.on == true })?.id) { _, _ in pending = nil }
         }
     }
 
     private func choose(_ id: String) {
+        guard id != current else { return }
         pending = id
         if let key = options.first(where: { $0.id == id })?.key { engine.press(key) }
     }
@@ -627,41 +611,169 @@ struct FlowLayout: Layout {
 
 // MARK: - Fields
 
+/// What a control is called, with its hint under it, as a form row says it.
+struct FormLabel: View {
+    let title: String
+    var note: String? = nil
+    @Environment(\.docTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.hair) {
+            Text(title)
+                .font(.body)
+                .foregroundStyle(theme.ink)
+            if let note, !note.isEmpty {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// Two or more controls in a row, drawn as Settings draws a form: one card,
+/// a row each, the name on the left and the value on the right, a hint
+/// under the name.
+struct FormBlock: View {
+    let node: PageNode
+    let engine: PageEngine
+    @Environment(\.docTheme) private var theme
+    @Environment(\.insideCard) private var insideCard
+
+    var body: some View {
+        let rows = node.c ?? []
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                FormRow(node: row, engine: engine)
+                    .padding(.horizontal, insideCard ? 0 : Space.l)
+                if index < rows.count - 1 {
+                    Rectangle().fill(theme.line).frame(height: 0.5).padding(.leading, insideCard ? 0 : Space.l)
+                }
+            }
+        }
+        .modifier(CardSurface(enabled: !insideCard))
+    }
+}
+
+struct FormRow: View {
+    let node: PageNode
+    let engine: PageEngine
+
+    var body: some View {
+        Group {
+            switch node.k {
+            case "field": FieldBlock(node: node, engine: engine, inline: true)
+            case "menu": MenuBlock(node: node, engine: engine)
+            case "toggle": ToggleLine(node: node, engine: engine)
+            case "slider": SliderBlock(node: node, engine: engine)
+            default: NodeView(node: node, engine: engine, depth: 1, openInPage: { _ in })
+            }
+        }
+        .padding(.vertical, Space.s + 2)
+        .frame(minHeight: 48)
+    }
+}
+
 struct FieldBlock: View {
     let node: PageNode
     let engine: PageEngine
+    /// A row of a form: the name on the left, the value on the right.
+    var inline = false
     @Environment(\.docTheme) private var theme
     @State private var draft = ""
     @State private var sent = ""
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let label = node.t, !label.isEmpty {
-                Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.muted)
-            }
-            Group {
-                if node.multi == true {
-                    TextField(node.ph ?? "", text: $draft, axis: .vertical).lineLimit(3...10)
-                } else {
-                    TextField(node.ph ?? "", text: $draft)
-                        .keyboardType(keyboard)
-                        .textContentType(node.type == "email" ? .emailAddress : nil)
-                        .onSubmit { commit() }
+        Group {
+            if let kind = DateField.Kind(node.type) {
+                DateField(node: node, engine: engine, kind: kind)
+            } else if inline && node.multi != true {
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                    FormLabel(title: node.t ?? "", note: node.note)
+                        .layoutPriority(1)
+                    Spacer(minLength: Space.s)
+                    entry
+                        .multilineTextAlignment(.trailing)
+                    unitLabel
                 }
+                .tint(theme.accent)
+            } else {
+                stacked
             }
-            .focused($focused)
-            .font(.body)
-            .foregroundStyle(theme.ink)
-            .tint(theme.accent)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .background(theme.card, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? theme.accent : theme.line, lineWidth: focused ? 1.5 : 0.5))
         }
         .onAppear { draft = node.val ?? ""; sent = draft }
         .onChange(of: node.val) { _, value in if !focused, let value { draft = value; sent = value } }
         .onChange(of: focused) { _, now in if !now { commit() } }
+    }
+
+    /// Where the words go, set in the page's ink.
+    private var entry: some View {
+        Group {
+            if node.multi == true {
+                TextField(prompt, text: $draft, axis: .vertical).lineLimit(3...10)
+            } else {
+                TextField(prompt, text: $draft)
+                    .keyboardType(keyboard)
+                    .textContentType(node.type == "email" ? .emailAddress : nil)
+                    .textInputAutocapitalization(capitalised ? .sentences : .never)
+                    .autocorrectionDisabled(!capitalised)
+                    .submitLabel(.done)
+                    .onSubmit { commit() }
+            }
+        }
+        .focused($focused)
+        .font(.body)
+        .foregroundStyle(theme.ink)
+        .accessibilityLabel(node.name ?? node.t ?? "")
+    }
+
+    @ViewBuilder
+    private var unitLabel: some View {
+        if let unit = node.unit, !unit.isEmpty {
+            Text(unit)
+                .font(.body)
+                .foregroundStyle(theme.muted)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let label = node.t, !label.isEmpty {
+                Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.muted)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                entry
+                unitLabel
+            }
+            .tint(theme.accent)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
+            .background(theme.card, in: .rect(cornerRadius: Radius.field, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.field, style: .continuous).strokeBorder(focused ? theme.accent : theme.line, lineWidth: focused ? 1.5 : 0.5))
+            .animation(Motion.colour, value: focused)
+            if let note = node.note, !note.isEmpty {
+                Text(note).font(.footnote).foregroundStyle(theme.muted)
+            }
+        }
+    }
+
+    /// What an empty field shows: the page's own words, else whether it can
+    /// stay empty, as the system's forms say it.
+    private var prompt: String {
+        if let ph = node.ph, !ph.isEmpty { return ph }
+        if inline { return node.req == true ? "Required" : "Optional" }
+        return ""
+    }
+
+    /// Prose gets capitals and spelling; names, numbers and addresses don't.
+    private var capitalised: Bool {
+        switch node.type {
+        case "email", "url", "number", "tel", "search", "password": return false
+        default: return true
+        }
     }
 
     private var keyboard: UIKeyboardType {
@@ -682,6 +794,124 @@ struct FieldBlock: View {
     }
 }
 
+/// A date or a time, chosen the way iOS chooses one rather than typed as
+/// "2026-12-03". An empty one offers to be set; one that may be empty can be
+/// cleared again. What is chosen goes to the page's own field as the page
+/// writes it, a moment after the wheel stops.
+struct DateField: View {
+    enum Kind {
+        case date, time, both
+
+        init?(_ type: String?) {
+            switch type {
+            case "date": self = .date
+            case "time": self = .time
+            case "datetime-local": self = .both
+            default: return nil
+            }
+        }
+    }
+
+    let node: PageNode
+    let engine: PageEngine
+    let kind: Kind
+    @Environment(\.docTheme) private var theme
+    @State private var value: Date?
+    @State private var settle: Task<Void, Never>?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            FormLabel(title: node.t ?? "", note: node.note)
+                .layoutPriority(1)
+            Spacer(minLength: Space.s)
+            if let current = value {
+                DatePicker("", selection: Binding(get: { current }, set: { choose($0) }), displayedComponents: components)
+                    .labelsHidden()
+                if node.req != true {
+                    Button {
+                        settle?.cancel()
+                        value = nil
+                        engine.type(node.key, "")
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.body)
+                            .foregroundStyle(theme.muted.opacity(0.5))
+                            .frame(width: 28, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear \(node.t ?? "")")
+                }
+            } else {
+                Button(kind == .time ? "Add a time" : "Add a date") {
+                    let now = Date()
+                    value = now
+                    engine.type(node.key, Self.format(now, kind))
+                }
+                .font(.subheadline.weight(.medium))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+            }
+        }
+        .tint(theme.accent)
+        .animation(Motion.settle, value: value == nil)
+        .onAppear { value = Self.parse(node.val, kind) }
+        .onChange(of: node.val) { _, now in
+            if settle == nil { value = Self.parse(now, kind) }
+        }
+    }
+
+    private var components: DatePickerComponents {
+        switch kind {
+        case .date: return [.date]
+        case .time: return [.hourAndMinute]
+        case .both: return [.date, .hourAndMinute]
+        }
+    }
+
+    private func choose(_ date: Date) {
+        value = date
+        settle?.cancel()
+        settle = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+            engine.type(node.key, Self.format(date, kind))
+            settle = nil
+        }
+    }
+
+    private static func formatter(_ pattern: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = pattern
+        return f
+    }
+
+    static func parse(_ text: String?, _ kind: Kind) -> Date? {
+        guard let text, !text.isEmpty else { return nil }
+        let patterns: [String]
+        switch kind {
+        case .date: patterns = ["yyyy-MM-dd"]
+        case .time: patterns = ["HH:mm", "HH:mm:ss"]
+        case .both: patterns = ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"]
+        }
+        for pattern in patterns {
+            if let date = formatter(pattern).date(from: text) { return date }
+        }
+        return nil
+    }
+
+    static func format(_ date: Date, _ kind: Kind) -> String {
+        switch kind {
+        case .date: return formatter("yyyy-MM-dd").string(from: date)
+        case .time: return formatter("HH:mm").string(from: date)
+        case .both: return formatter("yyyy-MM-dd'T'HH:mm").string(from: date)
+        }
+    }
+}
+
 struct MenuBlock: View {
     let node: PageNode
     let engine: PageEngine
@@ -689,9 +919,10 @@ struct MenuBlock: View {
     @State private var pending: String?
 
     var body: some View {
-        HStack {
-            Text(node.t?.isEmpty == false ? node.t! : "Choose").foregroundStyle(theme.ink)
-            Spacer()
+        HStack(alignment: .center, spacing: Space.m) {
+            FormLabel(title: node.t?.isEmpty == false ? node.t! : "Choose", note: node.note)
+                .layoutPriority(1)
+            Spacer(minLength: Space.s)
             Picker(node.t ?? "", selection: Binding(get: { pending ?? node.sel ?? "" }, set: { value in
                 pending = value
                 Task { await engine.act(node.key, "value", value) }
@@ -699,8 +930,10 @@ struct MenuBlock: View {
                 ForEach(node.opts ?? []) { option in Text(option.t).tag(option.v ?? option.t) }
             }
             .pickerStyle(.menu)
+            .labelsHidden()
             .tint(theme.accent)
         }
+        .sensoryFeedback(.selection, trigger: pending)
         .onChange(of: node.sel) { _, _ in pending = nil }
     }
 }
@@ -712,12 +945,15 @@ struct SliderBlock: View {
     @State private var value: Double = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             if let label = node.t, !label.isEmpty {
-                HStack {
-                    Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.muted)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label).font(.body).foregroundStyle(theme.ink)
                     Spacer()
-                    Text(value.formatted(.number.precision(.fractionLength(0...2)))).font(.footnote.monospacedDigit()).foregroundStyle(theme.muted)
+                    Text(value.formatted(.number.precision(.fractionLength(0...2))) + (node.unit.map { " \($0)" } ?? ""))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(theme.muted)
+                        .contentTransition(.numericText(value: value))
                 }
             }
             let low = node.min ?? 0
@@ -726,6 +962,9 @@ struct SliderBlock: View {
                 if !editing { Task { await engine.act(node.key, "value", String(value)) } }
             })
             .tint(theme.accent)
+            if let note = node.note, !note.isEmpty {
+                Text(note).font(.footnote).foregroundStyle(theme.muted)
+            }
         }
         .onAppear { value = node.num ?? 0 }
         .onChange(of: node.num) { _, now in if let now { value = now } }
@@ -739,7 +978,7 @@ struct RemoteImage: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        AsyncImage(url: URL(string: src), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
+        AsyncImage(url: URL(string: src), transaction: Transaction(animation: Motion.colour)) { phase in
             switch phase {
             case .success(let image): image.resizable().scaledToFill()
             default: Rectangle().fill(theme.ink.opacity(0.06))
@@ -754,7 +993,7 @@ struct PictureBlock: View {
         RemoteImage(src: node.src ?? "")
             .aspectRatio(node.ar ?? 1.5, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .clipShape(.rect(cornerRadius: 12))
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
             .accessibilityLabel(node.alt ?? "")
     }
 }
@@ -777,7 +1016,7 @@ struct IslandBlock: View {
                         .scaledToFit()
                         .frame(maxWidth: .infinity)
                 } else {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(theme.ink.opacity(0.04))
                         .aspectRatio(max(0.75, (node.iw ?? 4) / Swift.max(node.ih ?? 3, 1)), contentMode: .fit)
                         .overlay {
@@ -791,10 +1030,10 @@ struct IslandBlock: View {
                     .background(.regularMaterial, in: .circle)
                     .padding(8)
             }
-            .clipShape(.rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 0.5))
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 0.5))
         }
-        .buttonStyle(TilePress())
+        .buttonStyle(CardPress())
         .accessibilityLabel(node.t?.isEmpty == false ? node.t! : "Drawing, opens in the page")
         .task(id: engine.revision) {
             try? await Task.sleep(for: .milliseconds(250))
@@ -821,12 +1060,12 @@ struct TableBlock: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text((row.cells.first?.t ?? "").marbleAttributed)
-                            .font(.doc(.body, serif: theme.serif))
+                            .font(.doc(.body))
                             .foregroundStyle(theme.ink)
                         Spacer(minLength: 12)
                         if row.cells.count > 1 {
                             Text(row.cells[1].t.marbleAttributed)
-                                .font(.doc(.body, serif: theme.serif))
+                                .font(.doc(.body))
                                 .foregroundStyle(theme.muted)
                                 .multilineTextAlignment(.trailing)
                         }
@@ -854,7 +1093,7 @@ struct TableBlock: View {
                         GridRow {
                             ForEach(row.cells) { cell in
                                 Text(cell.t.marbleAttributed)
-                                    .font(.doc(.subheadline, serif: theme.serif))
+                                    .font(.doc(.subheadline))
                                     .foregroundStyle(theme.ink)
                                     .frame(maxWidth: 260, alignment: .leading)
                             }

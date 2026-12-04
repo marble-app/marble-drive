@@ -36,13 +36,22 @@ struct AgentsView: View {
         newest(session.conversations.filter { !waiting.contains($0.id) && $0.state == .idle })
     }
 
+    /// The feed's order and each card's state, so a change animates.
+    private var feedOrder: [String] {
+        var shown: [Conversation] = needsYou
+        shown += ready
+        shown += working
+        shown += earlier.prefix(earlierShown)
+        return shown.map { "\($0.id):\($0.state)" }
+    }
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: Space.m) {
                 if Notifier.shared.status == .notDetermined && !session.isDemo {
                     NoticesOffer()
-                        .padding(14)
-                        .background(Palette.card, in: .rect(cornerRadius: 16, style: .continuous))
+                        .padding(Space.l)
+                        .surface()
                 }
                 group("Needs you", needsYou)
                 group("Ready to read", ready)
@@ -50,22 +59,26 @@ struct AgentsView: View {
                 group("Earlier", Array(earlier.prefix(earlierShown)))
                 if earlier.count > earlierShown {
                     Button {
-                        withAnimation(.smooth) { earlierShown += 20 }
+                        withAnimation(Motion.settle) { earlierShown += 20 }
                     } label: {
-                        Text("Show \(min(20, earlier.count - earlierShown)) more")
+                        Text("Show earlier conversations")
                             .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Palette.accentInk)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(Palette.accentInk)
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 720)
+            .padding(.horizontal, Space.page)
+            .padding(.top, Space.xs)
+            .padding(.bottom, Space.group)
+            .frame(maxWidth: Space.measure)
             .frame(maxWidth: .infinity)
+            // A card that finishes moves to Ready to read by settling there,
+            // and one that arrives fades in where it belongs.
+            .animation(Motion.settle, value: feedOrder)
         }
         .background(Palette.paper.ignoresSafeArea())
         .overlay {
@@ -95,18 +108,15 @@ struct AgentsView: View {
     @ViewBuilder
     private func group(_ title: String, _ list: [Conversation]) -> some View {
         if !list.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Palette.ink)
-                Text("\(list.count)")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Palette.faint)
-            }
-            .padding(.top, 10)
-            .accessibilityAddTraits(.isHeader)
+            Text(title)
+                .font(.sectionTitle)
+                .foregroundStyle(Palette.ink)
+                .padding(.top, Space.l)
+                .padding(.bottom, Space.hair)
+                .accessibilityAddTraits(.isHeader)
             ForEach(list) { conversation in
                 AgentCard(conversation: conversation, asks: session.asks.filter { $0.conversation == conversation.id })
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }
     }
@@ -123,6 +133,7 @@ struct AgentCard: View {
 
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.openZoomed) private var openZoomed
 
     private var glance: CardGlance? { session.glances[conversation.id] }
     private var place: String? { glance?.place ?? conversation.target }
@@ -136,24 +147,24 @@ struct AgentCard: View {
             Button { open() } label: { foot }
                 .buttonStyle(.plain)
         }
-        .background(DriveColors.wash(accent), in: .rect(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+        .surface(DriveColors.wash(accent))
+        .zoomSource(.conversation(conversation.id))
         .contextMenu { menu }
         .task(id: conversation.updatedAt) { session.wantGlance(conversation) }
         .accessibilityElement(children: .contain)
     }
 
     private func open() {
-        openRoute(.conversation(conversation.id))
+        openZoomed(.conversation(conversation.id))
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.xs + 2) {
             HStack(spacing: 6) {
                 WorkPlace(path: place, accent: accent)
-                Spacer(minLength: 8)
+                Spacer(minLength: Space.s)
                 Text(Ago.short(conversation.updatedAt))
-                    .font(.footnote.monospacedDigit())
+                    .font(.age)
                     .foregroundStyle(Palette.faint)
             }
             Text(conversation.displayTitle)
@@ -162,9 +173,9 @@ struct AgentCard: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.l)
+        .padding(.bottom, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
@@ -172,23 +183,22 @@ struct AgentCard: View {
     @ViewBuilder
     private var content: some View {
         if !asks.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(asks) { ask in AskCard(ask: ask, showsHead: false, tint: accent) }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.xs)
         } else if let drawing = glance?.drawing {
             LiveCard(html: drawing, flush: true, accent: DriveColors.hasColour(place) ? accent : nil, answer: { reply($0) })
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.xs)
         } else if let said = glance?.said ?? conversation.lastStep {
             Text(said.previewMarkdown)
                 .font(.subheadline)
                 .foregroundStyle(Palette.muted)
                 .lineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 2)
+                .padding(.horizontal, Space.l)
         }
     }
 
@@ -200,9 +210,9 @@ struct AgentCard: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.faint)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 13)
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.m)
+        .padding(.bottom, Space.l)
         .contentShape(.rect)
     }
 
@@ -210,10 +220,10 @@ struct AgentCard: View {
     private var menu: some View {
         Button("Open", systemImage: "bubble.left.and.text.bubble.right") { open() }
         if let target = conversation.target, !DriveColors.system.contains(target) {
-            Button("Open the Page", systemImage: "doc.text") { openRoute(.document(target)) }
+            Button("Open the page", systemImage: "doc.text") { openRoute(.document(target)) }
         }
         if conversation.needsReview == true {
-            Button("Mark as Read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
+            Button("Mark as read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
         }
         if conversation.state != .working && conversation.state != .asking {
             Button("Archive", systemImage: "archivebox") {
@@ -361,14 +371,15 @@ struct AskCard: View {
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 10)
-                                .background(tint.map { $0.opacity(0.13) } ?? Palette.accentSoft, in: .rect(cornerRadius: 10))
+                                .padding(.horizontal, Space.m + 2)
+                                .padding(.vertical, Space.m)
+                                .surface(Palette.card, radius: Radius.field)
                                 .overlay {
-                                    if sending == option.label { ProgressView().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 12) }
+                                    if sending == option.label { ProgressView().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, Space.m) }
                                 }
+                                .contentShape(.rect(cornerRadius: Radius.field, style: .continuous))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CardPress())
                             .foregroundStyle(Palette.ink)
                             .disabled(sending != nil)
                         }
@@ -379,9 +390,9 @@ struct AskCard: View {
                     .font(.callout.monospaced())
                     .foregroundStyle(Palette.ink)
                     .lineLimit(4)
-                    .padding(10)
+                    .padding(Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.paper2, in: .rect(cornerRadius: 8))
+                    .background(Palette.paper2, in: .rect(cornerRadius: Radius.control, style: .continuous))
                 HStack(spacing: 10) {
                     Button(role: .destructive) {
                         respond("deny", .object(["behavior": .string("deny"), "message": .string("Not now.")]))
@@ -482,7 +493,7 @@ struct Composer: View {
             .padding(.top, 8)
             .padding(.bottom, 10)
             .background(Palette.paper.ignoresSafeArea())
-            .navigationTitle(target == nil ? "New Conversation" : "Ask an Agent")
+            .navigationTitle(target == nil ? "New conversation" : "Ask an agent")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

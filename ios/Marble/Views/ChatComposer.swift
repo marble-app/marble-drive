@@ -46,7 +46,7 @@ struct ChatComposer: View {
                     HStack(spacing: 8) {
                         ForEach(attachments) { item in
                             AttachmentThumb(item: item) {
-                                withAnimation(.smooth(duration: 0.2)) { attachments.removeAll { $0.id == item.id } }
+                                withAnimation(Motion.settle) { attachments.removeAll { $0.id == item.id } }
                             }
                         }
                     }
@@ -97,9 +97,10 @@ struct ChatComposer: View {
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 7)
-            .animation(.smooth(duration: 0.2), value: showsStop)
+            .animation(Motion.settle, value: showsStop)
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.float + 2, style: .continuous))
+        .sensoryFeedback(.impact(weight: .light), trigger: sending) { _, now in now }
         .photosPicker(isPresented: $photosShown, selection: $photoItems, maxSelectionCount: 6, matching: .images)
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
@@ -121,19 +122,19 @@ struct ChatComposer: View {
             Button {
                 photosShown = true
             } label: {
-                Label("Photo Library", systemImage: "photo.on.rectangle")
+                Label("Photo library", systemImage: "photo.on.rectangle")
             }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button {
                     cameraShown = true
                 } label: {
-                    Label("Take Photo", systemImage: "camera")
+                    Label("Take a photo", systemImage: "camera")
                 }
             }
             Button {
                 if let image = UIPasteboard.general.image { add(image) }
             } label: {
-                Label("Paste Image", systemImage: "doc.on.clipboard")
+                Label("Paste a picture", systemImage: "doc.on.clipboard")
             }
             .disabled(!UIPasteboard.general.hasImages)
         } label: {
@@ -154,7 +155,7 @@ struct ChatComposer: View {
         let client = session.client
         let item = Attachment(thumbnail: small.fitted(maxSide: 240), failed: data == nil || client == nil)
         let id = item.id
-        withAnimation(.smooth(duration: 0.2)) { attachments.append(item) }
+        withAnimation(Motion.settle) { attachments.append(item) }
         guard let data, let client else { return }
         Task {
             let saved = try? await client.upload(image: data, type: "image/jpeg", name: "Photo \(attachments.count).jpg")
@@ -175,13 +176,13 @@ private struct AttachmentThumb: View {
             .resizable()
             .scaledToFill()
             .frame(width: 60, height: 60)
-            .clipShape(.rect(cornerRadius: 10))
+            .clipShape(.rect(cornerRadius: 10, style: .continuous))
             .overlay {
                 if !item.ready && !item.failed {
-                    RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.3))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.3))
                     ProgressView().tint(.white)
                 } else if item.failed {
-                    RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.45))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.45))
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white)
                 }
             }
@@ -326,7 +327,7 @@ struct SentImage: View {
             }
         }
         .frame(width: 120, height: 120)
-        .clipShape(.rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: 14, style: .continuous))
         .task(id: url) {
             guard image == nil, let data = try? await session.client?.imageData(url) else { return }
             image = UIImage(data: data)?.fitted(maxSide: 360)

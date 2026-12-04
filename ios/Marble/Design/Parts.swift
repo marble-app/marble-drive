@@ -75,24 +75,24 @@ struct DocRow: View {
     var showPlace = true
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             DriveGlyph(kind: .doc, size: 20, color: DriveColors.docInk)
                 .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(item.displayName)
-                    .font(.body.weight(.medium))
+                    .font(.rowTitle)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 if showPlace {
                     PlaceLine(path: item.path, text: item.place)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Space.s)
             Text(Ago.short(item.modified))
-                .font(.footnote.monospacedDigit())
+                .font(.age)
                 .foregroundStyle(Palette.faint)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, showPlace ? Space.hair : Space.xs)
         .contentShape(.rect)
     }
 }
@@ -122,14 +122,15 @@ struct FolderRow: View {
     let item: DriveItem
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             DriveGlyph(kind: .folder, size: 22, color: DriveColors.folder(item.path))
                 .frame(width: 28, height: 28)
             Text(item.displayName)
-                .font(.body.weight(.medium))
+                .font(.rowTitle)
                 .foregroundStyle(Palette.ink)
             Spacer()
         }
+        .padding(.vertical, Space.xs)
         .contentShape(.rect)
     }
 }
@@ -142,10 +143,32 @@ enum Route: Hashable {
     case place(String, String?)
     case conversation(String)
     case today
+
+    /// A screen that lists things, and so keeps the tab bar.
+    var isList: Bool {
+        if case .folder = self { return true }
+        return false
+    }
 }
 
 private struct OpenRouteKey: EnvironmentKey {
     static let defaultValue: (Route) -> Void = { _ in }
+}
+
+private struct OpenZoomedKey: EnvironmentKey {
+    static let defaultValue: (Route) -> Void = { _ in }
+}
+
+private struct ZoomSpaceKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+private struct ChromeScrollKey: EnvironmentKey {
+    static let defaultValue: (Bool) -> Void = { _ in }
+}
+
+private struct HeadingScrollKey: EnvironmentKey {
+    static let defaultValue: (Bool) -> Void = { _ in }
 }
 
 extension EnvironmentValues {
@@ -153,6 +176,92 @@ extension EnvironmentValues {
     var openRoute: (Route) -> Void {
         get { self[OpenRouteKey.self] }
         set { self[OpenRouteKey.self] = newValue }
+    }
+
+    /// Pushes a screen that grows out of the card pressed to open it, and
+    /// shrinks back into it on the way back (`zoomSource`).
+    var openZoomed: (Route) -> Void {
+        get { self[OpenZoomedKey.self] }
+        set { self[OpenZoomedKey.self] = newValue }
+    }
+
+    var zoomSpace: Namespace.ID? {
+        get { self[ZoomSpaceKey.self] }
+        set { self[ZoomSpaceKey.self] = newValue }
+    }
+
+    /// Told when the person reads down a screen (true) or turns back up
+    /// (false), so the chrome at its foot can fold out of the way.
+    var chromeScroll: (Bool) -> Void {
+        get { self[ChromeScrollKey.self] }
+        set { self[ChromeScrollKey.self] = newValue }
+    }
+
+    /// Told when a screen's own heading has scrolled under the bar (true)
+    /// or come back (false), so the bar can take the title over from it.
+    var headingScroll: (Bool) -> Void {
+        get { self[HeadingScrollKey.self] }
+        set { self[HeadingScrollKey.self] = newValue }
+    }
+}
+
+/// A card a screen grows out of. Only a card: a row pushes as a row does,
+/// because a hundred things zooming would be furniture flying, and one card
+/// opening into its own screen is the room changing.
+struct ZoomSource: ViewModifier {
+    let route: Route
+    var radius: CGFloat = Radius.card
+    @Environment(\.zoomSpace) private var space
+
+    func body(content: Content) -> some View {
+        if let space {
+            content.matchedTransitionSource(id: route, in: space) { source in
+                source.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// The screen end of `ZoomSource`.
+struct ZoomDestination: ViewModifier {
+    let route: Route
+    let space: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if let space {
+            content.navigationTransition(.zoom(sourceID: route, in: space))
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func zoomSource(_ route: Route, radius: CGFloat = Radius.card) -> some View {
+        modifier(ZoomSource(route: route, radius: radius))
+    }
+}
+
+/// A row answers a press in colour, on the way down, and never pops.
+struct RowPress: ButtonStyle {
+    @Environment(\.docTheme) private var theme
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? theme.ink.opacity(0.06) : .clear)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// A card is shaped like a thing you can press, so it gives a little, and
+/// darkens a shade with it.
+struct CardPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .brightness(configuration.isPressed ? -0.02 : 0)
+            .animation(configuration.isPressed ? Motion.press : Motion.settle, value: configuration.isPressed)
     }
 }
 
@@ -163,12 +272,14 @@ enum ActionSymbol {
         let table: [(String, String)] = [
             ("add", "plus"), ("new", "plus"), ("delete", "trash"), ("remove", "trash"), ("edit", "pencil"), ("share", "square.and.arrow.up"),
             ("search", "magnifyingglass"), ("find", "magnifyingglass"), ("close", "xmark"), ("settings", "gearshape"), ("refresh", "arrow.clockwise"),
-            ("update", "arrow.clockwise"), ("check", "checkmark"), ("done", "checkmark"), ("undo", "arrow.uturn.backward"), ("redo", "arrow.uturn.forward"),
+            ("update", "arrow.clockwise"), ("done", "checkmark"), ("undo", "arrow.uturn.backward"), ("redo", "arrow.uturn.forward"),
             ("copy", "doc.on.doc"), ("download", "arrow.down.circle"), ("upload", "arrow.up.circle"), ("send", "arrow.up"), ("play", "play.fill"),
             ("run", "play.fill"), ("pause", "pause.fill"), ("stop", "stop.fill"), ("filter", "line.3.horizontal.decrease"), ("sort", "arrow.up.arrow.down"),
             ("next", "chevron.right"), ("previous", "chevron.left"), ("back", "chevron.left"), ("more", "ellipsis"), ("menu", "ellipsis"),
             ("pin", "pin"), ("star", "star"), ("save", "square.and.arrow.down"), ("print", "printer"), ("open", "arrow.up.forward.square"),
         ]
+        // "Check" ticks something off; "Check the price" looks something up.
+        if l == "check" || l.hasPrefix("check off") { return "checkmark" }
         for (word, symbol) in table where l.hasPrefix(word) || l.contains(" \(word)") { return symbol }
         return nil
     }

@@ -131,7 +131,7 @@ struct NotesApp: View {
         }
         .contextMenu {
             Button("Open", systemImage: "note.text") { open(note.key) }
-            Button("Show in the Page", systemImage: "safari") { openInPage(note.key) }
+            Button("Show in the page", systemImage: "safari") { openInPage(note.key) }
             if notes.count > 1 {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(note.key) }
             }
@@ -177,9 +177,9 @@ private struct NoteLine: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.hair + 1) {
             Text(note.title)
-                .font(.doc(.body, serif: theme.serif, weight: .semibold))
+                .font(.doc(.body, weight: .medium))
                 .foregroundStyle(note.t.isEmpty ? theme.muted : theme.ink)
                 .lineLimit(1)
             Text(snippet)
@@ -239,8 +239,8 @@ struct NoteSheet: View {
                     Loading()
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 8)
+            .padding(.horizontal, Space.page + 4)
+            .padding(.top, Space.s)
             .padding(.bottom, 160)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -256,9 +256,9 @@ struct NoteSheet: View {
                             Button("Undo", systemImage: "arrow.uturn.backward") { engine.undo() }
                             Button("Redo", systemImage: "arrow.uturn.forward") { engine.redo() }
                         }
-                        Button("Show in the Page", systemImage: "safari") { openInPage(key) }
+                        Button("Show in the page", systemImage: "safari") { openInPage(key) }
                         if (node.notes?.count ?? 0) > 1 {
-                            Button("Delete Note", systemImage: "trash", role: .destructive) {
+                            Button("Delete note", systemImage: "trash", role: .destructive) {
                                 Task { await engine.act(key, "drop-note") }
                                 if pushed { dismiss() }
                             }

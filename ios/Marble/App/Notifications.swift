@@ -339,7 +339,7 @@ struct NoticesOffer: View {
                         .foregroundStyle(Palette.muted)
                 }
                 Spacer(minLength: 8)
-                Button("Turn On") { Task { await notifier.requestPermission() } }
+                Button("Turn on") { Task { await notifier.requestPermission() } }
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.accentInk)
                     .font(.subheadline.weight(.semibold))
@@ -359,7 +359,7 @@ struct NoticesSettings: View {
         Section {
             switch notifier.status {
             case .notDetermined:
-                Button("Turn On Notifications") { Task { await notifier.requestPermission() } }
+                Button("Turn on notifications") { Task { await notifier.requestPermission() } }
             case .denied:
                 Button("Allow in Settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }

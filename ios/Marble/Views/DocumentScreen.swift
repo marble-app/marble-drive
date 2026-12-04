@@ -20,6 +20,11 @@ struct DocumentScreen: View {
     @State private var watching: Conversation?
     /// The keyboard is up: the page has the bottom of the screen to itself.
     @State private var typing = false
+    /// The person is reading down the page: the ask bar folds to a button.
+    @State private var reading = false
+    /// A long title is set as the page's heading; the bar takes it over
+    /// once that heading has scrolled under it, so it is never said twice.
+    @State private var headingGone = false
 
     private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
     /// The drive's name for the page first, so the title does not change
@@ -30,6 +35,11 @@ struct DocumentScreen: View {
         return path.split(separator: "/").last.map(String.init) ?? path
     }
     private var longTitle: Bool { title.count > 20 }
+    /// The title the bar shows: none while the page's own heading says it.
+    private var barTitle: String {
+        let headed = longTitle && mode == .native && engine?.tree != nil && engine?.tree?.nodes.first?.k != "notes"
+        return headed && !headingGone ? "" : title
+    }
     private var agents: [Conversation] { session.conversations(on: path) }
     private var busy: Conversation? { agents.first { $0.state == .asking } ?? agents.first { $0.state == .working } }
 
@@ -49,22 +59,33 @@ struct DocumentScreen: View {
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: mode)
+        .animation(Motion.crossfade, value: mode)
+        .animation(Motion.crossfade, value: engine?.tree == nil)
         .environment(\.docTheme, theme)
+        .environment(\.chromeScroll) { down in
+            guard down != reading else { return }
+            withAnimation(Motion.settle) { reading = down }
+        }
+        .environment(\.headingScroll) { gone in
+            guard gone != headingGone else { return }
+            withAnimation(Motion.colour) { headingGone = gone }
+        }
         .tint(theme.accent)
-        .navigationTitle(title)
+        .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(mode == .native && !longTitle ? .large : .inline)
         .toolbarColorScheme(theme.scheme, for: .navigationBar)
         .toolbar { toolbar }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typing {
-                AskBar(busy: busy, theme: theme) {
+                AskBar(busy: busy, theme: theme, compact: reading && mode == .native && busy == nil) {
                     if let busy { watching = busy } else { composing = true }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
+                .padding(.horizontal, Space.page)
+                .padding(.bottom, Space.xs)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(Motion.settle, value: typing)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             if !composing && watching == nil { typing = true }
         }
@@ -106,10 +127,11 @@ struct DocumentScreen: View {
                 .background(theme.paper.ignoresSafeArea())
                 .refreshable { engine.reload() }
         } else if case .failed(let why) = engine.phase {
-            VStack(spacing: 16) {
+            VStack(spacing: Space.l) {
                 Quiet(title: "Couldn’t draw this page", detail: why, symbol: "doc.questionmark")
-                Button("Show the Page") { mode = .page }
-                    .buttonStyle(.borderedProminent)
+                Button("Show the web page") { mode = .page }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
             }
             .background(theme.paper.ignoresSafeArea())
         } else {
@@ -137,13 +159,13 @@ struct DocumentScreen: View {
                             .disabled(engine.tree?.canRedo != true)
                     }
                     Section {
-                        Button("Ask an Agent", systemImage: "bubble.left.and.text.bubble.right") { composing = true }
+                        Button("Ask an agent", systemImage: "bubble.left.and.text.bubble.right") { composing = true }
                         Button("Reload", systemImage: "arrow.clockwise") { engine.reload() }
                     }
                     if let client = session.client, !client.isDemo {
                         Section {
-                            ShareLink(item: client.pageURL(path)) { Label("Share Link", systemImage: "square.and.arrow.up") }
-                            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = client.pageURL(path) }
+                            ShareLink(item: client.pageURL(path)) { Label("Share link", systemImage: "square.and.arrow.up") }
+                            Button("Copy link", systemImage: "link") { UIPasteboard.general.url = client.pageURL(path) }
                             Button("Open in Safari", systemImage: "safari") { UIApplication.shared.open(client.pageURL(path)) }
                         }
                     }
@@ -227,47 +249,64 @@ struct WebLayer: UIViewRepresentable {
 }
 
 /// The bar at the foot of every document: ask an agent about this page, or,
-/// while one is working on it, what it is doing now.
+/// while one is working on it, what it is doing now. Reading down the page
+/// folds it to a round button at the corner, the way Safari's bar steps
+/// aside; it never folds while an agent is at work, because that line is
+/// the news.
 struct AskBar: View {
     let busy: Conversation?
     let theme: DocTheme
+    var compact = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if let busy {
-                    StatusDot(state: busy.state, size: 9)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(busy.state == .asking ? "An agent is asking you" : "An agent is working here")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(busy.activity ?? busy.lastStep ?? busy.displayTitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Button(action: action) {
+                HStack(spacing: Space.m) {
+                    if let busy {
+                        StatusDot(state: busy.state, size: 9)
+                            .frame(width: 20)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(busy.state == .asking ? "An agent is asking you" : "An agent is working here")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(theme.ink)
+                            Text(busy.activity ?? busy.lastStep ?? busy.displayTitle)
+                                .font(.caption)
+                                .foregroundStyle(theme.muted)
+                                .lineLimit(1)
+                        }
+                        .transition(.opacity)
+                        Spacer(minLength: Space.s)
+                        Image(systemName: "chevron.up")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(theme.muted)
+                    } else {
+                        Image(systemName: "text.bubble")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 20)
+                        if !compact {
+                            Text("Ask about this page")
+                                .font(.body)
+                                .foregroundStyle(theme.muted)
+                                .lineLimit(1)
+                                .transition(.opacity)
+                            Spacer(minLength: 0)
+                        }
                     }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.up")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Image(systemName: "text.bubble")
-                        .font(.subheadline)
-                        .foregroundStyle(theme.accent)
-                    Text("Ask about this page")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
                 }
+                .padding(.horizontal, compact ? 0 : Space.l)
+                .frame(width: compact ? 52 : nil, height: 52)
+                .frame(maxWidth: compact ? 52 : .infinity)
+                .contentShape(.capsule)
             }
-            .padding(.horizontal, 16)
-            .frame(height: 50)
-            .contentShape(.capsule)
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .accessibilityLabel(busy == nil ? "Ask about this page" : (busy?.state == .asking ? "An agent is asking you" : "An agent is working here"))
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(.smooth(duration: 0.3), value: busy?.id)
+        .animation(Motion.settle, value: compact)
+        .animation(Motion.settle, value: busy?.id)
     }
 }
 
@@ -276,16 +315,17 @@ struct Loading: View {
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             ForEach(0..<6, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(theme.ink.opacity(0.06))
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(theme.ink.opacity(0.05))
                     .frame(height: i == 0 ? 22 : 14)
                     .frame(maxWidth: i == 0 ? 180 : (i % 3 == 2 ? 240 : .infinity), alignment: .leading)
             }
             Spacer()
         }
-        .padding(20)
+        .padding(.horizontal, Space.page)
+        .padding(.vertical, Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityLabel("Opening")
     }

@@ -42,7 +42,7 @@ struct LiveCard: View {
         LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, scrolls: maxHeight.map { height > $0 } ?? false, height: $height, answer: answer, draft: draft)
             .frame(height: maxHeight.map { min(height, $0) } ?? height)
             .frame(maxWidth: .infinity)
-            .animation(.smooth(duration: 0.25), value: height)
+            .animation(Motion.settle, value: height)
     }
 }
 

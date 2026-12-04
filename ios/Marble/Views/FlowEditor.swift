@@ -220,7 +220,7 @@ struct FlowTextView: UIViewRepresentable {
 
         private func currentLook() -> FlowText.Look {
             let t = parent.theme
-            return FlowText.Look(ink: UIColor(t.ink), muted: UIColor(t.muted), accent: UIColor(t.accent), line: UIColor(t.line), serif: t.serif)
+            return FlowText.Look(ink: UIColor(t.ink), muted: UIColor(t.muted), accent: UIColor(t.accent), line: UIColor(t.line))
         }
 
         // MARK: the page's words in
@@ -650,7 +650,7 @@ struct FlowTools: View {
                             face(button)
                                 .frame(minWidth: 40, minHeight: 40)
                                 .contentShape(Rectangle())
-                                .background(button.on == true ? accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                .background(button.on == true ? accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(button.on == true ? accent : .primary)

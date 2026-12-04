@@ -117,7 +117,7 @@ final class PageEngine {
                 if first {
                     tree = next
                 } else {
-                    withAnimation(.smooth(duration: 0.35)) { tree = next }
+                    withAnimation(Motion.settle) { tree = next }
                 }
                 revision += 1
                 islandShots = [:]

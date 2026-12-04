@@ -18,7 +18,7 @@ final class MarbleTests: XCTestCase {
         XCTAssertEqual(tree.nodes[1].c?.first?.items?.first?.check?.on, true)
         XCTAssertEqual(tree.nodes[2].items?.first?.value, "$139")
         XCTAssertEqual(tree.nodes[3].num, 3)
-        XCTAssertEqual(DocTheme(tree.tokens).serif, false)
+        XCTAssertEqual(DocTheme(tree.tokens).dark, false)
     }
 
     func testAddresses() {
@@ -52,7 +52,7 @@ final class MarbleTests: XCTestCase {
         return try JSONDecoder().decode(PageNode.self, from: Data(json.utf8))
     }
 
-    private let look = FlowText.Look(ink: .black, muted: .gray, accent: .blue, line: .lightGray, serif: false)
+    private let look = FlowText.Look(ink: .black, muted: .gray, accent: .blue, line: .lightGray)
 
     func testSurfaceDecodesAndSplitsAroundIslands() throws {
         let node = try surface()
