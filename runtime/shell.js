@@ -188,6 +188,7 @@
     // The Drive's own gear (it drew it on a 24-box), brought to this one at the same weight.
     gear: '<g transform="scale(.6667)" stroke-width="2.25"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></g>',
     me: '<circle cx="8" cy="5.75" r="2.5"/><path d="M3.5 13.25c.8-2.4 2.6-3.6 4.5-3.6s3.7 1.2 4.5 3.6"/>',
+    key: '<circle cx="5.5" cy="10.5" r="2.75"/><path d="M7.45 8.55 13 3M11 5l1.75 1.75M9.25 6.75l1.25 1.25"/>',
     send: '<path d="M8 12.75V3.5M4.25 7.25 8 3.5l3.75 3.75"/>',
     back: '<path d="M9.25 4.75 6 8l3.25 3.25"/>',
     usage: '<path d="M3.75 12.75v-3M8 12.75v-6M12.25 12.75v-9.5"/>',
@@ -770,9 +771,9 @@
     .chips a:hover { background: var(--paper-2); color: var(--ink); }
     .chips a[aria-current="page"] { color: var(--ink); font-weight: 500; }
     .lines { display: flex; flex-direction: column; margin: 0 -6px; }
-    .lines button { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 8px; color: var(--ink); text-align: left; }
+    .lines :is(button, a) { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 8px; color: var(--ink); text-align: left; text-decoration: none; }
     .lines button[hidden] { display: none; }
-    .lines button:hover { background: var(--paper-2); }
+    .lines :is(button, a):hover { background: var(--paper-2); }
     .lines .i { color: var(--muted); }
     .lines small { margin-left: auto; color: var(--faint); font-size: 12px; }
     /* This drive: whose it is, where it lives, how much is in it. A page
@@ -824,7 +825,7 @@
          itself; it is as tall as the bar instead. */
       .crumbs { align-self: stretch; }
       .crumbs a { display: flex; align-items: center; min-height: 44px; }
-      .row, .row.app .go, .dest, .tpl, .menu button, .lines button, .all { min-height: 44px; }
+      .row, .row.app .go, .dest, .tpl, .menu button, .lines button, .lines a, .all { min-height: 44px; }
       .row.app .fold { width: 32px; height: 44px; }
       .sec-h { min-height: 44px; margin-top: 4px; }
       .sec-fold { align-self: stretch; padding: 0 8px 0 4px; }
@@ -849,7 +850,7 @@
     /* With no hover, a press answers on the way down, in colour. Rows never
        scale. A key named in the chrome is no use to a hand with no keys. */
     @media (hover: none) {
-      :is(.ib, .home, .crumbs a, .crumbs .here, .row, .row.app .go, .sec-fold, .sec-act, .menu button, .dest, .tpl, .lines button, .level, .chips a, .all, .apps > .to, .sharing .off, .sharing .own button):active {
+      :is(.ib, .home, .crumbs a, .crumbs .here, .row, .row.app .go, .sec-fold, .sec-act, .menu button, .dest, .tpl, .lines button, .lines a, .level, .chips a, .all, .apps > .to, .sharing .off, .sharing .own button):active {
         background: var(--paper-2); color: var(--ink); }
       .pill kbd, .search kbd { display: none; }
       /* Without a hover to raise it, the pill is always there, over whatever
@@ -1014,6 +1015,12 @@
               <span class="lv-dot" aria-hidden="true"></span><span class="lv-name">${name}</span>
               <span class="lv-says">${says}</span>
             </button>`).join('')}
+          </div>
+          <div class="signin" hidden>
+            <p class="sub">Sign-in</p>
+            <div class="lines">
+              <a href="/gate/passkeys">${icon('key')}<span>Passkeys</span><small></small></a>
+            </div>
           </div>
           <div class="agentry" hidden>
             <p class="sub">Agents</p>
@@ -2739,6 +2746,19 @@
         row.tabIndex = on ? 0 : -1;
       }
       pop.querySelector('.agentry').hidden = !window.marble?.agent?.openSettings;
+      // Passkeys are the owner's, on a drive with a passphrase: anyone else
+      // gets no answer and an open host says it is open; neither gets a line
+      // (server/passkeys.js).
+      const signin = pop.querySelector('.signin');
+      fetch('/gate/passkeys/list', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((view) => {
+          signin.hidden = !view || view.open === true;
+          if (signin.hidden) return;
+          const n = view.passkeys.length;
+          signin.querySelector('small').textContent = view.required ? 'Required away from the PC' : n ? `${n} added` : 'Not set up';
+        })
+        .catch(() => { signin.hidden = true; });
       // Only a drive with more than one Claude login has accounts to show.
       const accountsLine = pop.querySelector('[data-tab="accounts"]');
       window.marble?.agent?.accounts?.()

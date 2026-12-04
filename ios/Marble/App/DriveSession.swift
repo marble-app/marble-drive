@@ -96,6 +96,29 @@ final class DriveSession {
         }
     }
 
+    /// Sign in with a passkey: the drive's page in the system's sheet, then
+    /// the one-time code it hands back traded for this app's key
+    /// (PasskeySignIn). `authenticate` opens the sheet and returns the URL it
+    /// came back on.
+    func signInWithPasskey(address typed: String, authenticate: @MainActor (URL) async throws -> URL) async {
+        error = nil
+        guard let origin = Self.origin(from: typed) else {
+            error = "That isn’t a drive address."
+            return
+        }
+        phase = .signingIn
+        let verifier = PasskeySignIn.makeVerifier()
+        do {
+            let answer = try await authenticate(PasskeySignIn.startURL(origin: origin, challenge: PasskeySignIn.challenge(for: verifier)))
+            let code = try PasskeySignIn.code(from: answer)
+            let key = try await PasskeySignIn.redeem(origin: origin, code: code, verifier: verifier)
+            await signIn(address: origin.absoluteString, secret: key)
+        } catch {
+            if !PasskeySignIn.isCancel(error) { self.error = error.localizedDescription }
+            phase = .signedOut
+        }
+    }
+
     func openDemo() {
         client = DemoDriveClient()
         address = "Demo drive"

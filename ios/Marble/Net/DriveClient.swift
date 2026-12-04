@@ -75,6 +75,7 @@ struct ServerEvent: Sendable {
 enum DriveError: LocalizedError {
     case wrongSecret
     case closed
+    case needsPasskey
     case unreachable(String)
     case status(Int, String)
 
@@ -82,6 +83,7 @@ enum DriveError: LocalizedError {
         switch self {
         case .wrongSecret: return "That passphrase doesn’t open this drive."
         case .closed: return "This drive is closed. Open it on the computer that runs it."
+        case .needsPasskey: return "Away from its computer, this drive opens with a passkey. Use Sign in with a passkey."
         case .unreachable(let why): return "Can’t reach the drive. \(why)"
         case .status(let code, let message): return message.isEmpty ? "The drive answered \(code)." : message
         }

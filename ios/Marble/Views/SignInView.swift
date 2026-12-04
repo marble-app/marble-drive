@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// The marble: a disc with one ribbon through it, the drive's mark, drawn.
@@ -43,9 +44,10 @@ struct MarbleMark: View {
     }
 }
 
-/// Signing in to a drive: its address and its passphrase, nothing else.
+/// Signing in to a drive: its address, and its passphrase or a passkey.
 struct SignInView: View {
     @Environment(DriveSession.self) private var session
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var address = ""
     @State private var secret = ""
     @FocusState private var field: Field?
@@ -107,6 +109,18 @@ struct SignInView: View {
                     .tint(Palette.ink)
                     .disabled(address.isEmpty || secret.isEmpty || session.phase == .signingIn)
 
+                    Button(action: signInWithPasskey) {
+                        Label("Sign in with a passkey", systemImage: "person.badge.key")
+                            .fontWeight(.medium)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 30)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .tint(Palette.ink)
+                    .disabled(address.isEmpty || session.phase == .signingIn)
+
                     if let error = session.error {
                         Text(error)
                             .font(.footnote)
@@ -116,7 +130,7 @@ struct SignInView: View {
                 }
 
                 VStack(spacing: 6) {
-                    Text("Use the address you open your drive at, and the passphrase you set for it.")
+                    Text("Use the address you open your drive at, with its passphrase or a passkey you added on its Passkeys page.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
@@ -139,6 +153,20 @@ struct SignInView: View {
         guard !address.isEmpty, !secret.isEmpty else { return }
         field = nil
         Task { await session.signIn(address: address, secret: secret) }
+    }
+
+    private func signInWithPasskey() {
+        guard !address.isEmpty else {
+            field = .address
+            return
+        }
+        field = nil
+        let sheet = webAuthenticationSession
+        Task {
+            await session.signInWithPasskey(address: address) { url in
+                try await sheet.authenticate(using: url, callbackURLScheme: PasskeySignIn.scheme, preferredBrowserSession: .ephemeral)
+            }
+        }
     }
 }
 

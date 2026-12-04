@@ -34,6 +34,8 @@ import { zipStream } from './zip-write.js';
 import { createTouched } from './touched.js';
 import { createDoor } from './door.js';
 import { createGate, isLocal, overHttps, returnPath } from './gate.js';
+import { appPage, gatePage, passkeysPage } from './gate-pages.js';
+import { addressOf, createPasskeys } from './passkeys.js';
 import { escapeHtml, html, json, readBody, readJson, send, sendKept, text } from './http.js';
 import { createIntents } from './intent-routes.js';
 import { createOpLog } from './oplog.js';
@@ -331,8 +333,21 @@ export async function createDrive(config, { log = console, agentProviders = null
   if (config.gateMode === 'tools' && !strict) {
     log.info?.('[drive] MARBLE_DRIVE_GATE=tools does nothing without the door settings (MARBLE_DOOR_KEYS, _NAME, _OWNER) and a passphrase');
   }
-  /** The owner: the door's pass, or the passphrase where it still counts. */
-  const isOwner = (req) => door.allows(req) || gate.allows(req, { cookie: !strict || isLocal(req) });
+  // Passkeys (server/passkeys.js): Face ID or Touch ID instead of the
+  // passphrase, and the owner's switch that makes them the only way in from
+  // anywhere but this machine. Read before the first request, because
+  // `isOwner` below is asked synchronously.
+  const passkeys = createPasskeys({ dir: store.marbleDir, log });
+  await passkeys.ready();
+  /** Has the owner said only a passkey opens the drive from where this request
+   *  came? Never at the PC itself: the passphrase is the way back in there. */
+  const passkeyOnly = (req) => !gate.open && passkeys.required && !isLocal(req);
+  /** The owner: the door's pass, an app's key from a passkey sign-in, or the
+   *  passphrase where it still counts. */
+  const isOwner = (req) =>
+    door.allows(req) ||
+    passkeys.allowsBearer(req) ||
+    gate.allows(req, { cookie: !strict || isLocal(req), passkey: passkeyOnly(req) });
   /** Where a browser that is not the owner is sent to sign in. */
   const signInAt = (req) =>
     door.configured && (strict || !isLocal(req)) ? door.enterUrl(req) : `/gate?to=${encodeURIComponent(req.url)}`;
@@ -1348,7 +1363,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         if (host && route === '/health/logout' && req.method === 'POST' && config.guest) return json(res, 200, await signOutClis({ log }));
         return json(res, 404, { error: 'not found' });
       }
-      if (route === '/gate') return gateRoute(req, res, url);
+      if (route === '/gate' || route.startsWith('/gate/')) return await gateRoute(req, res, url);
       // A direct drive's sign-in link (server/door.js): in front of the gate,
       // because whoever opens it has no cookie yet.
       if (route === '/enter' && door.direct) return enterRoute(req, res, url);
@@ -1387,6 +1402,9 @@ export async function createDrive(config, { log = console, agentProviders = null
           if (grants) return json(res, 403, { error: asked?.error ?? 'a shared link opens one page, not the drive' });
           if (door.configured && (strict || !isLocal(req))) {
             return json(res, 401, { error: 'this drive is closed', hint: `sign in at ${door.enterUrl(req)}, or send the secret as a bearer token` });
+          }
+          if (passkeyOnly(req)) {
+            return json(res, 401, { error: 'this drive is closed to its passphrase away from its PC; sign in with a passkey', passkey: true });
           }
           return json(res, 401, { error: 'this drive is closed', hint: 'POST /gate with the secret' });
         }
@@ -2508,8 +2526,15 @@ export async function createDrive(config, { log = console, agentProviders = null
 <script>const p=document.querySelector('p');const pass=decodeURIComponent(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);const off=()=>{p.textContent='This drive opens with the sign-in link you were sent. Open that link again, or ask the person who sent it for a new one.'};if(!pass)off();else fetch('/enter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pass})}).then((r)=>r.ok?location.replace(p.dataset.to):off(),off)</script>`, { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
   }
 
-  function gateRoute(req, res, url) {
-    if (gate.open) return send(res, 302, '', { Location: '/' });
+  async function gateRoute(req, res, url) {
+    if (gate.open) {
+      if (url.pathname === '/gate') return send(res, 302, '', { Location: '/' });
+      // The shell's Settings asks this to know whether to show Passkeys; an
+      // open host answers, rather than logging a 404 in every page's console.
+      if (url.pathname === '/gate/passkeys/list') return json(res, 200, { open: true });
+      return json(res, 404, { error: 'this drive has no passphrase, so there is nothing to sign in to' });
+    }
+    if (url.pathname !== '/gate') return passkeyRoute(req, res, url);
     // `tools` mode: the passphrase has left the browser. The form is still
     // here at the desk (127.0.0.1, not through a tunnel); from anywhere else
     // it is refused, and the page says where to sign in instead.
@@ -2527,31 +2552,106 @@ export async function createDrive(config, { log = console, agentProviders = null
     if (req.method === 'POST') {
       return readJson(req, 4096)
         .then((body) => {
+          // An app's key from a passkey sign-in (server/passkeys.js) is
+          // traded for a passkey's cookie, so the app's web view opens pages
+          // wherever the app itself is let in.
+          const app = passkeys.appFor(body.secret);
+          if (app) {
+            passkeys.appUsed(app);
+            return json(res, 200, { ok: true }, { 'Set-Cookie': gate.cookieHeader(req, { passkey: true }) });
+          }
+          // Refused before it is checked: from outside, with the switch on,
+          // the passphrase is not something to guess at here.
+          if (passkeyOnly(req)) return json(res, 403, { error: 'away from its PC, this drive opens with a passkey', passkey: true });
           if (!gate.accepts(body.secret)) return json(res, 401, { error: 'that is not the secret' });
           return json(res, 200, { ok: true }, { 'Set-Cookie': gate.cookieHeader(req) });
         })
         .catch(() => json(res, 400, { error: 'expected {"secret":"…"}' }));
     }
 
-    // The only HTML this host ships, and it is one form. Anything more would be
-    // the host having an interface, which is the thing the Drive exists not to
-    // need — but a door has to be openable before there is a document to open.
-    // `to` is untrusted: kept only as a path on this host, and handed to the
-    // page's fixed script as data, never written into script. With the door
-    // configured, signing in there comes first and the passphrase second.
-    const to = escapeHtml(returnPath(url.searchParams.get('to')));
-    const enter = door.configured ? escapeHtml(door.enterUrl({ url: returnPath(url.searchParams.get('to')) })) : null;
-    return html(res, 200, `<!doctype html><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Marble Drive</title>
-<link rel="icon" href="${iconUri('drive')}">
-<style>body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#fafaf7;color:#111111}
-form{display:flex;gap:.5rem}input,button{font:inherit;padding:.6rem .8rem;border:1px solid #ddd9cf;border-radius:8px}
-button{background:#738698;color:#fafaf7;border-color:#738698;cursor:pointer}p{color:#5a5a5a}
-.door{display:inline-block;padding:.6rem .9rem;border:1px solid #ddd9cf;border-radius:8px;color:#111111;text-decoration:none;font-weight:500}</style>
-<div>${enter ? `<p><a class="door" href="${enter}">Sign in with Marble Drive</a></p><p>Or use the drive’s passphrase.</p>` : '<p>This drive is closed.</p>'}
-<form data-to="${to}">
-<input name="secret" type="password" placeholder="Secret" autofocus><button>Open</button></form></div>
-<script>const f=document.querySelector('form');f.addEventListener('submit',(e)=>{e.preventDefault();fetch('/gate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:f.secret.value})}).then((r)=>r.ok?location.replace(f.dataset.to):f.secret.select())})</script>`);
+    // One page, and it is the way in. `to` is untrusted: kept only as a path
+    // on this host, and handed to the page's fixed script as data, never
+    // written into script (server/gate-pages.js). With the door configured,
+    // signing in there comes first; a passkey for this address comes next,
+    // and the passphrase last, unless the owner has said only a passkey opens
+    // the drive from here.
+    const to = returnPath(url.searchParams.get('to'));
+    const where = addressOf(req, { secure: config.secureCookie });
+    return html(
+      res,
+      200,
+      gatePage({
+        to,
+        enter: door.configured ? escapeHtml(door.enterUrl({ url: to })) : null,
+        passkey: where.usable && passkeys.countFor(where.rpId) > 0,
+        passphrase: !passkeyOnly(req),
+        icon: iconUri('drive'),
+      }),
+      { 'Cache-Control': 'no-store' },
+    );
+  }
+
+  /** Everything under /gate/ (server/passkeys.js): signing in with a passkey,
+   *  and the app's code, in front of the gate; the owner's Passkeys page and
+   *  what it changes, behind it. */
+  async function passkeyRoute(req, res, url) {
+    const route = url.pathname;
+    const post = req.method === 'POST';
+    const get = req.method === 'GET' || req.method === 'HEAD';
+    const where = addressOf(req, { secure: config.secureCookie });
+    const fresh = { 'Cache-Control': 'no-store' };
+    const view = () => json(res, 200, passkeys.view(where), fresh);
+    try {
+      if (route === '/gate/passkey/options' && post) return json(res, 200, passkeys.requestOptions(where), fresh);
+      if (route === '/gate/passkey' && post) {
+        await passkeys.signIn(where, await readJson(req, 16384));
+        return json(res, 200, { ok: true }, { ...fresh, 'Set-Cookie': gate.cookieHeader(req, { passkey: true }) });
+      }
+      if (route === '/gate/app/key' && post) return json(res, 200, { key: await passkeys.redeem(await readJson(req, 4096)) }, fresh);
+
+      if (!isOwner(req)) {
+        if (get && (req.headers.accept ?? '').includes('text/html')) return send(res, 302, '', { Location: signInAt(req) });
+        return json(res, 401, { error: 'this drive is closed' });
+      }
+      if (route === '/gate/passkeys' && get) {
+        return html(res, 200, passkeysPage({ view: passkeys.view(where), local: isLocal(req), icon: iconUri('drive') }), fresh);
+      }
+      if (route === '/gate/passkeys/list' && get) return view();
+      if (route === '/gate/passkeys/options' && post) return json(res, 200, await passkeys.creationOptions(where), fresh);
+      if (route === '/gate/passkeys' && post) {
+        await passkeys.register(where, await readJson(req, 16384), req.headers['user-agent']);
+        return view();
+      }
+      if (route === '/gate/passkeys/remove' && post) {
+        await passkeys.remove((await readJson(req, 4096)).id);
+        return view();
+      }
+      if (route === '/gate/passkeys/require' && post) {
+        const on = (await readJson(req, 4096)).on === true;
+        // Turned on from outside, the next page this browser asks for has to
+        // open with a passkey for the address it is on.
+        if (on && !isLocal(req) && !(where.usable && passkeys.countFor(where.rpId) > 0)) {
+          return json(res, 409, { error: `add a passkey for ${where.rpId} first, or turn this on at the PC` });
+        }
+        await passkeys.setRequired(on);
+        return view();
+      }
+      if (route === '/gate/apps/remove' && post) {
+        await passkeys.signOutApp((await readJson(req, 4096)).id);
+        return view();
+      }
+      if (route === '/gate/app' && get) {
+        const challenge = url.searchParams.get('challenge') ?? '';
+        const name = String(url.searchParams.get('name') ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || 'iPhone';
+        return html(res, 200, appPage({ challenge: /^[A-Za-z0-9_-]{43}$/.test(challenge) ? challenge : null, name, icon: iconUri('drive') }), fresh);
+      }
+      if (route === '/gate/app' && post) return json(res, 200, { code: passkeys.grantCode(await readJson(req, 4096)) }, fresh);
+      return json(res, 404, { error: 'not found' });
+    } catch (err) {
+      const status = err.status ?? 500;
+      if (status >= 500) log.error?.(`[drive] ${route}: ${err.stack ?? err.message}`);
+      return json(res, status, { error: status >= 500 ? 'the drive could not do that' : err.message, ...(err.unknown ? { unknown: true } : {}) }, fresh);
+    }
   }
 
   /** A name that is not taken. Drive appends "(1)" and so does this, because

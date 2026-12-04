@@ -3,10 +3,11 @@ import WebKit
 
 /// A Marble host, reached over HTTPS (or plain HTTP on a local network).
 ///
-/// The passphrase is the drive's own gate secret. Every request the app makes
-/// carries it as a bearer token, which the host accepts wherever it accepts its
-/// cookie; the live page in the web view needs the cookie itself, so signing
-/// in also asks the gate for one and hands it to WebKit.
+/// The passphrase is the drive's own gate secret, or, after a passkey sign-in,
+/// the key the drive gave this app (PasskeySignIn). Every request the app
+/// makes carries it as a bearer token, which the host accepts wherever it
+/// accepts its cookie; the live page in the web view needs the cookie itself,
+/// so signing in also asks the gate for one and hands it to WebKit.
 @MainActor
 final class LiveDriveClient: DriveClient {
     let origin: URL
@@ -53,6 +54,7 @@ final class LiveDriveClient: DriveClient {
         case 200..<300: return data
         case 401:
             let body = String(data: data, encoding: .utf8) ?? ""
+            if body.contains("passkey") { throw DriveError.needsPasskey }
             throw body.contains("closed") ? DriveError.closed : DriveError.wrongSecret
         default:
             let message = (try? JSONDecoder().decode(JSONValue.self, from: data))?["error"]?.string ?? ""
