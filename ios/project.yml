@@ -1,10 +1,12 @@
-# Marble for iPhone and iPad. Generate the Xcode project with XcodeGen:
+# Marble for iPhone and iPad, and Marble for Mac. Generate the Xcode project
+# with XcodeGen:
 #   brew install xcodegen && xcodegen generate && open Marble.xcodeproj
 name: Marble
 options:
   bundleIdPrefix: app.marbledrive
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
 settings:
@@ -150,7 +152,81 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleUITests
         TEST_TARGET_NAME: Marble
+  # Marble for Mac: a window onto the drive on the PC (Notes and Sketches/
+  # Drive and Sharing/Marble for Mac). It shares the iPhone app's drive
+  # client and models (Marble/Net) and its passkey sign-in, and draws its own
+  # frame. It runs no host: the one piece of the drive's code it carries is
+  # the sync engine for JavaScriptCore (tools/mac-engine), for edits made
+  # offline to the pages you keep. The same bundle id as the iPhone app, so
+  # the two are one app on the App Store and in TestFlight.
+  MarbleMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: MarbleMac
+        excludes:
+          - "Engine/*.js"
+      - path: MarbleMac/Engine/marble-sync.js
+        buildPhase: resources
+      - path: Marble/Net
+      - path: Marble/Glance/Glance.swift
+      - path: Marble/App/PasskeySignIn.swift
+      - path: Marble/Resources/Fixtures
+        type: folder
+        buildPhase: resources
+    info:
+      path: MarbleMac/Info.plist
+      properties:
+        CFBundleDisplayName: Marble
+        CFBundleName: Marble
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Marble opens your drive from your PC on this network when it can.
+    # The App Sandbox, which TestFlight and the Mac App Store ask for. The
+    # server entitlement is for the cache on 127.0.0.1 (MarbleMac/Cache).
+    entitlements:
+      path: MarbleMac/MarbleMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.downloads.read-write: true
+    settings:
+      base:
+        PRODUCT_NAME: Marble
+        PRODUCT_MODULE_NAME: MarbleMac
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+  MarbleMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: MarbleMacTests
+    dependencies:
+      - target: MarbleMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleMacTests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Marble.app/Contents/MacOS/Marble
 schemes:
+  MarbleMac:
+    build:
+      targets:
+        MarbleMac: all
+        MarbleMacTests: [test]
+    test:
+      targets:
+        - MarbleMacTests
   Marble:
     build:
       targets:
