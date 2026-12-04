@@ -87,14 +87,21 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "2 at work"
+   "k": "hero",
+   "id": "f00000000027",
+   "rows": 0
   }
  ],
  "medium": [
   {
    "k": "cols",
-   "a": [],
+   "a": [
+    {
+     "k": "hero",
+     "id": "f00000000027",
+     "rows": 0
+    }
+   ],
    "b": [
     {
      "k": "rows",

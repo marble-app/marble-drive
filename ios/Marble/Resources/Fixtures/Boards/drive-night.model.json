@@ -4,7 +4,7 @@
  "at": 1796455200,
  "by": "model",
  "part": "night",
- "head": "Farmers market tomorrow, with showers likely",
+ "head": "Farmers market tomorrow, and showers likely",
  "sub": "Fellowship forms are due Sunday",
  "n": {
   "ask": 0,
@@ -91,7 +91,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Farmers market tomorrow, with showers likely",
+   "text": "Farmers market tomorrow, and showers likely",
    "sub": "Fellowship forms are due Sunday"
   },
   {
@@ -146,8 +146,8 @@
    "k": "todo",
    "items": [
     {
-     "id": "r2",
-     "t": "Answer the ryokan about April dates",
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
      "done": false
     }
    ]

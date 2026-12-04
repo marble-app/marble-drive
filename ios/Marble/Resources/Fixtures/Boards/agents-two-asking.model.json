@@ -4,8 +4,8 @@
  "at": 1796421600,
  "by": "model",
  "mode": "ask",
- "focus": "f00000000011",
- "head": "Bash needs a yes, and the ryokan needs dates",
+ "focus": "f00000000012",
+ "head": "The ryokan needs April 9 to 12 confirmed",
  "n": {
   "ask": 2,
   "work": 2,
@@ -29,7 +29,7 @@
   {
    "id": "f00000000012",
    "t": "Book the ryokan",
-   "s": "Ryokan",
+   "s": "Kyoto ryokan",
    "ph": "ask",
    "p": "Trips › Kyoto Trip",
    "now": "Asking about dates",
@@ -110,12 +110,12 @@
  "lock": [
   {
    "k": "ask",
-   "id": "f00000000011"
+   "id": "f00000000012"
   },
   {
    "k": "chips",
    "ids": [
-    "f00000000012",
+    "f00000000011",
     "f00000000013"
    ],
    "more": 1
@@ -124,14 +124,13 @@
  "island": [
   {
    "k": "ask",
-   "id": "f00000000011"
+   "id": "f00000000012"
   }
  ],
  "small": [
   {
-   "k": "hero",
-   "id": "f00000000011",
-   "rows": 0
+   "k": "ask",
+   "id": "f00000000012"
   }
  ],
  "medium": [
@@ -140,14 +139,13 @@
    "a": [
     {
      "k": "ask",
-     "id": "f00000000011"
+     "id": "f00000000012"
     }
    ],
    "b": [
     {
      "k": "rows",
      "ids": [
-      "f00000000012",
       "f00000000013",
       "f00000000014"
      ],
@@ -158,16 +156,20 @@
  ],
  "large": [
   {
+   "k": "head",
+   "text": "The ryokan needs April 9 to 12 confirmed"
+  },
+  {
    "k": "label",
    "text": "Needs you"
   },
   {
    "k": "ask",
-   "id": "f00000000011"
+   "id": "f00000000012"
   },
   {
    "k": "ask",
-   "id": "f00000000012"
+   "id": "f00000000011"
   },
   {
    "k": "label",
@@ -176,9 +178,9 @@
   {
    "k": "rows",
    "ids": [
-    "f00000000014"
+    "f00000000013"
    ],
-   "show": "now"
+   "show": "bar"
   }
  ]
 }

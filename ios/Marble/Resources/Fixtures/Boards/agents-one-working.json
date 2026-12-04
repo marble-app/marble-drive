@@ -73,8 +73,9 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "1 at work"
+   "k": "hero",
+   "id": "f00000000001",
+   "rows": 0
   }
  ],
  "medium": [

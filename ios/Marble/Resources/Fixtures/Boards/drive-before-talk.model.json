@@ -4,7 +4,7 @@
  "at": 1796425500,
  "by": "model",
  "part": "day",
- "head": "Lab talk at 3:30, results slide first",
+ "head": "Lab talk at 3:30, results slide still open",
  "sub": "Reading group at 5, then a quiet evening",
  "n": {
   "ask": 0,
@@ -148,10 +148,6 @@
    ],
    "b": [
     {
-     "k": "label",
-     "text": "Still to do"
-    },
-    {
      "k": "todo",
      "items": [
       {
@@ -165,6 +161,15 @@
        "done": false
       }
      ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
     }
    ]
   }
@@ -172,7 +177,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Lab talk at 3:30, results slide first",
+   "text": "Lab talk at 3:30, results slide still open",
    "sub": "Reading group at 5, then a quiet evening"
   },
   {
@@ -182,7 +187,7 @@
   },
   {
    "k": "label",
-   "text": "Focus"
+   "text": "Still to do"
   },
   {
    "k": "todo",
@@ -196,12 +201,22 @@
      "id": "r2",
      "t": "Answer the ryokan about April dates",
      "done": false
+    },
+    {
+     "id": "r4",
+     "t": "Return the two library books",
+     "done": false
+    },
+    {
+     "id": "r5",
+     "t": "Call the dentist to move Tuesday",
+     "done": false
     }
    ]
   },
   {
    "k": "label",
-   "text": "Left today"
+   "text": "Later today"
   },
   {
    "k": "hours",
@@ -209,18 +224,6 @@
     {
      "at": 1796427000,
      "t": "Lab talk"
-    },
-    {
-     "at": 1796432400,
-     "t": "Reading group"
-    },
-    {
-     "at": 1796490000,
-     "t": "Farmers market"
-    },
-    {
-     "at": 1796500800,
-     "t": "Call home"
     }
    ]
   }

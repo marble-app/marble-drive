@@ -191,12 +191,16 @@
  ],
  "island": [
   {
+   "k": "head",
+   "text": "Kyoto plan is one stop from done"
+  },
+  {
    "k": "chips",
    "ids": [
-    "f00000000015",
-    "f00000000016"
+    "f00000000016",
+    "f00000000017"
    ],
-   "more": 5
+   "more": 4
   }
  ],
  "small": [
@@ -240,6 +244,10 @@
  ],
  "large": [
   {
+   "k": "head",
+   "text": "Kyoto plan is one stop from done"
+  },
+  {
    "k": "label",
    "text": "Working"
   },
@@ -253,9 +261,7 @@
    "ids": [
     "f00000000016",
     "f00000000017",
-    "f00000000018",
-    "f00000000019",
-    "f00000000020"
+    "f00000000018"
    ],
    "show": "bar"
   }

@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000003",
- "head": "Groceries wants your aisle order",
+ "head": "Groceries wants to know your aisle order",
  "n": {
   "ask": 1,
   "work": 0,
@@ -28,10 +28,6 @@
   }
  ],
  "lock": [
-  {
-   "k": "head",
-   "text": "Groceries wants your aisle order"
-  },
   {
    "k": "ask",
    "id": "f00000000003"
@@ -60,20 +56,10 @@
      "rows": 0
     }
    ],
-   "b": [
-    {
-     "k": "head",
-     "text": "Groceries wants your aisle order"
-    }
-   ]
+   "b": []
   }
  ],
  "large": [
-  {
-   "k": "head",
-   "text": "Groceries wants your aisle order",
-   "sub": "Nothing moves until you answer."
-  },
   {
    "k": "label",
    "text": "Needs you"
@@ -81,6 +67,14 @@
   {
    "k": "ask",
    "id": "f00000000003"
+  },
+  {
+   "k": "label",
+   "text": "Working"
+  },
+  {
+   "k": "note",
+   "text": "Nothing else is running."
   }
  ]
 }

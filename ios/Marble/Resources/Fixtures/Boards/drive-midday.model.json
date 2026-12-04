@@ -4,8 +4,8 @@
  "at": 1796415000,
  "by": "model",
  "part": "day",
- "head": "Lunch with Ana is next, and an agent needs you",
- "sub": "Finish the results slide before the lab talk",
+ "head": "Lunch at 1, and the grocery list needs you",
+ "sub": "Results slide first, then the lab talk at 3:30",
  "n": {
   "ask": 1,
   "work": 2,
@@ -153,6 +153,15 @@
        "done": false
       }
      ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
     }
    ]
   }
@@ -160,8 +169,8 @@
  "large": [
   {
    "k": "head",
-   "text": "Lunch with Ana is next, and an agent needs you",
-   "sub": "Finish the results slide before the lab talk"
+   "text": "Lunch at 1, and the grocery list needs you",
+   "sub": "Results slide first, then the lab talk at 3:30"
   },
   {
    "k": "next",
@@ -174,7 +183,7 @@
   },
   {
    "k": "note",
-   "text": "Grocery list: which order do you walk the shop?"
+   "text": "Grocery list: which order do you walk the shop in?"
   },
   {
    "k": "label",
@@ -194,14 +203,18 @@
      "done": false
     },
     {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
-    },
-    {
      "id": "r5",
      "t": "Call the dentist to move Tuesday",
      "done": false
+    }
+   ]
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
     }
    ]
   }

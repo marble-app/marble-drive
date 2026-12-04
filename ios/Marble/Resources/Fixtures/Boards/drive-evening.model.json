@@ -4,8 +4,8 @@
  "at": 1796441400,
  "by": "model",
  "part": "evening",
- "head": "Fellowship forms due Sunday, market tomorrow",
- "sub": "Showers tomorrow, and three agents to read",
+ "head": "Fellowship forms are due Sunday",
+ "sub": "Farmers market tomorrow, with showers likely",
  "n": {
   "ask": 0,
   "work": 0,
@@ -65,8 +65,9 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "Fellowship forms due Sunday"
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
   },
   {
    "k": "ahead",
@@ -76,16 +77,6 @@
      "t": "Fellowship forms due"
     }
    ]
-  },
-  {
-   "k": "todo",
-   "items": [
-    {
-     "id": "r2",
-     "t": "Answer the ryokan about April dates",
-     "done": false
-    }
-   ]
   }
  ],
  "medium": [
@@ -93,17 +84,9 @@
    "k": "cols",
    "a": [
     {
-     "k": "ahead",
-     "items": [
-      {
-       "date": "2026-12-06",
-       "t": "Fellowship forms due"
-      },
-      {
-       "date": "2026-12-11",
-       "t": "Kyoto deposit due"
-      }
-     ]
+     "k": "next",
+     "t": "Farmers market",
+     "at": 1796490000
     },
     {
      "k": "sky",
@@ -127,20 +110,29 @@
    "b": [
     {
      "k": "label",
-     "text": "Still to do"
+     "text": "Still open"
     },
     {
      "k": "todo",
      "items": [
       {
-       "id": "r2",
-       "t": "Answer the ryokan about April dates",
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
        "done": false
       },
       {
-       "id": "r4",
-       "t": "Return the two library books",
+       "id": "r2",
+       "t": "Answer the ryokan about April dates",
        "done": false
+      }
+     ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
       }
      ]
     }
@@ -150,8 +142,13 @@
  "large": [
   {
    "k": "head",
-   "text": "Fellowship forms due Sunday, market tomorrow",
-   "sub": "Showers tomorrow, and three agents to read"
+   "text": "Fellowship forms are due Sunday",
+   "sub": "Farmers market tomorrow, with showers likely"
+  },
+  {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
   },
   {
    "k": "sky",
@@ -173,24 +170,19 @@
   },
   {
    "k": "label",
-   "text": "Still to do"
+   "text": "Still open"
   },
   {
    "k": "todo",
    "items": [
     {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
      "id": "r2",
      "t": "Answer the ryokan about April dates",
-     "done": false
-    },
-    {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
-    },
-    {
-     "id": "r5",
-     "t": "Call the dentist to move Tuesday",
      "done": false
     }
    ]

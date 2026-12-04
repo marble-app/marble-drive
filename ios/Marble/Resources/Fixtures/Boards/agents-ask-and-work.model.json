@@ -128,8 +128,9 @@
  ],
  "small": [
   {
-   "k": "ask",
-   "id": "f00000000007"
+   "k": "hero",
+   "id": "f00000000007",
+   "rows": 0
   }
  ],
  "medium": [
@@ -167,16 +168,23 @@
    "text": "Working"
   },
   {
-   "k": "hero",
-   "id": "f00000000008",
-   "rows": 1
+   "k": "rows",
+   "ids": [
+    "f00000000008",
+    "f00000000009"
+   ],
+   "show": "bar"
+  },
+  {
+   "k": "label",
+   "text": "Ready to read"
   },
   {
    "k": "rows",
    "ids": [
-    "f00000000009"
+    "f00000000010"
    ],
-   "show": "bar"
+   "show": "now"
   }
  ]
 }

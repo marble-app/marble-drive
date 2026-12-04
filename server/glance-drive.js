@@ -194,7 +194,8 @@ function tidyDrive(raw, board, surface, width, facts) {
       return { k: 'next', t: match.t, at: match.at, ...(raw.where ? { where: clip(raw.where, 40) } : {}) };
     }
     case 'hours': {
-      const list = items(raw.items?.length ? raw.items : facts.upcoming, 5)
+      // Named hours are those; unnamed, what is left of today, never tomorrow's.
+      const list = items(raw.items?.length ? raw.items : facts.upcoming.filter((h) => h.day === 0), 5)
         .map((h) => facts.hours.find((x) => x.t === (h.t ?? h) || (h.at && x.at === h.at)))
         .filter(Boolean)
         .map((h) => ({ at: h.at, t: h.t }));

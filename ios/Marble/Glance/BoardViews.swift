@@ -278,7 +278,8 @@ struct HeroBlock: View {
                     Text(line)
                         .font(.caption)
                         .foregroundStyle(agent.ph == "fail" ? Palette.danger : Palette.muted)
-                        .lineLimit(narrow ? 2 : 1)
+                        // Narrow, two lines, unless the bar already says how far.
+                        .lineLimit(narrow && agent.g?.fraction == nil ? 2 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -857,8 +858,9 @@ struct BoardIslandTrailing: View {
                 RunningClock(since: started, font: .caption.weight(.semibold).monospacedDigit()).frame(maxWidth: 44)
             }
         } else if n.work > 1 {
-            if let lead = board.lead, lead.ph == "work", let done = lead.g?.done, let of = lead.g?.of {
-                Text("\(lead.short) \(done)/\(of)").font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1).frame(maxWidth: 110)
+            // The agent in front, as its ring: there is no room for its name.
+            if let lead = board.lead, lead.ph == "work", let fraction = lead.g?.fraction {
+                GlanceRing(fraction: fraction, tint: lead.tint).frame(width: 18, height: 18)
             } else {
                 Text(n.toRead > 0 ? "+\(n.toRead) new" : "\(n.work) at work").font(.caption.weight(.medium))
             }

@@ -190,6 +190,7 @@ test('the drive’s board follows the day: the sky in the morning, the next thin
   assert.match(kinds(boards['before-talk'], 'small'), /Lab talk|need/);
   assert.match(kinds(boards['before-talk'], 'large'), /"t":"Lab talk"/);
   assert.doesNotMatch(kinds(boards['before-talk'], 'large'), /Stand-up/, 'what has passed is not next');
+  assert.doesNotMatch(kinds(boards['before-talk'], 'large'), /Farmers market/, 'the rest of today is today’s');
   assert.match(boards.evening.head, /left today|done/);
   assert.match(boards.night.head, /Tomorrow/);
   // Sections keep their names, and a name never ends a surface.

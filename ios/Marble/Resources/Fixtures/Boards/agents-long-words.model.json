@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000027",
- "head": "Receipts are over halfway matched",
+ "head": "Both moving, onboarding on its welcome screen",
  "n": {
   "ask": 0,
   "work": 2,
@@ -48,7 +48,7 @@
   {
    "id": "f00000000028",
    "t": "Reconcile the November receipts against the card statement…",
-   "s": "Nov receipts",
+   "s": "Receipts",
    "ph": "work",
    "p": "Receipts › November Receipts and Statem…",
    "now": "Matching the forty-one receipts to their lines on the statement",
@@ -80,19 +80,25 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "Receipts are over halfway matched"
+   "k": "hero",
+   "id": "f00000000027",
+   "rows": 0
   }
  ],
  "medium": [
   {
    "k": "cols",
-   "a": [],
+   "a": [
+    {
+     "k": "hero",
+     "id": "f00000000027",
+     "rows": 0
+    }
+   ],
    "b": [
     {
      "k": "rows",
      "ids": [
-      "f00000000027",
       "f00000000028"
      ],
      "show": "bar"

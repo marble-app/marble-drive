@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000001",
- "head": "The tea house is the last stop, placing now",
+ "head": "Kyoto plan is one stop from done",
  "n": {
   "ask": 0,
   "work": 1,
@@ -68,8 +68,9 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "The tea house is the last stop, placing now"
+   "k": "hero",
+   "id": "f00000000001",
+   "rows": 0
   }
  ],
  "medium": [
@@ -94,7 +95,8 @@
  "large": [
   {
    "k": "head",
-   "text": "The tea house is the last stop, placing now"
+   "text": "Kyoto plan is one stop from done",
+   "sub": "Last stop: the tea house"
   },
   {
    "k": "label",
@@ -103,7 +105,7 @@
   {
    "k": "hero",
    "id": "f00000000001",
-   "rows": 4
+   "rows": 3
   }
  ]
 }

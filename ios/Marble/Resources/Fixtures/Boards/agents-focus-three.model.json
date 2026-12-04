@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000004",
- "head": "Nothing needs you; the sync suite runs longest",
+ "head": "The tea house is the last stop",
  "n": {
   "ask": 0,
   "work": 3,
@@ -17,7 +17,7 @@
   {
    "id": "f00000000004",
    "t": "Plan the slow day in Kyoto",
-   "s": "Kyoto plan",
+   "s": "Kyoto trip",
    "ph": "work",
    "p": "Trips › Kyoto Trip",
    "now": "Placing the tea house",
@@ -122,8 +122,9 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "Nothing needs you; the sync suite runs longest"
+   "k": "hero",
+   "id": "f00000000004",
+   "rows": 0
   }
  ],
  "medium": [

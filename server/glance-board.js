@@ -354,7 +354,8 @@ export function heightOf(block, board, surface, width = SURFACES[surface].w) {
       const rows = Math.min(block.rows ?? 0, a.g?.rows?.length ?? 0);
       if (rows) h += 5 + rows * LINE.caption + (rows - 1) * 4 + 1;
       if (a.ph === 'work' && surface === 'lock' && a.turn && !small) h += 5 + 28; // its line, and Stop
-      else if (a.now || a.g?.now || a.ph !== 'work') h += 5 + linesOf(statusOf(a), width, 'caption', small ? 2 : 1) * LINE.caption;
+      // Narrow, the line may wrap to two, unless a bar already says how far.
+      else if (a.now || a.g?.now || a.ph !== 'work') h += 5 + linesOf(statusOf(a), width, 'caption', small && fraction(a) === null ? 2 : 1) * LINE.caption;
       return h;
     }
     case 'ask': {
