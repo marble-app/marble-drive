@@ -64,6 +64,12 @@ protocol DriveClient: AnyObject {
     func unregisterDevice(token: String) async throws
     /// A Live Activity started for a conversation, and the token Apple gave it.
     func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws
+    /// The phone's boards (server/glance-keeper.js): "agents" or "drive".
+    func glanceBoard(_ kind: String) async throws -> Board
+    /// The agents' Live Activity's push token, or (`start`) the token that lets the drive start one.
+    func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws
+    /// The projects the Projects tab compiled, for the drive's board.
+    func sendProjects(_ items: [[String: JSONValue]]) async throws
 }
 
 extension DriveClient {

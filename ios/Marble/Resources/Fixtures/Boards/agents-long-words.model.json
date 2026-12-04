@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "kind": "agents",
+ "at": 1796421600,
+ "by": "model",
+ "mode": "focus",
+ "focus": "f00000000027",
+ "head": "Onboarding's welcome screen is next to land",
+ "n": {
+  "ask": 0,
+  "work": 2,
+  "new": 0,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000027",
+   "t": "Rewrite the whole onboarding flow so that a first-time pers…",
+   "s": "Onboarding",
+   "ph": "work",
+   "p": "Design Notes › Onboarding and First Run…",
+   "now": "The welcome screen’s empty list, which now says what to make first",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000027-t2",
+   "g": {
+    "title": "Every empty state in the first run, wit…",
+    "now": "The welcome screen’s empty list, which now says what to make first",
+    "done": 7,
+    "of": 19,
+    "rows": [
+     {
+      "t": "The sign-in screen when the passphrase is wrong…",
+      "s": "done"
+     },
+     {
+      "t": "The welcome screen with no documents yet and no…",
+      "s": "now"
+     },
+     {
+      "t": "The agents tab before any conversation has ever…",
+      "s": "next"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f00000000028",
+   "t": "Reconcile the November receipts against the card statement…",
+   "s": "Receipts",
+   "ph": "work",
+   "p": "Receipts › November Receipts and Statem…",
+   "now": "Matching the forty-one receipts to their lines on the statement",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000028-t2",
+   "g": {
+    "done": 28,
+    "of": 41
+   }
+  }
+ ],
+ "lock": [
+  {
+   "k": "hero",
+   "id": "f00000000027",
+   "rows": 1
+  }
+ ],
+ "island": [
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000027",
+    "f00000000028"
+   ],
+   "show": "bar"
+  }
+ ],
+ "small": [
+  {
+   "k": "hero",
+   "id": "f00000000027",
+   "rows": 0
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "hero",
+     "id": "f00000000027",
+     "rows": 0
+    }
+   ],
+   "b": [
+    {
+     "k": "rows",
+     "ids": [
+      "f00000000028"
+     ],
+     "show": "bar"
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Onboarding's welcome screen is next to land"
+  },
+  {
+   "k": "label",
+   "text": "Working"
+  },
+  {
+   "k": "hero",
+   "id": "f00000000027",
+   "rows": 3
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000028"
+   ],
+   "show": "bar"
+  }
+ ]
+}

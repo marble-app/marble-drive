@@ -490,6 +490,8 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     store: agentStore,
     runner,
     hub,
+    /** The small jobs' model (side-model.js), for the host's own side jobs. */
+    side,
     /** A document moved (server/app.js): the conversations aimed at it aim
      *  where it went, so the next turn writes to the document and not to its
      *  old address. `at` maps an old path to its new one, or null. */
