@@ -58,6 +58,35 @@ The passphrase was always meant to go at G2; the spec keeps it as the key for
 scripts and the desk instead, and moves each drive's browsers off it one at a
 time.
 
+**Passkeys, beside it** (`server/passkeys.js`, `server/webauthn.js`). The
+owner adds passkeys on the drive's **Passkeys** page (`/gate/passkeys`, under
+Settings › Sign-in), and the gate then offers **Sign in with a passkey** above
+the passphrase: Face ID or Touch ID with iCloud Keychain, Google Password
+Manager, Windows Hello or a security key. A passkey belongs to the address it
+was made at (`pc-bryan.marbledrive.app`, or `localhost` at the desk); browsers
+will not make one at an IP address or over plain http elsewhere. The drive
+keeps each one's public key in `.marble/passkeys.json` (mode 600) and checks
+the ceremony itself, with no library: challenge, origin, address, the
+user-verified flag and the signature (ES256, Ed25519, RS256). A sign-in gives
+the same signed cookie as the passphrase, marked inside its signature as a
+passkey's.
+
+The page's switch, **Only a passkey opens the drive**, takes the passphrase
+away from everything that is not on this machine: its form, its cookie and its
+bearer are refused through `cloudflared`, the edge or any proxy, and only a
+passkey's cookie or an app's key gets in. At `127.0.0.1` the passphrase still
+works, so the owner can always get back in at the PC (and turn the switch off
+there). It can only be turned on once a passkey exists for an address other
+than localhost, and the last such passkey cannot be removed while it is on.
+
+The iPhone app signs in with **Sign in with a passkey**: it opens
+`/gate/app` in the system's sign-in sheet with a PKCE challenge, the owner
+signs in there and allows it, and the sheet comes back on
+`marble-drive://signed-in?code=…`. The app trades the code and its verifier at
+`POST /gate/app/key` for a key (`mdk_…`) that it uses where it used the
+passphrase. Keys are stored as hashes and listed under **Signed-in apps** with
+a Sign out.
+
 ## From your own devices: Tailscale Serve
 
 The drive stays on the machine it runs on, and your other devices reach it over

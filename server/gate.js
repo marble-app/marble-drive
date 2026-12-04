@@ -17,6 +17,8 @@
 import crypto from 'node:crypto';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** The end of a cookie's payload given for a passkey: `<expires>~pk`. */
+const PASSKEY = '~pk';
 
 const V4_LOOPBACK = /^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -89,23 +91,33 @@ export function createGate({ secret, cookieName = 'marble_drive', days = 30, sec
   const sign = (payload) =>
     crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 
-  /** A signed cookie value, good for `ms` (a person's, by default, is `days`). */
-  function issue(ms = days * DAY) {
+  /** A signed cookie value, good for `ms` (a person's, by default, is `days`).
+   *  `passkey` marks one given for a passkey or a passkey's app key
+   *  (server/passkeys.js) rather than the passphrase: where the owner has said
+   *  only a passkey opens the drive, only a cookie marked so is read. The mark
+   *  is inside the signed payload, so it cannot be added to a passphrase's. */
+  function issue(ms = days * DAY, { passkey = false } = {}) {
     const expires = Date.now() + ms;
-    const payload = String(expires);
+    const payload = passkey ? `${expires}${PASSKEY}` : String(expires);
     return `${payload}.${sign(payload)}`;
   }
 
-  function valid(token) {
-    if (typeof token !== 'string') return false;
+  /** What a cookie value proves: `'passkey'`, `'passphrase'`, or null for
+   *  nothing (unsigned, tampered or expired). */
+  function proof(token) {
+    if (typeof token !== 'string') return null;
     const at = token.lastIndexOf('.');
-    if (at < 1) return false;
+    if (at < 1) return null;
     const payload = token.slice(0, at);
     const signature = token.slice(at + 1);
-    if (!equal(signature, sign(payload))) return false;
-    const expires = Number(payload);
-    return Number.isFinite(expires) && expires > Date.now();
+    if (!equal(signature, sign(payload))) return null;
+    const passkey = payload.endsWith(PASSKEY);
+    const expires = Number(passkey ? payload.slice(0, -PASSKEY.length) : payload);
+    if (!(Number.isFinite(expires) && expires > Date.now())) return null;
+    return passkey ? 'passkey' : 'passphrase';
   }
+
+  const valid = (token) => proof(token) !== null;
 
   const cookies = (header) =>
     Object.fromEntries(
@@ -133,12 +145,17 @@ export function createGate({ secret, cookieName = 'marble_drive', days = 30, sec
 
   /** Is this request allowed through? An open host says yes to everything, and
    *  says so at boot rather than quietly. */
-  function allows(req, { cookie = true } = {}) {
+  function allows(req, { cookie = true, passkey = false } = {}) {
     if (open) return true;
     const jar = cookies(req.headers.cookie);
     // `cookie: false` is a drive in `tools` mode, asked from outside: the
     // passphrase has left the browser there, and only a script's bearer counts.
-    if (cookie && valid(jar[nameFor(req)])) return true;
+    // `passkey: true` is a drive whose owner said only a passkey opens it from
+    // outside: a passkey's cookie counts, and nothing of the passphrase does,
+    // neither its cookie nor its bearer.
+    const has = cookie ? proof(jar[nameFor(req)]) : null;
+    if (has === 'passkey' || (has && !passkey)) return true;
+    if (passkey) return false;
     // A bearer token is the same secret by another name, for a script, a
     // backup job, or curl. Not a second mechanism — the same one, unwrapped.
     const bearer = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
@@ -156,9 +173,9 @@ export function createGate({ secret, cookieName = 'marble_drive', days = 30, sec
 
   // A __Host- name always has Secure beside it: both follow overHttps, or a
   // host told it is always https.
-  const cookieHeader = (req) =>
+  const cookieHeader = (req, { passkey = false } = {}) =>
     [
-      `${nameFor(req)}=${issue()}`,
+      `${nameFor(req)}=${issue(days * DAY, { passkey })}`,
       'Path=/',
       'HttpOnly',
       'SameSite=Lax',
@@ -173,5 +190,5 @@ export function createGate({ secret, cookieName = 'marble_drive', days = 30, sec
 
   // `cookieName` is the plain name, the one a request on this machine over
   // plain http is read by: the agent's browser is planted with it.
-  return { open, allows, accepts, issue, valid, cookieHeader, clearHeader, cookieName, cookieNameFor: nameFor };
+  return { open, allows, accepts, issue, valid, proof, cookieHeader, clearHeader, cookieName, cookieNameFor: nameFor };
 }
