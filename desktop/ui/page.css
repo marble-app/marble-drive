@@ -1,0 +1,80 @@
+/* The app's own two pages (welcome, unreachable), in the drive's Design
+   System: paper for chrome, one sans at 14/1.5, the ink pill for the one
+   thing to do. */
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#111111, #e8e6e1);
+  --muted: light-dark(#5a5a5a, #a3a7ab);
+  --faint: light-dark(#8a8a8a, #71767a);
+  --placeholder: light-dark(#767676, #8d9296);
+  --line: light-dark(#e6e2d8, #272c30);
+  --paper: light-dark(#fafaf7, #16181a);
+  --paper-2: light-dark(#f3f1ea, #1e2124);
+  --paper-3: light-dark(#eceae1, #262a2e);
+  --card: light-dark(#ffffff, #1c1f22);
+  --accent: light-dark(#9bb6cf, #7fa8c9);
+  --accent-soft: light-dark(#f1f5f8, #1d2932);
+  --accent-ink: light-dark(#738698, #9dc0dc);
+  --danger: light-dark(#b4533e, #e08a74);
+  --r-sm: 8px;
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --t-fast: 110ms;
+  --t: 200ms;
+  --ui: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.5 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 2rem;
+}
+main { width: min(26rem, 100%); }
+.logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-ink); color: var(--paper); display: grid; place-items: center; margin-bottom: 1.1rem; }
+.logo svg { width: 36px; height: 36px; fill: currentColor; }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.3; margin: 0 0 .35rem; letter-spacing: -.01em; }
+p { margin: 0 0 1rem; color: var(--muted); }
+label { display: block; font-weight: 500; margin: 1.25rem 0 .35rem; }
+input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font: 16px/1 var(--ui);
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  outline: none;
+  transition: border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+input::placeholder { color: var(--placeholder); }
+input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.go { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+button, .button {
+  font: 600 14px/1 var(--ui);
+  height: 40px;
+  border-radius: var(--r-sm);
+  border: 0;
+  cursor: default;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.primary { background: var(--ink); color: var(--paper); }
+.primary:active { background: var(--accent-ink); transition-duration: var(--t-fast); }
+.quiet { background: none; color: var(--muted); font-weight: 500; }
+.quiet:hover { background: var(--paper-2); color: var(--ink); }
+.quiet:active { background: var(--paper-3); transition-duration: var(--t-fast); }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { font-size: 13px; color: var(--faint); margin-top: .75rem; }
+.say { min-height: 1.5em; margin-top: .9rem; font-size: 13px; }
+.say[data-kind="error"] { color: var(--danger); }
+.say[data-kind="wait"] { color: var(--accent-ink); }
+.why { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: var(--faint); margin-top: 1rem; }

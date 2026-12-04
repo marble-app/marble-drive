@@ -1,0 +1,156 @@
+/* The tab strip: the window's title bar, drawn with the drive's Design System
+   tokens so it is the same frame as the drive's own bar under it. */
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#111111, #e8e6e1);
+  --muted: light-dark(#5a5a5a, #a3a7ab);
+  --faint: light-dark(#8a8a8a, #71767a);
+  --line: light-dark(#e6e2d8, #272c30);
+  --paper: light-dark(#fafaf7, #16181a);
+  --paper-2: light-dark(#f3f1ea, #1e2124);
+  --paper-3: light-dark(#eceae1, #262a2e);
+  --card: light-dark(#ffffff, #1c1f22);
+  --accent: light-dark(#9bb6cf, #7fa8c9);
+  --accent-ink: light-dark(#738698, #9dc0dc);
+  --shadow: 0 1px 2px light-dark(rgba(74,66,52,.05), rgba(0,0,0,.28)), 0 2px 4px light-dark(rgba(74,66,52,.03), rgba(0,0,0,.18));
+  --shadow-lift: 0 2px 6px light-dark(rgba(74,66,52,.07), rgba(0,0,0,.32)), 0 8px 18px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.26));
+  --r-sm: 8px;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --t-fast: 110ms;
+  --t: 200ms;
+  --ui: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* The drive's bar is shaded a step off the page's paper (runtime/shell.js);
+     until a page says its own colour, the open tab wears that shade. */
+  --bar: color-mix(in srgb, var(--paper-2) 80%, var(--paper));
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--paper-3);
+  color: var(--ink);
+  font: 13px/1.5 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
+}
+img, svg { -webkit-user-drag: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: default; }
+
+/* The strip moves the window wherever nothing is under the pointer; the
+   traffic lights sit in the inset at its start. */
+.strip {
+  height: 40px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 0 var(--inset, 84px);
+  -webkit-app-region: drag;
+  transition: padding-left var(--t) var(--ease-out);
+}
+.tabs { position: relative; display: flex; align-items: flex-end; height: 100%; min-width: 0; flex: 0 1 auto; }
+
+/* A tab. The open one is the page's own bar reaching up into the strip, one
+   surface with it; the others are words on the strip, with a pill under the
+   pointer. No rule, border or colour edge marks the open tab: its paper does. */
+.tab {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 33px;
+  /* A set width, so a tab measures the same whatever its title, and tabs
+     share the strip evenly as more open. */
+  width: 220px;
+  flex: 0 1 220px;
+  min-width: 46px;
+  padding: 0 6px 1px 12px;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  color: var(--muted);
+  container-type: inline-size;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 4px 2px 5px;
+  border-radius: 7px;
+  background: transparent;
+  transition: background-color var(--t) var(--ease);
+  z-index: -1;
+}
+.tab:not([aria-selected="true"]):hover { color: var(--ink); }
+.tab:not([aria-selected="true"]):hover::before { background: var(--paper-2); }
+.tab:not([aria-selected="true"]):active::before { background: var(--paper); transition-duration: var(--t-fast); }
+.tab[aria-selected="true"] { background: var(--tone, var(--bar)); color: var(--ink); font-weight: 500; z-index: 1; }
+/* A hairline between two closed tabs, gone beside the open one. */
+.tab:not([aria-selected="true"]) + .tab:not([aria-selected="true"])::after {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  top: 11px;
+  bottom: 11px;
+  width: 1px;
+  background: var(--line);
+}
+.tab:hover::after, .tab:hover + .tab::after { opacity: 0; }
+
+.slot { display: grid; place-items: center; flex: none; width: 16px; height: 16px; }
+.icon { width: 16px; height: 16px; flex: none; border-radius: 4px; object-fit: contain; transition: opacity var(--t) var(--ease); }
+svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.tab[data-loading] .icon { opacity: .4; }
+.tab[data-failed] .icon { opacity: .4; filter: grayscale(1); }
+.title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.x {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.tab:hover .x, .tab[aria-selected="true"] .x { opacity: 1; }
+.x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.x:active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+/* A narrow tab keeps its icon; the open one keeps its close too. */
+@container (max-width: 74px) {
+  .title { display: none; }
+  .tab:not([aria-selected="true"]) .x { display: none; }
+}
+
+/* Lifted: it follows the pointer one to one, over the others, and springs
+   into its slot when let go. */
+.tabs[data-dragging] .tab { transition: transform var(--t) var(--ease-out), background-color var(--t) var(--ease); }
+.tabs[data-dragging] .tab.lifted { transition: none; z-index: 3; }
+.tab.lifted:not([aria-selected="true"]) { background: var(--card); box-shadow: var(--shadow-lift); }
+.tab.settling { transition: transform var(--t) var(--ease-out); }
+
+.add {
+  -webkit-app-region: no-drag;
+  width: 28px;
+  height: 28px;
+  margin: 0 0 3px 6px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  flex: none;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.add:hover { background: var(--paper-2); color: var(--ink); }
+.add:active { background: var(--paper); transition-duration: var(--t-fast); }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0s !important; }
+}

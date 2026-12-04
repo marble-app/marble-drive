@@ -1,0 +1,111 @@
+// The menu bar. Tabs take the shortcuts Safari and Chrome give them; a page
+// that binds the same key for itself (⌘Z in a document, ⌘K in a field) gets it
+// first, because Chromium offers a key to the page before the menu.
+
+const { Menu, app } = require('electron');
+
+function buildMenu(c) {
+  const tab = () => c.current()?.active() ?? null;
+  const page = () => tab()?.view.webContents ?? null;
+  const tabKeys = Array.from({ length: 8 }, (_, i) => ({
+    label: `Tab ${i + 1}`,
+    accelerator: `CmdOrCtrl+${i + 1}`,
+    visible: false,
+    click: () => c.current()?.selectIndex(i),
+  }));
+
+  return Menu.buildFromTemplate([
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { label: 'Open Another Drive…', click: () => c.changeDrive() },
+        { label: 'Sign Out of This Mac', click: () => c.signOut() },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    {
+      label: 'File',
+      submenu: [
+        { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => c.newTab() },
+        { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => c.newWindow() },
+        { label: 'Reopen Closed Tab', accelerator: 'CmdOrCtrl+Shift+T', click: () => c.reopenClosed() },
+        { type: 'separator' },
+        { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => {
+          const w = c.current();
+          const t = w?.active();
+          if (t) w.close(t.id);
+        } },
+        { label: 'Close Window', accelerator: 'CmdOrCtrl+Shift+W', click: () => c.current()?.win.close() },
+        { type: 'separator' },
+        { label: 'Open in Browser', click: () => {
+          const url = tab()?.url;
+          if (url) c.openExternal(url);
+        } },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Reload Page', accelerator: 'CmdOrCtrl+R', click: () => page()?.reload() },
+        { label: 'Reload Ignoring Cache', accelerator: 'CmdOrCtrl+Shift+R', click: () => page()?.reloadIgnoringCache() },
+        { type: 'separator' },
+        { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => page()?.setZoomLevel(0) },
+        { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => page() && page().setZoomLevel(page().getZoomLevel() + 0.5) },
+        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => page() && page().setZoomLevel(page().getZoomLevel() - 0.5) },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+        { type: 'separator' },
+        { label: 'Developer Tools', accelerator: 'Alt+CmdOrCtrl+I', click: () => page()?.toggleDevTools() },
+      ],
+    },
+    {
+      label: 'Go',
+      submenu: [
+        { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => page()?.navigationHistory.goBack() },
+        { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => page()?.navigationHistory.goForward() },
+        { label: 'Drive', accelerator: 'CmdOrCtrl+Shift+H', click: () => c.home() && page()?.loadURL(c.home()) },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { type: 'separator' },
+        { label: 'Show Next Tab', accelerator: 'Ctrl+Tab', click: () => c.current()?.step(1) },
+        { label: 'Show Previous Tab', accelerator: 'Ctrl+Shift+Tab', click: () => c.current()?.step(-1) },
+        { label: 'Next Tab', accelerator: 'CmdOrCtrl+Shift+]', visible: false, click: () => c.current()?.step(1) },
+        { label: 'Previous Tab', accelerator: 'CmdOrCtrl+Shift+[', visible: false, click: () => c.current()?.step(-1) },
+        ...tabKeys,
+        { label: 'Last Tab', accelerator: 'CmdOrCtrl+9', visible: false, click: () => c.current()?.selectIndex(-1) },
+        { type: 'separator' },
+        { role: 'front' },
+      ],
+    },
+  ]);
+}
+
+module.exports = { buildMenu };
