@@ -63,8 +63,15 @@ owner adds passkeys on the drive's **Passkeys** page (`/gate/passkeys`, under
 Settings › Sign-in), and the gate then offers **Sign in with a passkey** above
 the passphrase: Face ID or Touch ID with iCloud Keychain, Google Password
 Manager, Windows Hello or a security key. A passkey belongs to the address it
-was made at (`pc-bryan.marbledrive.app`, or `localhost` at the desk); browsers
-will not make one at an IP address or over plain http elsewhere. The drive
+was made at (`bryan.marbledrive.app`, or `localhost` at the desk); browsers
+will not make one at an IP address or over plain http elsewhere. Under the
+edge, one drive answers at three addresses: `<name>.marbledrive.app` through
+the edge, and `pc-<name>` and `mac-<name>` through each machine's own tunnel.
+A passkey made at any of them opens the others: the sign-in there asks for the
+passkey's own address as its relying party, and the drive lists its other
+addresses at `/.well-known/webauthn` (WebAuthn's related origins; Safari 18,
+Chrome 128 and later), which the edge lets through before sign-in. A browser
+without related origins (Firefox) is pointed at the passkey's address. The drive
 keeps each one's public key in `.marble/passkeys.json` (mode 600) and checks
 the ceremony itself, with no library: challenge, origin, address, the
 user-verified flag and the signature (ES256, Ed25519, RS256). A sign-in gives
@@ -85,7 +92,9 @@ signs in there and allows it, and the sheet comes back on
 `marble-drive://signed-in?code=…`. The app trades the code and its verifier at
 `POST /gate/app/key` for a key (`mdk_…`) that it uses where it used the
 passphrase. Keys are stored as hashes and listed under **Signed-in apps** with
-a Sign out.
+a Sign out. When the drive turns the app's passphrase or key away (the switch
+going on, a Sign out on that page), the app signs out and asks again, leading
+with the passkey; its widgets and Live Activities follow it.
 
 ## From your own devices: Tailscale Serve
 

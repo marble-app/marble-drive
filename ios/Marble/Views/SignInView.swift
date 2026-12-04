@@ -50,7 +50,12 @@ struct SignInView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var address = ""
     @State private var secret = ""
+    /// The passphrase, asked for anyway where the drive leads with a passkey.
+    @State private var usePassphrase = false
     @FocusState private var field: Field?
+
+    /// The drive opens only with a passkey from here: lead with it.
+    private var leadPasskey: Bool { session.passkeyFirst && !usePassphrase }
 
     enum Field { case address, secret }
 
@@ -78,48 +83,79 @@ struct SignInView: View {
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .submitLabel(.next)
+                        .submitLabel(leadPasskey ? .go : .next)
                         .focused($field, equals: .address)
-                        .onSubmit { field = .secret }
+                        .onSubmit { if leadPasskey { signInWithPasskey() } else { field = .secret } }
                         .padding(.horizontal, 16)
                         .frame(height: 52)
-                    Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 16)
-                    SecureField("Passphrase", text: $secret)
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .focused($field, equals: .secret)
-                        .onSubmit(signIn)
-                        .padding(.horizontal, 16)
-                        .frame(height: 52)
+                    if !leadPasskey {
+                        Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 16)
+                        SecureField("Passphrase", text: $secret)
+                            .textContentType(.password)
+                            .submitLabel(.go)
+                            .focused($field, equals: .secret)
+                            .onSubmit(signIn)
+                            .padding(.horizontal, 16)
+                            .frame(height: 52)
+                    }
                 }
                 .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
 
                 VStack(spacing: 12) {
-                    Button(action: signIn) {
-                        Group {
-                            if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign in").fontWeight(.semibold) }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 30)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
-                    .tint(Palette.ink)
-                    .disabled(address.isEmpty || secret.isEmpty || session.phase == .signingIn)
-
-                    Button(action: signInWithPasskey) {
-                        Label("Sign in with a passkey", systemImage: "person.badge.key")
-                            .fontWeight(.medium)
+                    if leadPasskey {
+                        Button(action: signInWithPasskey) {
+                            Group {
+                                if session.phase == .signingIn {
+                                    ProgressView().tint(Palette.paper)
+                                } else {
+                                    Label("Sign in with a passkey", systemImage: "person.badge.key").fontWeight(.semibold)
+                                }
+                            }
+                            // The ink pill is light in dark mode: the label wears the paper.
+                            .foregroundStyle(address.isEmpty ? Palette.muted : Palette.paper)
                             .frame(maxWidth: .infinity)
                             .frame(height: 30)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .tint(Palette.ink)
+                        .disabled(address.isEmpty || session.phase == .signingIn)
+
+                        Button("Use the passphrase") {
+                            usePassphrase = true
+                            field = .secret
+                        }
+                        .font(.footnote.weight(.medium))
+                        .tint(Palette.accentInk)
+                    } else {
+                        Button(action: signIn) {
+                            Group {
+                                if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign in").fontWeight(.semibold) }
+                            }
+                            .foregroundStyle(address.isEmpty || secret.isEmpty ? Palette.muted : Palette.paper)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 30)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .tint(Palette.ink)
+                        .disabled(address.isEmpty || secret.isEmpty || session.phase == .signingIn)
+
+                        Button(action: signInWithPasskey) {
+                            Label("Sign in with a passkey", systemImage: "person.badge.key")
+                                .fontWeight(.medium)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 30)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .tint(Palette.ink)
+                        .disabled(address.isEmpty || session.phase == .signingIn)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
-                    .tint(Palette.ink)
-                    .disabled(address.isEmpty || session.phase == .signingIn)
 
                     if let error = session.error {
                         Text(error)
@@ -130,7 +166,9 @@ struct SignInView: View {
                 }
 
                 VStack(spacing: 6) {
-                    Text("Use the address you open your drive at, with its passphrase or a passkey you added on its Passkeys page.")
+                    Text(leadPasskey
+                         ? "Away from its computer, your drive opens with the passkey you added on its Passkeys page."
+                         : "Use the address you open your drive at, with its passphrase or a passkey you added on its Passkeys page.")
                         .font(.footnote)
                         .foregroundStyle(Palette.muted)
                         .multilineTextAlignment(.center)
@@ -146,7 +184,20 @@ struct SignInView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.paper.ignoresSafeArea())
-        .onAppear { if address.isEmpty, !session.isDemo { address = session.address } }
+        .onAppear {
+            if address.isEmpty, !session.isDemo { address = session.address }
+            // CI's picture of a drive that opens only with a passkey.
+            if UserDefaults.standard.string(forKey: "MarbleScreen") == "signin:passkey" {
+                address = "ana.marbledrive.app"
+                session.passkeyFirst = true
+            }
+        }
+        // Ask the drive, once the address stops changing, which way opens it.
+        .task(id: address) {
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled, !address.isEmpty, UserDefaults.standard.string(forKey: "MarbleScreen") != "signin:passkey" else { return }
+            await session.lookUp(address: address)
+        }
     }
 
     private func signIn() {

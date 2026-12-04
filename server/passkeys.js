@@ -67,6 +67,45 @@ export function addressOf(req, { secure = false } = {}) {
   return { origin, rpId, usable };
 }
 
+/** The domain the edge names drives under (worker/src/router.js). */
+const EDGE = 'marbledrive.app';
+/** The tunnels of the machines a drive can be at home on (`pc-bryan`,
+ *  `mac-bryan`), which the edge never answers for itself. */
+const MACHINES = ['pc', 'mac'];
+
+/** The drive a host names under the edge's naming: `bryan` for
+ *  bryan.marbledrive.app, and for pc-bryan.marbledrive.app or
+ *  mac-bryan.marbledrive.app too, since those are its machines' own tunnels.
+ *  Null for any other host. */
+function edgeName(host) {
+  if (typeof host !== 'string' || !host.endsWith(`.${EDGE}`)) return null;
+  const label = host.slice(0, -(EDGE.length + 1));
+  if (!/^[a-z0-9-]+$/.test(label)) return null;
+  const at = MACHINES.find((m) => label.startsWith(`${m}-`) && label.length > m.length + 1);
+  return at ? label.slice(at.length + 1) : label;
+}
+
+/** Every address one drive answers at, by the edge's naming: through the edge
+ *  and through each machine's own tunnel. A passkey made at one of them
+ *  opens the others (WebAuthn's related origins, listed for the browser at
+ *  /.well-known/webauthn), so the owner needs one passkey and not one for
+ *  every address a link or the app happens to use. Empty off the edge. */
+export function driveAddresses(host) {
+  const name = edgeName(host);
+  return name ? [name, ...MACHINES.map((m) => `${m}-${name}`)].map((label) => `${label}.${EDGE}`) : [];
+}
+
+/** Are these two hosts the same drive? */
+export const sameDrive = (a, b) => a === b || (edgeName(a) !== null && edgeName(a) === edgeName(b));
+
+/** What /.well-known/webauthn says at this address: the other origins its
+ *  passkeys may be used from. Null where there is nothing to list. */
+export function relatedOrigins(where) {
+  if (!where?.usable || !where.origin.startsWith('https://')) return null;
+  const all = driveAddresses(where.rpId);
+  return all.length ? { origins: all.map((host) => `https://${host}`) } : null;
+}
+
 /** A passkey's name: where it lives, by the authenticator's AAGUID, or else
  *  the kind of device it was added on. */
 export function nameFor(aaguid, userAgent = '') {
@@ -129,6 +168,27 @@ export function createPasskeys({ dir, log = console }) {
   /** Passkeys that open the drive from outside: any but localhost's. */
   const publicPasskeys = () => state.passkeys.filter((p) => p.rpId !== 'localhost');
 
+  /** Where a ceremony at this address is held: the address, and the relying
+   *  party its passkeys are for. That is the address itself where a passkey
+   *  was made for it, or where none was made at any of this drive's
+   *  addresses; otherwise the address of this drive's passkeys, which the
+   *  browser lets this one use because /.well-known/webauthn there lists it.
+   *  So a passkey added at bryan.marbledrive.app opens
+   *  pc-bryan.marbledrive.app too, and one added later at either is made for
+   *  the same relying party as the first. */
+  function at(where) {
+    if (!where.usable || where.rpId === 'localhost' || state.passkeys.some((p) => p.rpId === where.rpId)) return where;
+    const kin = publicPasskeys().find((p) => sameDrive(p.rpId, where.rpId));
+    return kin ? { ...where, rpId: kin.rpId } : where;
+  }
+
+  /** Passkeys that open the drive at this address. */
+  const here = (where) => {
+    if (!where.usable) return [];
+    const rpId = at(where).rpId;
+    return state.passkeys.filter((p) => p.rpId === rpId);
+  };
+
   // ---------------------------------------------------------- challenges
 
   const pending = new Map();
@@ -154,7 +214,7 @@ export function createPasskeys({ dir, log = console }) {
 
   const shape = (where) => ({
     required: state.required,
-    here: { rpId: where.rpId, usable: where.usable },
+    here: { rpId: at(where).rpId, usable: where.usable },
     canRequire: publicPasskeys().length > 0,
     passkeys: state.passkeys.map((p) => ({
       id: p.id,
@@ -162,7 +222,9 @@ export function createPasskeys({ dir, log = console }) {
       rpId: p.rpId,
       made: p.made,
       used: p.used ?? null,
-      here: p.rpId === where.rpId,
+      here: p.rpId === at(where).rpId,
+      // The other addresses of this drive it opens (driveAddresses).
+      also: driveAddresses(p.rpId).filter((host) => host !== p.rpId),
     })),
     apps: state.apps.map((a) => ({ id: a.id, name: a.name, made: a.made, used: a.used ?? null })),
   });
@@ -170,8 +232,9 @@ export function createPasskeys({ dir, log = console }) {
   // ---------------------------------------------------------- adding one
 
   /** What navigator.credentials.create() is handed. Only the owner asks. */
-  async function creationOptions(where) {
-    if (!where.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+  async function creationOptions(address) {
+    if (!address.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+    const where = at(address);
     if (!state.user) {
       state.user = b64u(crypto.randomBytes(16));
       await save();
@@ -191,8 +254,9 @@ export function createPasskeys({ dir, log = console }) {
     };
   }
 
-  async function register(where, body, userAgent) {
-    if (!where.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+  async function register(address, body, userAgent) {
+    if (!address.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+    const where = at(address);
     take(body?.challenge, 'create', where);
     const made = verifyRegistration({
       clientDataJSON: body.clientDataJSON,
@@ -215,7 +279,7 @@ export function createPasskeys({ dir, log = console }) {
     state.passkeys.push(passkey);
     await save();
     log.info?.(`[drive] a passkey was added for ${where.rpId} (${passkey.name})`);
-    return shape(where);
+    return shape(address);
   }
 
   // ---------------------------------------------------------- signing in
@@ -223,13 +287,18 @@ export function createPasskeys({ dir, log = console }) {
   /** What navigator.credentials.get() is handed. Asked before anyone is known,
    *  so it names no passkeys: they are discoverable, and the device offers
    *  the ones it has for this address. */
-  function requestOptions(where) {
-    if (!where.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
-    return { challenge: challenge('get', where), rpId: where.rpId, userVerification: 'required', timeout: 60000 };
+  function requestOptions(address) {
+    if (!address.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+    const where = at(address);
+    // `home`: where the passkeys were made, for a browser that cannot use
+    // them from a related address (Firefox, older Safari) to be sent to.
+    const home = where.rpId === address.rpId ? null : `https://${where.rpId}`;
+    return { challenge: challenge('get', where), rpId: where.rpId, userVerification: 'required', timeout: 60000, ...(home ? { home } : {}) };
   }
 
-  async function signIn(where, body) {
-    if (!where.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+  async function signIn(address, body) {
+    if (!address.usable) throw refuse(400, 'passkeys need this drive’s https address, or localhost');
+    const where = at(address);
     take(body?.challenge, 'get', where);
     const passkey = state.passkeys.find((p) => p.id === body?.id && p.rpId === where.rpId);
     if (!passkey) throw Object.assign(refuse(401, 'that passkey is not one this drive knows'), { unknown: true });
@@ -350,8 +419,8 @@ export function createPasskeys({ dir, log = console }) {
     get required() {
       return state.required;
     },
-    /** How many passkeys open the drive at this address. */
-    countFor: (rpId) => state.passkeys.filter((p) => p.rpId === rpId).length,
+    /** How many passkeys open the drive at this address (addressOf). */
+    countHere: (where) => here(where).length,
     view: shape,
     creationOptions,
     register,

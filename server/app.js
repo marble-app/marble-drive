@@ -35,7 +35,7 @@ import { createTouched } from './touched.js';
 import { createDoor } from './door.js';
 import { createGate, isLocal, overHttps, returnPath } from './gate.js';
 import { appPage, gatePage, passkeysPage } from './gate-pages.js';
-import { addressOf, createPasskeys } from './passkeys.js';
+import { addressOf, createPasskeys, relatedOrigins } from './passkeys.js';
 import { escapeHtml, html, json, readBody, readJson, send, sendKept, text } from './http.js';
 import { createIntents } from './intent-routes.js';
 import { createOpLog } from './oplog.js';
@@ -1381,6 +1381,13 @@ export async function createDrive(config, { log = console, agentProviders = null
         return json(res, 404, { error: 'not found' });
       }
       if (route === '/gate' || route.startsWith('/gate/')) return await gateRoute(req, res, url);
+      // The drive's other addresses, for a browser asked to use a passkey
+      // made at this one from one of them (server/passkeys.js). In front of
+      // the gate: the browser asks it before anyone has signed in.
+      if (route === '/.well-known/webauthn' && SAFE_METHODS.has(req.method)) {
+        const related = gate.open ? null : relatedOrigins(addressOf(req, { secure: config.secureCookie }));
+        return related ? json(res, 200, related, { 'Cache-Control': 'public, max-age=300' }) : json(res, 404, { error: 'not found' });
+      }
       // A direct drive's sign-in link (server/door.js): in front of the gate,
       // because whoever opens it has no cookie yet.
       if (route === '/enter' && door.direct) return enterRoute(req, res, url);
@@ -2627,7 +2634,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       gatePage({
         to,
         enter: door.configured ? escapeHtml(door.enterUrl({ url: to })) : null,
-        passkey: where.usable && passkeys.countFor(where.rpId) > 0,
+        passkey: passkeys.countHere(where) > 0,
         passphrase: !passkeyOnly(req),
         icon: iconUri('drive'),
       }),
@@ -2674,7 +2681,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         const on = (await readJson(req, 4096)).on === true;
         // Turned on from outside, the next page this browser asks for has to
         // open with a passkey for the address it is on.
-        if (on && !isLocal(req) && !(where.usable && passkeys.countFor(where.rpId) > 0)) {
+        if (on && !isLocal(req) && !(passkeys.countHere(where) > 0)) {
           return json(res, 409, { error: `add a passkey for ${where.rpId} first, or turn this on at the PC` });
         }
         await passkeys.setRequired(on);

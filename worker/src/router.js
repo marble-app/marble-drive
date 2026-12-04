@@ -133,6 +133,9 @@ const SHARE_LINK = /^\/s\/[A-Za-z0-9_-]+$/;
  *  pass, and the drive judges each of these itself. The Allow page is not
  *  here: that one is the owner's, in a browser, and signs in like any page. */
 const CONNECTOR = /^\/(mcp|oauth\/(register|token)|\.well-known\/(oauth-protected-resource|oauth-authorization-server)(\/mcp)?|\.well-known\/openid-configuration)$/;
+/** The drive's other addresses, which a browser asks for before anyone has
+ *  signed in, to use a passkey made at one of them (server/passkeys.js). */
+const PASSKEY_ORIGINS = '/.well-known/webauthn';
 const carriesShare = (request) => /(?:^|;\s*)marble_share=/.test(request.headers.get('cookie') ?? '');
 
 /** Send someone without a pass to sign in: a page to the door, anything else a 401. */
@@ -188,6 +191,7 @@ async function guard(request, env, { name, record, url, now }) {
   // A script with the drive's passphrase as a bearer: the drive judges that too.
   if (request.headers.get('authorization')) return {};
   if (CONNECTOR.test(url.pathname)) return {};
+  if (url.pathname === PASSKEY_ORIGINS && (request.method === 'GET' || request.method === 'HEAD')) return {};
   return { response: signInFirst(request, name, url) };
 }
 

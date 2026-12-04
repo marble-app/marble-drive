@@ -78,6 +78,24 @@ enum PasskeySignIn {
         throw Failure.refused(said.isEmpty ? "The drive didn’t sign the app in. Try again." : sentence(said))
     }
 
+    /// Does the drive at this address open only with a passkey from here
+    /// (its owner's "Only a passkey" switch)? Asked with nothing signed in:
+    /// the drive's refusal says so. Nil when it can't be told: no answer, or
+    /// not a drive. `configuration` is for tests.
+    static func passkeyOnly(at origin: URL, configuration: URLSessionConfiguration = .ephemeral) async -> Bool? {
+        guard let url = URL(string: "/docs?tree=1&folder=&files=0", relativeTo: origin)?.absoluteURL else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 10
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        guard let answer = try? await session.data(for: request), let http = answer.1 as? HTTPURLResponse else { return nil }
+        guard http.statusCode == 401 else { return nil }
+        let body = (try? JSONSerialization.jsonObject(with: answer.0)) as? [String: Any]
+        return body?["passkey"] as? Bool == true
+    }
+
     static func base64url(_ data: Data) -> String {
         data.base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")

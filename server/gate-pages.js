@@ -90,10 +90,10 @@ const m=document.querySelector('main'),to=m.dataset.to,say=m.querySelector('.err
 if(f)f.addEventListener('submit',(e)=>{e.preventDefault();say.textContent='';post('/gate',{secret:f.secret.value}).then(async(r)=>{if(r.ok)return location.replace(to);say.textContent=r.status===401?'That passphrase doesn’t open this drive.':await why(r,'The drive answered '+r.status+'.');f.secret.select()},()=>{say.textContent='Can’t reach the drive.'})});
 if(k&&!window.PublicKeyCredential){k.disabled=true;say.textContent='This browser can’t use passkeys.'}
 else if(k){let ask;const fresh=()=>{ask=post('/gate/passkey/options').then((r)=>r.ok?r.json():why(r,'').then((w)=>Promise.reject(new Error(w))));ask.catch(()=>{})};fresh();setInterval(fresh,240000);
-k.addEventListener('click',async()=>{say.textContent='';k.disabled=true;try{const o=await ask;fresh();const c=await navigator.credentials.get({publicKey:{challenge:u8(o.challenge),rpId:o.rpId,userVerification:'required',timeout:o.timeout}});const r=c.response;
+k.addEventListener('click',async()=>{say.textContent='';k.disabled=true;let o;try{o=await ask;fresh();const c=await navigator.credentials.get({publicKey:{challenge:u8(o.challenge),rpId:o.rpId,userVerification:'required',timeout:o.timeout}});const r=c.response;
 const a=await post('/gate/passkey',{challenge:o.challenge,id:c.id,clientDataJSON:b64(r.clientDataJSON),authenticatorData:b64(r.authenticatorData),signature:b64(r.signature)});
 if(a.ok)return location.replace(to);const w=await a.json().catch(()=>({}));if(w.unknown&&PublicKeyCredential.signalUnknownCredential)PublicKeyCredential.signalUnknownCredential({rpId:o.rpId,credentialId:c.id}).catch(()=>{});say.textContent=sentence(w.error)||'That passkey didn’t open the drive.'}
-catch(e){fresh();say.textContent=e&&e.name==='NotAllowedError'?'No passkey was used.':sentence(e&&e.message)||'Passkey sign-in didn’t work here.'}finally{k.disabled=false}})}
+catch(e){fresh();if(o&&o.home&&e&&e.name==='SecurityError'){const a=document.createElement('a');a.href=o.home+'/gate?to='+encodeURIComponent(to);a.textContent=o.home.replace('https://','');say.replaceChildren('This browser can’t use the passkey at this address. Sign in at ',a,'.');return}say.textContent=e&&e.name==='NotAllowedError'?'No passkey was used.':sentence(e&&e.message)||'Passkey sign-in didn’t work here.'}finally{k.disabled=false}})}
 </script>`;
 }
 
@@ -127,7 +127,7 @@ const when = (iso) => (iso ? `<time datetime="${escapeHtml(iso)}">${escapeHtml(i
  *  `view` is passkeys.view(address); `local` is a request made at the PC. */
 export function passkeysPage({ view, local, icon }) {
   const rows = view.passkeys
-    .map((p) => `<li data-id="${escapeHtml(p.id)}" data-rp="${escapeHtml(p.rpId)}"><div class="what"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.rpId)} · added ${when(p.made)}${p.used ? ` · used ${when(p.used)}` : ''}</span></div><button type="button" class="rm">Remove</button></li>`)
+    .map((p) => `<li data-id="${escapeHtml(p.id)}" data-rp="${escapeHtml(p.rpId)}"><div class="what"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.rpId)}${p.also?.length ? `, also ${p.also.map((h) => escapeHtml(h.split('.')[0])).join(' and ')}` : ''} · added ${when(p.made)}${p.used ? ` · used ${when(p.used)}` : ''}</span></div><button type="button" class="rm">Remove</button></li>`)
     .join('');
   const apps = view.apps
     .map((a) => `<li data-app="${escapeHtml(a.id)}"><div class="what"><b>${escapeHtml(a.name)}</b><span>Marble app · signed in ${when(a.made)}${a.used ? ` · used ${when(a.used)}` : ''}</span></div><button type="button" class="out">Sign out</button></li>`)

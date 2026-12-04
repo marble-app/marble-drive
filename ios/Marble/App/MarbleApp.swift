@@ -48,7 +48,7 @@ struct RootView: View {
             if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
-            } else if session.phase == .ready && startScreen != "signin" {
+            } else if session.phase == .ready && !startScreen.hasPrefix("signin") {
                 tabs
             } else {
                 SignInView()
