@@ -354,4 +354,15 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(board.projects[1].items, [])
         XCTAssertEqual(board.projects[2].progress ?? -1, 0.25, accuracy: 0.0001)
     }
+
+    /// A project opened from the floor stays on screen when the board
+    /// comes back without it, and one renamed by a new board stays too.
+    func testAnOpenProjectStaysWhenTheBoardReplacesTheFloor() {
+        let home = Project(name: "Home", folder: "Home", state: .needsYou, progress: 0.5, summary: "s", next: nil, items: [])
+        let board = ProjectsBoard(headline: "h", projects: [Project(name: "Groceries", folder: "Home", state: .needsYou, progress: nil, summary: "s", next: nil, items: [])], visual: nil, compiledAt: Self.at, conversation: nil)
+        XCTAssertEqual(ProjectScreen.shown("Home", board: board, floor: [home], kept: nil), home, "the floor still has it")
+        XCTAssertEqual(ProjectScreen.shown("Home", board: board, floor: [], kept: home), home, "what was opened stays")
+        XCTAssertEqual(ProjectScreen.shown("Groceries", board: board, floor: [home], kept: nil)?.name, "Groceries")
+        XCTAssertNil(ProjectScreen.shown("Nowhere", board: board, floor: [home], kept: nil))
+    }
 }

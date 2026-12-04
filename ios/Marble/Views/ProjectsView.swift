@@ -271,10 +271,18 @@ struct ProjectScreen: View {
     @Environment(\.openRoute) private var openRoute
     @State private var opened: Set<String> = []
     @State private var showsDone = false
+    /// The project as it was when the screen opened.
+    @State private var kept: Project?
 
     private var project: Project? {
-        if let board = session.projects.board { return board.projects.first { $0.name == name } }
-        return ProjectFloor.build(session.conversations, asks: session.asks, now: Date()).first { $0.name == name }
+        Self.shown(name, board: session.projects.board, floor: ProjectFloor.build(session.conversations, asks: session.asks, now: Date()), kept: kept)
+    }
+
+    /// The project a screen shows: the board's, else the floor's, else the
+    /// one it was opened on. A board that lands while a floor project is
+    /// open, or that renames it, never empties the screen being read.
+    static func shown(_ name: String, board: ProjectsBoard?, floor: [Project], kept: Project?) -> Project? {
+        board?.projects.first { $0.name == name } ?? floor.first { $0.name == name } ?? kept
     }
 
     var body: some View {
@@ -288,6 +296,7 @@ struct ProjectScreen: View {
         .background(Palette.paper.ignoresSafeArea())
         .paperTop()
         .navigationTitle(name)
+        .onAppear { if kept == nil { kept = project } }
     }
 
     private func content(_ project: Project) -> some View {
