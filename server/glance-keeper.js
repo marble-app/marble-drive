@@ -91,8 +91,8 @@ export function createGlanceKeeper({
   }
 
   async function compose() {
+    // A drive whose agents are not up (or not on this host) has none to show.
     const list = await summaries();
-    if (!fullAt) return board;
     entries = agentEntries(list, openAsks() ?? [], { now: now() });
     const shape = shapeOf(entries);
     const next = composeBoard(entries, { now: now(), design: designed?.shape === shape ? designed.value : null });

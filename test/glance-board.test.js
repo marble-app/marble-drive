@@ -311,6 +311,14 @@ test('the drive keeps board tokens, start tokens per phone, and starts the board
   assert.equal(startPayload({ state: {}, title: 't' }).aps.attributes.drive, 'Marble');
 });
 
+test('a drive with no agents answers a quiet board, not nothing', async () => {
+  const keeper = createGlanceKeeper({ readAll: async () => null, now: () => NOW });
+  const board = await keeper.agents();
+  assert.equal(board.mode, 'quiet');
+  assert.deepEqual(board.lock, [{ k: 'note', text: 'No agents at work' }]);
+  keeper.stop();
+});
+
 test('what a design is about is who is listed and how each stands', () => {
   assert.equal(shapeOf([{ id: 'a', ph: 'work' }, { id: 'b', ph: 'ask' }]), 'a:work,b:ask');
 });
