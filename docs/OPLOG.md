@@ -103,10 +103,33 @@ host rebases the batch over every batch after its base by any other client
     { ok, v, sha, bytes, applied, ops, forks, dropped, fixes, replay?, stale? }
 
 `ops` are the canonical ops every other copy receives; `fixes` the elements, as
-they now are, whose state differs from what the sender's own ops made; `stale`
-that the base was older than the host keeps records for (the last
-`MARBLE_SYNC_RING_BATCHES`, 2000, or `MARBLE_SYNC_RING_BYTES`, 64 MB, of them),
-so the batch was taken as made on the current version.
+they now are, whose state differs from what the sender's own ops made.
+
+What a batch is rebased over are the other batches' change records: what each
+element said before it changed. The host keeps the last ones in memory (the
+last `MARBLE_SYNC_RING_BATCHES`, 2000, or `MARBLE_SYNC_RING_BYTES`, 64 MB, of
+them) and every one in this log, as one more line after the batch's ops:
+
+```json
+{"t":…,"doc":"notes","client":"hxopj75m","seq":4,"batch":"k2f9q1","v":42,"by":"person",
+ "type":"record","record":{"client":"hxopj75m","by":"person","changes":[{"op":0,"id":"p1","kind":"text","before":"Hi"}]}}
+```
+
+So a batch made on a version older than memory reaches back (a laptop's edit
+sent days after it was made, a page's batch after a restart, which empties
+memory) is rebased over the records read back from here, exactly as a fresh
+one is over memory's. A record over 512 KB is written `{"type":"record",
+"omitted":true}`. Where the log cannot say what happened since a batch's base
+(an omitted record, lines from before records were kept, a range the log no
+longer holds) the answer says `stale`, and the batch is applied with what
+still exists: each op whose element is gone is dropped by itself and listed
+in `dropped`, and the rest land. `since()` and catch-up leave record lines out.
+
+A batch that arrives on a base older than memory, with an id the host no
+longer remembers (it keeps the last 256 per document, rebuilt on start from
+the active segment), is looked for back through the log as far as its base
+(`findBatch`): one that landed already, sent again by a Mac and by the page it
+was made in, is answered as a replay and never applied twice.
 
 Every other subscriber of the document hears the batch as
 

@@ -16,11 +16,16 @@
 //     (server/oplog.js), and on start a document's version is the newest line's.
 //   - a ring of the last batches (RING_BATCHES, or RING_BYTES of them,
 //     whichever is fewer): each one's version, who sent it, its canonical ops
-//     and the change record the rebase needs. A batch whose base is older
-//     than the ring is rebased over nothing and answered `stale: true`
-//     (the records hold what elements said before each change, which the op
-//     log does not, so it cannot stand in for them). The ring is also the
-//     first place catch-up (`GET /ops?since`) looks; the op log the second.
+//     and the change record the rebase needs. The records are also kept in
+//     the op log (a `record` line per batch, server/oplog.js), so a batch
+//     whose base is older than the ring (one made on a laptop days ago, or
+//     any batch after a restart, which empties the ring) is rebased over the
+//     records read back from the log (`gapFor`). Only where the log cannot
+//     say (a record too big to keep, lines from before records were kept, a
+//     restore in between) is the batch answered `stale: true` and applied
+//     with what still exists: each op whose element is gone is dropped on its
+//     own, and the rest land. The ring is also the first place catch-up
+//     (`GET /ops?since`) looks; the op log the second.
 //   - the document engine (`openDocument`), kept open between batches with
 //     the bytes it was last written with and the file's fingerprint at that
 //     moment: a batch costs no read and no parse while the file is still the
@@ -32,6 +37,16 @@
 import { ownStrings } from './own-strings.js';
 
 const RING_BATCHES = 2000;
+
+/** A change record that changes nothing anyone can name. Passed as the one
+ *  concurrent record when the real ones cannot be had, it puts the sync core
+ *  in its rebasing mode (an op on an element that is gone is dropped by
+ *  itself, not the whole batch refused) without making anything conflict. */
+export const UNKNOWN_PAST = Object.freeze({
+  client: '\u0000unknown',
+  by: 'outside',
+  changes: Object.freeze([Object.freeze({ op: 0, id: '\u0000unknown', kind: 'attr', name: 'data-marble-unknown-past', before: null })]),
+});
 const RING_BYTES = 64 * 1024 * 1024;
 
 const envNumber = (name, fallback) => {
@@ -144,6 +159,40 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
     return { concurrent, stale: false };
   }
 
+  /** What a batch made on `base` has to be rebased over, reaching past the
+   *  ring into the op log when it must: `{ concurrent, stale, fromLog? }`.
+   *  `stale` (with UNKNOWN_PAST as the one record) when not even the log can
+   *  say what happened since `base`. */
+  async function gapFor(docPath, state, base, client, { maxBytes = 128 * 1024 * 1024 } = {}) {
+    const gap = concurrentFor(state, base, client);
+    if (!gap.stale) return gap;
+    const unknown = { concurrent: [UNKNOWN_PAST], stale: true };
+    let entries = null;
+    try {
+      entries = await oplog.versionsSince(docPath, base, { upTo: state.v, maxBytes });
+    } catch (err) {
+      log.error?.(`[versions] reading ${docPath}'s records since v${base} failed: ${err.message}`);
+    }
+    if (!entries || entries.length !== state.v - base) return unknown;
+    // A whole-document reset by somebody else is a new start, as on the ring.
+    let from = 0;
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      if (entries[i].reset && !entries[i].ops?.length && entries[i].client !== client) {
+        from = i + 1;
+        break;
+      }
+    }
+    const concurrent = [];
+    for (const entry of entries.slice(from)) {
+      if (entry.client === client) continue;
+      if (entry.record) concurrent.push(entry.record);
+      // A batch that changed something and left no record: the past is not
+      // known well enough to rebase over.
+      else if (entry.ops?.length) return unknown;
+    }
+    return { concurrent, stale: false, fromLog: true };
+  }
+
   /** The batches after `since`, oldest first, for catch-up: from the ring
    *  when it reaches back that far, else from the op log. `{ v, batches }`,
    *  or `{ v, reset: true }` when the host can no longer produce them (or
@@ -163,7 +212,8 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
       });
     }
     if (!batches || batches.length !== v - since || batches.some((b) => b.reset || !Array.isArray(b.ops))) return { v, reset: true };
-    return { v, batches };
+    // The records are the host's, for rebasing; a page catching up needs the ops.
+    return { v, batches: batches.map(({ record, ...b }) => b) };
   }
 
   /** A document or folder moved: the versions of what it held follow the
@@ -196,5 +246,5 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
    *  document made again at this name goes on from its last version). */
   const forget = (docPath) => docs.delete(docPath);
 
-  return { stateOf, current, peek, landed, concurrentFor, since, move, reach, forget, byOf };
+  return { stateOf, current, peek, landed, concurrentFor, gapFor, since, move, reach, forget, byOf };
 }

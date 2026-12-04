@@ -146,8 +146,10 @@ test('every op-log line of a batch carries its version; a create is a marker lin
   await drive.createDocument('v-log', SOURCE, { label: 'test' });
   await post('v-log', [text('p1', 'A'), text('p2', 'B')], { batch: 'l1', base: 1 });
   const lines = await logLines('v-log');
-  assert.deepEqual(lines.map((l) => [l.v, l.type, l.by]), [[1, 'reset', 'person'], [2, 'setText', 'person'], [2, 'setText', 'person']]);
-  // History and anything else reading `since` never sees the markers.
+  // The batch's change record rides after its ops, for rebasing a late batch.
+  assert.deepEqual(lines.map((l) => [l.v, l.type, l.by]), [[1, 'reset', 'person'], [2, 'setText', 'person'], [2, 'setText', 'person'], [2, 'record', 'person']]);
+  assert.deepEqual(lines.at(-1).record.changes.map((c) => [c.kind, c.id]), [['text', 'p1'], ['text', 'p2']]);
+  // History and anything else reading `since` never sees the markers or records.
   assert.deepEqual((await drive.oplog.since('v-log')).map((l) => l.type), ['setText', 'setText']);
 });
 
@@ -287,22 +289,65 @@ test('what the core forked, dropped and fixed comes back to the sender as forks,
   }
 });
 
-test('a base older than the ring is rebased over nothing and answered stale', async () => {
+test('a base older than the ring is rebased over the records kept in the op log', async () => {
   await drive.close();
   ({ drive, port, base } = await boot());
   process.env.MARBLE_SYNC_RING_BATCHES = '3';
   try {
     await drive.createDocument('v-stale', SOURCE, { label: 'test' });
     for (let i = 0; i < 5; i += 1) await post('v-stale', [text('p2', `x${i}`)], { client: 'a', base: 1 + i });
-    const res = await post('v-stale', [text('h1', 'late')], { client: 'b', base: 1 });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.stale, true);
-    assert.equal(res.body.applied, 1);
-    const fresh = await post('v-stale', [text('h1', 'later')], { client: 'b', base: res.body.v });
-    assert.equal(fresh.body.stale, undefined);
+    // b never saw any of a's five: the ring holds three, the log all five.
+    const late = await post('v-stale', [text('p2', 'late'), text('h1', 'late')], { client: 'b', base: 1 });
+    assert.equal(late.status, 200);
+    assert.equal(late.body.stale, undefined, 'not stale: the log said what b missed');
+    assert.equal(late.body.forks.length, 1, 'b and a both rewrote p2 since v1: both versions are kept');
+    assert.match(await file('v-stale'), /<h1 data-marble-id="h1">late<\/h1>/);
   } finally {
     delete process.env.MARBLE_SYNC_RING_BATCHES;
   }
+});
+
+test('after a restart, a late batch is rebased over the records read back from the op log', async () => {
+  await drive.createDocument('v-late', SOURCE, { label: 'test' });
+  await post('v-late', [text('p1', 'Rewritten on the PC')], { client: 'pc', base: 1 });
+  await drive.close();
+  ({ drive, port, base } = await boot());
+  // Made on the Mac, offline, on v1: it removes the paragraph the PC rewrote.
+  const late = await post('v-late', [{ type: 'remove', id: 'p1' }], { client: 'mac', batch: 'mac-1', base: 1 });
+  assert.equal(late.status, 200);
+  assert.equal(late.body.stale, undefined);
+  assert.equal(late.body.forks.length, 1, 'the PC’s words are not removed unseen: the removal is a fork');
+  assert.match(await file('v-late'), /Rewritten on the PC/);
+});
+
+test('where the log cannot say what happened, a late batch keeps what it can and drops each op on a gone element by itself', async () => {
+  await drive.createDocument('v-unknown', SOURCE, { label: 'test' });
+  await post('v-unknown', [{ type: 'remove', id: 'i2' }], { client: 'pc', base: 1 });
+  // A log from before records were kept.
+  const log = path.join(ROOT, '.marble', 'v-unknown.ops.jsonl');
+  const kept = (await fsp.readFile(log, 'utf8')).split('\n').filter((l) => l && JSON.parse(l).type !== 'record');
+  await fsp.writeFile(log, kept.join('\n') + '\n');
+  await drive.close();
+  ({ drive, port, base } = await boot());
+  const late = await post('v-unknown', [text('i2', 'gone already'), text('h1', 'Kept')], { client: 'mac', batch: 'mac-2', base: 1 });
+  assert.equal(late.status, 200, JSON.stringify(late.body));
+  assert.equal(late.body.stale, true);
+  assert.equal(late.body.applied, 1);
+  assert.deepEqual(late.body.dropped.map((d) => [d.index, d.reason]), [[0, 'missing']]);
+  assert.match(await file('v-unknown'), /<h1 data-marble-id="h1">Kept<\/h1>/);
+});
+
+test('a batch sent again long after it landed, past the ids kept in memory and a restart, is a replay', async () => {
+  await drive.createDocument('v-again', SOURCE, { label: 'test' });
+  const first = await post('v-again', [text('p1', 'Once')], { client: 'mac', batch: 'mac-once', base: 1 });
+  assert.equal(first.body.v, 2);
+  for (let i = 0; i < 300; i += 1) await post('v-again', [text('p2', `n${i}`)], { client: 'pc', base: 2 + i });
+  await drive.close();
+  ({ drive, port, base } = await boot());
+  const again = await post('v-again', [text('p1', 'Once')], { client: 'mac', batch: 'mac-once', base: 1 });
+  assert.equal(again.body.replay, true);
+  assert.equal(again.body.v, 2, 'told the version it made the first time');
+  assert.equal(await drive.versions.current('v-again'), 302, 'and nothing landed twice');
 });
 
 test(`two writers on different elements of one version both land, with no fork (${hasCore() ? 'the sync core' : 'the step-1 fallback'})`, async () => {
