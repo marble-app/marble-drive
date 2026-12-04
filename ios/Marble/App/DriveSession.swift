@@ -25,6 +25,11 @@ final class DriveSession {
     var setup = AgentSetup()
     /// Each conversation's card: its newest turn, read when the card shows.
     var glances: [String: CardGlance] = [:]
+    /// The agents the Agents tab shows, in its order: what stepping from
+    /// one conversation to the next walks.
+    var agentOrder: [String] = []
+    /// The conversation stepped to, for the Agents tab to bring into view.
+    var agentFocus: String?
     /// Where the drive sits on its computer, for naming the files agents edit.
     @ObservationIgnored var workspaceRoot: String?
     @ObservationIgnored private var glanceStamp: [String: Date] = [:]
@@ -204,6 +209,14 @@ final class DriveSession {
             if let account = fields["account"] { conversations[i].account = account.string }
         }
         try? await client?.patch(conversation: id, fields)
+    }
+
+    /// Put a finished conversation away; the list follows.
+    func archive(_ id: String) {
+        Task {
+            try? await client?.archive(id)
+            await refreshAgents()
+        }
     }
 
     /// A conversation opened is a conversation read.
