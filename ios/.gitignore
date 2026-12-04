@@ -9,3 +9,7 @@ MarbleWidgets/Info.plist
 Marble/Info.plist
 build-release/
 release.log
+build-tf/
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
