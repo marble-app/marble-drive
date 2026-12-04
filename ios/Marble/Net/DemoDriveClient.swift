@@ -343,7 +343,11 @@ final class DemoDriveClient: DriveClient {
     var projectsGone: Set<String> = []
     static let projectsConversation = "cp1"
     private var projectsMade = 0
-    private var projectsSent: [(conversation: String, turn: String, at: Date, prompt: String)] = []
+    private var projectsSent: [(conversation: String, turn: String, at: Date, prompt: String, reply: String)] = []
+    /// The brief the last compile carried.
+    private(set) var lastProjectsBrief: String?
+    /// What a message in the compile's conversation that is not a compile gets back.
+    var projectsChatReply = "Done: the next board draws each state with its icon."
     var projectsSentCount: Int { projectsSent.count }
 
     func createConversation() async throws -> String {
@@ -352,13 +356,16 @@ final class DemoDriveClient: DriveClient {
     }
 
     /// A compile's brief is answered with the sample board, `projectsDelay`
-    /// later; other messages go nowhere, as before.
+    /// later, and anything else said in a compile's conversation with a
+    /// line; other messages go nowhere, as before.
     @discardableResult
     func send(_ prompt: String, in conversation: String, target: String?, brief: String?) async throws -> String? {
-        guard brief?.contains("marble-projects") == true else { return nil }
+        let compile = brief?.contains("marble-projects") == true
+        guard compile || isProjects(conversation) else { return nil }
         if projectsGone.contains(conversation) { throw DriveError.status(404, "no conversation \"\(conversation)\"") }
+        if compile { lastProjectsBrief = brief }
         let turn = "\(conversation)-t\(projectsSent.filter { $0.conversation == conversation }.count + 1)"
-        projectsSent.append((conversation, turn, Date(), prompt))
+        projectsSent.append((conversation, turn, Date(), prompt, compile ? projectsReplyText : projectsChatReply))
         return turn
     }
 
@@ -377,7 +384,7 @@ final class DemoDriveClient: DriveClient {
             e("user", ["text": .string(one.prompt)])
             e("turn.started")
             if Date().timeIntervalSince(one.at) >= projectsDelay {
-                e("text", ["text": .string(projectsReplyText)])
+                e("text", ["text": .string(one.reply)])
                 e("turn.completed")
             }
         }
@@ -418,27 +425,35 @@ final class DemoDriveClient: DriveClient {
     ]}
     ```
 
-    ```marble-visual This week, by how far along
+    ```marble-visual This week, by what each needs
     <style>
-    .b{display:grid;gap:10px}
-    .k{font:600 12px/1.3 var(--ui-font);color:var(--muted);letter-spacing:.02em}
+    .b{display:grid;gap:10px;font-family:var(--ui-font);color:var(--ink)}
+    .k{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+    .k span,.c span{display:inline-flex;align-items:center;gap:3px}
     .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .p{all:unset;box-sizing:border-box;display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center;padding:12px;border-radius:14px;background:var(--paper-2);cursor:pointer}
+    .p{all:unset;box-sizing:border-box;display:grid;gap:6px;padding:12px;border-radius:12px;background:var(--paper-2);border:1px solid var(--line);cursor:pointer}
     .p:active{background:var(--paper-3)}
-    .r{width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--c,var(--accent)) calc(var(--v)*1%),var(--line) 0);display:grid;place-items:center}
-    .r i{width:36px;height:36px;border-radius:50%;background:var(--paper-2);display:grid;place-items:center;font:600 11px/1 var(--ui-font);font-style:normal;color:var(--ink)}
-    .n{font:600 15px/1.2 var(--ui-font);color:var(--ink)}
-    .s{font:12px/1.3 var(--ui-font);color:var(--muted)}
-    .y{--c:var(--caution)}
-    .y .s{color:var(--caution)}
+    .h{display:flex;align-items:center;gap:7px;font:600 15px/1.2 var(--ui-font)}
+    .s{font-size:12px;font-weight:600}
+    .c{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted)}
+    svg{width:14px;height:14px;flex:none}
+    .ny{color:var(--caution)}.mv{color:var(--accent)}.wt{color:var(--muted)}.td{color:var(--ink)}
     </style>
+    <svg width="0" height="0" style="position:absolute"><defs>
+    <symbol id="i-y" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.2v4.6M8 11.2v.4" style="stroke:var(--paper)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-m" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5 8h6M8.6 5.4 11 8l-2.4 2.6" style="stroke:var(--paper)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-w" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5.5 4.5h5M5.5 11.5h5M6 4.5c0 2 4 2.5 4 7M10 4.5c0 2-4 2.5-4 7" style="stroke:var(--paper)" stroke-width="1.2" fill="none"/></symbol>
+    <symbol id="i-t" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-d" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></symbol>
+    <symbol id="i-k" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.2 2.2 4.2-4.6" style="stroke:var(--paper)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs></svg>
     <div class="b">
-    <div class="k">Two wait on you · four in all</div>
+    <div class="k"><span class="ny"><svg><use href="#i-y"/></svg>waits on you</span><span class="td"><svg><use href="#i-t"/></svg>to do</span><span class="mv"><svg><use href="#i-d"/></svg>under way</span><span class="wt"><svg><use href="#i-k"/></svg>done</span></div>
     <div class="g">
-    <button class="p y" aria-label="Groceries" data-answer="project:Groceries"><span class="r" style="--v:0"><i>!</i></span><span><span class="n">Groceries</span><br><span class="s">Needs you</span></span></button>
-    <button class="p" aria-label="Kyoto trip" data-answer="project:Kyoto trip"><span class="r" style="--v:75"><i>75%</i></span><span><span class="n">Kyoto trip</span><br><span class="s">Moving</span></span></button>
-    <button class="p y" aria-label="Garden" data-answer="project:Garden"><span class="r" style="--v:40"><i>40%</i></span><span><span class="n">Garden</span><br><span class="s">Needs you</span></span></button>
-    <button class="p" aria-label="Reading" data-answer="project:Reading"><span class="r" style="--v:60"><i>60%</i></span><span><span class="n">Reading</span><br><span class="s">Waiting</span></span></button>
+    <button class="p" data-answer="project:Groceries" aria-label="Groceries"><span class="h"><svg class="ny"><use href="#i-y"/></svg>Groceries</span><span class="s ny">Needs you</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span></span></button>
+    <button class="p" data-answer="project:Kyoto trip" aria-label="Kyoto trip"><span class="h"><svg class="mv"><use href="#i-m"/></svg>Kyoto trip</span><span class="s mv">Moving · 75%</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span><span class="td"><svg><use href="#i-t"/></svg>1</span><span class="mv"><svg><use href="#i-d"/></svg>1</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
+    <button class="p" data-answer="project:Garden" aria-label="Garden"><span class="h"><svg class="ny"><use href="#i-y"/></svg>Garden</span><span class="s ny">Needs you · 40%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
+    <button class="p" data-answer="project:Reading" aria-label="Reading"><span class="h"><svg class="wt"><use href="#i-w"/></svg>Reading</span><span class="s wt">Waiting · 60%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
     </div>
     </div>
     ```

@@ -1,0 +1,59 @@
+name: Mac app
+
+# Marble for Mac (desktop/): the Electron app. Runs its tests on a Mac, builds
+# it for Apple Silicon and Intel, and photographs the window.
+#
+# The builds are signed ad hoc, not with a Developer ID, so a Mac that
+# downloads one asks before opening it (desktop/README.md says how to open
+# it). Signing and notarizing with the owner's certificate come later.
+
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Tests
+        run: npm test
+      - name: Build for Apple Silicon and Intel
+        run: |
+          CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --x64 --publish never
+          ls dist
+          for pair in "mac-arm64:arm64" "mac:x64"; do
+            dir=${pair%%:*}; arch=${pair##*:}
+            codesign --force --deep --sign - "dist/$dir/Marble.app"
+            codesign --verify --deep --strict "dist/$dir/Marble.app"
+            hdiutil create -volname Marble -srcfolder "dist/$dir/Marble.app" -ov -format UDZO "dist/Marble-$arch.dmg" >/dev/null
+          done
+          du -sh dist/mac-arm64/Marble.app dist/*.dmg
+      - name: Photograph the window
+        if: ${{ !cancelled() }}
+        run: node test/shot.js dist/mac-arm64/Marble.app ../shots/window.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marble-mac
+          path: |
+            desktop/dist/*.dmg
+            shots/
+          if-no-files-found: ignore

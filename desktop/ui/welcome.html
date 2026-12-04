@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Open your drive</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 6 14 10 10 14 6 10z"/></svg></div>
+  <h1>Open your drive</h1>
+  <p>Marble opens your drive from your PC: the same pages, sidebar and agents you use on the web, with tabs.</p>
+  <form>
+    <label for="address">Your drive’s address</label>
+    <input id="address" name="address" placeholder="name.marbledrive.app" autocomplete="url" spellcheck="false" autocapitalize="off" required>
+    <div class="go">
+      <button class="primary passkey" type="submit">Sign in with a passkey</button>
+      <button class="quiet here" type="button">Open it with the passphrase</button>
+    </div>
+  </form>
+  <p class="note">A passkey sign-in opens in your browser, where your passkey is. Allow Marble there and it comes back here. The passphrase works only at home, on your PC’s network.</p>
+  <p class="say" role="status" aria-live="polite"></p>
+</main>
+<script src="welcome.js"></script>
+</body>
+</html>

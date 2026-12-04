@@ -13,7 +13,3 @@ build-tf/
 fastlane/report.xml
 fastlane/README.md
 fastlane/test_output/
-MarbleMac/Info.plist
-MarbleMac/MarbleMac.entitlements
-build-mac/
-mac.log

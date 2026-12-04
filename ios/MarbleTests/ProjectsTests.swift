@@ -440,6 +440,120 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(demo.projectsSentCount, 2, "and a pull always compiles")
     }
 
+    // MARK: what the owner does to items
+
+    func testMarksAreLaidOverTheBoard() throws {
+        let board = try XCTUnwrap(ProjectsBoard.parse(Self.fullReply, at: Self.at, conversation: nil))
+        let kyoto = board.projects[0]
+        let marks: [String: ItemMark] = [
+            ItemMark.key("Kyoto trip", "Book the tea house"): ItemMark(status: .done, at: Self.at),
+            ItemMark.key("Kyoto trip", "Print the day"): ItemMark(removed: true, at: Self.at),
+            ItemMark.key("Garden", "Book the tea house"): ItemMark(removed: true, at: Self.at),
+        ]
+        let shown = kyoto.marked(marks)
+        XCTAssertEqual(shown.items.map(\.title), ["Book the tea house"], "what was taken off is gone")
+        XCTAssertEqual(shown.items[0].status, .done, "and a tick is done")
+        XCTAssertEqual(kyoto.marked([:]), kyoto)
+    }
+
+    func testTickingUntickingRemovingAndStartingAnAgent() throws {
+        let (folder, defaults) = scratch()
+        let compiler = ProjectsCompiler(drive: "d", folder: folder, defaults: defaults)
+        compiler.board = try XCTUnwrap(ProjectsBoard.parse(Self.fullReply, at: Self.at, conversation: nil))
+        let kyoto = try XCTUnwrap(compiler.board?.projects.first)
+
+        compiler.tick("Book the tea house", in: "Kyoto trip", done: true, was: .waiting)
+        XCTAssertEqual(compiler.shown(kyoto).items[0].status, .done)
+        compiler.tick("Book the tea house", in: "Kyoto trip", done: false, was: .waiting)
+        XCTAssertEqual(compiler.shown(kyoto).items[0].status, .waiting, "unticked, it is what the board said")
+        XCTAssertTrue(compiler.marks.isEmpty, "and leaves no mark")
+
+        compiler.started("c9", on: "Print the day", in: "Kyoto trip")
+        XCTAssertEqual(compiler.shown(kyoto).items[1].status, .doing, "an agent started on it puts it under way")
+        XCTAssertEqual(compiler.shown(kyoto).items[1].started, "c9")
+        XCTAssertEqual(ItemRow.ways(compiler.shown(kyoto).items[1], documents: []).map(\.route), [.document("Trips/Kyoto Trip"), .conversation("c9")], "it leads to its page and to that agent")
+        compiler.tick("Print the day", in: "Kyoto trip", done: true, was: .todo)
+        compiler.tick("Print the day", in: "Kyoto trip", done: false, was: .todo)
+        XCTAssertEqual(compiler.shown(kyoto).items[1].status, .doing, "unticked, the agent is still on it")
+
+        compiler.remove("Print the day", in: "Kyoto trip")
+        XCTAssertEqual(compiler.shown(kyoto).items.map(\.title), ["Book the tea house"])
+        compiler.remove("Print the day", in: "Kyoto trip", false)
+        XCTAssertEqual(compiler.shown(kyoto).items.count, 2, "and put back")
+
+        let again = ProjectsCompiler(drive: "d", folder: folder, defaults: defaults)
+        XCTAssertEqual(again.marks, compiler.marks, "marks are kept on the phone")
+    }
+
+    func testSomethingTheBoardCalledDoneCanBeUntickedAndCleared() {
+        let (folder, defaults) = scratch()
+        let compiler = ProjectsCompiler(drive: "d", folder: folder, defaults: defaults)
+        let project = Project(name: "P", folder: nil, state: .moving, progress: nil, summary: "", next: nil, items: [
+            ProjectItem(title: "A", detail: nil, status: .done, due: nil, link: nil),
+            ProjectItem(title: "B", detail: nil, status: .todo, due: nil, link: nil),
+        ])
+        compiler.tick("A", in: "P", done: false, was: .done)
+        XCTAssertEqual(compiler.shown(project).items[0].status, .todo)
+        compiler.tick("B", in: "P", done: true, was: .todo)
+        compiler.clearDone(in: compiler.shown(project))
+        XCTAssertEqual(compiler.shown(project).items.map(\.title), ["A"], "Clear takes what shows as done off the board")
+    }
+
+    func testMarksRideInTheNextBriefAndGoWhenTheBoardDropsTheirItem() async {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        compiler.tick("Book the tea house", in: "Kyoto trip", done: true, was: .waiting)
+        compiler.remove("Water the ferns", in: "Garden")
+        await compiler.compile(with: demo)
+        let brief = demo.lastProjectsBrief ?? ""
+        XCTAssertTrue(brief.hasPrefix(ProjectsBrief.text), "the brief comes first")
+        XCTAssertTrue(brief.contains("Ticked done: “Book the tea house” (Kyoto trip)."), brief)
+        XCTAssertTrue(brief.contains("Took off the board: “Water the ferns” (Garden)."), brief)
+        XCTAssertNotNil(compiler.marks[ItemMark.key("Kyoto trip", "Book the tea house")], "the sample board still lists it, so the tick stays")
+        XCTAssertNil(compiler.marks[ItemMark.key("Garden", "Water the ferns")], "a board without the item has heard, so the mark goes")
+        XCTAssertEqual(compiler.board.flatMap { compiler.shown($0.projects[1]).items.first?.status }, .done)
+    }
+
+    func testTheBriefWithManyMarksStillFitsTheHost() {
+        var marks: [String: ItemMark] = [:]
+        for i in 0..<300 {
+            let title = String(repeating: "a long title ", count: 8) + "\(i)"
+            marks[ItemMark.key("A project with a long name \(i)", title)] = ItemMark(status: i % 2 == 0 ? .done : nil, removed: i % 2 == 1, at: Self.at.addingTimeInterval(Double(i)))
+        }
+        let brief = ProjectsBrief.withMarks(marks)
+        XCTAssertLessThanOrEqual(brief.utf16.count, ProjectsBrief.limit)
+        XCTAssertTrue(brief.contains("Ticked done: “a long title"), "the newest marks are told first")
+        XCTAssertTrue(brief.contains(ProjectsBrief.text))
+        XCTAssertEqual(ProjectsBrief.withMarks([:]), ProjectsBrief.text, "with no marks the brief is as it was")
+    }
+
+    func testTheBriefAsksForIconsAndColoursNotColourAlone() {
+        XCTAssertTrue(ProjectsBrief.text.contains("never rests on colour alone"))
+        XCTAssertTrue(ProjectsBrief.text.contains("legend in words"))
+    }
+
+    func testAMessageInTheProjectsConversationIsNoFailedCompile() async throws {
+        let (folder, defaults) = scratch()
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
+        await compiler.compile(with: demo)
+        let board = try XCTUnwrap(compiler.board)
+        try await demo.send("Use icons instead of dots", in: "cp1", target: nil, brief: nil)
+        await compiler.catchUp(with: demo)
+        XCTAssertEqual(compiler.phase, .idle, "an answer that is not a board is no news")
+        XCTAssertEqual(compiler.board?.projects, board.projects)
+        await compiler.catchUp(with: demo)
+        XCTAssertEqual(compiler.phase, .idle)
+
+        demo.projectsChatReply = DemoDriveClient.projectsReply.replacingOccurrences(of: "Two things wait on you; Kyoto is nearly placed\"", with: "Redrawn\"")
+        try await demo.send("Redraw it", in: "cp1", target: nil, brief: nil)
+        await compiler.catchUp(with: demo)
+        XCTAssertEqual(compiler.board?.headline, "Redrawn", "a board in an answer is taken")
+    }
+
     /// The sample drive's conversations live in memory, so its board and
     /// compile do too: each launch starts clean, never silenced by the last.
     func testTheSampleDriveStartsEachLaunchWithoutABoard() async {

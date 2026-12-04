@@ -1,0 +1,91 @@
+// What the app remembers between launches, in its own folder in Library:
+// which drive it opens, the key it signs in with (encrypted with the
+// Keychain through safeStorage), and the windows and tabs that were open.
+// Nothing of the drive itself is kept here.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { app, safeStorage } = require('electron');
+
+class Store {
+  constructor(dir = app.getPath('userData')) {
+    this.file = path.join(dir, 'marble.json');
+    this.data = { drive: null, key: null, windows: [], closed: [] };
+    try {
+      this.data = { ...this.data, ...JSON.parse(fs.readFileSync(this.file, 'utf8')) };
+    } catch {
+      // A first launch, or a file that could not be read: start clean.
+    }
+    this.timer = null;
+  }
+
+  get drive() {
+    return this.data.drive;
+  }
+
+  setDrive(origin) {
+    if (origin !== this.data.drive) this.data.key = null;
+    this.data.drive = origin;
+    this.saveSoon();
+  }
+
+  /** The app key a passkey sign-in gave this Mac, or null. */
+  key() {
+    const stored = this.data.key;
+    if (!stored) return null;
+    try {
+      if (stored.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
+      return stored.startsWith('raw:') ? stored.slice(4) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  setKey(key) {
+    if (!key) this.data.key = null;
+    else if (safeStorage.isEncryptionAvailable()) this.data.key = 'enc:' + safeStorage.encryptString(key).toString('base64');
+    // Only where the system offers no keychain (a test machine); never on a Mac.
+    else this.data.key = 'raw:' + key;
+    this.saveSoon();
+  }
+
+  get windows() {
+    return this.data.windows ?? [];
+  }
+
+  setWindows(windows) {
+    this.data.windows = windows;
+    this.saveSoon();
+  }
+
+  /** Tabs closed lately, newest last, for Reopen Closed Tab. */
+  pushClosed(url) {
+    this.data.closed = [...(this.data.closed ?? []), url].slice(-20);
+    this.saveSoon();
+  }
+
+  popClosed() {
+    const url = (this.data.closed ?? []).pop();
+    this.saveSoon();
+    return url;
+  }
+
+  saveSoon() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.saveNow(), 300);
+  }
+
+  saveNow() {
+    clearTimeout(this.timer);
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = this.file + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+      fs.renameSync(tmp, this.file);
+    } catch (error) {
+      console.error('[marble] could not save the app state:', error.message);
+    }
+  }
+}
+
+module.exports = { Store };
