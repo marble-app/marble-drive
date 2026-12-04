@@ -109,11 +109,11 @@
    "rows": 0
   },
   {
-   "k": "rows",
+   "k": "chips",
    "ids": [
     "f00000000005"
    ],
-   "show": "bar"
+   "more": 1
   }
  ],
  "island": [

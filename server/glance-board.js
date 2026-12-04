@@ -552,8 +552,14 @@ export function layoutRules(plan, agents, surface) {
       switch (plan.mode) {
         case 'single':
           return [{ k: 'hero', id: lead.id, rows: rowsFor(lead) + 1 }, ...(others.length ? [{ k: 'chips', ids: ids(others) }] : [])];
-        case 'focus':
-          return [{ k: 'hero', id: lead.id, rows: 0 }, { k: 'rows', ids: ids(live.filter((a) => a.id !== lead.id)), show: 'bar' }, ...(review.length ? [{ k: 'chips', ids: ids(review) }] : [])];
+        case 'focus': {
+          // One other at work gets a row with its bar; more, and everyone
+          // else is a chip, so no one falls off the Lock Screen.
+          const rest = live.filter((a) => a.id !== lead.id);
+          return rest.length === 1 && !review.length
+            ? [{ k: 'hero', id: lead.id, rows: 0 }, { k: 'rows', ids: ids(rest), show: 'bar' }]
+            : [{ k: 'hero', id: lead.id, rows: 0 }, { k: 'chips', ids: ids([...rest, ...review]) }];
+        }
         case 'many':
           return [...head, { k: 'tally', of: tallyOf(plan.n) }, { k: 'rings', ids: ids(by(['work'])) }];
         case 'ask':

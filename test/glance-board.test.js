@@ -121,6 +121,10 @@ test('room left on the Lock Screen names the agents a design left out', () => {
   assert.equal(board.lock[0].k, 'ask');
   assert.equal(board.lock.at(-1).k, 'chips');
   assert.deepEqual(new Set([board.lock[0].id, ...board.lock.at(-1).ids, ...(board.lock.at(-1).more ? ['more'] : [])]).size >= 3, true);
+  // By rule, three at work: the one in front, and the other two as chips.
+  const ruled = composeBoard(agentEntries(agentScenarios().find((x) => x.name === 'focus-three').summaries, [], { now: NOW }), { now: NOW });
+  assert.deepEqual(ruled.lock.map((b) => b.k), ['hero', 'chips']);
+  assert.equal(ruled.lock[1].ids.length + (ruled.lock[1].more ?? 0), 2);
   // A tall hero gives up its steps so the others are named.
   const three = agentScenarios().find((x) => x.name === 'focus-three');
   const e3 = agentEntries(three.summaries, [], { now: NOW });
