@@ -210,7 +210,7 @@ export function createCursorProvider({
       };
     },
 
-    async prepare({ workspace, mcp, browser = null, capability = 'documents', kind = 'drive' }) {
+    async prepare({ workspace, mcp, browser = null, capability = 'documents', kind = 'drive', connections = [] }) {
       const servers = await userMcpServers(userDir);
       if (servers.length) {
         throw new Error(
@@ -228,6 +228,11 @@ export function createCursorProvider({
       const mcpFile = path.join(dir, 'mcp.json');
       const config = { mcpServers: { marble: { command: mcp.command, args: mcp.args, env: mcp.env } } };
       if (capability === 'full' && browser) config.mcpServers.browser = browser;
+      if (capability === 'full') {
+        for (const server of connections) {
+          if (!config.mcpServers[server.name]) config.mcpServers[server.name] = { url: server.url, headers: server.headers };
+        }
+      }
       await writePrivateFile(mcpFile, JSON.stringify(config, null, 2));
 
       const cap = capability === 'full' ? 'full' : 'documents';

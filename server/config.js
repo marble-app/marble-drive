@@ -5,6 +5,7 @@
 // Drive can see and edit, which is a lovely idea and a terrible way to hold the
 // secret that guards it.
 
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -290,6 +291,11 @@ export function loadConfig(env = process.env) {
     agentKeysFile: path.resolve(str('MARBLE_DRIVE_AGENT_KEYS', str('MARBLE_GUEST', '') === '1'
       ? path.join(str('HOME', os.homedir()), '.config', 'marble-drive', 'agent-keys')
       : path.join(process.cwd(), '.agent-keys.local'))),
+    // The tokens of the accounts connected in Settings › Connectors
+    // (server/connections): outside the drive for the same reason as the keys,
+    // and one file per drive, so two drives on one machine never share a login.
+    connectionsFile: path.resolve(str('MARBLE_DRIVE_CONNECTIONS_FILE', path.join(str('HOME', os.homedir()), '.config', 'marble-drive', 'connections',
+      `${crypto.createHash('sha256').update(root).digest('hex').slice(0, 16)}.json`))),
     // Where a pasted API key is checked before it is kept (server/agent/key-check.js).
     anthropicBase: str('MARBLE_DRIVE_ANTHROPIC_BASE', 'https://api.anthropic.com'),
     openaiBase: str('MARBLE_DRIVE_OPENAI_BASE', 'https://api.openai.com'),

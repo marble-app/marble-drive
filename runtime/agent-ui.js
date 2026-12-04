@@ -9220,6 +9220,51 @@
     .usage-group .meter[data-kind="share"] .meter-bar i { background: var(--muted); }
     .usage-group .meter-pct { font-size: 12.5px; font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; }
     .usage-group .reset { grid-column: 2 / 4; font-size: 11.5px; color: var(--faint); }
+    /* Connectors: each connected account a quiet box, the services to add
+       as plain buttons, and the one form that opens under them. */
+    .sheet[data-tab="connectors"] { width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 880px); }
+    .pane-connectors { display: flex; flex-direction: column; gap: 14px; }
+    .pane-connectors[hidden] { display: none; }
+    .pane-connectors .empty { margin: 0; color: var(--faint); font-size: 13px; }
+    .conns { display: flex; flex-direction: column; gap: 8px; }
+    .conn { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 8px; display: grid; gap: 2px; }
+    .conn[data-on="false"] { background: var(--paper-2); }
+    .conn-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .conn-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .conn-head input { flex: 1; font-size: 13px; padding: 3px 6px; }
+    .conn-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .conn-state[data-tone="bad"] { color: var(--danger); }
+    .conn .who { margin: 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+    .conn .error { margin: 0; font-size: 12px; color: var(--danger); }
+    .conn code, .add-form code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--faint); overflow-wrap: anywhere; }
+    .conn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin: 4px 0 0 -6px; }
+    .conn-actions button.link { font-size: 12px; }
+    .conn-actions button.link.danger { color: var(--danger); }
+    .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 4px 6px; cursor: pointer; }
+    .switch input { margin: 0; accent-color: var(--accent-ink); }
+    .conn-tools { margin: 6px 0 2px; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; max-height: 240px; overflow: auto; font-size: 12px; }
+    .conn-tools li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+    .conn-tools li[data-allowed="false"] { opacity: .55; }
+    .conn-tools .rw { color: var(--faint); font-size: 11.5px; }
+    .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kinds button { font-size: 12.5px; padding: 5px 10px; }
+    .kinds button[aria-pressed="true"] { background: var(--card); border-color: var(--ink); }
+    .add-form { display: grid; gap: 10px; font-size: 13px; padding-top: 4px; }
+    .add-form[hidden] { display: none; }
+    .add-form .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .add-form .help { margin: 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+    .add-form .help a { color: var(--accent-ink); }
+    .add-form .copyline { display: flex; gap: 6px; }
+    .add-form .copyline input { flex: 1; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .add-form textarea { font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; height: 8.5em; resize: vertical; }
+    .add-form .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .add-form .checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .add-form .checks input { margin: 0; accent-color: var(--accent-ink); }
+    .add-form .client[hidden], .add-form .field[hidden], .add-form .help[hidden] { display: none; }
+    .add-form .client { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .add-form .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+    .add-form .row-actions .said { flex: 1; font-size: 12px; color: var(--muted); }
+    .add-form .row-actions .said.error { color: var(--danger); }
     /* Under a finger. The fields are 16px, or iOS zooms the page in on the
        key field and leaves it there; the buttons and tabs are 44pt; and the
        sheet centres on the strip a person can see, so with the keyboard up
@@ -9253,7 +9298,7 @@
       return value === null ? pref.byDefault : value === '1';
     } catch { return pref.byDefault; }
   };
-  const TABS = new Set(['settings', 'chat', 'voice', 'usage', 'accounts']);
+  const TABS = new Set(['settings', 'chat', 'voice', 'usage', 'accounts', 'connectors']);
   const CHAT_KEYS = [
     ['⌘J', 'Ask about the selection, or what the pointer is on'],
     ['⌘⇧J', 'Show or hide the chat'],
@@ -9275,12 +9320,14 @@
             <button type="button" role="tab" data-tab="voice" aria-selected="false">Voice</button>
             <button type="button" role="tab" data-tab="usage" aria-selected="false">Usage</button>
             <button type="button" role="tab" data-tab="accounts" aria-selected="false" hidden>Accounts</button>
+            <button type="button" role="tab" data-tab="connectors" aria-selected="false" hidden>Connectors</button>
           </div>
           <div class="body" data-pane="settings"></div>
           <div class="pane-chat" data-pane="chat" hidden></div>
           <div class="pane-voice" data-pane="voice" hidden></div>
           <div class="pane-usage" data-pane="usage" hidden></div>
           <div class="pane-usage pane-accounts" data-pane="accounts" hidden></div>
+          <div class="pane-connectors" data-pane="connectors" hidden></div>
           <p class="status"></p>
           <div class="actions">
             <button type="button" class="close">Cancel</button>
@@ -9293,6 +9340,8 @@
       this.usagePane = root.querySelector('[data-pane="usage"]');
       this.accountsPane = root.querySelector('[data-pane="accounts"]');
       this.accountsTab = root.querySelector('[data-tab="accounts"]');
+      this.connectorsPane = root.querySelector('[data-pane="connectors"]');
+      this.connectorsTab = root.querySelector('[data-tab="connectors"]');
       this.status = root.querySelector('.status');
       this.saveButton = root.querySelector('.save');
       this.closeButton = root.querySelector('.close');
@@ -9308,6 +9357,13 @@
       this.setAttribute('data-open', this.getAttribute('data-open') || 'false');
       this.onOpen = (event) => this.open(event?.detail?.tab);
       addEventListener('marble:agent-settings', this.onOpen);
+      // A sign-in finishes in the tab it opened (server/connections), which says so here.
+      try {
+        this.connectionsChannel = new BroadcastChannel('marble-connections');
+        this.connectionsChannel.onmessage = () => {
+          if (this.getAttribute('data-open') === 'true') this.loadConnections({ keepForm: false });
+        };
+      } catch { /* no BroadcastChannel: Refresh by reopening */ }
       this.shadowRoot.querySelector('.backdrop').addEventListener('click', () => this.close());
       this.closeButton.addEventListener('click', () => this.close());
       this.saveButton.addEventListener('click', () => this.save());
@@ -9329,6 +9385,8 @@
       this.unwatchTheme?.();
       this.unwatchTheme = null;
       removeEventListener('marble:agent-settings', this.onOpen);
+      this.connectionsChannel?.close();
+      this.connectionsChannel = null;
       removeEventListener('keydown', this.onKey, true);
     }
 
@@ -9353,8 +9411,10 @@
       this.voicePane.hidden = this.tab !== 'voice';
       this.usagePane.hidden = this.tab !== 'usage';
       this.accountsPane.hidden = this.tab !== 'accounts';
+      this.connectorsPane.hidden = this.tab !== 'connectors';
       this.shadowRoot.querySelector('.sheet').dataset.tab = this.tab;
-      const readOnly = this.tab === 'usage' || this.tab === 'accounts';
+      // Accounts and connectors change as they are pressed; there is nothing to save.
+      const readOnly = this.tab === 'usage' || this.tab === 'accounts' || this.tab === 'connectors';
       this.saveButton.hidden = readOnly;
       this.closeButton.textContent = readOnly ? 'Close' : 'Cancel';
     }
@@ -9389,6 +9449,7 @@
       this.usagePane.replaceChildren(h('p', 'empty', 'Loading…'));
       this.accountsPane.replaceChildren(h('p', 'empty', 'Loading…'));
       this.loadAccounts();
+      this.loadConnections();
       this.setTab(this.tab);
       let providers = [];
       let settings = { defaultProvider: '', models: {}, keys: { anthropic: false, claude: false, cursor: false, openai: false } };
@@ -9591,6 +9652,464 @@
         }
         pane.append(group);
       }
+    }
+
+    /** Settings › Connectors (server/connections): the accounts on other
+     *  services that agents can use, each its own set of tools, and a form
+     *  to add another. Changes are made as they are pressed. */
+    async loadConnections({ keepForm = true } = {}) {
+      const token = (this.connectionsToken = (this.connectionsToken ?? 0) + 1);
+      let view = null;
+      try {
+        view = await this.api.connections?.();
+      } catch { /* no connectors on this drive */ }
+      if (token !== this.connectionsToken) return;
+      // A drive without them (hosted for someone else, agents off) has no tab.
+      this.connectorsTab.hidden = !view;
+      if (!view) {
+        if (this.tab === 'connectors') this.setTab('settings');
+        return;
+      }
+      this.connectionsView = view;
+      const pane = this.connectorsPane;
+      const form = keepForm ? pane.querySelector('.add') : null;
+      pane.replaceChildren(h('p', 'hint', 'Agents can use these accounts in every chat, from the next message on. Each account is its own set of tools, so two of one service never mix.'));
+      const list = h('div', 'conns');
+      if (!view.connections.length) list.append(h('p', 'empty', 'No accounts connected yet.'));
+      for (const connection of view.connections) list.append(this.connectionRow(connection));
+      pane.append(list);
+      pane.append(form ?? this.connectionAdder(view));
+    }
+
+    connectionRow(connection) {
+      const row = h('section', 'conn');
+      row.dataset.id = connection.id;
+      row.dataset.on = String(connection.on);
+      const head = h('div', 'conn-head');
+      const title = h('h3', '', connection.label);
+      const state = h('span', 'conn-state');
+      if (!connection.on) state.textContent = 'Off';
+      else if (connection.needsSignIn) { state.textContent = 'Needs sign-in'; state.dataset.tone = 'bad'; }
+      else if (!connection.signedIn) { state.textContent = 'Not signed in'; state.dataset.tone = 'bad'; }
+      else if (connection.error) { state.textContent = 'Not answering'; state.dataset.tone = 'bad'; }
+      else state.textContent = 'Connected';
+      head.append(title, state);
+      row.append(head);
+      row.append(h('p', 'who', connection.account ? `${connection.kindName} · ${connection.account}` : connection.kindName));
+      const tools = h('p', 'who');
+      const name = h('code', '', `mcp__${connection.name}`);
+      tools.append(name);
+      const counted = connection.tools != null ? ` · ${connection.tools} ${connection.tools === 1 ? 'tool' : 'tools'}` : '';
+      tools.append(document.createTextNode(`${counted}${connection.policy === 'read' ? ' · Read only' : ''}`));
+      row.append(tools);
+      if (connection.error && connection.on) row.append(h('p', 'error', connection.error));
+
+      const actions = h('div', 'conn-actions');
+      const toggle = (label, checked, patch) => {
+        const wrap = h('label', 'switch');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = checked;
+        box.addEventListener('change', async () => {
+          box.disabled = true;
+          try {
+            await this.api.setConnection(connection.id, patch(box.checked));
+          } catch (err) {
+            this.say(err.message, true);
+          }
+          this.loadConnections();
+        });
+        wrap.append(box, h('span', '', label));
+        return wrap;
+      };
+      actions.append(toggle('Agents can use it', connection.on, (on) => ({ on })));
+      actions.append(toggle('Read only', connection.policy === 'read', (read) => ({ policy: read ? 'read' : 'all' })));
+      if (connection.canSignIn) {
+        const again = h('button', 'link', connection.needsSignIn || !connection.signedIn ? 'Sign in' : 'Sign in again');
+        again.type = 'button';
+        again.addEventListener('click', () => this.signInConnection(connection, again));
+        actions.append(again);
+      }
+      const see = h('button', 'link', 'See tools');
+      see.type = 'button';
+      see.addEventListener('click', () => this.showConnectionTools(connection, row, see));
+      const rename = h('button', 'link', 'Rename');
+      rename.type = 'button';
+      rename.addEventListener('click', () => {
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.value = connection.label;
+        field.setAttribute('aria-label', 'Name');
+        title.replaceWith(field);
+        field.focus();
+        field.select();
+        let done = false;
+        const finish = async (keep) => {
+          if (done) return;
+          done = true;
+          const label = field.value.trim();
+          if (keep && label && label !== connection.label) {
+            try {
+              await this.api.setConnection(connection.id, { label });
+            } catch (err) {
+              this.say(err.message, true);
+            }
+          }
+          this.loadConnections();
+        };
+        field.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+          if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+        });
+        field.addEventListener('blur', () => finish(true));
+      });
+      const remove = h('button', 'link danger', 'Remove');
+      remove.type = 'button';
+      remove.addEventListener('click', async () => {
+        if (remove.dataset.sure !== 'true') {
+          remove.dataset.sure = 'true';
+          remove.textContent = `Remove ${connection.label}`;
+          setTimeout(() => {
+            if (remove.isConnected) {
+              remove.dataset.sure = 'false';
+              remove.textContent = 'Remove';
+            }
+          }, 4000);
+          return;
+        }
+        remove.disabled = true;
+        try {
+          await this.api.removeConnection(connection.id);
+        } catch (err) {
+          this.say(err.message, true);
+        }
+        this.loadConnections();
+      });
+      actions.append(see, rename, remove);
+      row.append(actions);
+      return row;
+    }
+
+    say(text, error = false) {
+      this.status.textContent = text;
+      this.status.classList.toggle('error', Boolean(error));
+    }
+
+    /** A blank tab opened while the press still counts as one, so the browser lets it open; pointed at the sign-in once the host answers. */
+    openSignInTab() {
+      let tab = null;
+      try {
+        tab = window.open('about:blank', '_blank');
+        if (tab) tab.opener = null;
+      } catch { /* blocked: a link stands in */ }
+      return tab;
+    }
+
+    sendToSignIn(tab, url, where) {
+      if (tab && !tab.closed) {
+        tab.location.href = url;
+        return;
+      }
+      // The browser kept the tab from opening: a link the person presses instead.
+      const link = h('a', '', 'Open the sign-in');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      where.replaceChildren(link);
+    }
+
+    async signInConnection(connection, button) {
+      const tab = this.openSignInTab();
+      button.disabled = true;
+      try {
+        const { signIn } = await this.api.signInConnection(connection.id);
+        this.say(`Finish signing in to ${connection.kindName} in the new tab.`);
+        this.sendToSignIn(tab, signIn, this.status);
+      } catch (err) {
+        tab?.close();
+        this.say(err.message, true);
+      }
+      button.disabled = false;
+    }
+
+    async showConnectionTools(connection, row, button) {
+      const open = row.querySelector('.conn-tools');
+      if (open) {
+        open.remove();
+        button.textContent = 'See tools';
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Asking…';
+      try {
+        const { tools } = await this.api.checkConnection(connection.id);
+        const list = h('ul', 'conn-tools');
+        for (const tool of tools) {
+          const item = h('li');
+          item.dataset.allowed = String(tool.allowed);
+          item.title = tool.description || '';
+          item.append(h('code', '', tool.name), h('span', 'rw', tool.reads ? 'Reads' : tool.allowed ? 'Changes' : 'Changes · off'));
+          list.append(item);
+        }
+        if (!tools.length) list.append(h('li', 'rw', 'It offers no tools.'));
+        row.append(list);
+        button.textContent = 'Hide tools';
+      } catch (err) {
+        this.say(err.message, true);
+        button.textContent = 'See tools';
+        this.loadConnections();
+      }
+      button.disabled = false;
+    }
+
+    /** The services to add, and the one form for whichever is picked. */
+    connectionAdder(view) {
+      const box = document.createElement('fieldset');
+      box.className = 'add';
+      box.append(h('legend', '', 'Add an account'));
+      const kinds = h('div', 'kinds');
+      const form = h('div', 'add-form');
+      form.hidden = true;
+      for (const kind of view.kinds) {
+        const pick = h('button', '', kind.name);
+        pick.type = 'button';
+        pick.setAttribute('aria-pressed', 'false');
+        pick.title = kind.about;
+        pick.addEventListener('click', () => {
+          const was = pick.getAttribute('aria-pressed') === 'true';
+          for (const other of kinds.children) other.setAttribute('aria-pressed', 'false');
+          if (was) {
+            form.hidden = true;
+            return;
+          }
+          pick.setAttribute('aria-pressed', 'true');
+          this.fillConnectionForm(form, kind, view);
+          form.hidden = false;
+          form.querySelector('input:not([readonly])')?.focus();
+        });
+        kinds.append(pick);
+      }
+      box.append(kinds, form);
+      return box;
+    }
+
+    fillConnectionForm(form, kind, view) {
+      const field = (label, input, note = '') => {
+        const wrap = h('label', 'field');
+        wrap.append(h('span', '', label), input);
+        if (note) wrap.append(h('span', 'help', note));
+        return wrap;
+      };
+      const input = (type = 'text', placeholder = '') => {
+        const node = document.createElement('input');
+        node.type = type;
+        if (placeholder) node.placeholder = placeholder;
+        node.autocomplete = 'off';
+        node.spellcheck = false;
+        return node;
+      };
+      const help = (text, link = null, linkText = '') => {
+        const p = h('p', 'help', text);
+        if (link) {
+          const a = h('a', '', linkText);
+          a.href = link;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          p.append(' ', a);
+        }
+        return p;
+      };
+      const copyLine = (value, label) => {
+        const line = h('div', 'copyline');
+        const shown = input();
+        shown.readOnly = true;
+        shown.value = value;
+        shown.setAttribute('aria-label', label);
+        const copy = h('button', '', 'Copy');
+        copy.type = 'button';
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            copy.textContent = 'Copied';
+          } catch {
+            shown.select();
+          }
+        });
+        line.append(shown, copy);
+        return line;
+      };
+
+      const name = input('text', kind.id === 'custom' ? 'Team wiki' : `${kind.name} · Work`);
+      const preview = h('code', '');
+      const slug = () => name.value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'connection';
+      const nameField = field('Name', name);
+      const toolsLine = h('span', 'help');
+      // Empty, it is named after the account it signs in as (server/connections).
+      const showName = () => {
+        if (!name.value.trim()) {
+          toolsLine.replaceChildren(`Leave it empty to name it after the account, such as ${kind.id === 'slack' ? 'Slack · Ai2' : kind.id === 'custom' ? 'the server' : `${kind.name} · you@work.org`}.`);
+          return;
+        }
+        preview.textContent = `mcp__${slug()}`;
+        toolsLine.replaceChildren('Agents see its tools as ', preview);
+      };
+      name.addEventListener('input', showName);
+      showName();
+      nameField.append(toolsLine);
+      const parts = [h('p', 'help', kind.about), nameField];
+
+      let server = null;
+      if (kind.id === 'custom') {
+        server = input('url', 'https://mcp.example.com/mcp');
+        parts.push(field('Server address', server));
+      }
+
+      const products = [];
+      if (kind.products) {
+        const checks = h('div', 'checks');
+        const NAMES = { gmail: 'Gmail', calendar: 'Calendar', drive: 'Drive' };
+        for (const product of kind.products) {
+          const label = h('label');
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.checked = true;
+          box.value = product;
+          products.push(box);
+          label.append(box, h('span', '', NAMES[product] ?? product));
+          checks.append(label);
+        }
+        parts.push(checks);
+      }
+
+      let token = null;
+      if (kind.auth === 'token' || kind.id === 'custom') {
+        if (kind.tokenHelp) parts.push(help(kind.tokenHelp, kind.tokenLink, kind.id === 'slack' ? 'Open Slack apps' : 'Make one'));
+        if (kind.manifest) {
+          const manifest = document.createElement('textarea');
+          manifest.readOnly = true;
+          manifest.value = JSON.stringify(kind.manifest, null, 2);
+          manifest.setAttribute('aria-label', 'Slack app manifest');
+          const copy = h('button', '', 'Copy manifest');
+          copy.type = 'button';
+          copy.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(manifest.value);
+              copy.textContent = 'Copied';
+            } catch {
+              manifest.select();
+            }
+          });
+          const wrap = field('Slack app manifest', manifest);
+          wrap.append(copy);
+          copy.style.justifySelf = 'start';
+          parts.push(wrap);
+        }
+        token = input('password', kind.id === 'slack' ? 'xoxp-…' : kind.id === 'github' ? 'github_pat_…' : '');
+        parts.push(field(kind.id === 'custom' ? 'Token, if it takes one' : `${kind.tokenName ? kind.tokenName[0].toUpperCase() + kind.tokenName.slice(1) : 'Token'}`, token,
+          kind.id === 'custom' ? 'Leave it empty to sign in instead.' : ''));
+      } else if (!kind.needsClient) {
+        parts.push(h('p', 'help', `You sign in to ${kind.name} in a new tab, and choose there which workspace it can see.`));
+      }
+
+      // A client the owner makes at the service: Google, Asana, or another
+      // server that does not sign apps up on its own.
+      const client = h('div', 'client');
+      const clientId = input('text', 'Client ID');
+      const clientSecret = input('password', 'Client secret');
+      client.append(
+        help(kind.clientHelp || 'This server does not let apps sign themselves up. Make an app there and paste its client ID.', kind.clientLink, kind.clientLinkText || 'Open it'),
+        field('Redirect address to add there', copyLine(view.redirect, 'Redirect address'), 'Add the address of each way you open this drive (this computer and its web address) to sign in from either.'),
+        field('Client ID', clientId),
+        field('Client secret', clientSecret),
+      );
+      client.hidden = !(kind.needsClient && !kind.hasClient);
+      parts.push(client);
+      if (kind.needsClient && kind.hasClient) {
+        const change = h('button', 'link', `Use another ${kind.name} client`);
+        change.type = 'button';
+        change.style.justifySelf = 'start';
+        change.addEventListener('click', () => {
+          client.hidden = false;
+          change.remove();
+        });
+        parts.push(change);
+      }
+
+      const readOnly = h('label', 'switch');
+      const readBox = document.createElement('input');
+      readBox.type = 'checkbox';
+      readOnly.append(readBox, h('span', '', 'Read only: agents can look, but not send, post, change or delete'));
+      readOnly.style.justifySelf = 'start';
+      parts.push(readOnly);
+
+      const said = h('span', 'said');
+      const cancel = h('button', '', 'Cancel');
+      cancel.type = 'button';
+      const connect = h('button', 'save', 'Connect');
+      connect.type = 'button';
+      const actions = h('div', 'row-actions');
+      actions.append(said, cancel, connect);
+      parts.push(actions);
+      form.replaceChildren(...parts);
+
+      cancel.addEventListener('click', () => {
+        form.hidden = true;
+        for (const pick of form.parentElement.querySelectorAll('.kinds button')) pick.setAttribute('aria-pressed', 'false');
+      });
+      connect.addEventListener('click', async () => {
+        said.classList.remove('error');
+        const typedToken = token?.value.trim() ?? '';
+        const typedClient = clientId.value.trim();
+        if (!client.hidden && !typedClient && kind.needsClient) {
+          said.textContent = `Paste the client ID of your ${kind.name} app.`;
+          said.classList.add('error');
+          clientId.focus();
+          return;
+        }
+        if (kind.auth === 'token' && !typedToken) {
+          said.textContent = `Paste the ${kind.tokenName ?? 'token'}.`;
+          said.classList.add('error');
+          token.focus();
+          return;
+        }
+        const signsIn = !typedToken && kind.auth !== 'token';
+        const tab = signsIn ? this.openSignInTab() : null;
+        connect.disabled = true;
+        said.textContent = signsIn ? 'Opening the sign-in…' : 'Checking…';
+        try {
+          if (kind.needsClient && typedClient) {
+            await this.api.setConnectionClient(kind.id, { clientId: typedClient, clientSecret: clientSecret.value.trim() });
+          }
+          const body = {
+            kind: kind.id,
+            label: name.value.trim(),
+            policy: readBox.checked ? 'read' : 'all',
+            ...(server ? { server: server.value.trim() } : {}),
+            ...(typedToken ? { token: typedToken } : {}),
+            ...(products.length ? { products: products.filter((b) => b.checked).map((b) => b.value) } : {}),
+            ...(!kind.needsClient && typedClient ? { clientId: typedClient, clientSecret: clientSecret.value.trim() } : {}),
+          };
+          const made = await this.api.addConnection(body);
+          if (made.signIn) {
+            said.textContent = `Finish signing in to ${kind.name} in the new tab.`;
+            this.sendToSignIn(tab, made.signIn, said);
+            await this.loadConnections();
+          } else {
+            tab?.close();
+            form.hidden = true;
+            await this.loadConnections({ keepForm: false });
+          }
+        } catch (err) {
+          tab?.close();
+          said.textContent = err.message;
+          said.classList.add('error');
+          if (err.needsClient) {
+            client.hidden = false;
+            clientId.focus();
+          }
+        }
+        connect.disabled = false;
+      });
     }
 
     // The daily picture under the live limits. It is its own request so a slow

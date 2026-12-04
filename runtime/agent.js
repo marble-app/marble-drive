@@ -35,7 +35,7 @@
       const answer = await response.json().catch(() => ({}));
       // The status rides on the error: a caller can tell "not possible" (409)
       // from "the host failed", and "try that again" (`retry`) from "start over".
-      if (!response.ok) throw Object.assign(new Error(answer.error ?? `${route} answered ${response.status}`), { status: response.status, ...(answer.retry ? { retry: true } : {}) });
+      if (!response.ok) throw Object.assign(new Error(answer.error ?? `${route} answered ${response.status}`), { status: response.status, ...(answer.retry ? { retry: true } : {}), ...(answer.needsClient ? { needsClient: answer.needsClient } : {}) });
       return answer;
     };
 
@@ -323,6 +323,15 @@
       accounts: () => ask('/agent/accounts'),
       // Take a login's folders to Personal by hand (`paused`), or try a login that ran out again (`out: false`).
       setAccount: (id, body) => ask(`/agent/accounts/${enc(id)}`, { method: 'POST', body }),
+      // Settings › Connectors (server/connections): the accounts on other
+      // services agents can use, the services offered, and the changes.
+      connections: () => ask('/connections'),
+      addConnection: (body) => ask('/connections', { method: 'POST', body }),
+      setConnection: (id, patch) => ask(`/connections/${enc(id)}`, { method: 'PATCH', body: patch }),
+      removeConnection: (id) => ask(`/connections/${enc(id)}`, { method: 'DELETE' }),
+      signInConnection: (id) => ask(`/connections/${enc(id)}/sign-in`, { method: 'POST' }),
+      checkConnection: (id) => ask(`/connections/${enc(id)}/check`, { method: 'POST' }),
+      setConnectionClient: (kind, body) => ask(`/connections/clients/${enc(kind)}`, { method: 'PUT', body }),
       // Starter credit: whose, how much is used. `fresh` asks the proxy now.
       credit: ({ fresh = false } = {}) => ask(fresh ? '/agent/credit?fresh=1' : '/agent/credit'),
       // Whether this drive can hear and speak, and how it was set to.
