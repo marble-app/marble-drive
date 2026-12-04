@@ -96,23 +96,21 @@ test('the menu is one surface: crossing from the launcher to a row keeps it open
   assert.ok(!rows.includes('reshape'), `reshape is not a row by default: ${rows}`);
 });
 
-test('the switches that left the tray are in Agent settings › Chat', async () => {
+test('the switches that left the tray are in Settings › Chat, and apply as they are flipped', async () => {
   await host.reset();
   const { page } = await visit();
   await page.evaluate(() => window.marble.agent.openSettings('chat'));
   const sheet = page.locator('marble-agent-settings');
-  const boxes = sheet.getByRole('checkbox');
+  const boxes = sheet.getByRole('switch');
   await boxes.first().waitFor();
   const named = await boxes.evaluateAll((els) => els.map((el) => [el.dataset.pref, el.checked]));
   assert.deepEqual(named, [['marble-ask-offers', true], ['marble-ask-rest', false], ['marble-agent-dots', false], ['marble-reshape', false]]);
-  assert.match(await sheet.locator('.keys').innerText(), /⌘⇧J\s+Show or hide the chat/);
-  await sheet.getByRole('checkbox', { name: 'Show agent dots' }).check();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  assert.equal(await page.evaluate(() => localStorage.getItem('marble-agent-dots')), null, 'Cancel keeps what was there');
-  await page.evaluate(() => window.marble.agent.openSettings('chat'));
-  await sheet.getByRole('checkbox', { name: 'Show agent dots' }).check();
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  assert.equal(await page.evaluate(() => localStorage.getItem('marble-agent-dots')), '1');
+  assert.match(await sheet.locator('.keys').innerText(), /Show or hide the chat\s+⌘⇧J/);
+  await sheet.getByRole('switch', { name: 'Show agent dots' }).check();
+  assert.equal(await page.evaluate(() => localStorage.getItem('marble-agent-dots')), '1', 'kept at once, no Save');
+  await sheet.locator('[data-key="marble-agent-dots"] .tick[data-on]').waitFor();
+  await sheet.getByRole('switch', { name: 'Show agent dots' }).uncheck();
+  assert.equal(await page.evaluate(() => localStorage.getItem('marble-agent-dots')), '0');
 });
 
 test('the launcher has one mark: a dot that breathes while an agent works, and no spinner', async () => {

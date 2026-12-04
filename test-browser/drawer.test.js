@@ -389,10 +389,13 @@ test('Settings in the drawer saves the default model for new conversations', asy
   await drawer.locator('button.more').click();
   await drawer.locator('.menu.actions [role="menuitem"]', { hasText: 'Settings' }).click();
   const settings = page.locator('marble-agent-settings');
-  await settings.locator('h2', { hasText: 'Agent settings' }).waitFor();
+  await settings.locator('h2', { hasText: 'Settings' }).waitFor();
+  // Each choice is kept as it is made; the window is closed after.
   await settings.locator('select[name="model-fake"]').selectOption('alt');
+  await settings.locator('[data-key="model-fake"] .tick[data-on]').waitFor();
   await settings.locator('select[name="effort-fake"]').selectOption('high');
-  await settings.locator('button.save').click();
+  await settings.locator('[data-key="effort-fake"] .tick[data-on]').waitFor();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
   await drawer.locator('button.new').click();
   const started = page.evaluate(() => new Promise((resolve) => {

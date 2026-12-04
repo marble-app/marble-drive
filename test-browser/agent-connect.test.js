@@ -147,7 +147,7 @@ test('Claude: its page opens in a new tab, the code goes back to the CLI, and th
   assert.equal(settings.signOut.claude, true, 'a login this drive made is its to end');
 
   // Settings says so, and Disconnect is Claude Code's own logout.
-  await page.evaluate(() => window.marble.agent.openSettings());
+  await page.evaluate(() => window.marble.agent.openSettings('agents'));
   const plan = page.locator('marble-agent-settings .claude-plan');
   await plan.locator('span', { hasText: 'On your Claude plan' }).waitFor();
   await plan.getByRole('button', { name: 'Disconnect' }).click();
@@ -219,7 +219,7 @@ test('ChatGPT: the code is shown large, OpenAI\'s page opens on the press, and t
   const settings = await (await fetch(`${host.base}/agent/settings`)).json();
   assert.equal(settings.logins.chatgpt, true);
   assert.equal(settings.defaultProvider, 'codex', 'new chats start on the agent that runs');
-  await page.evaluate(() => window.marble.agent.openSettings());
+  await page.evaluate(() => window.marble.agent.openSettings('agents'));
   const plan = page.locator('marble-agent-settings .codex-plan');
   await plan.locator('span', { hasText: 'On your ChatGPT plan' }).waitFor();
   await plan.getByRole('button', { name: 'Disconnect' }).click();

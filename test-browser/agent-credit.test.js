@@ -55,7 +55,7 @@ async function chat(page) {
 async function openSettings(page) {
   await page.goto(`${host.base}/a/garden`);
   await page.waitForFunction(() => Boolean(window.marble?.agent?.openSettings));
-  await page.evaluate(() => window.marble.agent.openSettings());
+  await page.evaluate(() => window.marble.agent.openSettings('agents'));
   const settings = page.locator('marble-agent-settings');
   await settings.locator('.claude-credit').waitFor();
   return settings;
@@ -67,22 +67,26 @@ test('Claude in settings: on Bryan’s starter credit, how much is used, and the
   const settings = await openSettings(page);
   await listen(page);
   const line = settings.locator('.claude-credit');
-  assert.equal(await settings.locator('input[name="claude-auth"][value="credit"]').isChecked(), true);
+  const way = (value) => settings.locator(`[data-key="claude-auth"] button[data-value="${value}"]`);
+  assert.equal(await way('credit').getAttribute('aria-checked'), 'true');
   assert.equal(await line.locator('.credit-whose').innerText(), 'On Bryan’s starter credit');
   assert.equal(await line.locator('.credit-used').innerText(), '$3.90 of $5 used');
-  assert.equal(await settings.locator('.claude-key').isHidden(), true);
+  assert.equal(await settings.locator('input[name="key-anthropic"]').count(), 0);
   assert.equal(await settings.locator('marble-agent-setup dialog[open]').count(), 0);
 
-  await line.getByRole('button', { name: 'Use an API key instead' }).click();
-  assert.equal(await settings.locator('input[name="claude-auth"][value="api"]').isChecked(), true);
-  assert.equal(await settings.locator('.claude-key').isVisible(), true);
-  assert.equal(await line.isHidden(), true);
+  // The other way off it is a key: the choice applies at once, and the field is there.
+  await way('api').click();
+  await settings.locator('.key input[name="key-anthropic"]').waitFor();
+  assert.equal(await line.count(), 0);
+  await page.waitForFunction(async () => (await window.marble.agent.settings()).claudeAuth === 'api');
 
-  // Back to credit, and saved: credit is a choice that sticks.
-  await settings.locator('.claude-auth label', { hasText: 'Starter credit' }).click();
-  await settings.locator('button.save').click();
-  await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
+  // Back to credit: credit is a choice that sticks.
+  await way('credit').click();
+  await settings.locator('.claude-credit').waitFor();
+  await page.waitForFunction(async () => (await window.marble.agent.settings()).claudeAuth === 'credit');
   assert.equal((await host.drive.agents.store.settings()).claudeAuth, 'credit');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
 
   // Connect your Claude fires the event the sheet listens for, and the
   // settings make way for the sheet.

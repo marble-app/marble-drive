@@ -86,12 +86,13 @@ const closePages = async () => {
 };
 test.after(closePages);
 
-// Agent settings › Chat holds the switches that stood in the tray until v4.
+// Settings › Chat holds the switches that stood in the tray until v4. A
+// switch applies as it is flipped; the window is closed after.
 async function setChatPref(page, label, on) {
   await page.evaluate(() => window.marble.agent.openSettings('chat'));
   const sheet = page.locator('marble-agent-settings');
-  await sheet.getByRole('checkbox', { name: label }).setChecked(on);
-  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.getByRole('switch', { name: label }).setChecked(on);
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('marble-agent-settings')?.getAttribute('data-open') === 'false');
 }
 
