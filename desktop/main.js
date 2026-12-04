@@ -11,8 +11,9 @@
 // offline between them and the PC, on that same address.
 
 const path = require('node:path');
-const { app, clipboard, Menu, ipcMain, nativeTheme, session, shell } = require('electron');
+const { app, clipboard, Menu, ipcMain, nativeTheme, powerMonitor, session, shell } = require('electron');
 const { Store } = require('./lib/store');
+const { Offline } = require('./lib/offline');
 const { DriveWindow } = require('./lib/window');
 const signin = require('./lib/signin');
 const { buildMenu } = require('./lib/menu');
@@ -51,6 +52,17 @@ class Controller {
     nativeTheme.on('updated', () => {
       for (const w of this.windows) w.themed();
     });
+
+    // Pages come through what this Mac keeps (lib/offline.js), on the
+    // drive's own address.
+    this.offline = new Offline({ session: this.session, origin: () => this.origin, dir: path.join(app.getPath('userData'), 'Offline') });
+    this.offline.on('changed', () => this.offlineChanged());
+    this.offline.on('online', (shown) => {
+      // Tabs that were showing a kept copy load the PC's, now it answers.
+      for (const w of this.windows) for (const t of w.tabs) if (!t.local && t.fromKept(shown)) t.view.webContents.reload();
+    });
+    this.offline.start();
+    powerMonitor.on('resume', () => this.offline.check());
 
     Menu.setApplicationMenu(buildMenu(this));
     this.restore();
@@ -158,6 +170,50 @@ class Controller {
     const open = [...this.windows].filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()).filter((s) => s.tabs.length);
     if (open.length) this.store.setWindows(open);
     this.store.saveNow();
+  }
+
+  // ---- offline
+
+  offlineChanged() {
+    for (const w of this.windows) {
+      w.changed();
+      for (const t of w.tabs) if (t.local === 'offline') t.view.webContents.send('offline:state', this.offlineState());
+    }
+    this.syncMenu();
+  }
+
+  offlineState() {
+    return { ...this.offline.state(), current: this.current()?.active()?.doc ?? null };
+  }
+
+  /** The status the strip shows at its end, or nothing when all is well. */
+  status() {
+    const s = this.offline.state();
+    if (s.notSent.length) return { label: `${s.notSent.length} ${s.notSent.length === 1 ? 'edit' : 'edits'} not sent`, tone: 'danger' };
+    if (!s.online) return { label: s.waiting.length ? `Offline · ${s.waiting.length} ${s.waiting.length === 1 ? 'edit' : 'edits'} waiting` : 'Offline', tone: 'quiet' };
+    if (s.waiting.length) return { label: `Sending ${s.waiting.length} ${s.waiting.length === 1 ? 'edit' : 'edits'}`, tone: 'quiet' };
+    return null;
+  }
+
+  /** The Offline tab: what is kept, what waits, what was refused. One per window. */
+  openOffline() {
+    const w = this.current() ?? this.newWindow();
+    const open = w.tabs.find((t) => t.local === 'offline');
+    if (open) w.select(open.id);
+    else w.open(null, { local: 'offline' });
+  }
+
+  async keepCurrent(on) {
+    const doc = this.current()?.active()?.doc;
+    if (doc) await this.offline.keepDoc(doc, on ?? !this.offline.cache.isKeptDoc(doc));
+  }
+
+  syncMenu() {
+    const item = Menu.getApplicationMenu()?.getMenuItemById('keep-page');
+    if (!item) return;
+    const doc = this.current()?.active()?.doc;
+    item.enabled = Boolean(doc);
+    item.checked = Boolean(doc && this.offline.cache.isKeptDoc(doc));
   }
 
   // ---- signing in
@@ -284,6 +340,19 @@ ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
 ipcMain.handle('welcome:open', (e, address) => controller.useDrive(address, e.sender));
 ipcMain.handle('welcome:passkey', (_e, address) => controller.passkey(address));
 ipcMain.handle('welcome:drive', () => controller.origin);
+// The Offline tab.
+ipcMain.handle('offline:state', () => controller.offlineState());
+ipcMain.handle('offline:keep-doc', (_e, doc, on) => controller.offline.keepDoc(doc, on).then(() => controller.offlineState()));
+ipcMain.handle('offline:keep-folder', (_e, folder, on) => controller.offline.keepFolder(folder, on).then(() => controller.offlineState()));
+ipcMain.handle('offline:tree', (_e, folder) => controller.offline.tree(folder));
+ipcMain.handle('offline:retry', (_e, batch) => controller.offline.retry(batch));
+ipcMain.handle('offline:discard', (_e, batch) => controller.offline.discard(batch));
+ipcMain.handle('offline:empty', () => {
+  controller.offline.cache.emptyCache();
+  controller.offlineChanged();
+});
+ipcMain.handle('offline:open', (_e, doc) => controller.newTab(`${controller.origin}/a/${doc.split('/').map(encodeURIComponent).join('/')}`));
+ipcMain.on('strip:status', () => controller.openOffline());
 
 app.whenReady().then(() => controller.start());
 app.on('activate', () => {

@@ -27,8 +27,40 @@ The app adds the frame around them:
 - **A page that says so** when the PC doesn't answer, which opens the page as
   soon as it does.
 
-Next (in the plan): a cache, so pages you opened open at once and read with
-no connection, then Keep offline.
+## Offline
+
+Pages come through the app on the drive's own address (`lib/offline.js`,
+`session.protocol.handle`). While your PC answers, every request goes to it
+and what comes back is kept on this Mac (`lib/cache.js`, in the app's folder
+in Library, left out of Time Machine). When it doesn't answer (the Mac is
+offline, or the PC is asleep, restarting or off its network) pages are
+answered from what was kept, and the strip says **Offline**.
+
+- **Opened lately.** Pages, scripts and pictures you opened are kept, up to
+  2 GB, oldest out first, so they open and read with no connection.
+- **Keep offline.** A page (right-click its tab, or File › Keep Page Offline)
+  or a folder and everything in it (the **Offline** tab, ⌥⌘O, lists the
+  drive's folders) is downloaded with the scripts and pictures it needs, kept
+  up to date every 15 minutes and when the PC comes back, and never thrown out
+  to make room. It reads without being counted as opened (`Sec-Fetch-Dest:
+  empty`). Kept tabs carry a small dot after their title.
+- **Editing offline.** The page's runtime posts an edit as always. The app
+  keeps it in its outbox, applies it to the kept copy with the drive's own
+  engine (`@bdhmin/marble` 0.2.6, what the PC runs), so the page reopens as
+  you left it, and answers 503 so the runtime keeps it too. When the PC
+  answers again the outbox goes first, in order, each batch under its own id
+  and base version (the PC applies a batch once, and rebases it), then every
+  tab that showed a kept copy loads the PC's. An edit the PC turns down is
+  listed in the Offline tab with its reason, to try again or let go.
+- Every change a page sends goes on with the drive's `Origin`, because the
+  drive takes changes only from its own pages (`server/sessions.js`).
+- WebSockets don't pass through the app: a page's live updates go straight to
+  the PC.
+
+The PC still keeps the records it rebases against in memory, 2,000 batches
+per document, so an edit made offline before a PC restart, or very far
+behind, may be applied without being fitted around newer edits, or refused
+(then it is listed under Not sent). The plan's host changes fix that.
 
 ## Run it
 
@@ -45,9 +77,11 @@ another folder, so a test or a second copy doesn't touch yours.
 ## Tests
 
 `npm test` runs the app with Playwright's Electron support against a small
-stand-in for the drive (`test/fake-drive.js`): tabs, links, restoring, the
-first launch, the key, and a drive that doesn't answer. On Linux run it under
-`xvfb-run`.
+stand-in for the drive (`test/fake-drive.js`, which refuses a change that
+doesn't come from the drive's own pages, as the drive does): tabs, links,
+restoring, the first launch, the key, a drive that doesn't answer, kept pages
+and folders, edits made offline and sent later, and the Offline tab. On Linux
+run it under `xvfb-run`.
 
 ## Builds
 

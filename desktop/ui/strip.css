@@ -151,6 +151,33 @@ svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-wi
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* The end of the strip says, in words, when the PC isn't answering or an
+   edit is waiting for it; nothing at all when everything is saved there. */
+.grow { flex: 1 1 0; min-width: 8px; height: 100%; }
+.status {
+  -webkit-app-region: no-drag;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin-top: 2px;
+  padding: 0 10px 0 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.status[hidden] { display: none; }
+.status svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.status:hover { background: var(--paper-2); color: var(--ink); }
+.status:active { background: var(--paper); transition-duration: var(--t-fast); }
+.status[data-tone="danger"] { color: light-dark(#b4533e, #e08a74); }
+/* A page kept offline: a small mark after its title. */
+.tab[data-kept] .title::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--faint); }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0s !important; }
 }

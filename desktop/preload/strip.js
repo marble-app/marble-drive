@@ -9,3 +9,5 @@ contextBridge.exposeInMainWorld('marbleTabs', {
   move: (id, to) => ipcRenderer.send('tab:move', id, to),
   menu: (id) => ipcRenderer.send('tab:menu', id),
 });
+
+contextBridge.exposeInMainWorld('marbleStatus', { open: () => ipcRenderer.send('strip:status') });
