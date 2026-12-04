@@ -50,6 +50,17 @@ trap stop TERM INT HUP
 
 wait_for=$FIRST_WAIT
 while :; do
+  # This keeper runs from a release's folder, and a host that is never
+  # restarted onto a newer release can have that folder pruned from under it
+  # (the PC, 2026-12-04). Node then cannot even start (uv_cwd), and every start
+  # after a crash failed at once until someone restarted the service by hand.
+  # Going back in by path finds a folder put back under the same name; failing
+  # that the keeper exits, and systemd or launchd (Restart=always, KeepAlive)
+  # start it again from the release that is current.
+  if ! cd "$PWD" 2>/dev/null || [[ ! -f bin/marble-drive.js ]]; then
+    note "the release folder $PWD is gone; exiting so the service starts again from the current release"
+    exit 70
+  fi
   started=$SECONDS
   # Two homes (the owner's Mac and Fly): the lease says whether this machine
   # serves the drive or stands by (tools/home-mode.mjs). Every other drive has

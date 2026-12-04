@@ -98,7 +98,7 @@ failed=()
 for name in ${names[@]+"${names[@]}"}; do
   # A restart ends any agent turn the host is running, so wait until none is
   # (up to MARBLE_RELEASE_IDLE_WAIT seconds, default 600), as a sprite's
-  # hand-off does. A host still busy then keeps the release it has.
+  # hand-off does. A host still busy then is restarted by a waiter, later.
   port=$([[ $name == bryan ]] && echo 4401 || echo 4402)
   waited=0
   while :; do
@@ -109,8 +109,27 @@ for name in ${names[@]+"${names[@]}"}; do
     sleep 10; waited=$((waited + 10))
   done
   if [[ -n "$working" && "$working" != 0 ]]; then
-    say "$name: an agent was still working after ${waited}s; not restarted (it runs the old release until: ${HOME_SH[1]#$REPO/} restart $name)"
-    failed+=("$name")
+    # Still busy (an agent running this very release counts): restart later,
+    # from a waiter of its own that outlives this script and that turn
+    # (tools/home-switch-when-idle.sh). A newer hand-off replaces an older one.
+    switcher="marble-drive-switch-$name"
+    if [[ "$(uname -s)" == Darwin ]]; then
+      switch_log="$HOME/Library/Logs/marble-drive/switch-$name.log"
+      mkdir -p "${switch_log%/*}"
+      pkill -f "tools/home-switch-when-idle.sh $name\$" 2>/dev/null || true
+      nohup /bin/bash "$REPO/tools/home-switch-when-idle.sh" "$name" >>"$switch_log" 2>&1 </dev/null &
+      disown
+    else
+      switch_log="$HOME/.local/state/marble-drive/switch-$name.log"
+      mkdir -p "${switch_log%/*}"
+      systemctl --user stop "$switcher" 2>/dev/null || true
+      systemctl --user reset-failed "$switcher" 2>/dev/null || true
+      systemd-run --user --quiet --collect --unit="$switcher" \
+        --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
+        --property=StandardOutput="append:$switch_log" --property=StandardError="append:$switch_log" \
+        /bin/bash "$REPO/tools/home-switch-when-idle.sh" "$name" || { failed+=("$name"); continue; }
+    fi
+    say "$name: an agent is still working after ${waited}s; it restarts onto $NAME once none is (log: $switch_log)"
     continue
   fi
   "${HOME_SH[@]}" restart "$name" || failed+=("$name")
