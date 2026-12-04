@@ -49,4 +49,14 @@ final class GlanceTests: XCTestCase {
         XCTAssertEqual(GlanceFetch.place("Trips/Kyoto Trip.mrbl"), "Trips › Kyoto Trip")
         XCTAssertEqual(GlanceFetch.seconds(1_796_000_000_000), 1_796_000_000)
     }
+
+    func testTheRowsShownAreTheOnesAroundWhatIsHappeningNow() {
+        let rows = ["a", "b", "c", "d"].map { GlanceDrawing.Row(t: $0, s: $0 == "d" ? "now" : "done") }
+        XCTAssertEqual(GlanceRows.window(rows, limit: 2).map(\.t), ["c", "d"])
+        XCTAssertEqual(GlanceRows.window(rows, limit: 4).map(\.t), ["a", "b", "c", "d"])
+        let middle = ["a", "b", "c", "d", "e"].enumerated().map { GlanceDrawing.Row(t: $0.element, s: $0.offset < 2 ? "done" : $0.offset == 2 ? "now" : "next") }
+        XCTAssertEqual(GlanceRows.window(middle, limit: 3).map(\.t), ["b", "c", "d"], "one done, the one now, one next")
+        let finished = ["a", "b", "c"].map { GlanceDrawing.Row(t: $0, s: "done") }
+        XCTAssertEqual(GlanceRows.window(finished, limit: 2).map(\.t), ["b", "c"])
+    }
 }

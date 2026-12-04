@@ -74,7 +74,7 @@ struct GlanceRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(rows.prefix(limit).enumerated()), id: \.offset) { _, row in
+            ForEach(Array(Self.window(rows, limit: limit).enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 6) {
                     GlanceRowMark(state: row.s ?? "next", tint: tint)
                     Text(row.t)
@@ -84,6 +84,21 @@ struct GlanceRows: View {
                 }
             }
         }
+    }
+}
+
+extension GlanceRows {
+    /// The rows that fit, around the one under way: what is happening now,
+    /// what was done just before it and, when there is room, what comes next.
+    /// The first rows are usually long done.
+    static func window(_ rows: [GlanceDrawing.Row], limit: Int) -> [GlanceDrawing.Row] {
+        guard rows.count > limit, limit > 0 else { return rows }
+        guard let at = rows.firstIndex(where: { $0.s == "now" }) ?? rows.firstIndex(where: { ($0.s ?? "next") == "next" }) else {
+            return Array(rows.suffix(limit))
+        }
+        let after = at + 1 < rows.count && limit > 1 ? 1 : 0
+        let start = max(0, min(at - (limit - 1) + after, rows.count - limit))
+        return Array(rows[start..<(start + limit)])
     }
 }
 
