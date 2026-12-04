@@ -1069,7 +1069,7 @@ test('weekly bars are stacked by model, labelled, and have a table view', async 
   assert.equal(await settings.locator('.uh-bar').first().isVisible(), false);
 });
 
-test('the sheet is wider on the Usage tab, and the live limit bars are still there', async () => {
+test('the window keeps one size from Usage to Agents, and the live limit bars are still there', async () => {
   const { page, settings } = await openUsage();
   await settings.locator('.uh-cell').first().waitFor();
   // One size whatever is showing: nothing under the pointer moves on a switch.

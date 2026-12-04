@@ -9372,7 +9372,6 @@
       .nav .chev { display: block; }
       .bar { padding: 0 8px; height: 52px; }
       .back { display: grid; }
-      .bar .close { display: none; }
       .content { padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
       .row { padding: 10px 12px; }
       .row:not([data-wide]):has(.seg), .row:not([data-wide]):has(.field) { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
