@@ -30,7 +30,7 @@ xcrun simctl install "$UDID" "$APP"
 # and let it settle before any picture is taken.
 xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:Groceries" >/dev/null
 sleep 25
-SCREENS=${SCREENS:-"signin glance glance:lock drive drive:recent today story story@1 story@3 story@6 story@8 today:sky folder:Home search:kyoto doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Notebook note write doc:Garden%20Board doc:Bike%20Hire web:Groceries agents chat:c1 chat:c2 chat:c3 search"}
+SCREENS=${SCREENS:-"signin glance glance:lock drive drive:recent today story story@1 story@3 story@6 story@8 today:sky folder:Home search:kyoto doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Notebook note write doc:Garden%20Board doc:Bike%20Hire web:Groceries agents@grid agents@one agents@list chat:c1 chat:c2 chat:c3 search"}
 # What `write` types into Field Notes, through the native text view: ⏎ is a
 # return, ⌫ the delete key.
 WRITE=${WRITE:-"⏎Low tide again -> Saturday⏎- Bring the hand lens⏎[] Count the sea starz⌫s"}
@@ -49,6 +49,10 @@ for scheme in light dark; do
       # A screen some way into the day's story.
       xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen story -MarbleStoryAt "${screen#story@}" >/dev/null
       wait=$(( ${WAIT:-7} + 5 ))
+    elif [ "${screen%@*}" = agents ] && [ "$screen" != agents ]; then
+      # The Agents tab at one density: agents@one, agents@grid, agents@list.
+      xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen agents -agents.density "${screen#agents@}" >/dev/null
+      wait=$(( ${WAIT:-7} + 4 ))
     elif [ "$screen" = note ]; then
       xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:Notebook" -MarbleOpenNote YES >/dev/null
       wait=$(( ${WAIT:-7} + 3 ))
