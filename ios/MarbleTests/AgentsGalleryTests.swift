@@ -81,4 +81,108 @@ final class AgentsGalleryTests: XCTestCase {
         XCTAssertFalse(DriveColors.hasColour("Ai2/AstaUI/Ai2 Project Notes"))
         XCTAssertTrue(DriveColors.hasColour("Research/Notes"))
     }
+
+    // MARK: the feed
+
+    /// Pacific time, where the owner reads; the day turns at 4 a.m.
+    static var pacific: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return calendar
+    }
+
+    static func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        pacific.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+
+    /// 3 p.m. on Thursday, Dec 3.
+    static let now = at(12, 3, 15)
+
+    static func talk(_ id: String, _ kind: String, _ updated: Date?) -> Conversation {
+        Conversation(
+            id: id, title: id, target: "Ai2/AstaUI/Notes",
+            status: kind == "working" ? "running" : (kind == "failed" ? "failed" : "completed"),
+            running: kind == "working", activity: nil, asking: kind == "asking",
+            needsReview: kind == "unread", updatedAt: updated
+        )
+    }
+
+    func testTheDayTurnsAtFourInTheMorning() {
+        let calendar = Self.pacific
+        XCTAssertEqual(AgentDay.start(of: Self.at(12, 4, 3, 59), calendar: calendar), Self.at(12, 3, 4))
+        XCTAssertEqual(AgentDay.start(of: Self.at(12, 4, 4), calendar: calendar), Self.at(12, 4, 4))
+        XCTAssertEqual(AgentDay.start(of: Self.at(12, 3, 23, 30), calendar: calendar), Self.at(12, 3, 4))
+    }
+
+    func testLiveWorkAlwaysShowsToday() {
+        let twoDaysAgo = Self.at(12, 1, 10)
+        let feed = AgentFeed.build([Self.talk("w", "working", twoDaysAgo), Self.talk("a", "asking", twoDaysAgo)], asks: [], now: Self.now, calendar: Self.pacific)
+        XCTAssertEqual(feed.sections.map(\.section), [.needsYou, .working])
+        XCTAssertEqual(feed.order, ["a", "w"])
+        XCTAssertTrue(feed.earlier.isEmpty)
+    }
+
+    func testSectionsComeInOrderNewestFirst() {
+        let feed = AgentFeed.build([
+            Self.talk("done-old", "idle", Self.at(12, 3, 5)),
+            Self.talk("done-new", "idle", Self.at(12, 3, 14)),
+            Self.talk("ready", "unread", Self.at(12, 3, 9)),
+            Self.talk("broke", "failed", Self.at(12, 3, 12)),
+            Self.talk("work", "working", Self.at(12, 3, 13)),
+            Self.talk("ask", "asking", Self.at(12, 3, 8)),
+        ], asks: [], now: Self.now, calendar: Self.pacific)
+        XCTAssertEqual(feed.sections.map(\.section), [.needsYou, .working, .ready, .done])
+        XCTAssertEqual(feed.sections.map { $0.conversations.map(\.id) }, [["ask"], ["work"], ["broke", "ready"], ["done-new", "done-old"]])
+        XCTAssertEqual(feed.order, ["ask", "work", "broke", "ready", "done-new", "done-old"])
+        XCTAssertEqual(AgentSection.allCases.map(\.title), ["Needs you", "Working", "Ready to read", "Done"])
+    }
+
+    func testEarlierDaysAreNewestFirstWithUnreadCounts() {
+        let feed = AgentFeed.build([
+            Self.talk("today", "idle", Self.at(12, 3, 4, 30)),
+            Self.talk("late-last-night", "unread", Self.at(12, 3, 1)),
+            Self.talk("yesterday-noon", "idle", Self.at(12, 2, 12)),
+            Self.talk("monday", "failed", Self.at(11, 30, 9)),
+            Self.talk("undated", "idle", nil),
+        ], asks: [], now: Self.now, calendar: Self.pacific)
+        XCTAssertEqual(feed.order, ["today"])
+        XCTAssertEqual(feed.earlier.map(\.id), [Self.at(12, 2, 4), Self.at(11, 30, 4), .distantPast])
+        XCTAssertEqual(feed.earlier.first?.conversations.map(\.id), ["late-last-night", "yesterday-noon"])
+        XCTAssertEqual(feed.earlier.map(\.unread), [1, 1, 0])
+    }
+
+    func testAnAskTheListHasNotCaughtUpWithStillShows() {
+        let ask = Ask(conversation: "new", turn: "t", requestId: "r", request: .null, title: "Fresh question", target: "Ai2/AstaUI/Notes", lead: nil)
+        let feed = AgentFeed.build([Self.talk("old-ask", "idle", Self.at(11, 20, 9))], asks: [ask, Ask(conversation: "old-ask", turn: "t2", requestId: "r2", request: .null, title: nil, target: nil, lead: nil)], now: Self.now, calendar: Self.pacific)
+        XCTAssertEqual(feed.sections.first?.section, .needsYou)
+        XCTAssertEqual(Set(feed.sections.first?.conversations.map(\.id) ?? []), ["new", "old-ask"])
+        XCTAssertEqual(feed.sections.first?.conversations.first { $0.id == "new" }?.title, "Fresh question")
+        XCTAssertTrue(feed.earlier.isEmpty, "a conversation waiting on you is never put away")
+    }
+
+    func testNeighbourStepsWithinTheOrderOnly() {
+        let order = ["a", "b", "c"]
+        XCTAssertEqual(AgentFeed.neighbour(in: order, of: "b", step: 1), "c")
+        XCTAssertEqual(AgentFeed.neighbour(in: order, of: "b", step: -1), "a")
+        XCTAssertNil(AgentFeed.neighbour(in: order, of: "a", step: -1))
+        XCTAssertNil(AgentFeed.neighbour(in: order, of: "c", step: 1))
+        XCTAssertNil(AgentFeed.neighbour(in: order, of: "zzz", step: 1))
+    }
+
+    func testDayTitles() {
+        let calendar = Self.pacific
+        XCTAssertEqual(AgentDay.title(Self.at(12, 2, 4), now: Self.now, calendar: calendar), "Yesterday")
+        XCTAssertEqual(AgentDay.title(Self.at(11, 30, 4), now: Self.now, calendar: calendar), "Monday")
+        XCTAssertEqual(AgentDay.title(Self.at(11, 20, 4), now: Self.now, calendar: calendar), "Nov 20")
+        XCTAssertEqual(AgentDay.title(.distantPast, now: Self.now, calendar: calendar), "Undated")
+    }
+
+    func testDensitiesZoomInOrder() {
+        XCTAssertEqual(AgentDensity.list.closer, .grid)
+        XCTAssertEqual(AgentDensity.grid.closer, .one)
+        XCTAssertNil(AgentDensity.one.closer)
+        XCTAssertEqual(AgentDensity.one.further, .grid)
+        XCTAssertEqual(AgentDensity.grid.further, .list)
+        XCTAssertNil(AgentDensity.list.further)
+    }
 }
