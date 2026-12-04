@@ -144,11 +144,20 @@ final class LiveDriveClient: DriveClient {
         return made.id
     }
 
-    func send(_ prompt: String, in conversation: String, target: String?) async throws {
+    func createConversation() async throws -> String {
+        let body: [String: Any] = ["provider": try await provider()]
+        return try JSONDecoder().decode(Conversation.self, from: try await data(request("/agent/conversations", method: "POST", json: body))).id
+    }
+
+    @discardableResult
+    func send(_ prompt: String, in conversation: String, target: String?, brief: String?) async throws -> String? {
         var context: [String: Any] = ["surface": "chat"]
         context["target"] = target ?? "Agents"
         if let target { context["viewing"] = target }
-        _ = try await data(request("/agent/conversations/\(conversation)/turns", method: "POST", json: ["prompt": prompt, "context": context, "dispatch": "queue"]))
+        if let brief { context["brief"] = brief }
+        let answer = try await data(request("/agent/conversations/\(conversation)/turns", method: "POST", json: ["prompt": prompt, "context": context, "dispatch": "queue"]))
+        // {"turnId": "…-t3", "status": "queued"}
+        return (try? JSONDecoder().decode(JSONValue.self, from: answer))?["turnId"]?.string
     }
 
     func patch(conversation: String, _ fields: [String: JSONValue]) async throws {

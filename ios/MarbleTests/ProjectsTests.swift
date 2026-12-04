@@ -96,7 +96,10 @@ final class ProjectsTests: XCTestCase {
     func testLinksParse() {
         XCTAssertEqual(ProjectLink.parse("doc:Home/Garden"), .document("Home/Garden"))
         XCTAssertEqual(ProjectLink.parse("chat:abc123def456"), .conversation("abc123def456"))
-        XCTAssertNil(ProjectLink.parse("chat:nope"))
+        XCTAssertEqual(ProjectLink.parse("chat:c1"), .conversation("c1"), "the sample drive's ids")
+        XCTAssertNil(ProjectLink.parse("chat:no pe"))
+        XCTAssertNil(ProjectLink.parse("chat:../x"))
+        XCTAssertNil(ProjectLink.parse("chat:"))
         XCTAssertNil(ProjectLink.parse("doc:"))
         XCTAssertNil(ProjectLink.parse("https://example.com"))
         XCTAssertNil(ProjectLink.parse(nil))
@@ -161,5 +164,56 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(floor[0].summary, "2 conversations in the last two weeks")
         XCTAssertEqual(floor[1].next, "Read: Pull quotes")
         XCTAssertEqual(floor[1].summary, "1 conversation in the last two weeks")
+    }
+
+    // MARK: the client
+
+    override func tearDown() {
+        StubDrive.routes = [:]
+        StubDrive.seen = []
+        super.tearDown()
+    }
+
+    static func body(of request: URLRequest) -> JSONValue? {
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                data.append(buffer, count: n)
+            }
+            stream.close()
+        }
+        return try? JSONDecoder().decode(JSONValue.self, from: data)
+    }
+
+    func testTheLiveClientSendsTheBriefAndReturnsTheTurn() async throws {
+        StubDrive.routes = ["/agent/conversations/abc123def456/turns": (202, #"{"turnId":"abc123def456-t3","status":"queued"}"#)]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubDrive.self]
+        let client = LiveDriveClient(origin: URL(string: "https://drive.example")!, secret: "s", configuration: configuration)
+        let turn = try await client.send("Compile my projects.", in: "abc123def456", target: nil, brief: "B")
+        XCTAssertEqual(turn, "abc123def456-t3")
+        let sent = try XCTUnwrap(StubDrive.seen.last.flatMap(Self.body(of:)))
+        XCTAssertEqual(sent["prompt"]?.string, "Compile my projects.")
+        XCTAssertEqual(sent["context"]?["brief"]?.string, "B")
+        XCTAssertEqual(sent["context"]?["surface"]?.string, "chat")
+    }
+
+    func testTheSampleDriveAnswersABriefWithABoard() async throws {
+        let demo = DemoDriveClient()
+        demo.projectsDelay = 0
+        let id = try await demo.createConversation()
+        let turn = try await demo.send(ProjectsBrief.prompt, in: id, target: nil, brief: ProjectsBrief.text)
+        XCTAssertNotNil(turn)
+        let last = try await demo.lastTurn(id)
+        XCTAssertTrue(last.events.contains { $0.type == "turn.completed" && $0.turn == turn })
+        let reply = last.events.filter { $0.type == "text" && $0.turn == turn }.compactMap(\.text).joined(separator: "\n\n")
+        let board = try XCTUnwrap(ProjectsBoard.parse(reply, at: Self.at, conversation: id))
+        XCTAssertGreaterThanOrEqual(board.projects.count, 3)
+        XCTAssertTrue(board.projects.contains { $0.name == "Kyoto trip" })
+        XCTAssertNotNil(board.visual)
     }
 }

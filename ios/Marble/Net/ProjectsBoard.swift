@@ -39,7 +39,8 @@ enum ProjectLink: Hashable {
     case document(String)
     case conversation(String)
 
-    /// `doc:<path>` or `chat:<12 hex>`; anything else leads nowhere.
+    /// `doc:<path>` or `chat:<id>` (a drive's ids are 12 hex; the sample
+    /// drive's are shorter); anything else leads nowhere.
     static func parse(_ raw: String?) -> ProjectLink? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
         if raw.hasPrefix("doc:") {
@@ -48,7 +49,7 @@ enum ProjectLink: Hashable {
         }
         if raw.hasPrefix("chat:") {
             let id = String(raw.dropFirst(5))
-            return id.range(of: "^[0-9a-f]{12}$", options: .regularExpression) != nil ? .conversation(id) : nil
+            return id.range(of: "^[0-9A-Za-z_-]{1,64}$", options: .regularExpression) != nil ? .conversation(id) : nil
         }
         return nil
     }

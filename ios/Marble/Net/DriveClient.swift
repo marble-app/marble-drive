@@ -24,7 +24,13 @@ protocol DriveClient: AnyObject {
     func transcript(_ id: String) async throws -> Transcript
     func asks() async throws -> [Ask]
     func startConversation(prompt: String, target: String?, picks: AgentPicks) async throws -> String
-    func send(_ prompt: String, in conversation: String, target: String?) async throws
+    /// A new, empty conversation on the drive's own agent.
+    func createConversation() async throws -> String
+    /// A message in a conversation. `brief` rides in the prompt the agent
+    /// reads but never shows in the chat (the host caps it at 4,000
+    /// characters). Returns the turn it started, when the drive says.
+    @discardableResult
+    func send(_ prompt: String, in conversation: String, target: String?, brief: String?) async throws -> String?
     /// Change a conversation: its model, effort or account, or mark it read.
     func patch(conversation: String, _ fields: [String: JSONValue]) async throws
     /// A conversation's newest turn only, for its card.
@@ -58,6 +64,12 @@ protocol DriveClient: AnyObject {
     func unregisterDevice(token: String) async throws
     /// A Live Activity started for a conversation, and the token Apple gave it.
     func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws
+}
+
+extension DriveClient {
+    func send(_ prompt: String, in conversation: String, target: String?) async throws {
+        try await send(prompt, in: conversation, target: target, brief: nil)
+    }
 }
 
 /// What a new conversation runs on. Anything nil is the drive's own choice.
