@@ -220,3 +220,54 @@ enum ProjectsBrief {
     Change no documents while you do this.
     """
 }
+
+/// Projects as the phone can see them on its own, before the first board
+/// comes back: the agents of the last two weeks, by the folder they work in.
+/// Only conversations, never the to-dos inside pages; the compile is for that.
+enum ProjectFloor {
+    static let window: TimeInterval = 14 * 24 * 3600
+
+    static func build(_ conversations: [Conversation], asks: [Ask], now: Date) -> [Project] {
+        let asking = Set(asks.map(\.conversation))
+        var groups: [String: [(Conversation, ItemStatus)]] = [:]
+        for talk in conversations {
+            guard let target = talk.target, let slash = target.firstIndex(of: "/") else { continue }
+            let status: ItemStatus
+            if talk.asking == true || asking.contains(talk.id) { status = .waiting }
+            else if talk.running == true { status = .doing }
+            else if talk.needsReview == true { status = .todo }
+            else { status = .done }
+            let recent = talk.updatedAt.map { now.timeIntervalSince($0) <= window } ?? false
+            guard recent || status == .waiting || status == .doing else { continue }
+            groups[String(target[..<slash]), default: []].append((talk, status))
+        }
+        let rank = Dictionary(uniqueKeysWithValues: ItemStatus.allCases.enumerated().map { ($1, $0) })
+        let projects = groups.map { folder, members -> (Project, Date) in
+            let sorted = members.sorted {
+                rank[$0.1]! != rank[$1.1]! ? rank[$0.1]! < rank[$1.1]! : ($0.0.updatedAt ?? .distantPast) > ($1.0.updatedAt ?? .distantPast)
+            }
+            let items = sorted.prefix(ProjectsBoard.maxItems).map { talk, status in
+                ProjectItem(title: talk.displayTitle, detail: talk.activity ?? talk.lastStep, status: status, due: nil, link: "chat:\(talk.id)")
+            }
+            let statuses = Set(members.map(\.1))
+            let state: ProjectState = statuses.contains(.waiting) || statuses.contains(.todo) ? .needsYou : (statuses.contains(.doing) ? .moving : .done)
+            let next = items.first { $0.status == .waiting }.map { "Answer: \($0.title)" } ?? items.first { $0.status == .todo }.map { "Read: \($0.title)" }
+            let done = members.filter { $0.1 == .done }.count
+            let newest = members.compactMap(\.0.updatedAt).max() ?? .distantPast
+            let project = Project(
+                name: folder,
+                folder: folder,
+                state: state,
+                progress: Double(done) / Double(members.count),
+                summary: members.count == 1 ? "1 conversation in the last two weeks" : "\(members.count) conversations in the last two weeks",
+                next: next,
+                items: Array(items)
+            )
+            return (project, newest)
+        }
+        return projects
+            .sorted { $0.0.state.rank != $1.0.state.rank ? $0.0.state.rank < $1.0.state.rank : $0.1 > $1.1 }
+            .prefix(ProjectsBoard.maxProjects)
+            .map(\.0)
+    }
+}
