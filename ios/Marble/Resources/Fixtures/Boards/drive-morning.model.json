@@ -4,8 +4,8 @@
  "at": 1796398800,
  "by": "model",
  "part": "morning",
- "head": "Morning: results slide, then the lab talk",
- "sub": "Stand-up first; fellowship forms due Sunday",
+ "head": "Morning: stand-up first, lab talk at 3:30",
+ "sub": "Partly cloudy, high 68, and the results slide to finish",
  "n": {
   "ask": 0,
   "work": 1,
@@ -123,41 +123,34 @@
  "large": [
   {
    "k": "head",
-   "text": "Morning: results slide, then the lab talk",
-   "sub": "Stand-up first; fellowship forms due Sunday"
+   "text": "Morning: stand-up first, lab talk at 3:30",
+   "sub": "Partly cloudy, high 68, and the results slide to finish"
   },
   {
-   "k": "cols",
-   "a": [
+   "k": "next",
+   "t": "Stand-up",
+   "at": 1796407200
+  },
+  {
+   "k": "hours",
+   "items": [
     {
-     "k": "next",
-     "t": "Stand-up",
-     "at": 1796407200
-    }
-   ],
-   "b": [
+     "at": 1796418000,
+     "t": "Lunch with Ana"
+    },
     {
-     "k": "sky",
-     "now": 64,
-     "hi": 68,
-     "lo": 54,
-     "label": "Partly cloudy",
-     "sky": "partly-cloudy",
-     "rain": 10,
-     "city": "San Diego",
-     "tomorrow": {
-      "hi": 66,
-      "lo": 52,
-      "label": "Showers",
-      "sky": "rain",
-      "rain": 60
-     }
+     "at": 1796427000,
+     "t": "Lab talk"
+    },
+    {
+     "at": 1796432400,
+     "t": "Reading group"
     }
    ]
   },
   {
    "k": "label",
-   "text": "Today's focus"
+   "text": "Still to do"
   },
   {
    "k": "todo",
@@ -171,27 +164,6 @@
      "id": "r2",
      "t": "Answer the ryokan about April dates",
      "done": false
-    }
-   ]
-  },
-  {
-   "k": "hours",
-   "items": [
-    {
-     "at": 1796407200,
-     "t": "Stand-up"
-    },
-    {
-     "at": 1796418000,
-     "t": "Lunch with Ana"
-    },
-    {
-     "at": 1796427000,
-     "t": "Lab talk"
-    },
-    {
-     "at": 1796432400,
-     "t": "Reading group"
     }
    ]
   }

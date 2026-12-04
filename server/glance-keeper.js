@@ -126,6 +126,7 @@ export function createGlanceKeeper({
         JSON.stringify(designBrief(entries, { now: now(), zone, last: board }), null, 1),
         '```',
         'Answer with the design as one JSON object (mode, focus, head, short, lock, island, small, medium, large), nothing else.',
+        'Every name, number and state you write must be in the facts above; say nothing about an agent that they do not say.',
       ].join('\n');
       const text = await design({ system, prompt });
       const value = readDesign(text);
@@ -242,6 +243,7 @@ export function createGlanceKeeper({
             JSON.stringify(driveBrief(facts, { last: drive?.board ?? null }), null, 1),
             '```',
             'Answer with the design as one JSON object (head, sub, small, medium, large), nothing else.',
+            'Every name, time, number and condition you write must be in the facts above: no weather, event or deadline they do not give.',
           ].join('\n');
           const value = readDriveDesign(await designDrive({ system, prompt }));
           drive = { ...(drive ?? {}), designed: value ? { key, value, at: now() } : { key, value: old?.value ?? null, at: now() } };

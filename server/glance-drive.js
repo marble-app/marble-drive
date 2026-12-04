@@ -112,6 +112,9 @@ export function partOf(hour) {
 
 // MARK: - what the drive knows
 
+/** How long the weather the day's page read when it was made stands for now. */
+export const SKY_FRESH_MS = 2.5 * 3600_000;
+
 /** Everything the board may show, read off the day, the agents' board and
  *  the projects, as of `now`. */
 export function driveFacts({ day = null, agents = null, projects = null, now = Date.now(), zone = 'America/Los_Angeles' } = {}) {
@@ -136,8 +139,13 @@ export function driveFacts({ day = null, agents = null, projects = null, now = D
     upcoming,
     focus,
     todos,
+    // The page reads the weather once, when it is made: "now" is only now
+    // for a couple of hours after, and a night sky is not the day's.
     sky: w ? {
-      now: w.now ?? null, hi: w.hi ?? null, lo: w.lo ?? null, label: w.label ?? null, sky: w.sky ?? null, rain: w.rain ?? null, city: w.city ?? null,
+      now: day?.modified && now - day.modified < SKY_FRESH_MS ? (w.now ?? null) : null,
+      hi: w.hi ?? null, lo: w.lo ?? null, label: w.label ?? null,
+      sky: partOf(z.h) === 'night' ? (w.sky ?? null) : String(w.sky ?? '').replace(/-?night/, '') || null,
+      rain: w.rain ?? null, city: w.city ?? null,
       ...(tomorrowSky ? { tomorrow: { hi: tomorrowSky.hi, lo: tomorrowSky.lo, label: tomorrowSky.label, sky: tomorrowSky.sky, rain: tomorrowSky.rain } } : {}),
     } : null,
     ahead: (day?.brief?.ahead ?? []).filter((a) => !today || a.date > today).slice(0, 6).map((a) => ({ date: a.date, t: clip(a.label, 48) })),

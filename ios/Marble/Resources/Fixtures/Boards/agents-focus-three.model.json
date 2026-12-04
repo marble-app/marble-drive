@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000004",
- "head": "The tea house is the last stop",
+ "head": "The Kyoto day is one stop from done",
  "n": {
   "ask": 0,
   "work": 3,
@@ -17,7 +17,7 @@
   {
    "id": "f00000000004",
    "t": "Plan the slow day in Kyoto",
-   "s": "Kyoto trip",
+   "s": "Kyoto day",
    "ph": "work",
    "p": "Trips › Kyoto Trip",
    "now": "Placing the tea house",
@@ -106,7 +106,14 @@
   {
    "k": "hero",
    "id": "f00000000004",
-   "rows": 1
+   "rows": 0
+  },
+  {
+   "k": "chips",
+   "ids": [
+    "f00000000005",
+    "f00000000006"
+   ]
   }
  ],
  "island": [
@@ -150,6 +157,10 @@
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "The Kyoto day is one stop from done"
+  },
   {
    "k": "label",
    "text": "Working"

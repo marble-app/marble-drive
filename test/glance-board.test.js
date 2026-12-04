@@ -114,6 +114,28 @@ test('a model’s design is used where it holds, and the rules stand in where it
   assert.equal(readDesign('[1,2]'), null);
 });
 
+test('room left on the Lock Screen names the agents a design left out', () => {
+  const s = agentScenarios().find((x) => x.name === 'ask-and-work');
+  const entries = agentEntries(s.summaries, s.asks, { now: NOW });
+  const board = composeBoard(entries, { now: NOW, design: { mode: 'ask', focus: entries[0].id, lock: [{ k: 'ask', id: entries[0].id }], island: [{ k: 'ask', id: entries[0].id }] } });
+  assert.equal(board.lock[0].k, 'ask');
+  assert.equal(board.lock.at(-1).k, 'chips');
+  assert.deepEqual(new Set([board.lock[0].id, ...board.lock.at(-1).ids, ...(board.lock.at(-1).more ? ['more'] : [])]).size >= 3, true);
+  // By rule, three at work: the one in front, and the other two as chips.
+  const ruled = composeBoard(agentEntries(agentScenarios().find((x) => x.name === 'focus-three').summaries, [], { now: NOW }), { now: NOW });
+  assert.deepEqual(ruled.lock.map((b) => b.k), ['hero', 'chips']);
+  assert.equal(ruled.lock[1].ids.length + (ruled.lock[1].more ?? 0), 2);
+  // A tall hero gives up its steps so the others are named.
+  const three = agentScenarios().find((x) => x.name === 'focus-three');
+  const e3 = agentEntries(three.summaries, [], { now: NOW });
+  const tall = composeBoard(e3, { now: NOW, design: { mode: 'focus', focus: e3[0].id, lock: [{ k: 'hero', id: e3[0].id, rows: 4 }] } });
+  assert.deepEqual(tall.lock.map((b) => b.k), ['hero', 'chips']);
+  // A tally counts everyone already: nothing is added to it.
+  const many = agentScenarios().find((x) => x.name === 'many');
+  const counted = composeBoard(agentEntries(many.summaries, [], { now: NOW }), { now: NOW });
+  assert.ok(!counted.lock.some((b) => b.k === 'chips'));
+});
+
 test('fitting drops what does not fit from the end, and shortens rows and heroes first', () => {
   const s = agentScenarios().find((x) => x.name === 'many');
   const board = boardFor(s);
@@ -218,6 +240,16 @@ test('a drive design keeps the calendar’s times and the page’s rows, never i
   assert.equal(board.large[0].t, 'Lunch with Ana', 'an event that is not on the calendar becomes the next one that is');
   assert.ok(!board.large.some((b) => b.k === 'weather'));
   assert.deepEqual(board.large.find((b) => b.k === 'proj').items.map((p) => p.t), ['Kyoto trip']);
+});
+
+test('the weather the page read at dawn is not "now" in the afternoon', () => {
+  const day = { ...sampleDay(), brief: { ...sampleDay().brief, weather: { ...sampleDay().brief.weather, sky: 'clear-night', now: 51 } }, modified: sanDiego(6 * 60 + 30) };
+  const dawn = driveFacts({ day, now: sanDiego(7 * 60) });
+  assert.equal(dawn.sky.now, 51);
+  const afternoon = driveFacts({ day, now: sanDiego(14 * 60) });
+  assert.equal(afternoon.sky.now, null, 'hours later, the reading is not now');
+  assert.equal(afternoon.sky.sky, 'clear', 'and the day is not a night sky');
+  assert.equal(afternoon.sky.hi, 68);
 });
 
 test('a page from yesterday says so instead of passing for today', () => {

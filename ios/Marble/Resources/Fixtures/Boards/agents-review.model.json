@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "review",
  "focus": "f00000000024",
- "head": "Sync stopped on a timed-out upload test",
+ "head": "Start with the failed sync test",
  "n": {
   "ask": 0,
   "work": 0,
@@ -26,7 +26,7 @@
   {
    "id": "f00000000022",
    "t": "Pull quotes from chapter two",
-   "s": "Ch. 2 quotes",
+   "s": "Chapter quotes",
    "ph": "new",
    "p": "Reading › Reading Notes",
    "now": "Three quotes, pages 41 to 52",
@@ -66,14 +66,14 @@
  "lock": [
   {
    "k": "head",
-   "text": "Sync stopped on a timed-out upload test"
+   "text": "Start with the failed sync test"
   },
   {
    "k": "rows",
    "ids": [
     "f00000000024",
-    "f00000000023",
-    "f00000000022"
+    "f00000000022",
+    "f00000000023"
    ],
    "show": "now"
   }
@@ -81,31 +81,22 @@
  "island": [
   {
    "k": "head",
-   "text": "Sync stopped on a timed-out upload test"
+   "text": "Start with the failed sync test"
   },
   {
    "k": "chips",
    "ids": [
     "f00000000024",
-    "f00000000023"
+    "f00000000022"
    ],
    "more": 1
   }
  ],
  "small": [
   {
-   "k": "tally",
-   "of": [
-    "new"
-   ]
-  },
-  {
-   "k": "rows",
-   "ids": [
-    "f00000000024",
-    "f00000000023"
-   ],
-   "show": "now"
+   "k": "hero",
+   "id": "f00000000024",
+   "rows": 0
   }
  ],
  "medium": [
@@ -113,17 +104,17 @@
    "k": "cols",
    "a": [
     {
-     "k": "head",
-     "text": "Sync stopped on a timed-out upload test"
+     "k": "hero",
+     "id": "f00000000024",
+     "rows": 0
     }
    ],
    "b": [
     {
      "k": "rows",
      "ids": [
-      "f00000000024",
-      "f00000000023",
-      "f00000000022"
+      "f00000000022",
+      "f00000000023"
      ],
      "show": "now"
     }
@@ -133,19 +124,16 @@
  "large": [
   {
    "k": "head",
-   "text": "Sync stopped on a timed-out upload test",
-   "sub": "Kyoto plan and quotes are ready to read"
+   "text": "Start with the failed sync test"
   },
   {
    "k": "label",
    "text": "Needs you"
   },
   {
-   "k": "rows",
-   "ids": [
-    "f00000000024"
-   ],
-   "show": "now"
+   "k": "hero",
+   "id": "f00000000024",
+   "rows": 0
   },
   {
    "k": "label",
@@ -154,8 +142,8 @@
   {
    "k": "rows",
    "ids": [
-    "f00000000023",
-    "f00000000022"
+    "f00000000022",
+    "f00000000023"
    ],
    "show": "now"
   }

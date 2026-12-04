@@ -4,8 +4,8 @@
  "at": 1796441400,
  "by": "model",
  "part": "evening",
- "head": "Fellowship forms are due Sunday",
- "sub": "Farmers market tomorrow, with showers likely",
+ "head": "Fellowship forms are due Dec 6",
+ "sub": "Tomorrow starts with the Farmers market",
  "n": {
   "ask": 0,
   "work": 0,
@@ -65,11 +65,6 @@
  ],
  "small": [
   {
-   "k": "next",
-   "t": "Farmers market",
-   "at": 1796490000
-  },
-  {
    "k": "ahead",
    "items": [
     {
@@ -77,6 +72,11 @@
      "t": "Fellowship forms due"
     }
    ]
+  },
+  {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
   }
  ],
  "medium": [
@@ -90,7 +90,6 @@
     },
     {
      "k": "sky",
-     "now": 64,
      "hi": 68,
      "lo": 54,
      "label": "Partly cloudy",
@@ -108,10 +107,6 @@
     }
    ],
    "b": [
-    {
-     "k": "label",
-     "text": "Still open"
-    },
     {
      "k": "todo",
      "items": [
@@ -141,18 +136,12 @@
  ],
  "large": [
   {
-   "k": "head",
-   "text": "Fellowship forms are due Sunday",
-   "sub": "Farmers market tomorrow, with showers likely"
-  },
-  {
    "k": "next",
    "t": "Farmers market",
    "at": 1796490000
   },
   {
    "k": "sky",
-   "now": 64,
    "hi": 68,
    "lo": 54,
    "label": "Partly cloudy",
@@ -170,7 +159,7 @@
   },
   {
    "k": "label",
-   "text": "Still open"
+   "text": "Still to do"
   },
   {
    "k": "todo",
@@ -183,6 +172,16 @@
     {
      "id": "r2",
      "t": "Answer the ryokan about April dates",
+     "done": false
+    },
+    {
+     "id": "r4",
+     "t": "Return the two library books",
+     "done": false
+    },
+    {
+     "id": "r5",
+     "t": "Call the dentist to move Tuesday",
      "done": false
     }
    ]

@@ -21,7 +21,6 @@
   },
   {
    "k": "sky",
-   "now": 64,
    "hi": 68,
    "lo": 54,
    "label": "Partly cloudy",
@@ -50,7 +49,6 @@
    "b": [
     {
      "k": "sky",
-     "now": 64,
      "hi": 68,
      "lo": 54,
      "label": "Partly cloudy",
@@ -89,7 +87,6 @@
   },
   {
    "k": "sky",
-   "now": 64,
    "hi": 68,
    "lo": 54,
    "label": "Partly cloudy",

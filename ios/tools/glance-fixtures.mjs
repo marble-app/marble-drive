@@ -53,7 +53,7 @@ for (const s of agentScenarios()) {
   names.push(write(`agents-${s.name}`, rules));
   if (withModel && entries.length && !s.name.startsWith('old')) {
     jobs.push(async () => {
-      const prompt = ['Design the agents’ board for the phone. The agents, as of now:', '```json', JSON.stringify(designBrief(entries, { now: NOW, last: rules }), null, 1), '```', 'Answer with the design as one JSON object (mode, focus, head, short, lock, island, small, medium, large), nothing else.'].join('\n');
+      const prompt = ['Design the agents’ board for the phone. The agents, as of now:', '```json', JSON.stringify(designBrief(entries, { now: NOW, last: rules }), null, 1), '```', 'Answer with the design as one JSON object (mode, focus, head, short, lock, island, small, medium, large), nothing else.', 'Every name, number and state you write must be in the facts above; say nothing about an agent that they do not say.'].join('\n');
       const t = Date.now();
       const design = readDesign(await ask('haiku', prompt));
       const board = composeBoard(entries, { now: NOW, design });
@@ -73,7 +73,7 @@ for (const { name, at } of DRIVE_TIMES) {
   names.push(write(`drive-${name}`, rules));
   if (withModel) {
     jobs.push(async () => {
-      const prompt = ['Design the drive’s board for the phone’s Home Screen. What the drive knows, as of now:', '```json', JSON.stringify(driveBrief(facts, { last: rules }), null, 1), '```', 'Answer with the design as one JSON object (head, sub, small, medium, large), nothing else.'].join('\n');
+      const prompt = ['Design the drive’s board for the phone’s Home Screen. What the drive knows, as of now:', '```json', JSON.stringify(driveBrief(facts, { last: rules }), null, 1), '```', 'Answer with the design as one JSON object (head, sub, small, medium, large), nothing else.', 'Every name, time, number and condition you write must be in the facts above: no weather, event or deadline they do not give.'].join('\n');
       const t = Date.now();
       const design = readDriveDesign(await ask('sonnet', prompt));
       const board = composeDrive(facts, { now, design });

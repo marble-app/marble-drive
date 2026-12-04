@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000001",
- "head": "Kyoto plan is one stop from done",
+ "head": "Placing the tea house, the fourth of four",
  "n": {
   "ask": 0,
   "work": 1,
@@ -17,7 +17,7 @@
   {
    "id": "f00000000001",
    "t": "Plan the slow day in Kyoto",
-   "s": "Kyoto plan",
+   "s": "Kyoto trip",
    "ph": "work",
    "p": "Trips › Kyoto Trip",
    "now": "Placing the tea house",
@@ -95,8 +95,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Kyoto plan is one stop from done",
-   "sub": "Last stop: the tea house"
+   "text": "Placing the tea house, the fourth of four"
   },
   {
    "k": "label",
@@ -105,7 +104,7 @@
   {
    "k": "hero",
    "id": "f00000000001",
-   "rows": 3
+   "rows": 4
   }
  ]
 }
