@@ -44,7 +44,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if session.phase == .ready && startScreen != "signin" {
+            if startScreen == "glance" {
+                // CI's picture of the widgets and the Lock Screen.
+                GlanceGallery()
+            } else if session.phase == .ready && startScreen != "signin" {
                 tabs
             } else {
                 SignInView()
@@ -159,8 +162,19 @@ struct RootView: View {
         }
     }
 
-    /// A drive link (…/a/Some/Page) opens that page.
+    /// A drive link (…/a/Some/Page) opens that page; a widget's link
+    /// (marble://chat/<id>) opens that conversation.
     private func open(_ url: URL) {
+        if url.scheme == "marble" {
+            let id = url.pathComponents.dropFirst().first
+            if url.host == "chat", let id, !id.isEmpty {
+                tab = .agents
+                agentsPath = [.conversation(id)]
+            } else if url.host == "agents" {
+                tab = .agents
+            }
+            return
+        }
         guard url.path.hasPrefix("/a/") else { return }
         let raw = String(url.path.dropFirst(3))
         let path = raw.removingPercentEncoding ?? raw

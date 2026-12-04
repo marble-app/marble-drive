@@ -262,6 +262,11 @@ final class Notifier: NSObject {
         guard let client = savedClient() else { return }
         await shared.readStatus()
         await shared.lookInBackground(with: client)
+        // The widgets and the Lock Screen catch up while iOS lets the app look.
+        if let session = shared.session, session.phase == .ready {
+            await session.refreshAgents()
+            await LiveAgents.shared.sync(session)
+        }
     }
 }
 
@@ -294,6 +299,11 @@ extension Notifier: UNUserNotificationCenterDelegate {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifier.shared.setUp()
+        // Stop on the Lock Screen runs here, in the app: it signs in the way the app does.
+        DriveAccess.credentials = {
+            guard let saved = Keychain.read(), let origin = URL(string: saved.address) else { return SharedDrive.read() }
+            return (origin, saved.secret)
+        }
         return true
     }
 

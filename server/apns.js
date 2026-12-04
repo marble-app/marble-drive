@@ -109,7 +109,7 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
     return next;
   }
 
-  function post(env, device, notice, { background = false } = {}) {
+  function post(env, device, notice, { background = false, live = null } = {}) {
     return new Promise((resolve) => {
       let req;
       try {
@@ -117,12 +117,14 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
           ':method': 'POST',
           ':path': `/3/device/${device.token}`,
           authorization: `bearer ${bearer()}`,
-          'apns-topic': device.topic || topic,
+          // A Live Activity's push goes to the app's own topic with Apple's
+          // suffix for activities, and is worth nothing an hour late.
+          'apns-topic': `${device.topic || topic}${live ? '.push-type.liveactivity' : ''}`,
           // A silent push must say so and go at low priority, or Apple refuses it.
-          'apns-push-type': background ? 'background' : 'alert',
-          'apns-priority': background ? '5' : '10',
-          'apns-expiration': String(Math.floor(now() / 1000) + 24 * 3600),
-          ...(!background && notice.id && /^[0-9a-f-]{36}$/i.test(notice.id) ? { 'apns-id': notice.id } : {}),
+          'apns-push-type': live ? 'liveactivity' : background ? 'background' : 'alert',
+          'apns-priority': live ? String(live.priority ?? 10) : background ? '5' : '10',
+          'apns-expiration': String(Math.floor(now() / 1000) + (live ? 3600 : 24 * 3600)),
+          ...(!background && !live && notice.id && /^[0-9a-f-]{36}$/i.test(notice.id) ? { 'apns-id': notice.id } : {}),
           ...(notice.collapse ? { 'apns-collapse-id': String(notice.collapse).slice(0, 64) } : {}),
           'content-type': 'application/json',
         });
@@ -145,7 +147,7 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
         req.close?.();
         resolve({ status: 0, reason: 'timed out' });
       });
-      req.end(JSON.stringify(background ? apnsRetraction(notice) : apnsPayload(notice)));
+      req.end(JSON.stringify(live ? live.body : background ? apnsRetraction(notice) : apnsPayload(notice)));
     });
   }
 
@@ -163,6 +165,21 @@ export function createApns({ keyFile, keyId, teamId, topic, log = console, now =
       if (r.status === 200) return { ok: true, gone: false, env };
       const gone = r.status === 410 || (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic'));
       if (!gone) log.error?.(`[push] not delivered (${r.status || 'no answer'}${r.reason ? `, ${r.reason}` : ''})`);
+      return { ok: false, gone, env: first };
+    },
+    /** A Live Activity's new state (server/live-activities.js), sent to the
+     *  activity's own token. Resolves like `send`; never throws. */
+    async live(activity, body, priority = 10) {
+      const first = activity.env === 'sandbox' ? 'sandbox' : 'production';
+      let env = first;
+      let r = await post(env, activity, {}, { live: { body, priority } });
+      if (r.status === 400 && r.reason === 'BadDeviceToken') {
+        env = first === 'sandbox' ? 'production' : 'sandbox';
+        r = await post(env, activity, {}, { live: { body, priority } });
+      }
+      if (r.status === 200) return { ok: true, gone: false, env };
+      const gone = r.status === 410 || (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic'));
+      if (!gone) log.error?.(`[push] Live Activity not updated (${r.status || 'no answer'}${r.reason ? `, ${r.reason}` : ''})`);
       return { ok: false, gone, env: first };
     },
     /** Takes a delivered notice back off this phone. Never throws. */

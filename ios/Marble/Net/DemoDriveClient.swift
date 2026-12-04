@@ -54,13 +54,18 @@ final class DemoDriveClient: DriveClient {
     // MARK: agents
 
     private var talk: [Conversation] {
-        [
+        var list = [
             Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: now.addingTimeInterval(-40)),
             Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-15)),
             Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 50)),
             Conversation(id: "c4", title: "Move the tomatoes to Growing", target: "Home/Garden Board", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 30)),
             Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: true, updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
         ]
+        // Their drawings' glances, as the drive sends them on each chat.
+        for i in list.indices {
+            list[i].glance = AgentsSnapshot.sample.agents.first { $0.id == list[i].id }?.drawing
+        }
+        return list
     }
 
     func conversations() async throws -> [Conversation] { talk }
@@ -325,6 +330,8 @@ final class DemoDriveClient: DriveClient {
     }
 
     func unregisterDevice(token: String) async throws {}
+
+    func registerLiveActivity(token: String, conversation: String, turn: String?, sandbox: Bool) async throws {}
 }
 
 /// Serves the sample pages from the app bundle to the demo's web views.

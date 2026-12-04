@@ -58,14 +58,32 @@ targets:
           - remote-notification
         BGTaskSchedulerPermittedIdentifiers:
           - app.marbledrive.Marble.notices
+        # Agents at work on the Lock Screen and in the Dynamic Island, moved
+        # by the drive's pushes as often as a turn changes (Marble/Glance).
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        # Widgets open a conversation with marble://chat/<id>.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.marbledrive.Marble
+            CFBundleURLSchemes:
+              - marble
+        # The team's prefix, for the keychain group the widgets share.
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
     # Push needs a paid Apple Developer membership. With a free Apple ID,
-    # delete this block before `xcodegen generate` (see README).
+    # delete the two push lines before `xcodegen generate` (see README); the
+    # app group and the keychain group are what the widgets read.
     entitlements:
       path: Marble/Marble.entitlements
       properties:
         aps-environment: development
         # An agent waiting on your OK breaks through a Focus.
         com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups:
+          - group.app.marbledrive.Marble
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.marbledrive.Marble.shared
+    dependencies:
+      - target: MarbleWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble
@@ -73,6 +91,35 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         GENERATE_INFOPLIST_FILE: NO
+  MarbleWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MarbleWidgets
+      - path: Marble/Glance
+      - path: Marble/Design/Palette.swift
+    info:
+      path: MarbleWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Marble
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MarbleWidgets/MarbleWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.marbledrive.Marble
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.marbledrive.Marble.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble.Widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: ""
   MarbleTests:
     type: bundle.unit-test
     platform: iOS

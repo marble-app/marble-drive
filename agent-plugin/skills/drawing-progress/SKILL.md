@@ -100,6 +100,21 @@ a one-line title and the clock. **Never repeat the title, the time, or a
 - It is read about 360 px wide and should fit in about 260 px of height. It
   must not scroll sideways at 300 px: let flows wrap, give grid columns
   `minmax(0, 1fr)`, and ellipsis long names.
+- **End with its glance**, the few facts a phone's lock screen, Dynamic
+  Island and home-screen widget draw without your HTML. One inert script
+  block, last, holding JSON:
+
+  ```html
+  <script type="application/json" data-glance>{"title":"April 10","now":"Placing the tea house","done":3,"of":4,"rows":[{"t":"Nishiki market","s":"done"},{"t":"Tea at Hakusasonso","s":"now"},{"t":"Back by six","s":"next"}]}</script>
+  ```
+
+  `title` names what the drawing shows (the day, the file, the test run),
+  never the chat's title or "Working". `now` is what is happening this
+  minute, in a few words. `done` and `of` only when the work counts (stops
+  placed, tests passed, pages changed). `rows` are at most four of the
+  drawing's own items, each `done`, `now`, `next` or `failed`. Every field is
+  optional, and the same rule holds as for the drawing: every name and
+  number is in the ask or the steps.
 
 ## Pick the picture
 
