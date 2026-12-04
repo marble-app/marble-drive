@@ -1,0 +1,104 @@
+{
+ "v": 1,
+ "kind": "agents",
+ "at": 1796421600,
+ "by": "rules",
+ "mode": "wrap",
+ "focus": "f00000000025",
+ "head": "All 2 finished",
+ "n": {
+  "ask": 0,
+  "work": 0,
+  "new": 0,
+  "fail": 0,
+  "done": 2
+ },
+ "agents": [
+  {
+   "id": "f00000000025",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "done",
+   "p": "Trips › Kyoto Trip",
+   "up": 1796421240
+  },
+  {
+   "id": "f00000000026",
+   "t": "Tidy the grocery list",
+   "s": "Tidy the grocery",
+   "ph": "done",
+   "p": "Home › Groceries",
+   "up": 1796419200
+  }
+ ],
+ "lock": [
+  {
+   "k": "head",
+   "text": "All 2 finished"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ],
+ "island": [
+  {
+   "k": "head",
+   "text": "All 2 finished"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ],
+ "small": [
+  {
+   "k": "head",
+   "text": "All 2 finished"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "bar"
+  }
+ ],
+ "medium": [
+  {
+   "k": "head",
+   "text": "All 2 finished"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ],
+ "large": [
+  {
+   "k": "label",
+   "text": "Done"
+  },
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000025",
+    "f00000000026"
+   ],
+   "show": "now"
+  }
+ ]
+}

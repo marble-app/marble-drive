@@ -1,0 +1,148 @@
+{
+ "v": 1,
+ "kind": "drive",
+ "at": 1796455200,
+ "by": "rules",
+ "part": "night",
+ "head": "Tomorrow starts with Farmers market",
+ "sub": null,
+ "n": {
+  "ask": 0,
+  "work": 0,
+  "new": 0,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [],
+ "small": [
+  {
+   "k": "head",
+   "text": "Tomorrow starts with Farmers market"
+  },
+  {
+   "k": "sky",
+   "now": 64,
+   "hi": 68,
+   "lo": 54,
+   "label": "Partly cloudy",
+   "sky": "partly-cloudy",
+   "rain": 10,
+   "city": "San Diego",
+   "tomorrow": {
+    "hi": 66,
+    "lo": 52,
+    "label": "Showers",
+    "sky": "rain",
+    "rain": 60
+   },
+   "show": "tomorrow"
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "head",
+     "text": "Tomorrow starts with Farmers market"
+    }
+   ],
+   "b": [
+    {
+     "k": "sky",
+     "now": 64,
+     "hi": 68,
+     "lo": 54,
+     "label": "Partly cloudy",
+     "sky": "partly-cloudy",
+     "rain": 10,
+     "city": "San Diego",
+     "tomorrow": {
+      "hi": 66,
+      "lo": 52,
+      "label": "Showers",
+      "sky": "rain",
+      "rain": 60
+     },
+     "show": "tomorrow"
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      },
+      {
+       "date": "2026-12-08",
+       "t": "Dentist, 2:30pm"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "Tomorrow starts with Farmers market"
+  },
+  {
+   "k": "sky",
+   "now": 64,
+   "hi": 68,
+   "lo": 54,
+   "label": "Partly cloudy",
+   "sky": "partly-cloudy",
+   "rain": 10,
+   "city": "San Diego",
+   "tomorrow": {
+    "hi": 66,
+    "lo": 52,
+    "label": "Showers",
+    "sky": "rain",
+    "rain": 60
+   },
+   "show": "tomorrow"
+  },
+  {
+   "k": "label",
+   "text": "Tomorrow"
+  },
+  {
+   "k": "hours",
+   "items": [
+    {
+     "at": 1796490000,
+     "t": "Farmers market"
+    },
+    {
+     "at": 1796500800,
+     "t": "Call home"
+    }
+   ]
+  },
+  {
+   "k": "label",
+   "text": "Coming up"
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    },
+    {
+     "date": "2026-12-08",
+     "t": "Dentist, 2:30pm"
+    },
+    {
+     "date": "2026-12-11",
+     "t": "Kyoto deposit due"
+    }
+   ]
+  }
+ ],
+ "until": 1796457600
+}

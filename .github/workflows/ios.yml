@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      screens:
+        description: 'Only these screens (space-separated), instead of all of them'
+        required: false
+        default: ''
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -41,9 +46,15 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9] Pro \(|iPhone 2[0-9] Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           set -o pipefail
           xcodebuild -project Marble.xcodeproj -scheme Marble -derivedDataPath build -destination "id=$UDID" \
-            CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tail -40
+            CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee test.log | tail -40
+          # What the boards measured, surface by surface (BoardTests).
+          grep -E '^fit ' test.log | sort -u | head -400 || true
       - name: Screenshots
-        run: ios/tools/screenshots.sh ios/build/Build/Products/Debug-iphonesimulator/Marble.app shots
+        env:
+          SCREENS_WANTED: ${{ github.event.inputs.screens }}
+        run: |
+          [ -n "$SCREENS_WANTED" ] && export SCREENS="$SCREENS_WANTED"
+          ios/tools/screenshots.sh ios/build/Build/Products/Debug-iphonesimulator/Marble.app shots
       # What Product > Archive compiles: Release, for a phone, with the widgets
       # embedded and the privacy manifest in the bundle. Signing is the
       # owner's, so it is off here.
@@ -72,5 +83,6 @@ jobs:
           name: build-log
           path: |
             ios/build.log
+            ios/test.log
             ios/release.log
           if-no-files-found: ignore

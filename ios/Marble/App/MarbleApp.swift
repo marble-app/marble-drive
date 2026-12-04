@@ -48,6 +48,9 @@ struct RootView: View {
             if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
+            } else if startScreen.hasPrefix("board") {
+                // CI's pictures of the boards: `board:<fixture>`, `board-large:<fixture>`.
+                BoardGallery(screen: startScreen)
             } else if session.phase == .ready && !startScreen.hasPrefix("signin") {
                 tabs
             } else {
@@ -189,6 +192,10 @@ struct RootView: View {
                 agentsPath = [.conversation(id)]
             } else if url.host == "agents" {
                 tab = .agents
+            } else if url.host == "today" {
+                // The Drive widget: the day it was drawn from.
+                tab = .drive
+                drivePath = [.today]
             }
             return
         }

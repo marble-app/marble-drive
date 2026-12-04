@@ -75,6 +75,7 @@ import { createDaily, DAY_TITLE } from './daily.js';
 import { createAlive } from './alive.js';
 import { createApns } from './apns.js';
 import { createLiveActivities, createLiveTaps } from './live-activities.js';
+import { createGlanceKeeper } from './glance-keeper.js';
 import { readDay } from './day.js';
 import { createNotices } from './notices.js';
 import { createNoticeTaps } from './notice-taps.js';
@@ -1226,6 +1227,32 @@ export async function createDrive(config, { log = console, agentProviders = null
   // kept current by push once the drive has an APNs key (server/live-activities.js).
   const liveActivities = createLiveActivities({ dir: store.marbleDir, apns, log });
   const liveTaps = createLiveTaps({ live: liveActivities, log });
+  // The phone's boards (server/glance-keeper.js): every agent in one Live
+  // Activity and the agents' widgets, and the drive's widget, each designed
+  // by a small model when the work changes shape and by rule until then.
+  const glanceFile = path.join(store.marbleDir, 'glance-projects.json');
+  const askSide = (model, job) => async ({ system, prompt }) => {
+    const side = agents?.side;
+    if (!side) return null;
+    const r = await side.run({ job, system, prompt, model, timeout: 90_000, env: { MAX_THINKING_TOKENS: '0' } });
+    if (r.missing || r.aborted) return null;
+    if (r.timedOut || r.code) {
+      log.error(`[glance] ${job} failed: ${r.timedOut ? 'timed out' : r.stderr?.trim() || `exit ${r.code}`}`);
+      return null;
+    }
+    return r.stdout;
+  };
+  const glance = createGlanceKeeper({
+    readAll: async () => (agents ? agents.store.conversations() : null),
+    openAsks: () => agents?.runner.openAsks?.() ?? [],
+    readDay: () => theDay(),
+    readProjects: async () => JSON.parse(await fsp.readFile(glanceFile, 'utf8')),
+    design: config.glanceDesign ? askSide(config.glanceModel, 'designing the agents’ board') : null,
+    designDrive: config.glanceDesign ? askSide(config.glanceDriveModel, 'designing the drive’s board') : null,
+    activities: liveActivities,
+    zone: config.dayZone ?? 'America/Los_Angeles',
+    log,
+  });
   const phoneTaps = {
     event(...args) {
       for (const tap of [noticeTaps, liveTaps]) {
@@ -1866,6 +1893,31 @@ export async function createDrive(config, { log = console, agentProviders = null
         }
       }
 
+      // The phone's boards: the agents' (the Lock Screen's one Live
+      // Activity, the Agents widgets) and the drive's (the Drive widget).
+      if (route === '/drive/glance/agents' && req.method === 'GET') {
+        return json(res, 200, await glance.agents({ fresh: url.searchParams.get('fresh') === '1' }));
+      }
+
+      if (route === '/drive/glance/drive' && req.method === 'GET') {
+        const wait = Math.max(0, Math.min(20_000, Number(url.searchParams.get('wait')) || 0));
+        return json(res, 200, await glance.drive({ wait }));
+      }
+
+      // The projects the phone last compiled (its Projects tab), for the drive's board.
+      if (route === '/drive/glance/projects' && req.method === 'POST') {
+        const body = await readJson(req, 16_384);
+        const items = (Array.isArray(body?.items) ? body.items : []).slice(0, 12).map((p) => ({
+          t: String(p?.t ?? '').slice(0, 60),
+          state: String(p?.state ?? 'moving').slice(0, 16),
+          ...(Number.isFinite(p?.f) ? { f: Math.max(0, Math.min(1, p.f)) } : {}),
+          ...(p?.next ? { next: String(p.next).slice(0, 80) } : {}),
+        })).filter((p) => p.t);
+        await fsp.mkdir(path.dirname(glanceFile), { recursive: true });
+        await fsp.writeFile(glanceFile, `${JSON.stringify({ at: Date.now(), items }, null, 1)}\n`);
+        return json(res, 200, { ok: true, items: items.length });
+      }
+
       if (route === '/drive/push/live/off' && req.method === 'POST') {
         const body = await readJson(req, 4096);
         return json(res, 200, { removed: await liveActivities.unregister(body?.token) });
@@ -2378,6 +2430,8 @@ export async function createDrive(config, { log = console, agentProviders = null
       agentsWhy = err.message;
       return null;
     });
+    // Every summary and ask the agents publish moves the phone's boards.
+    agents?.hub.watch?.((summary, event) => glance.hear(summary, event));
   }
 
   if (config.connector) {
