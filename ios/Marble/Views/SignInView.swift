@@ -112,6 +112,8 @@ struct SignInView: View {
                                     Label("Sign in with a passkey", systemImage: "person.badge.key").fontWeight(.semibold)
                                 }
                             }
+                            // The ink pill is light in dark mode: the label wears the paper.
+                            .foregroundStyle(address.isEmpty ? Palette.muted : Palette.paper)
                             .frame(maxWidth: .infinity)
                             .frame(height: 30)
                         }
@@ -132,6 +134,7 @@ struct SignInView: View {
                             Group {
                                 if session.phase == .signingIn { ProgressView().tint(Palette.paper) } else { Text("Sign in").fontWeight(.semibold) }
                             }
+                            .foregroundStyle(address.isEmpty || secret.isEmpty ? Palette.muted : Palette.paper)
                             .frame(maxWidth: .infinity)
                             .frame(height: 30)
                         }
