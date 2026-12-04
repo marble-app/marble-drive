@@ -214,6 +214,15 @@ test('Claude\'s and ChatGPT\'s sign-in reaches the drive, but its Allow page nee
   assert.match(allow.headers.get('location'), /^https:\/\/marbledrive\.app\/enter\?/);
 });
 
+test('the list of addresses a passkey opens reaches the drive before anyone signs in', async () => {
+  const w = await world();
+  const res = await route(new Request('https://ana.marbledrive.app/.well-known/webauthn'), w.env, { fetchImpl: w.fetchImpl });
+  assert.equal(res.status, 200);
+  assert.deepEqual(w.upstream.map((u) => new URL(u.href).pathname), ['/.well-known/webauthn']);
+  const post = await route(new Request('https://ana.marbledrive.app/.well-known/webauthn', { method: 'POST', body: '{}' }), w.env, { fetchImpl: w.fetchImpl });
+  assert.equal(post.status, 401, 'only to be read');
+});
+
 test('leave clears the pass and walks on to the next drive, then home', async () => {
   const w = await world();
   const res = await route(new Request('https://ana.marbledrive.app/_marble/leave?then=bob,carol'), w.env, { fetchImpl: w.fetchImpl });

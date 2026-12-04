@@ -13,7 +13,7 @@ import test from 'node:test';
 import { createDrive } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createGate } from '../server/gate.js';
-import { addressOf } from '../server/passkeys.js';
+import { addressOf, driveAddresses, sameDrive } from '../server/passkeys.js';
 import { readCbor, verifyAssertion, verifyRegistration } from '../server/webauthn.js';
 
 const quiet = { log() {}, error() {}, info() {}, warn() {} };
@@ -396,4 +396,113 @@ test('an open host has no passkeys to offer', async (t) => {
   const port = await new Promise((r) => drive.server.listen(0, '127.0.0.1', () => r(drive.server.address().port)));
   assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/gate/passkeys/list`)).json(), { open: true });
   assert.equal((await fetch(`http://127.0.0.1:${port}/gate/passkeys`)).status, 404);
+});
+
+// ------------------------------------------------------- one drive, many addresses
+
+test("the edge's addresses for one drive: through the edge, and each machine's own tunnel", () => {
+  assert.deepEqual(driveAddresses('bryan.marbledrive.app'), ['bryan.marbledrive.app', 'pc-bryan.marbledrive.app', 'mac-bryan.marbledrive.app']);
+  assert.deepEqual(driveAddresses('pc-bryan.marbledrive.app'), driveAddresses('bryan.marbledrive.app'));
+  assert.deepEqual(driveAddresses('mac-ana-b.marbledrive.app'), ['ana-b.marbledrive.app', 'pc-ana-b.marbledrive.app', 'mac-ana-b.marbledrive.app']);
+  assert.ok(sameDrive('pc-bryan.marbledrive.app', 'bryan.marbledrive.app'));
+  assert.ok(!sameDrive('pc-bryan.marbledrive.app', 'ana.marbledrive.app'), 'another drive');
+  assert.ok(!sameDrive('bryan.evil.example', 'bryan.marbledrive.app'), 'another domain');
+  assert.deepEqual(driveAddresses('ana.example'), [], 'off the edge, an address is only itself');
+  assert.deepEqual(driveAddresses('a.b.marbledrive.app'), [], 'one label under the edge, no more');
+  assert.deepEqual(driveAddresses('marbledrive.app'), []);
+});
+
+test('a passkey made at the edge opens the same drive at its PC tunnel, and nowhere else', async (t) => {
+  const h = await host();
+  t.after(() => h.close());
+  const EDGE = { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'bryan.marbledrive.app', 'Cf-Ray': '8c12-SJC' };
+  const TUNNEL = { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'pc-bryan.marbledrive.app', 'Cf-Ray': '8c13-SJC' };
+  const owner = await passphraseCookie(h, EDGE);
+  const key = authenticator();
+  const made = await (await h.call('/gate/passkeys/options', { headers: { ...EDGE, cookie: owner }, json: {} })).json();
+  assert.equal(made.rp.id, 'bryan.marbledrive.app');
+  const added = await h.call('/gate/passkeys', { headers: { ...EDGE, cookie: owner }, json: { challenge: made.challenge, ...key.create({ challenge: made.challenge, rpId: 'bryan.marbledrive.app', origin: 'https://bryan.marbledrive.app' }) } });
+  assert.equal(added.status, 200, await added.clone().text());
+  assert.deepEqual((await added.json()).passkeys[0].also, ['pc-bryan.marbledrive.app', 'mac-bryan.marbledrive.app']);
+  assert.equal((await h.call('/gate/passkeys/require', { headers: { ...EDGE, cookie: owner }, json: { on: true } })).status, 200);
+
+  // The browser at pc-bryan asks bryan which origins may use its passkeys.
+  const listed = await h.call('/.well-known/webauthn', { headers: EDGE });
+  assert.equal(listed.status, 200);
+  assert.match(listed.headers.get('content-type'), /application\/json/);
+  assert.deepEqual((await listed.json()).origins, ['https://bryan.marbledrive.app', 'https://pc-bryan.marbledrive.app', 'https://mac-bryan.marbledrive.app']);
+  assert.equal((await h.call('/.well-known/webauthn', { headers: AWAY })).status, 404, 'an address off the edge lists nothing');
+  assert.equal((await h.call('/.well-known/webauthn')).status, 404, 'nor does an IP address');
+
+  // At pc-bryan, the sign-in is offered and asks for bryan's passkey.
+  const page = await (await h.call('/gate', { headers: { ...TUNNEL, Accept: 'text/html' } })).text();
+  assert.match(page, /Sign in with a passkey/);
+  assert.doesNotMatch(page, /none was made for this address/);
+  const options = await (await h.call('/gate/passkey/options', { headers: TUNNEL, json: {} })).json();
+  assert.equal(options.rpId, 'bryan.marbledrive.app');
+  assert.equal(options.home, 'https://bryan.marbledrive.app');
+  const res = await h.call('/gate/passkey', { headers: TUNNEL, json: { challenge: options.challenge, ...key.get({ challenge: options.challenge, rpId: 'bryan.marbledrive.app', origin: 'https://pc-bryan.marbledrive.app' }) } });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal((await h.call('/docs', { headers: { ...TUNNEL, cookie: cookieOf(res) } })).status, 200);
+
+  // The answer still has to come from the page that asked: pc-bryan's
+  // challenge answered as if from bryan, or from another drive, is refused.
+  for (const origin of ['https://bryan.marbledrive.app', 'https://pc-ana.marbledrive.app']) {
+    const o = await (await h.call('/gate/passkey/options', { headers: TUNNEL, json: {} })).json();
+    const r = await h.call('/gate/passkey', { headers: TUNNEL, json: { challenge: o.challenge, ...key.get({ challenge: o.challenge, rpId: 'bryan.marbledrive.app', origin }) } });
+    assert.equal(r.status, 400, origin);
+  }
+
+  // Another drive under the edge is not this one's address: it gets its own
+  // relying party, which no passkey here is for.
+  const ANA = { ...EDGE, 'X-Forwarded-Host': 'ana.marbledrive.app' };
+  const theirs = await (await h.call('/gate/passkey/options', { headers: ANA, json: {} })).json();
+  assert.equal(theirs.rpId, 'ana.marbledrive.app');
+  const page2 = await (await h.call('/gate', { headers: { ...ANA, Accept: 'text/html' } })).text();
+  assert.doesNotMatch(page2, /Sign in with a passkey/);
+
+  // A passkey added later at pc-bryan is made for the same relying party.
+  const pcOwner = cookieOf(res);
+  const second = await (await h.call('/gate/passkeys/options', { headers: { ...TUNNEL, cookie: pcOwner }, json: {} })).json();
+  assert.equal(second.rp.id, 'bryan.marbledrive.app');
+  assert.deepEqual(second.excludeCredentials.map((c) => c.id), [key.id], 'and the keychain is told it already has one');
+});
+
+test('the iPhone app signs in at the PC tunnel with the passkey made at the edge', async (t) => {
+  const h = await host();
+  t.after(() => h.close());
+  const EDGE = { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'bryan.marbledrive.app', 'Cf-Ray': '8c12-SJC' };
+  const TUNNEL = { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'pc-bryan.marbledrive.app', 'Cf-Ray': '8c13-SJC' };
+  const owner = await passphraseCookie(h, EDGE);
+  const key = authenticator();
+  const made = await (await h.call('/gate/passkeys/options', { headers: { ...EDGE, cookie: owner }, json: {} })).json();
+  await h.call('/gate/passkeys', { headers: { ...EDGE, cookie: owner }, json: { challenge: made.challenge, ...key.create({ challenge: made.challenge, rpId: 'bryan.marbledrive.app', origin: 'https://bryan.marbledrive.app' }) } });
+  await h.call('/gate/passkeys/require', { headers: { ...EDGE, cookie: owner }, json: { on: true } });
+
+  // The app's saved passphrase is refused, and the refusal says why.
+  const refused = await h.call('/docs?tree=1&folder=&files=0', { headers: { ...TUNNEL, Authorization: `Bearer ${SECRET}` } });
+  assert.equal(refused.status, 401);
+  assert.equal((await refused.json()).passkey, true);
+
+  // The sheet: /gate/app sends a stranger to sign in, at the same address.
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const start = await h.call(`/gate/app?challenge=${challenge}&name=iPhone`, { headers: { ...TUNNEL, Accept: 'text/html' } });
+  assert.equal(start.status, 302);
+  assert.match(start.headers.get('location'), /^\/gate\?to=%2Fgate%2Fapp/);
+  const options = await (await h.call('/gate/passkey/options', { headers: TUNNEL, json: {} })).json();
+  const signedIn = await h.call('/gate/passkey', { headers: TUNNEL, json: { challenge: options.challenge, ...key.get({ challenge: options.challenge, rpId: 'bryan.marbledrive.app', origin: 'https://pc-bryan.marbledrive.app' }) } });
+  assert.equal(signedIn.status, 200);
+  const cookie = cookieOf(signedIn);
+  assert.equal((await h.call(`/gate/app?challenge=${challenge}&name=iPhone`, { headers: { ...TUNNEL, cookie, Accept: 'text/html' } })).status, 200);
+  const { code } = await (await h.call('/gate/app', { headers: { ...TUNNEL, cookie, Origin: 'https://pc-bryan.marbledrive.app' }, json: { challenge, name: 'iPhone' } })).json();
+  const { key: appKey } = await (await h.call('/gate/app/key', { headers: TUNNEL, json: { code, verifier } })).json();
+  assert.match(appKey, /^mdk_/);
+  // The key opens the drive at both addresses, and buys the web view a cookie.
+  for (const at of [TUNNEL, EDGE]) {
+    assert.equal((await h.call('/docs?tree=1&folder=&files=0', { headers: { ...at, Authorization: `Bearer ${appKey}` } })).status, 200);
+  }
+  const web = await h.call('/gate', { headers: TUNNEL, json: { secret: appKey } });
+  assert.equal(web.status, 200);
+  assert.match(cookieOf(web), /^__Host-marble_drive=\d+~pk\./);
 });

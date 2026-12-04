@@ -76,7 +76,17 @@ allows the app there, and the drive hands back a one-time code on
 `marble-drive://signed-in` that the app trades, with the PKCE verifier it kept,
 for a key of its own (`Marble/App/PasskeySignIn.swift`). The key takes the
 passphrase's place in the Keychain, and the drive lists it under Signed-in apps
-with a Sign out.
+with a Sign out. A passkey made at the drive's edge address
+(`name.marbledrive.app`) works at its PC address (`pc-name.marbledrive.app`)
+too, so either address signs the app in.
+
+If the drive turns the saved passphrase or key away (a 401: the switch went
+on, or the app was signed out on the Passkeys page), `LiveDriveClient` tells
+the session, which signs out, keeps the address and says why, instead of
+showing an empty drive. The sign-in asks the drive, as the address is typed,
+whether only a passkey opens it from here (`PasskeySignIn.passkeyOnly`); if so
+it leads with **Sign in with a passkey** and keeps the passphrase behind
+**Use the passphrase**. CI photographs that screen as `signin:passkey`.
 
 ## TestFlight
 

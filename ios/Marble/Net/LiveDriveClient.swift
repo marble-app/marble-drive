@@ -16,6 +16,11 @@ final class LiveDriveClient: DriveClient {
     let isDemo = false
     /// This app's tab, as the host counts tabs: streams stay open while it says it is in use.
     let tab = String(UUID().uuidString.prefix(8)).lowercased()
+    /// Told when the drive turns this client's passphrase or key away (a 401):
+    /// its owner switched on "Only a passkey", signed this app out on the
+    /// Passkeys page, or changed the passphrase. The session signs out and
+    /// asks again, rather than showing an empty drive.
+    var onRefused: (@MainActor (DriveError) -> Void)?
 
     /// `configuration` is for tests, which answer from memory.
     init(origin: URL, secret: String, configuration: URLSessionConfiguration = .default) {
@@ -53,13 +58,19 @@ final class LiveDriveClient: DriveClient {
         switch http.statusCode {
         case 200..<300: return data
         case 401:
-            let body = String(data: data, encoding: .utf8) ?? ""
-            if body.contains("passkey") { throw DriveError.needsPasskey }
-            throw body.contains("closed") ? DriveError.closed : DriveError.wrongSecret
+            let refusal = Self.refusal(String(data: data, encoding: .utf8) ?? "")
+            onRefused?(refusal)
+            throw refusal
         default:
             let message = (try? JSONDecoder().decode(JSONValue.self, from: data))?["error"]?.string ?? ""
             throw DriveError.status(http.statusCode, message)
         }
+    }
+
+    /// What a 401's body says was wrong.
+    static func refusal(_ body: String) -> DriveError {
+        if body.contains("passkey") { return .needsPasskey }
+        return body.contains("closed") ? .closed : .wrongSecret
     }
 
     private func get<T: Decodable>(_ pathAndQuery: String, as type: T.Type) async throws -> T {

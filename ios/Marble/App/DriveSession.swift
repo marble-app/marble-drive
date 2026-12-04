@@ -33,6 +33,10 @@ final class DriveSession {
     /// (and so out of Agents and its order) and here for the tab's status.
     var projectsConversation: Conversation?
     var error: String?
+    /// The drive opens only with a passkey away from its computer (its
+    /// owner's "Only a passkey" switch), so signing in leads with one and the
+    /// passphrase steps back.
+    var passkeyFirst = false
 
     var documents: [DriveItem] = []
     var conversations: [Conversation] = []
@@ -76,7 +80,7 @@ final class DriveSession {
             address = saved.address
             projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: saved.address)
-            client = LiveDriveClient(origin: origin, secret: saved.secret)
+            client = adopt(LiveDriveClient(origin: origin, secret: saved.secret))
             // The widgets read their own copy, so they can ask the drive too.
             SharedDrive.save(address: saved.address, secret: saved.secret)
             phase = .ready
@@ -115,13 +119,53 @@ final class DriveSession {
             SharedDrive.save(address: origin.absoluteString, secret: secret)
             address = origin.absoluteString
             DriveTints.shared.use(drive: address)
-            self.client = client
+            self.client = adopt(client)
             phase = .ready
             await refresh()
             await Notifier.shared.registerWithDrive()
         } catch {
+            if case DriveError.needsPasskey = error { passkeyFirst = true }
             self.error = error.localizedDescription
             phase = .signedOut
+        }
+    }
+
+    /// Listen for the drive turning this client away, so a passphrase the
+    /// drive stopped taking signs the app out instead of leaving it empty.
+    private func adopt(_ live: LiveDriveClient) -> LiveDriveClient {
+        live.onRefused = { [weak self, weak live] refusal in
+            guard let self, let live else { return }
+            self.refused(refusal, by: live)
+        }
+        return live
+    }
+
+    /// The drive refused the saved passphrase or key. Sign out, keep the
+    /// address, and say what opens the drive now. Only the client in use
+    /// counts: an answer still on its way to one signed out earlier does not
+    /// sign out the next.
+    func refused(_ refusal: DriveError, by live: LiveDriveClient) {
+        guard phase == .ready, let current = client as? LiveDriveClient, current === live else { return }
+        let kept = address
+        signOut()
+        address = kept
+        if case .needsPasskey = refusal { passkeyFirst = true }
+        error = Self.refusedMessage(refusal)
+    }
+
+    static func refusedMessage(_ refusal: DriveError) -> String {
+        if case .needsPasskey = refusal {
+            return "Away from its computer, your drive now opens only with a passkey. Sign in with your passkey to carry on."
+        }
+        return "Your drive didn’t accept the saved sign-in. Sign in again."
+    }
+
+    /// Ask the drive at a typed address whether it opens only with a passkey
+    /// from here, so the sign-in leads with the way that works.
+    func lookUp(address typed: String) async {
+        guard let origin = Self.origin(from: typed), origin.host?.contains(".") == true || origin.port != nil else { return }
+        if let only = await PasskeySignIn.passkeyOnly(at: origin), !Task.isCancelled {
+            passkeyFirst = only
         }
     }
 
