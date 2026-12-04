@@ -12,7 +12,26 @@ final class DriveSession {
 
     var phase: Phase = .signedOut
     var client: DriveClient?
-    var address: String = ""
+    var address: String = "" {
+        didSet { if address != oldValue { projects = Self.compiler(for: address) } }
+    }
+    static let demoAddress = "Demo drive"
+
+    /// A drive's Projects compiler. The sample drive's conversations live in
+    /// memory, so its board and compile do too, and each launch starts clean.
+    static func compiler(for address: String) -> ProjectsCompiler {
+        guard address == demoAddress else { return ProjectsCompiler(drive: address) }
+        let suite = "app.marbledrive.projects-demo"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ProjectsDemo-\(UUID().uuidString)")
+        return ProjectsCompiler(drive: address, folder: folder, defaults: defaults)
+    }
+    /// The Projects tab's board, kept per drive.
+    var projects = ProjectsCompiler(drive: "")
+    /// The conversation the board is compiled in, kept out of `conversations`
+    /// (and so out of Agents and its order) and here for the tab's status.
+    var projectsConversation: Conversation?
     var error: String?
 
     var documents: [DriveItem] = []
@@ -48,12 +67,14 @@ final class DriveSession {
         if UserDefaults.standard.bool(forKey: "MarbleDemo") {
             client = DemoDriveClient()
             phase = .ready
-            address = "Demo drive"
+            address = Self.demoAddress
+            projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: address)
             return
         }
         if let saved = Keychain.read(), let origin = URL(string: saved.address) {
             address = saved.address
+            projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: saved.address)
             client = LiveDriveClient(origin: origin, secret: saved.secret)
             // The widgets read their own copy, so they can ask the drive too.
@@ -129,7 +150,7 @@ final class DriveSession {
 
     func openDemo() {
         client = DemoDriveClient()
-        address = "Demo drive"
+        address = Self.demoAddress
         DriveTints.shared.use(drive: address)
         phase = .ready
         Task { await refresh() }
@@ -145,6 +166,7 @@ final class DriveSession {
         client = nil
         documents = []
         conversations = []
+        projectsConversation = nil
         asks = []
         dayAnswer = nil
         setup = AgentSetup()
@@ -167,7 +189,7 @@ final class DriveSession {
         async let today = client.day()
         if let answer = try? await today { dayAnswer = answer }
         if let list = try? await docs { documents = list.filter { $0.kind == .doc }.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) } }
-        if let list = try? await talk { conversations = list.filter { $0.archived != true } }
+        if let list = try? await talk { take(list) }
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
         LiveAgents.shared.changed(self)
@@ -293,7 +315,7 @@ final class DriveSession {
 
     func refreshAgents() async {
         guard let client else { return }
-        if let list = try? await client.conversations() { conversations = list.filter { $0.archived != true } }
+        if let list = try? await client.conversations() { take(list) }
         if let list = try? await client.asks() { asks = list; Notifier.shared.badge(list.count) }
         LiveAgents.shared.changed(self)
     }
@@ -333,6 +355,20 @@ final class DriveSession {
                 try? await Task.sleep(for: .seconds(4))
             }
         }
+    }
+
+    /// The drive's conversations, less the archived and the board's own.
+    private func take(_ list: [Conversation]) {
+        let parts = Self.split(list.filter { $0.archived != true }, projects: projects.conversationId)
+        conversations = parts.shown
+        projectsConversation = parts.projects
+    }
+
+    /// The board's conversation, apart from the rest. A question it asks
+    /// still reaches Agents through the asks, so it can be answered.
+    static func split(_ list: [Conversation], projects id: String?) -> (shown: [Conversation], projects: Conversation?) {
+        guard let id else { return (list, nil) }
+        return (list.filter { $0.id != id }, list.first { $0.id == id })
     }
 
     func conversations(on path: String) -> [Conversation] {

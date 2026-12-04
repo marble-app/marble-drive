@@ -248,3 +248,19 @@ final class AgentsGalleryTests: XCTestCase {
         XCTAssertEqual(LiveCard.slot("<p>x</p>", fontSize: nil), LiveCard.slot("<p>x</p>", fontSize: nil))
     }
 }
+
+/// The sample drive's today stays today whatever the hour: a day starts at
+/// four, and something "four hours ago" at half past six was yesterday.
+@MainActor
+final class SampleDayTests: XCTestCase {
+    func testTheSampleDrivesTodayIsTodayAtAnyHour() async throws {
+        let calendar = Calendar.current
+        for hour in [4, 5, 6, 7, 12, 23] {
+            let now = calendar.date(bySettingHour: hour, minute: 30, second: 0, of: Date())!
+            let demo = DemoDriveClient(now: now)
+            let feed = AgentFeed.build(try await demo.conversations(), asks: try await demo.asks(), now: now)
+            let today = Set(feed.sections.flatMap(\.conversations).map(\.id))
+            XCTAssertTrue(today.isSuperset(of: ["c1", "c2", "c3", "c5"]), "at \(hour):30 today holds \(today.sorted())")
+        }
+    }
+}

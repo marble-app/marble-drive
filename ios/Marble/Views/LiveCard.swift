@@ -15,6 +15,9 @@ struct LiveCard: View {
     var flush = false
     var answer: ((String) -> Void)? = nil
     var draft: ((String) -> Void)? = nil
+    /// Its answers move around the app and start no turn (the Projects
+    /// board): no cap on how many, and the card is not marked answered.
+    var navigates = false
     /// A folder's colour for the card's accent, when the work belongs to one.
     var accent: Color? = nil
     /// Taller than this, the card scrolls inside itself, or is cut.
@@ -29,7 +32,7 @@ struct LiveCard: View {
     @Environment(\.colorScheme) private var scheme
     @State private var height: CGFloat
 
-    init(html: String, flush: Bool = false, accent: Color? = nil, maxHeight: CGFloat? = nil, clips: Bool = false, fontSize: CGFloat? = nil, interactive: Bool = true, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil) {
+    init(html: String, flush: Bool = false, accent: Color? = nil, maxHeight: CGFloat? = nil, clips: Bool = false, fontSize: CGFloat? = nil, interactive: Bool = true, answer: ((String) -> Void)? = nil, draft: ((String) -> Void)? = nil, navigates: Bool = false) {
         self.html = html
         self.flush = flush
         self.accent = accent
@@ -39,6 +42,7 @@ struct LiveCard: View {
         self.interactive = interactive
         self.answer = answer
         self.draft = draft
+        self.navigates = navigates
         _height = State(initialValue: LiveCard.heights[LiveCard.slot(html, fontSize: fontSize)] ?? (flush ? 44 : 96))
     }
 
@@ -57,7 +61,7 @@ struct LiveCard: View {
 
     var body: some View {
         let shown = maxHeight.map { min(height, $0) } ?? height
-        LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, fontSize: fontSize, scrolls: !clips && (maxHeight.map { height > $0 } ?? false), height: $height, answer: answer, draft: draft)
+        LiveFrame(html: html, flush: flush, dark: scheme == .dark, accent: accent, fontSize: fontSize, scrolls: !clips && (maxHeight.map { height > $0 } ?? false), height: $height, answer: answer, draft: draft, navigates: navigates)
             .frame(height: shown)
             .frame(maxWidth: .infinity)
             // What is cut fades out rather than stopping at an edge, so it
@@ -79,6 +83,12 @@ struct LiveCard: View {
 }
 
 struct LiveFrame: UIViewRepresentable {
+    /// Whether a press may answer: a card that answers in a loop is a bug,
+    /// and a bug must not be able to start a dozen turns.
+    static func admits(sends: Int, since last: TimeInterval, navigates: Bool) -> Bool {
+        (navigates || sends < 12) && last > 0.6
+    }
+
     let html: String
     let flush: Bool
     let dark: Bool
@@ -88,6 +98,7 @@ struct LiveFrame: UIViewRepresentable {
     @Binding var height: CGFloat
     var answer: ((String) -> Void)?
     var draft: ((String) -> Void)?
+    var navigates = false
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -202,14 +213,14 @@ struct LiveFrame: UIViewRepresentable {
                     parent.draft?(text)
                     return
                 }
-                // A card that answers in a loop is a bug, and a bug must not
-                // be able to start a dozen turns.
-                guard sends < 12, Date().timeIntervalSince(lastSend) > 0.6 else { return }
+                guard LiveFrame.admits(sends: sends, since: Date().timeIntervalSince(lastSend), navigates: parent.navigates) else { return }
                 sends += 1
                 lastSend = Date()
                 if let answer = parent.answer {
                     answer(text)
-                    message.webView?.evaluateJavaScript("window.__marbleHost && window.__marbleHost({ what: 'answered' })")
+                    if !parent.navigates {
+                        message.webView?.evaluateJavaScript("window.__marbleHost && window.__marbleHost({ what: 'answered' })")
+                    }
                 } else {
                     parent.draft?(text)
                 }

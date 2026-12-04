@@ -143,11 +143,15 @@ enum Route: Hashable {
     case place(String, String?)
     case conversation(String)
     case today
+    /// A project on the Projects board, by name.
+    case project(String)
 
     /// A screen that lists things, and so keeps the tab bar.
     var isList: Bool {
-        if case .folder = self { return true }
-        return false
+        switch self {
+        case .folder, .project: return true
+        default: return false
+        }
     }
 }
 
@@ -242,6 +246,46 @@ extension View {
     func zoomSource(_ route: Route, radius: CGFloat = Radius.card) -> some View {
         modifier(ZoomSource(route: route, radius: radius))
     }
+}
+
+/// The top of a tab is one surface: a single row (the title, small, between
+/// the glass buttons) on paper that runs from the screen's edge to the foot
+/// of the bar and then fades into the page. What scrolls up goes under the
+/// paper rather than showing through it, with no rule and nothing pinned
+/// beneath. The title stays in the row: iOS 26 draws a large title under
+/// anything laid over the top, so a large one would be covered.
+struct PaperTop: ViewModifier {
+    /// How tall the fade from paper to clear is.
+    static let fade: CGFloat = 20
+    /// How far below the bar the fade reaches; the rest of it lies in the
+    /// bar's own empty foot. Content at rest starts below this.
+    static let reach: CGFloat = 12
+
+    @State private var inset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollEdgeEffectHidden(true, for: .top)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { inset = $0 }
+            .overlay(alignment: .top) {
+                let height = max(1, inset + Self.reach)
+                LinearGradient(stops: [
+                    .init(color: Palette.paper, location: 0),
+                    .init(color: Palette.paper, location: max(0, inset - (Self.fade - Self.reach)) / height),
+                    .init(color: Palette.paper.opacity(0), location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(height: height)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    /// The calm top every tab wears (PaperTop).
+    func paperTop() -> some View { modifier(PaperTop()) }
 }
 
 /// A row answers a press in colour, on the way down, and never pops.

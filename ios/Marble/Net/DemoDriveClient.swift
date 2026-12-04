@@ -10,7 +10,11 @@ final class DemoDriveClient: DriveClient {
     let origin = URL(string: "marble-demo://drive")!
     let isDemo = true
 
-    private let now = Date()
+    private let now: Date
+
+    init(now: Date = Date()) {
+        self.now = now
+    }
     /// Conversations read here, so the sample moves them on as a drive would.
     private var reviewed: Set<String> = []
     /// Archived here, so an archive shows as it would on a drive.
@@ -57,13 +61,22 @@ final class DemoDriveClient: DriveClient {
 
     // MARK: agents
 
+    /// So long ago, kept inside today: a day starts at four (AgentDay), and
+    /// four hours before half past six is yesterday. Early in the day every
+    /// "ago" shrinks by the same share, so today's order holds.
+    private func today(_ ago: TimeInterval) -> Date {
+        let span: TimeInterval = 4 * 3600
+        let room = max(0, now.timeIntervalSince(AgentDay.start(of: now, calendar: .current)) - 60)
+        return now.addingTimeInterval(-(room < span ? ago * room / span : ago))
+    }
+
     private var talk: [Conversation] {
         var list = [
-            Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: now.addingTimeInterval(-40)),
-            Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-15)),
-            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c3"), updatedAt: now.addingTimeInterval(-60 * 50)),
+            Conversation(id: "c2", title: "Tidy the grocery list", target: "Home/Groceries", status: "running", running: true, activity: "Asking which aisle order you shop in", asking: true, needsReview: false, updatedAt: today(40)),
+            Conversation(id: "c1", title: "Plan the slow day in Kyoto", target: "Trips/Kyoto Trip", status: "running", running: true, activity: "Adding a tea house near Nanzen-ji", asking: false, needsReview: false, updatedAt: today(15)),
+            Conversation(id: "c3", title: "Pull quotes from chapter two", target: "Reading/Reading Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c3"), updatedAt: today(60 * 50)),
             Conversation(id: "c4", title: "Move the tomatoes to Growing", target: "Home/Garden Board", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 30)),
-            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c5"), updatedAt: now.addingTimeInterval(-60 * 60 * 4)),
+            Conversation(id: "c5", title: "What changed in the drive this week", target: "Chat", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c5"), updatedAt: today(60 * 60 * 4)),
             // Earlier days, and a page two folders down that wears Home's colour.
             Conversation(id: "c6", title: "Order the seeds for spring", target: "Home/Garden/Seed Plan", status: "completed", running: false, activity: nil, asking: false, needsReview: !reviewed.contains("c6"), updatedAt: now.addingTimeInterval(-60 * 60 * 27)),
             Conversation(id: "c7", title: "Tidy the field notes from the shore", target: "Reading/Field Notes", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: now.addingTimeInterval(-60 * 60 * 24 * 3)),
@@ -96,11 +109,15 @@ final class DemoDriveClient: DriveClient {
     }
 
     func transcript(_ id: String) async throws -> Transcript {
-        Transcript(meta: talk.first { $0.id == id }, events: events(of: id))
+        if isProjects(id) {
+            return Transcript(meta: Conversation(id: id, title: "Projects", target: "Agents", status: "completed", running: false, activity: nil, asking: false, needsReview: false, updatedAt: projectsSent.last?.at), events: projectsEvents(id, onlyLast: false))
+        }
+        return Transcript(meta: talk.first { $0.id == id }, events: events(of: id))
     }
 
     func lastTurn(_ id: String) async throws -> Transcript {
-        try await transcript(id)
+        if isProjects(id) { return Transcript(meta: nil, events: projectsEvents(id, onlyLast: true)) }
+        return try await transcript(id)
     }
 
     /// Each sample conversation at a different point: working, asking,
@@ -315,7 +332,117 @@ final class DemoDriveClient: DriveClient {
     </div>
     ```
     """
-    func send(_ prompt: String, in conversation: String, target: String?) async throws {}
+    // MARK: projects
+
+    /// How long the sample drive takes to compile a board
+    /// (`-MarbleProjectsDelay 60` holds it, for a picture of the wait).
+    var projectsDelay: TimeInterval = UserDefaults.standard.object(forKey: "MarbleProjectsDelay") != nil ? UserDefaults.standard.double(forKey: "MarbleProjectsDelay") : 1.5
+    /// What it answers a compile with.
+    var projectsReplyText = DemoDriveClient.projectsReply
+    /// Conversations deleted on the drive, which a send no longer reaches.
+    var projectsGone: Set<String> = []
+    static let projectsConversation = "cp1"
+    private var projectsMade = 0
+    private var projectsSent: [(conversation: String, turn: String, at: Date, prompt: String)] = []
+    var projectsSentCount: Int { projectsSent.count }
+
+    func createConversation() async throws -> String {
+        projectsMade += 1
+        return "cp\(projectsMade)"
+    }
+
+    /// A compile's brief is answered with the sample board, `projectsDelay`
+    /// later; other messages go nowhere, as before.
+    @discardableResult
+    func send(_ prompt: String, in conversation: String, target: String?, brief: String?) async throws -> String? {
+        guard brief?.contains("marble-projects") == true else { return nil }
+        if projectsGone.contains(conversation) { throw DriveError.status(404, "no conversation \"\(conversation)\"") }
+        let turn = "\(conversation)-t\(projectsSent.filter { $0.conversation == conversation }.count + 1)"
+        projectsSent.append((conversation, turn, Date(), prompt))
+        return turn
+    }
+
+    private func projectsEvents(_ conversation: String, onlyLast: Bool) -> [TranscriptEvent] {
+        var seq = 0
+        var out: [TranscriptEvent] = []
+        let mine = projectsSent.filter { $0.conversation == conversation }
+        let sent = onlyLast ? Array(mine.suffix(1)) : mine
+        for one in sent {
+            func e(_ type: String, _ fields: [String: JSONValue] = [:]) {
+                seq += 1
+                var all = fields
+                all["t"] = .number(one.at.timeIntervalSince1970 * 1000)
+                out.append(TranscriptEvent(type: type, turn: one.turn, seq: seq, fields: all))
+            }
+            e("user", ["text": .string(one.prompt)])
+            e("turn.started")
+            if Date().timeIntervalSince(one.at) >= projectsDelay {
+                e("text", ["text": .string(projectsReplyText)])
+                e("turn.completed")
+            }
+        }
+        return out
+    }
+
+    private func isProjects(_ id: String) -> Bool { id.hasPrefix("cp") }
+
+    /// The board a drive like this one would come back with.
+    static let projectsReply = """
+    Two things wait on you; Kyoto is nearly placed.
+
+    ```marble-projects
+    {"headline": "Two things wait on you; Kyoto is nearly placed", "projects": [
+      {"name": "Groceries", "folder": "Home", "state": "needs-you", "progress": null,
+       "summary": "The list is sorted but for one answer: which aisle you start in.",
+       "next": "Say which aisle you start in",
+       "items": [{"title": "Say which aisle you start in", "detail": "Produce first or dairy first; the agent sorts the other thirteen things to match.", "status": "waiting", "link": "chat:c2"}]},
+      {"name": "Kyoto trip", "folder": "Trips", "state": "moving", "progress": 0.75,
+       "summary": "Three of the four stops on the tenth are placed; the afternoon still needs somewhere for tea.",
+       "next": "Pick a tea house near Nanzen-ji",
+       "items": [{"title": "Book the tea house", "detail": "Two near Nanzen-ji fit the afternoon; one closes at four, so book the other for half past two.", "status": "waiting", "due": "2027-04-08", "link": "doc:Trips/Kyoto Trip"},
+                 {"title": "Slow the tenth down", "detail": "The market moved to the morning, and the Philosopher’s Path is only if it is dry.", "status": "doing", "link": "chat:c1"},
+                 {"title": "Print the day", "detail": "One page with the four stops and the trains between them.", "status": "todo"},
+                 {"title": "Choose the trains", "status": "done"}]},
+      {"name": "Garden", "folder": "Home", "state": "needs-you", "progress": 0.4,
+       "summary": "The tomatoes moved to Growing; the seeds for spring are not ordered yet.",
+       "next": "Order the seeds for spring",
+       "items": [{"title": "Order the seeds", "detail": "Five packets, about $23, from the list the agent made.", "status": "todo", "due": "2027-03-01", "link": "chat:c6"},
+                 {"title": "Plant beds three and four", "status": "todo", "link": "doc:Home/Garden Board"},
+                 {"title": "Move the tomatoes to Growing", "status": "done", "link": "chat:c4"}]},
+      {"name": "Reading", "folder": "Reading", "state": "waiting", "progress": 0.6,
+       "summary": "Three passages from chapter two are pulled and waiting to be read; the field notes are tidy.",
+       "next": "Read the three passages",
+       "items": [{"title": "Read the pulled quotes", "detail": "Pages 41, 47 and 52, with your margins beside them.", "status": "todo", "link": "chat:c3"},
+                 {"title": "Start chapter three", "status": "todo", "link": "doc:Reading/Reading Notes"},
+                 {"title": "Tidy the field notes", "status": "done", "link": "chat:c7"}]}
+    ]}
+    ```
+
+    ```marble-visual This week, by how far along
+    <style>
+    .b{display:grid;gap:10px}
+    .k{font:600 12px/1.3 var(--ui-font);color:var(--muted);letter-spacing:.02em}
+    .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .p{all:unset;box-sizing:border-box;display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center;padding:12px;border-radius:14px;background:var(--paper-2);cursor:pointer}
+    .p:active{background:var(--paper-3)}
+    .r{width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--c,var(--accent)) calc(var(--v)*1%),var(--line) 0);display:grid;place-items:center}
+    .r i{width:36px;height:36px;border-radius:50%;background:var(--paper-2);display:grid;place-items:center;font:600 11px/1 var(--ui-font);font-style:normal;color:var(--ink)}
+    .n{font:600 15px/1.2 var(--ui-font);color:var(--ink)}
+    .s{font:12px/1.3 var(--ui-font);color:var(--muted)}
+    .y{--c:var(--caution)}
+    .y .s{color:var(--caution)}
+    </style>
+    <div class="b">
+    <div class="k">Two wait on you · four in all</div>
+    <div class="g">
+    <button class="p y" aria-label="Groceries" data-answer="project:Groceries"><span class="r" style="--v:0"><i>!</i></span><span><span class="n">Groceries</span><br><span class="s">Needs you</span></span></button>
+    <button class="p" aria-label="Kyoto trip" data-answer="project:Kyoto trip"><span class="r" style="--v:75"><i>75%</i></span><span><span class="n">Kyoto trip</span><br><span class="s">Moving</span></span></button>
+    <button class="p y" aria-label="Garden" data-answer="project:Garden"><span class="r" style="--v:40"><i>40%</i></span><span><span class="n">Garden</span><br><span class="s">Needs you</span></span></button>
+    <button class="p" aria-label="Reading" data-answer="project:Reading"><span class="r" style="--v:60"><i>60%</i></span><span><span class="n">Reading</span><br><span class="s">Waiting</span></span></button>
+    </div>
+    </div>
+    ```
+    """
     func answer(_ ask: Ask, response: JSONValue) async throws {}
     func cancel(turn: String) async throws {}
     func archive(_ conversation: String) async throws { archived.insert(conversation) }

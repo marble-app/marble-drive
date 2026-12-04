@@ -18,22 +18,23 @@ struct MarbleApp: App {
     }
 }
 
-/// Three tabs: the drive, the agents in it, and search.
+/// Three tabs: the drive, the agents in it, and the projects they add up to.
 ///
-/// The tab bar is for moving between lists. What a list opens (a page, a
+/// The tab bar is for moving between lists, and stays where it is: it never
+/// shrinks away on a scroll. What a list opens (a page, a
 /// conversation, the day) takes the whole screen, with its own bar at its
 /// foot (the ask bar, the composer), so there is only ever one bar there.
 /// A card opens by growing into its screen and the screen shrinks back into
 /// it, so the way back is the way in.
 struct RootView: View {
-    enum Tabs: Hashable { case drive, agents, search }
+    enum Tabs: Hashable { case drive, agents, projects }
 
     @Environment(DriveSession.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: Tabs = .drive
     @State private var drivePath: [Route] = []
     @State private var agentsPath: [Route] = []
-    @State private var searchPath: [Route] = []
+    @State private var projectsPath: [Route] = []
     @State private var started = false
     @State private var notifier = Notifier.shared
     @Namespace private var zoom
@@ -58,6 +59,11 @@ struct RootView: View {
             if phase == .active, session.phase == .ready {
                 Task {
                     await session.refreshAgents()
+                    // A compile that went on, or ended, while the app was away.
+                    if let client = session.client {
+                        let projects = session.projects
+                        Task { tab == .projects ? await projects.refresh(with: client) : await projects.catchUp(with: client) }
+                    }
                     await session.refreshDay()
                     await notifier.readStatus()
                 }
@@ -100,15 +106,15 @@ struct RootView: View {
             // A question waiting is marked, not counted: a digit reads as
             // a pile to clear, and one answer is all it asks for.
             .badge(session.asks.isEmpty ? nil : Text(""))
-            Tab(value: Tabs.search, role: .search) {
-                stack($searchPath) { SearchView() }
+            Tab("Projects", systemImage: "checklist", value: Tabs.projects) {
+                stack($projectsPath) { ProjectsView() }
             }
         }
         // On an iPad the tabs are a sidebar; on an iPhone, the tab bar.
         .tabViewStyle(.sidebarAdaptable)
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(.never)
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: drivePath + agentsPath + searchPath) { _, open in
+        .onChange(of: drivePath + agentsPath + projectsPath) { _, open in
             // A screen closed: it no longer grows out of anything.
             zoomed.formIntersection(open)
         }
@@ -165,7 +171,10 @@ struct RootView: View {
         case "chat":
             tab = .agents
             agentsPath = [.conversation(arg)]
-        case "search": tab = .search
+        case "projects": tab = .projects
+        case "project":
+            tab = .projects
+            projectsPath = [.project(arg)]
         default: break
         }
     }
@@ -215,6 +224,7 @@ struct RouteView: View {
         case .conversation(let id):
             ConversationView(id: id, onShown: { stepped = $0 })
         case .today: TodayView()
+        case .project(let name): ProjectScreen(name: name)
         }
     }
 }
