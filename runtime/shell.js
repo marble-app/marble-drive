@@ -1028,6 +1028,7 @@
               <button type="button" data-tab="settings">${icon('gear')}<span>Agent settings</span><small>Models, keys</small></button>
               <button type="button" data-tab="usage">${icon('usage')}<span>Usage</span><small>What they have used</small></button>
               <button type="button" data-tab="accounts" hidden>${icon('me')}<span>Claude accounts</span><small>Which one each chat uses</small></button>
+              <button type="button" data-tab="connectors">${icon('link')}<span>Connectors</span><small>Slack, Google, Notion, GitHub</small></button>
             </div>
           </div>
         </div>
@@ -2792,7 +2793,9 @@
         const next = rows[(at + step + rows.length) % rows.length];
         this.chooseBuiltin(next.dataset.builtin).then(() => next.focus());
       });
-      pop.querySelector('.lines').addEventListener('click', (event) => {
+      // The Agents section's lines: not the first `.lines` in the popover,
+      // which is Sign-in's (Passkeys is a plain link).
+      pop.querySelector('.agentry .lines').addEventListener('click', (event) => {
         const b = event.target.closest('[data-tab]');
         if (!b) return;
         this.hidePops();

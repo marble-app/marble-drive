@@ -302,9 +302,15 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
     efforts: CLAUDE_EFFORTS,
     modes: CLAUDE_MODES,
 
-    async prepare({ workspace, mcp, browser = null, capability = 'documents' }) {
+    async prepare({ workspace, mcp, browser = null, capability = 'documents', connections = [] }) {
       const config = { mcpServers: { marble: { command: mcp.command, args: mcp.args, env: mcp.env } } };
       if (capability === 'full' && browser) config.mcpServers.browser = browser;
+      // Settings › Connectors: each connected account, through the drive.
+      if (capability === 'full') {
+        for (const server of connections) {
+          if (!config.mcpServers[server.name]) config.mcpServers[server.name] = { type: 'http', url: server.url, headers: server.headers };
+        }
+      }
       // The token in here is good for one turn, and nobody else's business.
       await writePrivateFile(path.join(workspace, 'mcp.json'), JSON.stringify(config, null, 2));
     },

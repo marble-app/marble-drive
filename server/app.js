@@ -1395,6 +1395,13 @@ export async function createDrive(config, { log = console, agentProviders = null
         // Awaited, so a refusal thrown inside reaches the catch below as a status.
         return agents ? await agents.handleTools(req, res, url) : text(res, 404, 'not found');
       }
+      // In front of the gate too, for the same reason: a turn's CLI calling
+      // one of the owner's connected accounts with the turn's token
+      // (server/connections).
+      if (route.startsWith('/connections/mcp/')) {
+        const id = agents?.connections?.mcpRoute(route);
+        return id ? await agents.connections.handleMcp(req, res, id) : text(res, 404, 'not found');
+      }
       // In front of the gate: Claude's and ChatGPT's servers hold a token the
       // owner let them have, not a cookie (server/connector/routes.js).
       if (connector && (await connector.handlePublic(req, res, url))) return;
@@ -1436,6 +1443,11 @@ export async function createDrive(config, { log = console, agentProviders = null
       }
       // The owner's: the Allow page and Connected apps. Never a share link's.
       if (connector && !visit && (await connector.handleOwner(req, res, url))) return;
+      // Settings › Connectors: the owner's, never a share link's.
+      if (route === '/connections' || route.startsWith('/connections/')) {
+        if (visit || !agents?.connections) return json(res, 404, { error: 'not found' });
+        if (await agents.connections.handleOwner(req, res, url)) return;
+      }
       if (route.startsWith('/agent/')) {
         return agents ? await agents.handle(req, res, url) : text(res, 404, 'not found');
       }

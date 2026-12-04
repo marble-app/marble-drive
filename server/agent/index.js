@@ -14,6 +14,8 @@ import { isLoopbackAddress } from '../gate.js';
 import { createHub } from './hub.js';
 import { createCreditReader } from './credit.js';
 import { createKeyStore } from './keys.js';
+import { createConnections } from '../connections/index.js';
+import { isLoopback, isProxied } from './routes.js';
 import { createVoice } from './voice/openai.js';
 import { createVoiceUsage, voiceSettings } from './voice/settings.js';
 import { findProject } from './projects.js';
@@ -162,6 +164,16 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
   const agentStore = createAgentStore({ dir, defaultProvider: config.agentProvider, log });
   await agentStore.ready();
   const keys = createKeyStore({ file: config.agentKeysFile });
+  // Settings › Connectors (server/connections). Not on a drive hosted for
+  // someone else: the owner's accounts are the owner's.
+  let runnerRef = null;
+  const connections = config.guest ? null : createConnections({
+    store: agentStore,
+    file: config.connectionsFile,
+    turnForToken: (token) => runnerRef?.turnForToken(token) ?? null,
+    isLocalCall: (req) => isLoopback(req) && !isProxied(req),
+    log,
+  });
   const hostEnv = agentHostEnv(config);
   const liveProviders = providers ?? builtInProviders({ env: hostEnv, secrets: () => keys.asEnv() });
   // The small jobs beside a turn (titles, drawings, suggestions, fan_out's
@@ -235,6 +247,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     sandbox,
     origin,
     bridgePath: BRIDGE,
+    connectors: connections ? (input) => connections.forTurn(input) : null,
     browserPath: BROWSER,
     browserPass,
     readDocument: (docPath) => store.read(docPath),
@@ -346,6 +359,8 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     return titles.slice(0, 40);
   };
 
+  runnerRef = runner;
+
   const routes = createAgentRoutes({
     store: agentStore,
     runner,
@@ -456,6 +471,8 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
 
   return {
     handle: routes.handle,
+    /** Settings › Connectors' routes and the agents' proxy (server/connections), or null. */
+    connections,
     startRun: routes.startRun,
     handleTools: routes.handleTools,
     /** Reading, for a door that is not a turn (server/connector): the same

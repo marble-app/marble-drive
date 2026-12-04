@@ -70,7 +70,7 @@ const STEER_NOTE = 'While you were working I added this note. Treat it as course
 const SPOKEN_NOTE = "They said this aloud, and your reply will be read aloud to them. Start your reply at once. Keep it to one to three short sentences that sound right spoken: no lists, headings, tables, code, links, file paths or ids. Say what you did or found and anything you need from them; the page and the chat already show the work, so don't walk through it. A transcription can mishear a name: if a word doesn't fit, take the nearest document or term that does.";
 const DISPATCH = new Set(['queue', 'steer', 'interrupt']);
 
-export function createRunner({ store, tools, providers, workdir, origin, bridgePath, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress() }) {
+export function createRunner({ store, tools, providers, workdir, origin, bridgePath, connectors = null, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress() }) {
   const live = new Map(); // turnId → live turn
   const order = []; // turnIds, in the order they were sent
   const tokens = new Map(); // token → live turn
@@ -671,7 +671,17 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
           }
         : null;
       if (browser) await fsp.rm(profile, { recursive: true, force: true });
-      await provider.prepare?.({ workspace, mcp, browser, meta, skills, capability, kind, project });
+      // The owner's connected accounts (server/connections), each its own
+      // server reached through the drive with this turn's token. A full turn
+      // only: a documents turn has Marble's tools and nothing else.
+      const connected = capability === 'full' && connectors
+        ? await connectors({ origin: origin() }).catch((err) => {
+          log.warn?.(`[agents] connections: ${err.message}`);
+          return [];
+        })
+        : [];
+      turn.connections = connected.map((server) => ({ ...server, headers: { Authorization: `Bearer ${turn.token}` } }));
+      await provider.prepare?.({ workspace, mcp, browser, meta, skills, capability, kind, project, connections: turn.connections });
       const prompt = await composePrompt(turn, meta, project);
 
       // Cancel (or a host shutdown) can land anywhere in the awaits above,
