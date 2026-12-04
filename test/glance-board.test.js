@@ -314,3 +314,84 @@ test('the drive keeps board tokens, start tokens per phone, and starts the board
 test('what a design is about is who is listed and how each stands', () => {
   assert.equal(shapeOf([{ id: 'a', ph: 'work' }, { id: 'b', ph: 'ask' }]), 'a:work,b:ask');
 });
+
+// MARK: - end to end
+
+test('a real ask and a real finished turn reach the boards a phone reads', async (t) => {
+  const fsp = await import('node:fs/promises');
+  const { createDrive } = await import('../server/app.js');
+  const { loadConfig } = await import('../server/config.js');
+  const { createFakeProvider } = await import('./fixtures/fake-provider.js');
+  const quiet = { log() {}, info() {}, error() {} };
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-glance-'));
+  const work = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-glance-work-'));
+  const config = loadConfig({
+    ...process.env,
+    MARBLE_DRIVE_ROOT: root,
+    MARBLE_DRIVE_AGENTS: '1',
+    MARBLE_DRIVE_AGENT_NAMING: '0',
+    MARBLE_DRIVE_AGENT_DRAWING: '0',
+    MARBLE_DRIVE_GLANCE_DESIGN: '0',
+    MARBLE_DRIVE_AGENT_PROVIDER: 'fake',
+    MARBLE_DRIVE_AGENT_WORKDIR: work,
+    MARBLE_DRIVE_AGENT_KEYS: path.join(work, 'keys.local'),
+  });
+  const scripts = {
+    edit: [{ call: 'read_document', args: { path: 'pond' } }, { say: 'Renamed it.' }],
+    permission: [{ ask: { tool: 'Bash', input: { command: 'rm -rf build' } } }, { say: 'after' }],
+  };
+  const drive = await createDrive(config, { log: quiet, agentProviders: new Map([['fake', createFakeProvider({ scripts })]]) });
+  t.after(() => drive.close());
+  await drive.createDocument('pond', '<!doctype html><html><head><title>Pond</title></head><body data-marble-id="b"><h1 data-marble-id="h">Pond</h1></body></html>');
+  const port = await new Promise((resolve) => drive.server.listen(0, '127.0.0.1', () => resolve(drive.server.address().port)));
+  const api = async (method, route, body) => {
+    const res = await fetch(`http://127.0.0.1:${port}${route}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: await res.json() };
+  };
+  const until = async (check) => {
+    for (let i = 0; i < 250; i += 1) {
+      const value = await check();
+      if (value) return value;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    throw new Error('timed out');
+  };
+  const say = async (prompt) => {
+    const { body: c } = await api('POST', '/agent/conversations', { provider: 'fake' });
+    await api('POST', `/agent/conversations/${c.id}/turns`, { prompt, context: { target: 'pond', viewing: 'pond', selection: [] } });
+    return c.id;
+  };
+
+  const empty = (await api('GET', '/drive/glance/agents')).body;
+  assert.equal(empty.kind, 'agents');
+  assert.equal(empty.mode, 'quiet');
+
+  const edited = await say('script:edit rename it');
+  const finished = await until(async () => {
+    const b = (await api('GET', '/drive/glance/agents?fresh=1')).body;
+    return b.agents.find((a) => a.id === edited && (a.ph === 'new' || a.ph === 'done')) ? b : null;
+  });
+  assert.ok(['review', 'wrap'].includes(finished.mode));
+
+  const asked = await say('script:permission clean up');
+  const asking = await until(async () => {
+    const b = (await api('GET', '/drive/glance/agents?fresh=1')).body;
+    return b.n.ask ? b : null;
+  });
+  assert.equal(asking.mode, 'ask');
+  assert.equal(asking.focus, asked);
+  assert.equal(asking.agents[0].q, 'Allow Bash?');
+  assert.equal(asking.lock[0].k, 'ask');
+  assert.equal(asking.agents[0].p, 'pond');
+
+  assert.equal((await api('POST', '/drive/push/live', { token: 'ab'.repeat(32), kind: 'board' })).status, 200);
+  assert.equal((await api('POST', '/drive/push/live', { token: 'cd'.repeat(32), kind: 'start', device: 'phone' })).status, 200);
+  assert.equal((await api('POST', '/drive/push/live', { token: 'cd'.repeat(32) })).status, 400, 'a conversation’s activity still needs its conversation');
+
+  const sent = await api('POST', '/drive/glance/projects', { items: [{ t: 'Kyoto trip', state: 'moving', f: 0.8 }, { t: '' }] });
+  assert.deepEqual(sent.body, { ok: true, items: 1 });
+  const day = (await api('GET', '/drive/glance/drive')).body;
+  assert.equal(day.kind, 'drive');
+  assert.ok(day.small.length && day.medium.length && day.large.length);
+  assert.equal(day.n.ask, 1, 'the day’s board knows an agent is waiting');
+});

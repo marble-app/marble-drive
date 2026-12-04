@@ -195,18 +195,19 @@ struct AgentsBoardLiveActivity: Widget {
         } dynamicIsland: { context in
             let board = context.state.board
             return DynamicIsland {
+                // Beside the camera there is room for a mark and a word or two.
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 6) {
-                        BoardIslandLeading(board: board)
-                        Text(BoardRectangularView.counts(board.counts))
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
-                    }
-                    .padding(.leading, 4)
+                    BoardIslandLeading(board: board)
+                        .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     BoardIslandTrailing(board: board)
                         .padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(BoardRectangularView.counts(board.counts))
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     BoardStack(blocks: board.blocks(for: .island), context: BoardContext(board: board, surface: .island, activity: true))
