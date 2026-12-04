@@ -72,6 +72,7 @@ import { watchDrive } from './watch.js';
 import { createDaily, DAY_TITLE } from './daily.js';
 import { createAlive } from './alive.js';
 import { createApns } from './apns.js';
+import { createLiveActivities, createLiveTaps } from './live-activities.js';
 import { readDay } from './day.js';
 import { createNotices } from './notices.js';
 import { createNoticeTaps } from './notice-taps.js';
@@ -1206,6 +1207,22 @@ export async function createDrive(config, { log = console, agentProviders = null
     return readDay(shot.source, { path: docPath, modified: info?.modified ?? null });
   }
   const noticeTaps = createNoticeTaps({ notices, readDay: (target) => theDay(target ?? null), log });
+  // An agent at work on the phone's lock screen and in its Dynamic Island,
+  // kept current by push once the drive has an APNs key (server/live-activities.js).
+  const liveActivities = createLiveActivities({ dir: store.marbleDir, apns, log });
+  const liveTaps = createLiveTaps({ live: liveActivities, log });
+  const phoneTaps = {
+    event(...args) {
+      for (const tap of [noticeTaps, liveTaps]) {
+        try { tap.event(...args); } catch (err) { log.error(`[notices] ${err.message}`); }
+      }
+    },
+    ask(...args) {
+      for (const tap of [noticeTaps, liveTaps]) {
+        try { tap.ask(...args); } catch (err) { log.error(`[notices] ${err.message}`); }
+      }
+    },
+  };
 
   /** A file that is not a document, answered the one way the drive answers
    *  one: inert unless the allowlist says otherwise, and seekable. */
@@ -1802,6 +1819,21 @@ export async function createDrive(config, { log = console, agentProviders = null
         }
       }
 
+      // A Live Activity the phone started for a conversation, and its token.
+      if (route === '/drive/push/live' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        try {
+          return json(res, 200, await liveActivities.register(body ?? {}));
+        } catch (err) {
+          return json(res, 400, { error: err.message });
+        }
+      }
+
+      if (route === '/drive/push/live/off' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        return json(res, 200, { removed: await liveActivities.unregister(body?.token) });
+      }
+
       if (route === '/drive/push/devices/off' && req.method === 'POST') {
         const body = await readJson(req, 4096);
         return json(res, 200, { removed: await notices.unregister(body?.token) });
@@ -2265,7 +2297,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       streams,
       onActivity: () => keepAwake.nudge(),
       // Turns ending and asks opening become the phone's notices.
-      taps: noticeTaps,
+      taps: phoneTaps,
       writeOps,
       createDocument,
       restore: restoreDocument,

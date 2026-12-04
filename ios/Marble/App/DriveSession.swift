@@ -51,6 +51,8 @@ final class DriveSession {
             address = saved.address
             DriveTints.shared.use(drive: saved.address)
             client = LiveDriveClient(origin: origin, secret: saved.secret)
+            // The widgets read their own copy, so they can ask the drive too.
+            SharedDrive.save(address: saved.address, secret: saved.secret)
             phase = .ready
             Task { await client?.prepareWebSession() }
         }
@@ -84,6 +86,7 @@ final class DriveSession {
         do {
             try await client.signIn()
             Keychain.save(address: origin.absoluteString, secret: secret)
+            SharedDrive.save(address: origin.absoluteString, secret: secret)
             address = origin.absoluteString
             DriveTints.shared.use(drive: address)
             self.client = client
@@ -106,6 +109,7 @@ final class DriveSession {
 
     func signOut() {
         Notifier.shared.forget(client: client)
+        LiveAgents.shared.signedOut()
         watcher?.cancel()
         watcher = nil
         Keychain.clear()
@@ -138,6 +142,7 @@ final class DriveSession {
         if let list = try? await talk { conversations = list.filter { $0.archived != true } }
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
+        LiveAgents.shared.changed(self)
         watch()
         await refreshTints()
         if !client.isDemo { await Notifier.shared.caughtUp(with: client) }
@@ -206,7 +211,10 @@ final class DriveSession {
                 if let turn = try? await self.client?.lastTurn(id) {
                     let target = turn.meta?.target ?? self.conversations.first { $0.id == id }?.target
                     let next = CardGlance.of(turn.events, target: target, root: self.workspaceRoot)
-                    if self.glances[id] != next { self.glances[id] = next }
+                    if self.glances[id] != next {
+                        self.glances[id] = next
+                        LiveAgents.shared.changed(self)
+                    }
                 }
                 self.glanceBusy -= 1
                 self.pumpGlances()
@@ -248,6 +256,7 @@ final class DriveSession {
         guard let client else { return }
         if let list = try? await client.conversations() { conversations = list.filter { $0.archived != true } }
         if let list = try? await client.asks() { asks = list; Notifier.shared.badge(list.count) }
+        LiveAgents.shared.changed(self)
     }
 
     /// The drive's agent feed says when anything about a conversation changes;

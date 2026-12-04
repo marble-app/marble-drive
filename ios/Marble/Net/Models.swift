@@ -86,9 +86,13 @@ struct Conversation: Decodable, Identifiable, Hashable {
     /// When the running turn began.
     let turnStartedAt: Date?
     let lastReviewedAt: Date?
+    /// The glance of its newest drawing (server/agent/glance.js), and the turn
+    /// that drew it: what the widgets and the Lock Screen show of its work.
+    var glance: GlanceDrawing?
+    var glanceTurn: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, target, status, running, activity, lastStep, asking, needsReview, queued, updatedAt, archived, model, effort, provider, account, accountUsedLabel, turnStartedAt, lastReviewedAt
+        case id, title, target, status, running, activity, lastStep, asking, needsReview, queued, updatedAt, archived, model, effort, provider, account, accountUsedLabel, turnStartedAt, lastReviewedAt, glance, glanceTurn
     }
 
     init(id: String, title: String?, target: String?, status: String?, running: Bool?, activity: String?, asking: Bool?, needsReview: Bool?, updatedAt: Date?) {
@@ -111,6 +115,8 @@ struct Conversation: Decodable, Identifiable, Hashable {
         self.accountUsedLabel = nil
         self.turnStartedAt = nil
         self.lastReviewedAt = nil
+        self.glance = nil
+        self.glanceTurn = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -134,6 +140,8 @@ struct Conversation: Decodable, Identifiable, Hashable {
         accountUsedLabel = try? c.decode(String.self, forKey: .accountUsedLabel)
         turnStartedAt = c.flexibleDate(.turnStartedAt)
         lastReviewedAt = c.flexibleDate(.lastReviewedAt)
+        glance = try? c.decode(GlanceDrawing.self, forKey: .glance)
+        glanceTurn = try? c.decode(String.self, forKey: .glanceTurn)
     }
 
     enum State { case asking, working, unread, failed, idle }
