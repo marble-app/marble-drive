@@ -8,6 +8,7 @@ struct ProjectsView: View {
             Color.clear.frame(height: 1)
         }
         .background(Palette.paper.ignoresSafeArea())
+        .paperTop()
         .navigationTitle("Projects")
     }
 }

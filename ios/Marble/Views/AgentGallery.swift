@@ -423,8 +423,8 @@ struct DayStack: View {
 
 // MARK: - Headings
 
-/// What heads a group: its name and how many are in it, on the paper so a
-/// pinned heading reads over what scrolls under it.
+/// What heads a group: its name and how many are in it. It scrolls with
+/// the group; nothing pins under the bar (PaperTop).
 struct SectionHeading: View {
     let title: String
     var count: Int? = nil

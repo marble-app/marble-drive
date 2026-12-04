@@ -36,4 +36,18 @@ final class ProjectsFlowUITests: XCTestCase {
         XCTAssertTrue(bar.buttons["Drive"].isHittable, "the bar keeps every tab after a scroll")
         XCTAssertTrue(bar.buttons["Projects"].isHittable, "the bar keeps every tab after a scroll")
     }
+
+    // MARK: the top
+
+    func testAGridHeadingScrollsAwayUnderTheBar() {
+        launch(["-MarbleScreen", "agents", "-agents.density", "grid"])
+        let heading = app.staticTexts["Needs you"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch
+        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        let to = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)
+        let bar = app.navigationBars.firstMatch
+        XCTAssertLessThan(heading.frame.minY, bar.frame.maxY - 4, "the heading goes under the bar, not pinned at its foot")
+    }
 }

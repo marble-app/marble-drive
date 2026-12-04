@@ -110,6 +110,7 @@ struct AgentsView: View {
             }
         }
         .background(Palette.paper.ignoresSafeArea())
+        .paperTop()
         .overlay {
             if session.loadedOnce && session.conversations.isEmpty && session.asks.isEmpty {
                 Quiet(title: "No agents yet", detail: "Ask about any page, or start a conversation here.", symbol: "bubble.left.and.text.bubble.right")
@@ -211,7 +212,7 @@ struct AgentsView: View {
 
     private func scroll(_ feed: AgentFeed) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.m, pinnedViews: density == .grid ? [.sectionHeaders] : []) {
+            LazyVStack(alignment: .leading, spacing: Space.m) {
                 if offersNotices {
                     NoticesOffer()
                         .padding(Space.l)
@@ -229,7 +230,8 @@ struct AgentsView: View {
             }
             .scrollTargetLayout()
             .padding(.horizontal, Space.page)
-            .padding(.top, Space.xs)
+            // Clear of the paper's fade at rest: a heading brings its own room.
+            .padding(.top, density == .one ? PaperTop.reach : Space.xs)
             .padding(.bottom, Space.group)
             .frame(maxWidth: density == .one ? Space.measure : 1100)
             .frame(maxWidth: .infinity)

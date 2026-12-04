@@ -90,6 +90,7 @@ struct DriveHomeView: View {
         .listSectionSpacing(.custom(Space.xl))
         .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
+        .paperTop()
         .animation(Motion.settle, value: session.working.map { "\($0.id):\($0.state)" })
         .overlay {
             if session.loadedOnce, session.documents.isEmpty, root?.children?.isEmpty ?? true {
@@ -256,6 +257,7 @@ struct FolderView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.paper.ignoresSafeArea())
+        .paperTop()
         .overlay {
             if let error {
                 Quiet(title: "Couldn’t open this folder", detail: error, symbol: "folder.badge.questionmark")
