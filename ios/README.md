@@ -341,10 +341,12 @@ drive that lives in the app: sample pages in `Marble/Resources/Fixtures` (a note
 and a few agent conversations. `-MarbleScreen doc:Groceries` (or `today`, `story`, `folder:Home`,
 `web:Groceries`, `agents`, `chat:c1`, `search`, `signin`) opens a screen at
 launch; `agents:c3` opens the Agents tab with that agent in view, and
-`-agents.density one` (or `grid`, `list`) sets its density. Its conversations
-span today, yesterday and three days ago, with one in `Home/Garden/Seed Plan`,
-a folder that wears Home's colour, and `-MarbleOpenDays YES` opens the earlier
-days. `-MarbleStoryAt 3` starts the story at its fourth screen and
+`-agents.density one` (or `grid`, `list`) sets its density and holds it: while
+the argument is given, the View menu and a pinch cannot change it. Its
+conversations span today, yesterday and three days ago, with one in
+`Home/Garden/Seed Plan`, a folder that wears Home's colour, and
+`-MarbleOpenDays YES` opens the earlier days. Archiving one hides it until the
+app quits, and `chat:c7` has a widget taller than the screen. `-MarbleStoryAt 3` starts the story at its fourth screen and
 `-MarbleOpenNote YES` opens the Notebook's note. `-MarbleWrite "words⏎more"` types into the page's note through the
 native text view (⏎ a return, ⌫ the delete key) and logs what the page made
 of it.
