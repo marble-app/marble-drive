@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Choose Xcode
@@ -44,6 +44,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tail -40
       - name: Screenshots
         run: ios/tools/screenshots.sh ios/build/Build/Products/Debug-iphonesimulator/Marble.app shots
+      # What Product > Archive compiles: Release, for a phone, with the widgets
+      # embedded and the privacy manifest in the bundle. Signing is the
+      # owner's, so it is off here.
+      - name: Release build for a phone
+        if: ${{ !cancelled() }}
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project Marble.xcodeproj -scheme Marble -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build-release \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee release.log | grep -E 'error:|BUILD (SUCCEEDED|FAILED)' || true
+          grep -q 'BUILD SUCCEEDED' release.log || { grep -E 'error:' release.log | sort -u | head -150; exit 1; }
+          APP=build-release/Build/Products/Release-iphoneos/Marble.app
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
+          test -d "$APP/PlugIns/MarbleWidgets.appex" || { echo "MarbleWidgets.appex is not embedded"; ls "$APP"; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' "$APP/Info.plist"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,5 +70,7 @@ jobs:
         if: always()
         with:
           name: build-log
-          path: ios/build.log
+          path: |
+            ios/build.log
+            ios/release.log
           if-no-files-found: ignore

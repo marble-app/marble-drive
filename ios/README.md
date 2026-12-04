@@ -50,10 +50,21 @@ xcodegen generate
 open Marble.xcodeproj
 ```
 
-Choose your team under Signing & Capabilities for the Marble target, pick your
-iPhone and press Run. With a free Apple ID the app runs for seven days before
-it needs installing again; a paid developer membership lifts that and allows
-TestFlight.
+Choose your team under Signing & Capabilities for both targets, Marble and
+MarbleWidgets (`xcodegen generate` clears the choice, so choose again after
+each one), pick your iPhone and press Run. With a free Apple ID the app runs
+for seven days before it needs installing again; a paid developer membership
+lifts that and allows TestFlight.
+
+To send a build to TestFlight, raise `CURRENT_PROJECT_VERSION` in
+`project.yml` above the last build you uploaded (App Store Connect refuses a
+number it has seen), generate the project, choose "Any iOS Device" and use
+Product › Archive, then Distribute App › TestFlight & App Store. CI makes the
+same Release build for a phone on every push, without signing, so a failure
+there shows before you archive. `Marble/PrivacyInfo.xcprivacy` gives the
+reason the app reads UserDefaults, which App Store Connect asks of every
+upload. It says the app collects no data, which holds while it talks only to
+your own drive; look at it again before a public release.
 
 Sign in with your drive's address (for example `name.marbledrive.app`, or
 `192.168.1.20:4401` on the same network) and its passphrase. The passphrase is

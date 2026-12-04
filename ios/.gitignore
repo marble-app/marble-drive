@@ -7,3 +7,5 @@ Marble/Marble.entitlements
 MarbleWidgets/MarbleWidgets.entitlements
 MarbleWidgets/Info.plist
 Marble/Info.plist
+build-release/
+release.log
