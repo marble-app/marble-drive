@@ -114,7 +114,7 @@ struct BoardSky: Codable, Hashable {
 /// A block: `k` says which, and the keys that kind reads are set. A kind
 /// this build does not know is skipped, so the drive can teach the
 /// vocabulary new words before every phone has them.
-struct BoardBlock: Codable, Hashable {
+struct GlanceBlock: Codable, Hashable {
     var k: String
     var text: String?
     var sub: String?
@@ -124,8 +124,8 @@ struct BoardBlock: Codable, Hashable {
     var show: String?
     var more: Int?
     var of: [String]?
-    var a: [BoardBlock]?
-    var b: [BoardBlock]?
+    var a: [GlanceBlock]?
+    var b: [GlanceBlock]?
     // The drive's kinds.
     var t: String?
     var at: Double?
@@ -141,7 +141,7 @@ struct BoardBlock: Codable, Hashable {
     var tomorrow: BoardSky?
     var kicker: String?
 
-    init(k: String, text: String? = nil, sub: String? = nil, id: String? = nil, ids: [String]? = nil, rows: Int? = nil, show: String? = nil, more: Int? = nil, of: [String]? = nil, a: [BoardBlock]? = nil, b: [BoardBlock]? = nil) {
+    init(k: String, text: String? = nil, sub: String? = nil, id: String? = nil, ids: [String]? = nil, rows: Int? = nil, show: String? = nil, more: Int? = nil, of: [String]? = nil, a: [GlanceBlock]? = nil, b: [GlanceBlock]? = nil) {
         self.k = k
         self.text = text
         self.sub = sub
@@ -176,11 +176,11 @@ struct Board: Codable, Hashable {
     var until: Double?
     var n: BoardCounts?
     var agents: [BoardAgent]?
-    var lock: [BoardBlock]?
-    var island: [BoardBlock]?
-    var small: [BoardBlock]?
-    var medium: [BoardBlock]?
-    var large: [BoardBlock]?
+    var lock: [GlanceBlock]?
+    var island: [GlanceBlock]?
+    var small: [GlanceBlock]?
+    var medium: [GlanceBlock]?
+    var large: [GlanceBlock]?
 
     var counts: BoardCounts { n ?? BoardCounts() }
     var list: [BoardAgent] { agents ?? [] }
@@ -193,8 +193,8 @@ struct Board: Codable, Hashable {
         return list.first { $0.id == id }
     }
 
-    func blocks(for surface: BoardSurface) -> [BoardBlock] {
-        let raw: [BoardBlock]?
+    func blocks(for surface: BoardSurface) -> [GlanceBlock] {
+        let raw: [GlanceBlock]?
         switch surface {
         case .lock: raw = lock
         case .island: raw = island
@@ -202,7 +202,7 @@ struct Board: Codable, Hashable {
         case .medium: raw = medium
         case .large: raw = large
         }
-        return (raw ?? []).filter { BoardBlock.known.contains($0.k) }
+        return (raw ?? []).filter { GlanceBlock.known.contains($0.k) }
     }
 
     /// The part of the board a Live Activity carries (the drive trims it to
@@ -227,7 +227,7 @@ extension Board {
     /// thing on the calendar it shows starts, up to when the board holds.
     func timelineDates(from now: Date, most: Int = 6) -> [Date] {
         var times: [Double] = []
-        func collect(_ blocks: [BoardBlock]?) {
+        func collect(_ blocks: [GlanceBlock]?) {
             for block in blocks ?? [] {
                 if block.k == "next", let at = block.at { times.append(at) }
                 for item in block.items ?? [] { if let at = item.at { times.append(at) } }
@@ -255,7 +255,7 @@ extension Board {
             b.up = a.up.map { $0 + seconds }
             return b
         }
-        func move(_ blocks: [BoardBlock]?) -> [BoardBlock]? {
+        func move(_ blocks: [GlanceBlock]?) -> [GlanceBlock]? {
             blocks?.map { block in
                 var b = block
                 b.at = block.at.map { $0 + seconds }
@@ -451,52 +451,52 @@ extension Board {
 
         var board = Board(kind: "agents", at: now.timeIntervalSince1970, by: "phone", mode: mode, focus: lead?.id, head: head, n: n, agents: agents)
         guard let lead else {
-            let quiet = [BoardBlock(k: "note", text: "No agents at work")]
+            let quiet = [GlanceBlock(k: "note", text: "No agents at work")]
             board.lock = quiet; board.island = quiet; board.small = quiet; board.medium = quiet; board.large = quiet
             return board
         }
         switch mode {
         case "many":
-            board.lock = [BoardBlock(k: "head", text: head), BoardBlock(k: "tally", of: tally), BoardBlock(k: "rings", ids: ids(Array(working.prefix(5))))]
-            board.small = [BoardBlock(k: "tally", of: tally)]
-            board.medium = [BoardBlock(k: "head", text: head), BoardBlock(k: "tally", of: tally), BoardBlock(k: "chips", ids: ids(Array(working.prefix(2))), more: max(0, agents.count - 2))]
+            board.lock = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "tally", of: tally), GlanceBlock(k: "rings", ids: ids(Array(working.prefix(5))))]
+            board.small = [GlanceBlock(k: "tally", of: tally)]
+            board.medium = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "tally", of: tally), GlanceBlock(k: "chips", ids: ids(Array(working.prefix(2))), more: max(0, agents.count - 2))]
         case "review", "wrap":
             let list = mode == "review" ? review : agents
-            board.lock = [BoardBlock(k: "head", text: head), BoardBlock(k: "rows", ids: ids(Array(list.prefix(3))), show: "now")]
-            board.small = [BoardBlock(k: "head", text: head), BoardBlock(k: "rows", ids: ids(Array(list.prefix(2))), show: "bar")]
+            board.lock = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "rows", ids: ids(Array(list.prefix(3))), show: "now")]
+            board.small = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "rows", ids: ids(Array(list.prefix(2))), show: "bar")]
             board.medium = board.lock
         default:
             let rest = Array(others.prefix(4))
-            board.lock = [lead.ph == "ask" ? BoardBlock(k: "ask", id: lead.id) : BoardBlock(k: "hero", id: lead.id, rows: lead.g?.fraction == nil ? 2 : 1)] + (rest.isEmpty ? [] : [BoardBlock(k: "chips", ids: ids(rest))])
-            board.small = [BoardBlock(k: "hero", id: lead.id, rows: 0)]
-            board.medium = [BoardBlock(k: "cols", a: [BoardBlock(k: "hero", id: lead.id, rows: 0)], b: rest.isEmpty ? [BoardBlock(k: "steps", id: lead.id, rows: 4)] : [BoardBlock(k: "rows", ids: ids(Array(rest.prefix(3))), show: "bar")])]
+            board.lock = [lead.ph == "ask" ? GlanceBlock(k: "ask", id: lead.id) : GlanceBlock(k: "hero", id: lead.id, rows: lead.g?.fraction == nil ? 2 : 1)] + (rest.isEmpty ? [] : [GlanceBlock(k: "chips", ids: ids(rest))])
+            board.small = [GlanceBlock(k: "hero", id: lead.id, rows: 0)]
+            board.medium = [GlanceBlock(k: "cols", a: [GlanceBlock(k: "hero", id: lead.id, rows: 0)], b: rest.isEmpty ? [GlanceBlock(k: "steps", id: lead.id, rows: 4)] : [GlanceBlock(k: "rows", ids: ids(Array(rest.prefix(3))), show: "bar")])]
         }
         // The island has half the Lock Screen's room: a line an agent, or the counts.
         switch mode {
-        case "ask": board.island = [BoardBlock(k: "ask", id: lead.id)]
-        case "many": board.island = [BoardBlock(k: "head", text: head), BoardBlock(k: "tally", of: tally)]
-        case "review", "wrap": board.island = [BoardBlock(k: "head", text: head), BoardBlock(k: "rows", ids: ids(Array((mode == "review" ? review : agents).prefix(2))), show: "now")]
-        default: board.island = [BoardBlock(k: "rows", ids: ids(Array(working.prefix(3))), show: "bar")]
+        case "ask": board.island = [GlanceBlock(k: "ask", id: lead.id)]
+        case "many": board.island = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "tally", of: tally)]
+        case "review", "wrap": board.island = [GlanceBlock(k: "head", text: head), GlanceBlock(k: "rows", ids: ids(Array((mode == "review" ? review : agents).prefix(2))), show: "now")]
+        default: board.island = [GlanceBlock(k: "rows", ids: ids(Array(working.prefix(3))), show: "bar")]
         }
-        var large: [BoardBlock] = []
+        var large: [GlanceBlock] = []
         let asking = agents.filter { $0.ph == "ask" }
         if let first = asking.first {
-            large += [BoardBlock(k: "label", text: "Needs you"), BoardBlock(k: "ask", id: first.id)]
-            if asking.count > 1 { large.append(BoardBlock(k: "rows", ids: ids(Array(asking.dropFirst())), show: "now")) }
+            large += [GlanceBlock(k: "label", text: "Needs you"), GlanceBlock(k: "ask", id: first.id)]
+            if asking.count > 1 { large.append(GlanceBlock(k: "rows", ids: ids(Array(asking.dropFirst())), show: "now")) }
         }
         if !working.isEmpty {
-            large.append(BoardBlock(k: "label", text: "Working"))
+            large.append(GlanceBlock(k: "label", text: "Working"))
             if working.count >= 4 {
-                large.append(BoardBlock(k: "rings", ids: ids(Array(working.prefix(4)))))
+                large.append(GlanceBlock(k: "rings", ids: ids(Array(working.prefix(4)))))
             } else {
                 let front = working.first { $0.id == lead.id } ?? working[0]
-                large.append(BoardBlock(k: "hero", id: front.id, rows: front.g?.fraction == nil ? 2 : 1))
+                large.append(GlanceBlock(k: "hero", id: front.id, rows: front.g?.fraction == nil ? 2 : 1))
                 let rest = working.filter { $0.id != front.id }
-                if !rest.isEmpty { large.append(BoardBlock(k: "rows", ids: ids(rest), show: "bar")) }
+                if !rest.isEmpty { large.append(GlanceBlock(k: "rows", ids: ids(rest), show: "bar")) }
             }
         }
-        if !review.isEmpty { large += [BoardBlock(k: "label", text: "Ready to read"), BoardBlock(k: "rows", ids: ids(review), show: "now")] }
-        if large.isEmpty { large = [BoardBlock(k: "label", text: "Done"), BoardBlock(k: "rows", ids: ids(agents), show: "now")] }
+        if !review.isEmpty { large += [GlanceBlock(k: "label", text: "Ready to read"), GlanceBlock(k: "rows", ids: ids(review), show: "now")] }
+        if large.isEmpty { large = [GlanceBlock(k: "label", text: "Done"), GlanceBlock(k: "rows", ids: ids(agents), show: "now")] }
         board.large = large
         return board
     }

@@ -34,7 +34,7 @@ struct BoardContext {
 
 /// A board's blocks, top to bottom, as many as fit.
 struct BoardStack: View {
-    let blocks: [BoardBlock]
+    let blocks: [GlanceBlock]
     let context: BoardContext
     /// For the tests: every block, however tall, to measure the drive's estimates.
     var strict = false
@@ -54,7 +54,7 @@ struct BoardStack: View {
         }
     }
 
-    private func column(_ list: [BoardBlock]) -> some View {
+    private func column(_ list: [GlanceBlock]) -> some View {
         VStack(alignment: .leading, spacing: context.surface.gap) {
             ForEach(Array(list.enumerated()), id: \.offset) { _, block in
                 BlockView(block: block, context: context, strict: strict)
@@ -66,7 +66,7 @@ struct BoardStack: View {
 
 /// One block.
 struct BlockView: View {
-    let block: BoardBlock
+    let block: GlanceBlock
     let context: BoardContext
     var strict = false
 
@@ -480,7 +480,7 @@ struct ChipsBlock: View {
 
 /// The next thing on the calendar and how long until it.
 struct NextBlock: View {
-    let block: BoardBlock
+    let block: GlanceBlock
     let context: BoardContext
 
     var body: some View {
@@ -540,7 +540,7 @@ struct HoursBlock: View {
 
 /// The weather: now, or tomorrow.
 struct SkyBlock: View {
-    let block: BoardBlock
+    let block: GlanceBlock
     var narrow = false
 
     static func symbol(_ sky: String?) -> String {
@@ -955,7 +955,7 @@ struct TickDayRowIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         if var board = BoardStore.read("drive") {
-            func tick(_ blocks: [BoardBlock]?) -> [BoardBlock]? {
+            func tick(_ blocks: [GlanceBlock]?) -> [GlanceBlock]? {
                 blocks?.map { block in
                     var b = block
                     b.items = b.items?.map { item in
