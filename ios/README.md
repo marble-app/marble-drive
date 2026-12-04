@@ -231,8 +231,11 @@ shows). They ask the agent to look over its agents, the last two weeks'
 pages and any to-do lists, and to answer with a ` ```marble-projects ` block
 (JSON: a headline, and per project its folder, state, progress, next step and
 items, each linking `doc:<path>` or `chat:<id>`) and a ` ```marble-visual `
-picture of the whole board, different each time and never a table, in which
-each project is a `data-answer="project:<name>"` button.
+picture of the whole board, in the form that fits the week and never a table,
+in which each project is a `data-answer="project:<name>"` button. The picture
+colour-codes each project by its state and gives each state an icon (needs
+you, moving, waiting, stalled, done), shows each project's items as counts
+with icons of their own, and says what the icons mean in words.
 
 The board is kept on the phone per drive (`ProjectsCompiler`), so the tab
 opens on it at once; it is compiled again when the tab appears and the board
@@ -241,20 +244,35 @@ compile is an agent turn on your Claude account, which is why it is not one
 per glance: before it sends one, the tab asks the drive how the last went (a
 compile still going is watched, one that finished while the app was away is
 read), and after one is sent the tab appearing sends no other for half an
-hour, however it ended. A reply that is not a board keeps the last board and
-says so, with a link to the conversation. The sample drive's board lasts
+hour, however it ended. A compile's reply that is not a board keeps the last
+board and says so, with a link to the conversation; something you write in
+that conversation yourself is answered there, and only a board in the answer
+changes the tab. The sample drive's board lasts
 only as long as the app. Before the first board, the tab
 shows the projects the phone can see on its own: the last two weeks' agents
 by folder (`ProjectFloor`).
 
 A project opens to its next step, its items under Waiting on you, To do, In
-progress and Done (folded), and the agents at work in its folder. An item
-opens in place to what it involves and an Open button for its page or
-conversation.
+progress and Done (folded), and the agents at work in its folder. Each item
+can be acted on. Its ring ticks it done, or back. A swipe right ticks it; a
+swipe left takes it off the board (with Undo for a few seconds) or starts an
+agent on it; a long press has the same and Copy. A press on its words opens it
+in place to what it involves and buttons for its page, its conversation, Ask
+an agent (the composer opens on a draft about it, on its page when it has
+one) and Done. An item an agent was started on reads as under way and leads
+to that conversation. Done has Clear, which takes the done items off.
+
+What you do to items is kept on the phone beside the board, per drive, as
+marks (`ItemMark`, keyed by project and item title). They are laid over the
+board and over every board after it, and the next compile's brief lists them
+(as many as fit under the host's 4,000 characters) so the agent counts what
+you ticked as done and leaves out what you took off. A mark goes once a board
+no longer lists its item, and after 30 days in any case.
 
 `MarbleUITests` drives that path on the sample drive (open, step both ways,
 Stop, compose, back), the tab bar, the top of the tabs, and Projects (a
-project, an item, its page; a press on the picture). It has a scheme of its
+project, an item, its page; a press on the picture; ticking an item, taking
+one off and putting it back; asking an agent about one). It has a scheme of its
 own that CI does not run:
 
 ```sh

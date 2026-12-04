@@ -652,6 +652,8 @@ struct AskCard: View {
 struct Composer: View {
     let target: String?
     let targetName: String?
+    /// Words the composer opens with, for the owner to change before sending.
+    var initial: String = ""
     let started: (String) -> Void
 
     @Environment(DriveSession.self) private var session
@@ -701,7 +703,10 @@ struct Composer: View {
                 }
             }
         }
-        .onAppear { focused = true }
+        .onAppear {
+            if draft.isEmpty { draft = initial }
+            focused = true
+        }
         .task { if session.setup.providers.isEmpty { await session.loadSetup() } }
     }
 
