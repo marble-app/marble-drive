@@ -69,6 +69,41 @@ final class ProjectsFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["Kyoto in April"].firstMatch.waitForExistence(timeout: 10), "its page opens")
     }
 
+    func testAnItemTicksAndComesOffTheBoardAndBack() {
+        launch(["-MarbleScreen", "projects"])
+        let project = app.buttons["project-Kyoto trip"].firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 20), "the sample board comes back")
+        project.tap()
+        let tick = app.buttons["tick-Print the day"].firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5))
+        tick.tap()
+        XCTAssertTrue(app.buttons["Show 2 done"].waitForExistence(timeout: 5), "a ticked item goes to Done")
+        let item = app.buttons["item-Book the tea house"].firstMatch
+        item.swipeLeft()
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "a swipe offers to take it off")
+        remove.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "and taking it off can be undone")
+        XCTAssertFalse(app.buttons["item-Book the tea house"].exists)
+        undo.tap()
+        XCTAssertTrue(app.buttons["item-Book the tea house"].waitForExistence(timeout: 5), "it is back")
+    }
+
+    func testAnItemOpensToAskAnAgent() {
+        launch(["-MarbleScreen", "projects"])
+        let project = app.buttons["project-Kyoto trip"].firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 20))
+        project.tap()
+        let item = app.buttons["item-Print the day"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        let ask = app.buttons["Ask an agent"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "an item opens to what can be done with it")
+        ask.tap()
+        XCTAssertTrue(app.navigationBars["New conversation"].waitForExistence(timeout: 5), "the composer opens on a draft about it")
+    }
+
     func testAPressOnThePictureOpensAProject() {
         launch(["-MarbleScreen", "projects"])
         let garden = app.webViews.buttons["Garden"].firstMatch

@@ -69,6 +69,45 @@ struct ProjectItem: Codable, Hashable {
     /// A date (YYYY-MM-DD) or the agent's own words for when.
     var due: String?
     var link: String?
+    /// The conversation the owner started on it from the phone, if any.
+    var started: String? = nil
+}
+
+/// What the owner did to one item on this phone: ticked it, unticked it,
+/// started an agent on it, or took it off the board. Marks are kept beside
+/// the board, laid over it and every board after it, and told to the next
+/// compile, so the agent counts them too.
+struct ItemMark: Codable, Hashable {
+    /// The status they gave it; nil keeps the board's.
+    var status: ItemStatus?
+    /// Taken off the board.
+    var removed = false
+    /// The conversation started on it from the phone.
+    var chat: String?
+    var at: Date
+
+    var isEmpty: Bool { status == nil && !removed && chat == nil }
+
+    /// Which item a mark is for: its project's name and its title.
+    static func key(_ project: String, _ title: String) -> String { project + "\u{1F}" + title }
+}
+
+extension Project {
+    /// The project as the owner left it on this phone: what they took off is
+    /// gone, a tick is done, and one they started an agent on is under way.
+    func marked(_ marks: [String: ItemMark]) -> Project {
+        guard !marks.isEmpty else { return self }
+        var out = self
+        out.items = items.compactMap { item in
+            guard let mark = marks[ItemMark.key(name, item.title)] else { return item }
+            if mark.removed { return nil }
+            var item = item
+            if let status = mark.status { item.status = status }
+            if let chat = mark.chat { item.started = chat }
+            return item
+        }
+        return out
+    }
 }
 
 struct Project: Codable, Hashable, Identifiable {
@@ -234,10 +273,49 @@ enum ProjectsBrief {
     {"headline": "<one sentence: where things stand>", "projects": [{"name": "<short>", "folder": "<drive folder path, or null>", "state": "needs-you | moving | waiting | stalled | done", "progress": <0 to 1, or null>, "summary": "<one or two sentences>", "next": "<the one next thing to do, as an imperative>", "items": [{"title": "<short>", "detail": "<one or two sentences>", "status": "waiting | todo | doing | done", "due": "<YYYY-MM-DD, or null>", "link": "doc:<document path> | chat:<conversation id> | null"}]}]}
     At most 8 projects, the most pressing first; at most 10 items each. "waiting" means it waits on me; "doing" means it is under way, by an agent or by me. Use a conversation's id from list_agents in chat: links.
 
-    2. ```marble-visual — one picture of the whole board for a phone about 360 px wide: progress, and what needs me, at a glance. Make it different from every picture you drew earlier in this conversation: choose the form that fits this week's work (a map, a timeline, a stack, rings, a river, a calendar strip, a constellation…), never a table. Every project in it is a <button data-answer="project:<exact name>">, and the app opens that project when it is pressed. Use the card's tokens (var(--ink), var(--muted), var(--faint), var(--paper-2), var(--paper-3), var(--line), var(--accent), var(--accent-soft), var(--danger), var(--caution)); no images, fonts or links from outside. Keep it under 6 KB.
+    2. ```marble-visual — one picture of the whole board for a phone about 360 px wide: progress, and what needs me, at a glance. Choose the form that fits this week's work (a timeline of when each project next needs me, a map, a stack, rings, a river, a calendar strip…), never a table, and vary it from your earlier pictures unless that form still fits best. Colour-code each project by its state, with an inline SVG icon so it never rests on colour alone: needs me var(--caution) and an exclamation mark, moving var(--accent) and an arrow, waiting on others var(--muted) and an hourglass, stalled var(--danger) and a pause, done a tick. Show each project's items as counts with icons of their own (waits on me: exclamation; to do: open ring in var(--ink); under way: half ring; done: tick), so what is left to do stands out, and add a one-line legend in words. Every project in it is a <button data-answer="project:<exact name>">, and the app opens that project when it is pressed. Use the card's tokens (var(--ink), var(--muted), var(--faint), var(--paper-2), var(--paper-3), var(--line), var(--accent), var(--accent-soft), var(--danger), var(--caution)); no images, fonts or links from outside. Keep it under 6 KB.
 
     Change no documents while you do this.
     """
+
+    /// The most the host takes.
+    static let limit = 4000
+
+    /// The brief, and after it what the owner did to items on the phone
+    /// since the last board, in as many words as fit under the host's cap.
+    static func withMarks(_ marks: [String: ItemMark]) -> String {
+        let note = note(marks, room: limit - text.utf16.count - 2)
+        return note.isEmpty ? text : text + "\n\n" + note
+    }
+
+    static func note(_ marks: [String: ItemMark], room: Int) -> String {
+        let head = "Since the last board, on my phone:"
+        let tail = "Keep what I ticked done, leave out what I took off, and list one I started an agent on as doing, with a chat: link to its conversation."
+        var budget = room - head.utf16.count - tail.utf16.count - 2
+        let newest = marks.sorted { $0.value.at > $1.value.at }
+        let kinds: [(label: String, fits: (ItemMark) -> Bool)] = [
+            ("Ticked done", { !$0.removed && $0.status == .done }),
+            ("Put back to do", { !$0.removed && $0.status == .todo }),
+            ("Took off the board", { $0.removed }),
+            ("Started an agent on", { !$0.removed && $0.status != .done && $0.chat != nil }),
+        ]
+        var lines: [String] = []
+        for kind in kinds {
+            var names: [String] = []
+            for (key, mark) in newest where kind.fits(mark) {
+                let parts = key.components(separatedBy: "\u{1F}")
+                var one = parts.count == 2 ? "“\(parts[1])” (\(parts[0]))" : "“\(key)”"
+                if kind.label == "Started an agent on", let chat = mark.chat { one += ", chat:\(chat)" }
+                let cost = one.utf16.count + 2 + (names.isEmpty ? kind.label.utf16.count + 4 : 0)
+                guard cost <= budget else { break }
+                budget -= cost
+                names.append(one)
+            }
+            if !names.isEmpty { lines.append("\(kind.label): \(names.joined(separator: "; ")).") }
+        }
+        guard !lines.isEmpty else { return "" }
+        return ([head] + lines + [tail]).joined(separator: "\n")
+    }
 }
 
 /// Projects as the phone can see them on its own, before the first board
