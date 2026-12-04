@@ -9220,36 +9220,69 @@
     .usage-group .meter[data-kind="share"] .meter-bar i { background: var(--muted); }
     .usage-group .meter-pct { font-size: 12.5px; font-variant-numeric: tabular-nums; font-weight: 500; text-align: right; }
     .usage-group .reset { grid-column: 2 / 4; font-size: 11.5px; color: var(--faint); }
-    /* Connectors: each connected account a quiet box, the services to add
-       as plain buttons, and the one form that opens under them. */
-    .sheet[data-tab="connectors"] { width: min(620px, calc(100vw - 24px)); max-height: min(88vh, 880px); }
-    .pane-connectors { display: flex; flex-direction: column; gap: 14px; }
+    /* Connectors: a row per service with its mark, Connect or a green check,
+       the accounts connected under it, and + for another one. The marks sit
+       on white tiles in both schemes, because GitHub's and Notion's are
+       black. Green is the one hue here outside the drive's palette: the
+       owner asked for a green check on what is connected. */
+    .pane-connectors { --ok: #2f7a55; display: flex; flex-direction: column; gap: 12px; }
+    @media (prefers-color-scheme: dark) { .pane-connectors { --ok: #79c49a; } }
+    .sheet[data-tab="connectors"] { width: min(640px, calc(100vw - 24px)); max-height: min(88vh, 900px); }
     .pane-connectors[hidden] { display: none; }
-    .pane-connectors .empty { margin: 0; color: var(--faint); font-size: 13px; }
-    .conns { display: flex; flex-direction: column; gap: 8px; }
-    .conn { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 8px; display: grid; gap: 2px; }
-    .conn[data-on="false"] { background: var(--paper-2); }
-    .conn-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-    .conn-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .conn-head input { flex: 1; font-size: 13px; padding: 3px 6px; }
-    .conn-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    .conn-state[data-tone="bad"] { color: var(--danger); }
-    .conn .who { margin: 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-    .conn .error { margin: 0; font-size: 12px; color: var(--danger); }
-    .conn code, .add-form code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--faint); overflow-wrap: anywhere; }
-    .conn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin: 4px 0 0 -6px; }
+    .services { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .svc + .svc { border-top: 1px solid var(--line); }
+    .svc-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; }
+    .logo { width: 36px; height: 36px; box-sizing: border-box; border-radius: 9px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; color: #5a5a5a; }
+    .logo img { width: 22px; height: 22px; object-fit: contain; display: block; }
+    .logo svg { width: 20px; height: 20px; }
+    .svc-text { min-width: 0; display: grid; }
+    .svc-name { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
+    .svc-about { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .svc-side { display: flex; align-items: center; gap: 8px; }
+    .svc-side .connect { font-size: 12.5px; padding: 5px 14px; }
+    .svc-side .connect[aria-expanded="true"] { background: var(--card); border-color: var(--ink); }
+    .state { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+    .state svg { width: 16px; height: 16px; flex: none; }
+    .state[data-tone="ok"] { color: var(--ok); }
+    .state[data-tone="bad"] { color: var(--danger); }
+    .plus { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-radius: 8px; color: var(--muted); }
+    .plus:hover, .plus:focus-visible, .plus[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
+    .plus svg { width: 16px; height: 16px; }
+    @media (pointer: coarse) { .plus { width: 44px; height: 44px; } }
+    .accounts { list-style: none; margin: -2px 0 0; padding: 0 12px 8px 60px; display: grid; gap: 2px; }
+    .acct { border-radius: 8px; }
+    .acct[data-open="true"] { background: var(--paper-2); }
+    .acct-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 4px 4px 6px; }
+    .acct-line .mark { display: grid; place-items: center; }
+    .acct-line .mark svg { width: 14px; height: 14px; }
+    .acct-line .mark[data-tone="ok"] { color: var(--ok); }
+    .acct-line .mark[data-tone="bad"] { color: var(--danger); }
+    .acct-line .mark[data-tone="off"] { color: var(--faint); }
+    .acct-who { min-width: 0; display: grid; }
+    .acct-name { font-size: 13px; overflow-wrap: anywhere; }
+    .acct-sub { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+    .acct-sub.bad { color: var(--danger); }
+    .acct-line button.link { font-size: 12px; white-space: nowrap; }
+    .new-token { display: flex; gap: 6px; padding: 0 4px 6px 30px; }
+    .new-token input { flex: 1; }
+    .acct-panel { padding: 2px 6px 8px 30px; display: grid; gap: 4px; }
+    .acct-panel[hidden] { display: none; }
+    .acct-panel code, .add-form code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--faint); overflow-wrap: anywhere; }
+    .acct-panel .head input { font-size: 13px; padding: 3px 6px; }
+    .conn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-left: -6px; }
     .conn-actions button.link { font-size: 12px; }
     .conn-actions button.link.danger { color: var(--danger); }
     .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 4px 6px; cursor: pointer; }
     .switch input { margin: 0; accent-color: var(--accent-ink); }
-    .conn-tools { margin: 6px 0 2px; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; max-height: 240px; overflow: auto; font-size: 12px; }
+    .conn-tools { margin: 4px 0 2px; padding: 6px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 3px; max-height: 220px; overflow: auto; font-size: 12px; }
     .conn-tools li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
     .conn-tools li[data-allowed="false"] { opacity: .55; }
     .conn-tools .rw { color: var(--faint); font-size: 11.5px; }
-    .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-    .kinds button { font-size: 12.5px; padding: 5px 10px; }
-    .kinds button[aria-pressed="true"] { background: var(--card); border-color: var(--ink); }
-    .add-form { display: grid; gap: 10px; font-size: 13px; padding-top: 4px; }
+    .svc-said { margin: -4px 0 0; padding: 0 12px 10px 60px; font-size: 12px; color: var(--muted); }
+    .svc-said.error { color: var(--danger); }
+    .svc-said[hidden] { display: none; }
+    .svc-said a { color: var(--accent-ink); }
+    .add-form { display: grid; gap: 10px; font-size: 13px; padding: 0 12px 12px 60px; }
     .add-form[hidden] { display: none; }
     .add-form .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
     .add-form .help { margin: 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
@@ -9265,6 +9298,7 @@
     .add-form .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
     .add-form .row-actions .said { flex: 1; font-size: 12px; color: var(--muted); }
     .add-form .row-actions .said.error { color: var(--danger); }
+    @media (max-width: 520px) { .accounts, .add-form, .svc-said { padding-left: 12px; } .svc-about { white-space: normal; } }
     /* Under a finger. The fields are 16px, or iOS zooms the page in on the
        key field and leaves it there; the buttons and tabs are 44pt; and the
        sheet centres on the strip a person can see, so with the keyboard up
@@ -9305,6 +9339,21 @@
     ['⌘⇧O', 'New chat'],
     ['⌘⇧D', 'Describe a change by drawing on the page'],
   ];
+
+  // Settings › Connectors' few drawn marks, in currentColor.
+  const CONNECTOR_ICONS = {
+    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.9 8.3l2.1 2.1 4.2-4.5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    alert: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.6v4.1" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" fill="#fff"/></svg>',
+    off: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    plus: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    plug: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5v4M12.5 2.5v4"/><path d="M5 6.5h10v3a5 5 0 0 1-10 0z"/><path d="M10 14.5v3"/></svg>',
+  };
+  // What a + connects, in the service's own word for an account.
+  const CONNECT_ANOTHER = {
+    google: 'Google account', slack: 'Slack workspace', notion: 'Notion workspace', github: 'GitHub account',
+    linear: 'Linear workspace', atlassian: 'Atlassian site', asana: 'Asana account', granola: 'Granola account',
+    airtable: 'Airtable account', todoist: 'Todoist account', custom: 'MCP server',
+  };
 
   class MarbleAgentSettings extends HTMLElement {
     constructor() {
@@ -9654,9 +9703,10 @@
       }
     }
 
-    /** Settings › Connectors (server/connections): the accounts on other
-     *  services that agents can use, each its own set of tools, and a form
-     *  to add another. Changes are made as they are pressed. */
+    /** Settings › Connectors (server/connections): one row per service, with
+     *  its mark and Connect, or a green check and + for another account once
+     *  one is connected; the accounts under it, each opening to its controls.
+     *  Changes are made as they are pressed. */
     async loadConnections({ keepForm = true } = {}) {
       const token = (this.connectionsToken = (this.connectionsToken ?? 0) + 1);
       let view = null;
@@ -9671,40 +9721,191 @@
         return;
       }
       this.connectionsView = view;
+      this.openAccounts ??= new Set();
       const pane = this.connectorsPane;
-      const form = keepForm ? pane.querySelector('.add') : null;
-      pane.replaceChildren(h('p', 'hint', 'Agents can use these accounts in every chat, from the next message on. Each account is its own set of tools, so two of one service never mix.'));
-      const list = h('div', 'conns');
-      if (!view.connections.length) list.append(h('p', 'empty', 'No accounts connected yet.'));
-      for (const connection of view.connections) list.append(this.connectionRow(connection));
-      pane.append(list);
-      pane.append(form ?? this.connectionAdder(view));
+      // A form being filled in, or a sign-in being waited on, stays as it was.
+      const kept = new Map();
+      if (keepForm) {
+        for (const row of pane.querySelectorAll('.svc')) {
+          const form = row.querySelector('.add-form');
+          const said = row.querySelector('.svc-said');
+          if ((form && !form.hidden) || (said && !said.hidden)) kept.set(row.dataset.kind, { form, said });
+        }
+      }
+      const byKind = new Map(view.kinds.map((kind) => [kind.id, []]));
+      for (const connection of view.connections) byKind.get(connection.kind)?.push(connection);
+      // What is connected first, in the catalog's order; another server last.
+      const kinds = [...view.kinds].sort((a, b) => {
+        const rank = (kind) => (kind.id === 'custom' ? 2 : byKind.get(kind.id).length ? 0 : 1);
+        return rank(a) - rank(b);
+      });
+      const list = h('ul', 'services');
+      for (const kind of kinds) list.append(this.serviceRow(kind, byKind.get(kind.id), view, kept.get(kind.id)));
+      pane.replaceChildren(
+        h('p', 'hint', 'Agents can use these accounts in every chat, from the next message on. Each account is its own set of tools, so two of one service never mix.'),
+        list,
+      );
     }
 
-    connectionRow(connection) {
-      const row = h('section', 'conn');
-      row.dataset.id = connection.id;
-      row.dataset.on = String(connection.on);
-      const head = h('div', 'conn-head');
-      const title = h('h3', '', connection.label);
-      const state = h('span', 'conn-state');
-      if (!connection.on) state.textContent = 'Off';
-      else if (connection.needsSignIn) { state.textContent = 'Needs sign-in'; state.dataset.tone = 'bad'; }
-      else if (!connection.signedIn) { state.textContent = 'Not signed in'; state.dataset.tone = 'bad'; }
-      else if (connection.error) { state.textContent = 'Not answering'; state.dataset.tone = 'bad'; }
-      else state.textContent = 'Connected';
-      head.append(title, state);
+    serviceRow(kind, connections, view, kept = null) {
+      const row = h('li', 'svc');
+      row.dataset.kind = kind.id;
+      const head = h('div', 'svc-head');
+      const logo = h('span', 'logo');
+      if (kind.logo) {
+        const img = document.createElement('img');
+        img.src = kind.logo;
+        img.alt = '';
+        img.decoding = 'async';
+        logo.append(img);
+      } else {
+        logo.innerHTML = CONNECTOR_ICONS.plug;
+      }
+      const text = h('div', 'svc-text');
+      text.append(h('span', 'svc-name', kind.name), h('span', 'svc-about', kind.about));
+      const side = h('div', 'svc-side');
+      head.append(logo, text, side);
       row.append(head);
-      row.append(h('p', 'who', connection.account ? `${connection.kindName} · ${connection.account}` : connection.kindName));
-      const tools = h('p', 'who');
-      const name = h('code', '', `mcp__${connection.name}`);
-      tools.append(name);
-      const counted = connection.tools != null ? ` · ${connection.tools} ${connection.tools === 1 ? 'tool' : 'tools'}` : '';
-      tools.append(document.createTextNode(`${counted}${connection.policy === 'read' ? ' · Read only' : ''}`));
-      row.append(tools);
-      if (connection.error && connection.on) row.append(h('p', 'error', connection.error));
+
+      const form = kept?.form ?? h('div', 'add-form');
+      if (!kept?.form) form.hidden = true;
+      const said = kept?.said ?? h('p', 'svc-said');
+      if (!kept?.said) said.hidden = true;
+      const another = CONNECT_ANOTHER[kind.id] ?? `${kind.name} account`;
+
+      const working = connections.filter((c) => c.on && c.signedIn && !c.needsSignIn && !c.error);
+      const lapsed = connections.filter((c) => c.on && (c.needsSignIn || !c.signedIn));
+      let opener;
+      if (connections.length) {
+        const state = h('span', 'state');
+        if (working.length) {
+          state.dataset.tone = 'ok';
+          state.innerHTML = CONNECTOR_ICONS.check;
+          state.append(working.length > 1 ? `${working.length} connected` : 'Connected');
+        } else if (lapsed.length) {
+          state.dataset.tone = 'bad';
+          state.innerHTML = CONNECTOR_ICONS.alert;
+          state.append('Needs sign-in');
+        } else {
+          state.append(connections.every((c) => !c.on) ? 'Off' : 'Not answering');
+        }
+        opener = h('button', 'plus');
+        opener.type = 'button';
+        opener.innerHTML = CONNECTOR_ICONS.plus;
+        opener.setAttribute('aria-label', `Connect another ${another}`);
+        opener.title = `Connect another ${another}`;
+        side.append(state, opener);
+      } else {
+        opener = h('button', 'connect', 'Connect');
+        opener.type = 'button';
+        opener.setAttribute('aria-label', `Connect ${kind.name}`);
+        side.append(opener);
+      }
+      opener.setAttribute('aria-expanded', String(!form.hidden));
+      opener.addEventListener('click', () => this.startConnect(kind, view, { form, said, opener }));
+
+      if (connections.length) {
+        const accounts = h('ul', 'accounts');
+        for (const connection of connections) accounts.append(this.accountRow(connection));
+        row.append(accounts);
+      }
+      row.append(said, form);
+      return row;
+    }
+
+    accountRow(connection) {
+      const item = h('li', 'acct');
+      item.dataset.id = connection.id;
+      const line = h('div', 'acct-line');
+      const mark = h('span', 'mark');
+      const lapsed = connection.on && (connection.needsSignIn || !connection.signedIn);
+      const broken = connection.on && !lapsed && connection.error;
+      mark.dataset.tone = !connection.on ? 'off' : lapsed || broken ? 'bad' : 'ok';
+      mark.innerHTML = !connection.on ? CONNECTOR_ICONS.off : lapsed || broken ? CONNECTOR_ICONS.alert : CONNECTOR_ICONS.check;
+      const who = h('div', 'acct-who');
+      const shown = connection.account || connection.label;
+      who.append(h('span', 'acct-name', shown));
+      const sub = [];
+      // The name the owner gave it, where it says more than the account does.
+      const plain = !connection.account || connection.label === `${connection.kindName} · ${connection.account.split(' · ')[0]}` || connection.label === connection.account;
+      if (!plain) sub.push(connection.label);
+      if (connection.kind === 'custom' && connection.server) {
+        try { sub.push(new URL(connection.server).host); } catch { /* not an address */ }
+      }
+      if (connection.tools != null) sub.push(`${connection.tools} ${connection.tools === 1 ? 'tool' : 'tools'}`);
+      if (connection.policy === 'read') sub.push('Read only');
+      if (!connection.on) sub.push('Off');
+      if (sub.length) who.append(h('span', 'acct-sub', sub.join(' · ')));
+      if (lapsed) who.append(h('span', 'acct-sub bad', connection.needsSignIn ? 'Its sign-in ran out.' : 'Not signed in yet.'));
+      else if (broken) who.append(h('span', 'acct-sub bad', connection.error));
 
       const actions = h('div', 'conn-actions');
+      if (lapsed && connection.canSignIn) {
+        const again = h('button', 'link', 'Sign in again');
+        again.type = 'button';
+        again.addEventListener('click', () => this.signInConnection(connection, again));
+        actions.append(again);
+      }
+      const manage = h('button', 'link', 'Manage');
+      // A pasted token that stopped working is replaced the way it came in.
+      if ((lapsed || broken) && connection.usesToken) {
+        const replace = h('button', 'link', 'Paste a new token');
+        replace.type = 'button';
+        replace.addEventListener('click', () => {
+          if (item.querySelector('.new-token')) return;
+          const row = h('div', 'copyline new-token');
+          const field = document.createElement('input');
+          field.type = 'password';
+          field.autocomplete = 'off';
+          field.setAttribute('aria-label', `New token for ${shown}`);
+          const save = h('button', 'save', 'Save');
+          save.type = 'button';
+          save.addEventListener('click', async () => {
+            const value = field.value.trim();
+            if (!value) return field.focus();
+            save.disabled = true;
+            try {
+              await this.api.setConnection(connection.id, { token: value });
+              await this.api.checkConnection(connection.id).catch(() => {});
+            } catch (err) {
+              this.say(err.message, true);
+            }
+            this.loadConnections();
+          });
+          row.append(field, save);
+          line.after(row);
+          field.focus();
+        });
+        actions.append(replace);
+      }
+      manage.type = 'button';
+      actions.append(manage);
+      line.append(mark, who, actions);
+      item.append(line);
+
+      const panel = this.accountPanel(connection);
+      const open = this.openAccounts.has(connection.id);
+      panel.hidden = !open;
+      item.dataset.open = String(open);
+      manage.setAttribute('aria-expanded', String(open));
+      manage.addEventListener('click', () => {
+        const next = panel.hidden;
+        panel.hidden = !next;
+        item.dataset.open = String(next);
+        manage.setAttribute('aria-expanded', String(next));
+        if (next) this.openAccounts.add(connection.id);
+        else this.openAccounts.delete(connection.id);
+      });
+      item.append(panel);
+      return item;
+    }
+
+    /** One account's controls, behind its Manage. */
+    accountPanel(connection) {
+      const panel = h('div', 'acct-panel');
+      const toolsLine = h('span', 'acct-sub', 'Agents see its tools as ');
+      toolsLine.append(h('code', '', `mcp__${connection.name}`));
+      const toggles = h('div', 'conn-actions');
       const toggle = (label, checked, patch) => {
         const wrap = h('label', 'switch');
         const box = document.createElement('input');
@@ -9722,17 +9923,12 @@
         wrap.append(box, h('span', '', label));
         return wrap;
       };
-      actions.append(toggle('Agents can use it', connection.on, (on) => ({ on })));
-      actions.append(toggle('Read only', connection.policy === 'read', (read) => ({ policy: read ? 'read' : 'all' })));
-      if (connection.canSignIn) {
-        const again = h('button', 'link', connection.needsSignIn || !connection.signedIn ? 'Sign in' : 'Sign in again');
-        again.type = 'button';
-        again.addEventListener('click', () => this.signInConnection(connection, again));
-        actions.append(again);
-      }
+      toggles.append(toggle('Agents can use it', connection.on, (on) => ({ on })));
+      toggles.append(toggle('Read only', connection.policy === 'read', (read) => ({ policy: read ? 'read' : 'all' })));
+      const actions = h('div', 'conn-actions');
       const see = h('button', 'link', 'See tools');
       see.type = 'button';
-      see.addEventListener('click', () => this.showConnectionTools(connection, row, see));
+      see.addEventListener('click', () => this.showConnectionTools(connection, panel, see));
       const rename = h('button', 'link', 'Rename');
       rename.type = 'button';
       rename.addEventListener('click', () => {
@@ -9740,7 +9936,9 @@
         field.type = 'text';
         field.value = connection.label;
         field.setAttribute('aria-label', 'Name');
-        title.replaceWith(field);
+        const line = h('div', 'head');
+        line.append(field);
+        actions.before(line);
         field.focus();
         field.select();
         let done = false;
@@ -9763,12 +9961,19 @@
         });
         field.addEventListener('blur', () => finish(true));
       });
+      actions.append(see, rename);
+      if (connection.canSignIn) {
+        const again = h('button', 'link', 'Sign in again');
+        again.type = 'button';
+        again.addEventListener('click', () => this.signInConnection(connection, again));
+        actions.append(again);
+      }
       const remove = h('button', 'link danger', 'Remove');
       remove.type = 'button';
       remove.addEventListener('click', async () => {
         if (remove.dataset.sure !== 'true') {
           remove.dataset.sure = 'true';
-          remove.textContent = `Remove ${connection.label}`;
+          remove.textContent = `Remove ${connection.account || connection.label}`;
           setTimeout(() => {
             if (remove.isConnected) {
               remove.dataset.sure = 'false';
@@ -9780,14 +9985,60 @@
         remove.disabled = true;
         try {
           await this.api.removeConnection(connection.id);
+          this.openAccounts.delete(connection.id);
         } catch (err) {
           this.say(err.message, true);
         }
         this.loadConnections();
       });
-      actions.append(see, rename, remove);
-      row.append(actions);
-      return row;
+      actions.append(remove);
+      panel.append(toolsLine, toggles, actions);
+      return panel;
+    }
+
+    /** Connect, or + for another: straight to the service's sign-in where
+     *  nothing has to be pasted first, else the short form for this service. */
+    async startConnect(kind, view, { form, said, opener }) {
+      const needsForm = kind.auth === 'token' || kind.id === 'custom' || (kind.needsClient && !kind.hasClient);
+      if (needsForm) {
+        const open = form.hidden;
+        if (open) {
+          this.fillConnectionForm(form, kind, view, opener);
+          form.hidden = false;
+          form.querySelector('input:not([readonly]):not([type="checkbox"])')?.focus();
+        } else {
+          form.hidden = true;
+        }
+        opener.setAttribute('aria-expanded', String(open));
+        return;
+      }
+      said.hidden = false;
+      said.classList.remove('error');
+      said.textContent = `Opening ${kind.name}’s sign-in…`;
+      const tab = this.openSignInTab();
+      opener.disabled = true;
+      try {
+        const made = await this.api.addConnection({ kind: kind.id, label: '', policy: 'all' });
+        if (made.signIn) {
+          said.textContent = `Finish signing in to ${kind.name} in the new tab.`;
+          this.sendToSignIn(tab, made.signIn, said);
+        } else {
+          tab?.close();
+          said.hidden = true;
+          await this.loadConnections({ keepForm: false });
+        }
+      } catch (err) {
+        tab?.close();
+        said.textContent = err.message;
+        said.classList.add('error');
+        // A client of the owner's own is wanted first: the form asks for it.
+        if (err.needsClient) {
+          this.fillConnectionForm(form, { ...kind, hasClient: false, needsClient: true }, view, opener);
+          form.hidden = false;
+          opener.setAttribute('aria-expanded', 'true');
+        }
+      }
+      opener.disabled = false;
     }
 
     say(text, error = false) {
@@ -9832,8 +10083,8 @@
       button.disabled = false;
     }
 
-    async showConnectionTools(connection, row, button) {
-      const open = row.querySelector('.conn-tools');
+    async showConnectionTools(connection, panel, button) {
+      const open = panel.querySelector('.conn-tools');
       if (open) {
         open.remove();
         button.textContent = 'See tools';
@@ -9852,7 +10103,7 @@
           list.append(item);
         }
         if (!tools.length) list.append(h('li', 'rw', 'It offers no tools.'));
-        row.append(list);
+        panel.append(list);
         button.textContent = 'Hide tools';
       } catch (err) {
         this.say(err.message, true);
@@ -9862,38 +10113,9 @@
       button.disabled = false;
     }
 
-    /** The services to add, and the one form for whichever is picked. */
-    connectionAdder(view) {
-      const box = document.createElement('fieldset');
-      box.className = 'add';
-      box.append(h('legend', '', 'Add an account'));
-      const kinds = h('div', 'kinds');
-      const form = h('div', 'add-form');
-      form.hidden = true;
-      for (const kind of view.kinds) {
-        const pick = h('button', '', kind.name);
-        pick.type = 'button';
-        pick.setAttribute('aria-pressed', 'false');
-        pick.title = kind.about;
-        pick.addEventListener('click', () => {
-          const was = pick.getAttribute('aria-pressed') === 'true';
-          for (const other of kinds.children) other.setAttribute('aria-pressed', 'false');
-          if (was) {
-            form.hidden = true;
-            return;
-          }
-          pick.setAttribute('aria-pressed', 'true');
-          this.fillConnectionForm(form, kind, view);
-          form.hidden = false;
-          form.querySelector('input:not([readonly])')?.focus();
-        });
-        kinds.append(pick);
-      }
-      box.append(kinds, form);
-      return box;
-    }
-
-    fillConnectionForm(form, kind, view) {
+    /** The short form under a service that needs something pasted first: a
+     *  token, an address, or the client of an app the owner made there. */
+    fillConnectionForm(form, kind, view, opener) {
       const field = (label, input, note = '') => {
         const wrap = h('label', 'field');
         wrap.append(h('span', '', label), input);
@@ -9919,66 +10141,34 @@
         }
         return p;
       };
+      const copyButton = (label, value, fallback) => {
+        const copy = h('button', '', label);
+        copy.type = 'button';
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(value());
+            copy.textContent = 'Copied';
+          } catch {
+            fallback.select();
+          }
+        });
+        return copy;
+      };
       const copyLine = (value, label) => {
         const line = h('div', 'copyline');
         const shown = input();
         shown.readOnly = true;
         shown.value = value;
         shown.setAttribute('aria-label', label);
-        const copy = h('button', '', 'Copy');
-        copy.type = 'button';
-        copy.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            copy.textContent = 'Copied';
-          } catch {
-            shown.select();
-          }
-        });
-        line.append(shown, copy);
+        line.append(shown, copyButton('Copy', () => value, shown));
         return line;
       };
 
-      const name = input('text', kind.id === 'custom' ? 'Team wiki' : `${kind.name} · Work`);
-      const preview = h('code', '');
-      const slug = () => name.value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'connection';
-      const nameField = field('Name', name);
-      const toolsLine = h('span', 'help');
-      // Empty, it is named after the account it signs in as (server/connections).
-      const showName = () => {
-        if (!name.value.trim()) {
-          toolsLine.replaceChildren(`Leave it empty to name it after the account, such as ${kind.id === 'slack' ? 'Slack · Ai2' : kind.id === 'custom' ? 'the server' : `${kind.name} · you@work.org`}.`);
-          return;
-        }
-        preview.textContent = `mcp__${slug()}`;
-        toolsLine.replaceChildren('Agents see its tools as ', preview);
-      };
-      name.addEventListener('input', showName);
-      showName();
-      nameField.append(toolsLine);
-      const parts = [h('p', 'help', kind.about), nameField];
-
+      const parts = [];
       let server = null;
       if (kind.id === 'custom') {
         server = input('url', 'https://mcp.example.com/mcp');
         parts.push(field('Server address', server));
-      }
-
-      const products = [];
-      if (kind.products) {
-        const checks = h('div', 'checks');
-        const NAMES = { gmail: 'Gmail', calendar: 'Calendar', drive: 'Drive' };
-        for (const product of kind.products) {
-          const label = h('label');
-          const box = document.createElement('input');
-          box.type = 'checkbox';
-          box.checked = true;
-          box.value = product;
-          products.push(box);
-          label.append(box, h('span', '', NAMES[product] ?? product));
-          checks.append(label);
-        }
-        parts.push(checks);
       }
 
       let token = null;
@@ -9989,26 +10179,15 @@
           manifest.readOnly = true;
           manifest.value = JSON.stringify(kind.manifest, null, 2);
           manifest.setAttribute('aria-label', 'Slack app manifest');
-          const copy = h('button', '', 'Copy manifest');
-          copy.type = 'button';
-          copy.addEventListener('click', async () => {
-            try {
-              await navigator.clipboard.writeText(manifest.value);
-              copy.textContent = 'Copied';
-            } catch {
-              manifest.select();
-            }
-          });
           const wrap = field('Slack app manifest', manifest);
-          wrap.append(copy);
+          const copy = copyButton('Copy manifest', () => manifest.value, manifest);
           copy.style.justifySelf = 'start';
+          wrap.append(copy);
           parts.push(wrap);
         }
         token = input('password', kind.id === 'slack' ? 'xoxp-…' : kind.id === 'github' ? 'github_pat_…' : '');
         parts.push(field(kind.id === 'custom' ? 'Token, if it takes one' : `${kind.tokenName ? kind.tokenName[0].toUpperCase() + kind.tokenName.slice(1) : 'Token'}`, token,
           kind.id === 'custom' ? 'Leave it empty to sign in instead.' : ''));
-      } else if (!kind.needsClient) {
-        parts.push(h('p', 'help', `You sign in to ${kind.name} in a new tab, and choose there which workspace it can see.`));
       }
 
       // A client the owner makes at the service: Google, Asana, or another
@@ -10024,16 +10203,26 @@
       );
       client.hidden = !(kind.needsClient && !kind.hasClient);
       parts.push(client);
-      if (kind.needsClient && kind.hasClient) {
-        const change = h('button', 'link', `Use another ${kind.name} client`);
-        change.type = 'button';
-        change.style.justifySelf = 'start';
-        change.addEventListener('click', () => {
-          client.hidden = false;
-          change.remove();
-        });
-        parts.push(change);
+
+      const products = [];
+      if (kind.products && !client.hidden) {
+        const checks = h('div', 'checks');
+        const NAMES = { gmail: 'Gmail', calendar: 'Calendar', drive: 'Drive' };
+        for (const product of kind.products) {
+          const label = h('label');
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.checked = true;
+          box.value = product;
+          products.push(box);
+          label.append(box, h('span', '', NAMES[product] ?? product));
+          checks.append(label);
+        }
+        parts.push(checks);
       }
+
+      const name = input('text', kind.id === 'custom' ? 'Team wiki' : `${kind.name} · Work`);
+      parts.push(field('Name (optional)', name, 'Left empty, it is named after the account it signs in as.'));
 
       const readOnly = h('label', 'switch');
       const readBox = document.createElement('input');
@@ -10054,7 +10243,7 @@
 
       cancel.addEventListener('click', () => {
         form.hidden = true;
-        for (const pick of form.parentElement.querySelectorAll('.kinds button')) pick.setAttribute('aria-pressed', 'false');
+        opener?.setAttribute('aria-expanded', 'false');
       });
       connect.addEventListener('click', async () => {
         said.classList.remove('error');
@@ -10093,11 +10282,11 @@
           if (made.signIn) {
             said.textContent = `Finish signing in to ${kind.name} in the new tab.`;
             this.sendToSignIn(tab, made.signIn, said);
-            await this.loadConnections();
           } else {
             tab?.close();
             form.hidden = true;
             await this.loadConnections({ keepForm: false });
+            return;
           }
         } catch (err) {
           tab?.close();

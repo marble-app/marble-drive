@@ -411,3 +411,23 @@ test('Slack, as the owner, over its Web API', async () => {
 
   await assert.rejects(slack.callTool('slack_search', { query: 'x' }), /missing the scope search:read/);
 });
+
+test('each service carries its mark, served from the drive', async () => {
+  const { kinds } = (await api('GET', '/connections')).body;
+  const slack = kinds.find((k) => k.id === 'slack');
+  assert.equal(slack.logo, '/connections/logos/slack.svg');
+  assert.equal(kinds.find((k) => k.id === 'granola').logo, '/connections/logos/granola.png');
+  assert.equal(kinds.find((k) => k.id === 'custom').logo, null);
+  const res = await fetch(`${base}${slack.logo}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/svg+xml');
+  assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.match(await res.text(), /<svg/);
+  assert.equal((await fetch(`${base}/connections/logos/slack.png`)).status, 404);
+  assert.equal((await fetch(`${base}/connections/logos/..%2Findex.js`)).status, 404);
+  // A pasted token's connection says so, so a stale one can take a new token.
+  const token = issue('pasted').access_token;
+  const added = await api('POST', '/connections', { kind: 'custom', label: 'Pasted', server: `${serviceBase}/mcp`, token });
+  assert.equal(added.body.connection.usesToken, true);
+  await api('DELETE', `/connections/${added.body.connection.id}`);
+});

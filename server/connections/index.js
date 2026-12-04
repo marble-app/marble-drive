@@ -21,15 +21,20 @@
 // docs/CONNECTORS.md has the routes and the design.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { json, readJson, send } from '../http.js';
 import { askedHost, sameOrigin } from '../sessions.js';
-import { KINDS, kindOf, publicKind } from './catalog.js';
+import { KINDS, kindOf, logoFile, publicKind } from './catalog.js';
 import { builtInServer } from './builtin/index.js';
 import { authorizeUrl, discover, emailFromIdToken, pkcePair, randomState, register, sameIssuer, tokenRequest } from './oauth.js';
 import { createSecretStore } from './secrets.js';
 import { NeedsSignIn, createComposite, createUpstream } from './upstream.js';
 
+const LOGO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'logos');
+const LOGO_ROUTE = /^\/connections\/logos\/([a-z]+\.(?:svg|png))$/;
 const PROTOCOL = '2025-06-18';
 const FLOW_TTL_MS = 15 * 60_000;
 const TOOLS_TTL_MS = 10 * 60_000;
@@ -150,6 +155,7 @@ export function createConnections({ store, file, fetch: fetchFn = fetch, log = c
       products: connection.products ?? null,
       signedIn: Boolean(secret.accessToken || secret.token),
       canSignIn: Boolean(connection.auth === 'oauth'),
+      usesToken: connection.auth === 'token',
       needsSignIn: Boolean(connection.needsSignIn),
       error: connection.error ?? null,
       tools: cached ? cached.tools.length : (connection.toolCount ?? null),
@@ -597,6 +603,23 @@ export function createConnections({ store, file, fetch: fetchFn = fetch, log = c
     if (route === '/connections/callback' && method === 'GET') {
       const outcome = await finishSignIn(url);
       send(res, outcome.ok ? 200 : 400, callbackPage(outcome), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
+      return true;
+    }
+    const logo = LOGO_ROUTE.exec(route);
+    if (logo && method === 'GET') {
+      const name = logoFile(logo[1]);
+      if (!name) {
+        json(res, 404, { error: 'no such logo' });
+        return true;
+      }
+      const body = await fs.promises.readFile(path.join(LOGO_DIR, name));
+      send(res, 200, body, {
+        'Content-Type': name.endsWith('.svg') ? 'image/svg+xml' : 'image/png',
+        'Cache-Control': 'public, max-age=86400',
+        // A mark is a picture: nothing in it runs.
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'X-Content-Type-Options': 'nosniff',
+      });
       return true;
     }
     if (method !== 'GET' && !sameOrigin(req)) {

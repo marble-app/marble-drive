@@ -159,6 +159,13 @@ const BY_ID = new Map(KINDS.map((kind) => [kind.id, kind]));
 
 export const kindOf = (id) => BY_ID.get(String(id ?? '')) ?? null;
 
+// Each service's mark, in logos/ (its README says where they came from).
+const LOGOS = { google: 'svg', slack: 'svg', notion: 'svg', github: 'svg', linear: 'svg', atlassian: 'svg', asana: 'svg', airtable: 'svg', todoist: 'svg', granola: 'png' };
+export const logoFile = (name) => {
+  const match = /^([a-z]+)\.(svg|png)$/.exec(String(name ?? ''));
+  return match && LOGOS[match[1]] === match[2] ? match[0] : null;
+};
+
 /** What the page is told about a service: how to connect it, never anything secret. */
 export function publicKind(kind) {
   return {
@@ -166,6 +173,7 @@ export function publicKind(kind) {
     name: kind.name,
     about: kind.about,
     server: kind.server ?? (kind.servers ? Object.values(kind.servers)[0] : null),
+    logo: LOGOS[kind.id] ? `/connections/logos/${kind.id}.${LOGOS[kind.id]}` : null,
     auth: kind.auth,
     builtIn: Boolean(kind.builtIn),
     products: kind.products ?? null,
