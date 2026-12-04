@@ -175,7 +175,10 @@ final class DriveSession {
     func refreshTints(force: Bool = false) async {
         guard let client else { return }
         if !force, Date().timeIntervalSince(DriveTints.shared.checkedAt) < 600 { return }
+        let before = DriveTints.shared.tints
         if let tints = try? await client.driveTints() { DriveTints.shared.update(tints) }
+        // The Lock Screen and the widgets wear the colours too.
+        if DriveTints.shared.tints != before { LiveAgents.shared.changed(self) }
     }
 
     /// The agents, models, efforts and logins the composer offers.
