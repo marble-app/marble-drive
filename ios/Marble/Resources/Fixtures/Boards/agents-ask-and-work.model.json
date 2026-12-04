@@ -99,7 +99,7 @@
   {
    "id": "f00000000010",
    "t": "Pull quotes from chapter two",
-   "s": "Ch. 2 quotes",
+   "s": "Quotes ch. 2",
    "ph": "new",
    "p": "Reading › Reading Notes",
    "now": "Three quotes, pages 41 to 52",
@@ -167,23 +167,16 @@
    "text": "Working"
   },
   {
+   "k": "hero",
+   "id": "f00000000008",
+   "rows": 2
+  },
+  {
    "k": "rows",
    "ids": [
-    "f00000000008",
     "f00000000009"
    ],
    "show": "bar"
-  },
-  {
-   "k": "label",
-   "text": "Ready to read"
-  },
-  {
-   "k": "rows",
-   "ids": [
-    "f00000000010"
-   ],
-   "show": "now"
   }
  ]
 }

@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000002",
- "head": "Ten minutes in, still reading the notes",
+ "head": "Reading notes are being tidied; nothing needs you",
  "n": {
   "ask": 0,
   "work": 1,
@@ -61,11 +61,20 @@
     {
      "k": "note",
      "text": "Reading › Reading Notes"
+    },
+    {
+     "k": "note",
+     "text": "Running 10 min, moved just now"
     }
    ]
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Reading notes are being tidied; nothing needs you",
+   "sub": "Reading › Reading Notes"
+  },
   {
    "k": "label",
    "text": "Working"
@@ -77,7 +86,7 @@
   },
   {
    "k": "note",
-   "text": "Reading › Reading Notes"
+   "text": "Running 10 min, moved just now"
   }
  ]
 }

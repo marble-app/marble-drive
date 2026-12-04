@@ -4,8 +4,8 @@
  "at": 1796415000,
  "by": "model",
  "part": "day",
- "head": "Lunch with Ana at 1; one agent needs you",
- "sub": "Results slide before the lab talk at 3:30",
+ "head": "Lunch with Ana at 1, and an agent needs you",
+ "sub": "Results slide still due before the lab talk",
  "n": {
   "ask": 1,
   "work": 2,
@@ -158,8 +158,8 @@
  "large": [
   {
    "k": "head",
-   "text": "Lunch with Ana at 1; one agent needs you",
-   "sub": "Results slide before the lab talk at 3:30"
+   "text": "Lunch with Ana at 1, and an agent needs you",
+   "sub": "Results slide still due before the lab talk"
   },
   {
    "k": "next",
@@ -172,7 +172,7 @@
   },
   {
    "k": "note",
-   "text": "Grocery list: which order do you walk the shop?"
+   "text": "Grocery list: which order do you walk the shop in?"
   },
   {
    "k": "label",

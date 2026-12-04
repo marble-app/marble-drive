@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "many",
  "focus": "f00000000015",
- "head": "Nothing needs you; the trip plan is nearly through",
+ "head": "Sync tests are past halfway; three quotes are ready",
  "n": {
   "ask": 0,
   "work": 6,
@@ -169,7 +169,7 @@
  "lock": [
   {
    "k": "head",
-   "text": "Nothing needs you; the trip plan is nearly through"
+   "text": "Sync tests are past halfway; three quotes are ready"
   },
   {
    "k": "tally",
@@ -192,7 +192,7 @@
  "island": [
   {
    "k": "head",
-   "text": "Nothing needs you; the trip plan is nearly through"
+   "text": "Sync tests are past halfway; three quotes are ready"
   },
   {
    "k": "tally",
@@ -214,7 +214,7 @@
  "medium": [
   {
    "k": "head",
-   "text": "Nothing needs you; the trip plan is nearly through"
+   "text": "Sync tests are past halfway; three quotes are ready"
   },
   {
    "k": "tally",
@@ -226,18 +226,17 @@
   {
    "k": "chips",
    "ids": [
-    "f00000000015",
     "f00000000016",
     "f00000000017"
    ],
-   "more": 3
+   "more": 4
   }
  ],
  "large": [
   {
    "k": "head",
-   "text": "Nothing needs you; the trip plan is nearly through",
-   "sub": "Six under way, one ready to read"
+   "text": "Sync tests are past halfway; three quotes are ready",
+   "sub": "Six agents still going, all moving"
   },
   {
    "k": "label",

@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "ask",
  "focus": "f00000000003",
- "head": "Your shop order is the only thing it needs",
+ "head": "Pick your shop order: produce or back wall",
  "n": {
   "ask": 1,
   "work": 0,
@@ -29,6 +29,10 @@
  ],
  "lock": [
   {
+   "k": "head",
+   "text": "Pick your shop order: produce or back wall"
+  },
+  {
    "k": "ask",
    "id": "f00000000003"
   }
@@ -41,9 +45,8 @@
  ],
  "small": [
   {
-   "k": "hero",
-   "id": "f00000000003",
-   "rows": 0
+   "k": "ask",
+   "id": "f00000000003"
   }
  ],
  "medium": [
@@ -51,20 +54,23 @@
    "k": "cols",
    "a": [
     {
-     "k": "hero",
-     "id": "f00000000003",
-     "rows": 0
+     "k": "ask",
+     "id": "f00000000003"
     }
    ],
    "b": [
     {
      "k": "note",
-     "text": "Waiting 10 min"
+     "text": "Home › Groceries"
     }
    ]
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Pick your shop order: produce or back wall"
+  },
   {
    "k": "label",
    "text": "Needs you"
@@ -72,6 +78,10 @@
   {
    "k": "ask",
    "id": "f00000000003"
+  },
+  {
+   "k": "note",
+   "text": "Home › Groceries"
   }
  ]
 }

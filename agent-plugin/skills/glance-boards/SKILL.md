@@ -26,6 +26,13 @@ The person runs several coding agents at once. Each is at one of these:
 - `new`: finished, not yet read. `fail`: stopped with an error, not yet read.
 - `done`, `stop`: finished and read, or stopped, in the last two hours.
 
+A finished agent's `now` is the chat's own last line and its `drawing` the
+title of the last picture of its work; nothing about it is still under way,
+so never write a finished agent's headline as if it were ("one test from
+ready"). `runningFor` is how long a turn has run, `lastMoved` how long since
+it did anything: a turn that has run for an hour and moved a minute ago is
+busy, not stuck.
+
 Design for what the person needs from this second:
 
 1. **Something waits on them**: say so first and say what, the question in

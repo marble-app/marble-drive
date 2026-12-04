@@ -1,6 +1,8 @@
 import Foundation
-import UIKit
 import WebKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// A Marble host, reached over HTTPS (or plain HTTP on a local network).
 ///
@@ -266,7 +268,9 @@ final class LiveDriveClient: DriveClient {
     func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws {
         var body: [String: Any] = ["token": token, "kind": start ? "start" : "board", "env": sandbox ? "sandbox" : "production"]
         // One start token per phone: the drive replaces this phone's last one.
+        #if canImport(UIKit)
         if start, let device = UIDevice.current.identifierForVendor?.uuidString { body["device"] = device }
+        #endif
         _ = try await data(request("/drive/push/live", method: "POST", json: body))
     }
 

@@ -173,6 +173,8 @@ targets:
           # The Projects tab is the iPhone's; it reaches into its routes.
           - "ProjectsBoard.swift"
       - path: Marble/Glance/Glance.swift
+      # The drive client asks for the phone's boards; the Mac draws none.
+      - path: Marble/Glance/Board.swift
       - path: Marble/App/PasskeySignIn.swift
       - path: Marble/App/AgentFeed.swift
       - path: Marble/Resources/Fixtures

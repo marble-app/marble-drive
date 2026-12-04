@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "focus",
  "focus": "f00000000027",
- "head": "Onboarding's welcome screen is next to land",
+ "head": "Onboarding is on its empty states now",
  "n": {
   "ask": 0,
   "work": 2,
@@ -48,7 +48,7 @@
   {
    "id": "f00000000028",
    "t": "Reconcile the November receipts against the card statement…",
-   "s": "Receipts",
+   "s": "Nov receipts",
    "ph": "work",
    "p": "Receipts › November Receipts and Statem…",
    "now": "Matching the forty-one receipts to their lines on the statement",
@@ -109,7 +109,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Onboarding's welcome screen is next to land"
+   "text": "Onboarding is on its empty states now"
   },
   {
    "k": "label",
@@ -118,7 +118,7 @@
   {
    "k": "hero",
    "id": "f00000000027",
-   "rows": 3
+   "rows": 2
   },
   {
    "k": "rows",

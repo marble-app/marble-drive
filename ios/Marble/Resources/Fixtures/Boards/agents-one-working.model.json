@@ -5,7 +5,7 @@
  "by": "model",
  "mode": "single",
  "focus": "f00000000001",
- "head": "Tea at Hakusasonso is the last stop",
+ "head": "Only the tea house is left to place",
  "n": {
   "ask": 0,
   "work": 1,
@@ -17,7 +17,7 @@
   {
    "id": "f00000000001",
    "t": "Plan the slow day in Kyoto",
-   "s": "Kyoto trip",
+   "s": "Kyoto plan",
    "ph": "work",
    "p": "Trips › Kyoto Trip",
    "now": "Placing the tea house",
@@ -98,6 +98,11 @@
   }
  ],
  "large": [
+  {
+   "k": "head",
+   "text": "Only the tea house is left to place",
+   "sub": "Tea at Hakusasonso is the last stop"
+  },
   {
    "k": "label",
    "text": "Working"

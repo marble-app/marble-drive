@@ -177,7 +177,15 @@ export function agentEntries(summaries, asks = [], { now = Date.now() } = {}) {
     const runningTurn = live ? (s.lastStep?.turn ?? null) : null;
     // A working agent's glance is its running turn's, or none yet: the last
     // turn's drawing would show work that is over.
-    const glance = !live || !s.glanceTurn || !runningTurn || s.glanceTurn === runningTurn ? glanceOf(s.glance) : null;
+    let glance = !live || !s.glanceTurn || !runningTurn || s.glanceTurn === runningTurn ? glanceOf(s.glance) : null;
+    // A finished agent's newest drawing may be from before it finished ("3
+    // of 4, waiting on the tests"): what it was about stays, what it was
+    // doing and a count short of the whole go.
+    if (glance && !live) {
+      const { now: _was, done, of, ...rest } = glance;
+      glance = { ...rest, ...(done !== undefined && done === of ? { done, of } : {}) };
+      if (!Object.keys(glance).length) glance = null;
+    }
     const entry = {
       id: s.id,
       t: clip(s.title || 'New conversation', MAX.title),
@@ -186,8 +194,10 @@ export function agentEntries(summaries, asks = [], { now = Date.now() } = {}) {
     };
     const place = placeOf(s.target);
     if (place) entry.p = place;
-    const line = glance?.now ?? (typeof s.activity === 'string' && s.activity) ?? s.lastStep?.words ?? null;
-    if (line && ph !== 'done') entry.now = clip(line, MAX.now);
+    // What it is doing, or, finished, the chat's own last line.
+    const said = typeof s.activity === 'string' && s.activity ? s.activity : null;
+    const line = live ? (glance?.now ?? said ?? s.lastStep?.words ?? null) : said;
+    if (line) entry.now = clip(line, MAX.now);
     if (ph === 'ask') entry.q = clip(questions.get(s.id) ?? 'It has a question for you.', MAX.question);
     const started = live ? seconds(s.turnStartedAt) : null;
     if (started) entry.st = started;
@@ -690,7 +700,8 @@ export function designBrief(agents, { now = Date.now(), zone = 'America/Los_Ange
       ...(a.st && a.up ? { lastMoved: a.up >= now / 1000 - 60 ? 'just now' : `${ago(a.up)} ago` } : {}),
       ...(!a.st && a.up ? { finished: `${ago(a.up)} ago` } : {}),
       ...(a.g?.of ? { progress: `${a.g.done} of ${a.g.of}` } : {}),
-      ...(a.g?.rows?.length ? { steps: a.g.rows.map((r) => `${r.s}: ${r.t}`) } : {}),
+      ...(a.g?.title ? { drawing: a.g.title } : {}),
+      ...(a.g?.rows?.length && (a.ph === 'work' || a.ph === 'ask') ? { steps: a.g.rows.map((r) => `${r.s}: ${r.t}`) } : {}),
     })),
     counts: countsOf(agents),
     ...(last ? { last: { mode: last.mode, focus: last.focus, head: last.head } } : {}),

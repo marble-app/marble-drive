@@ -733,7 +733,7 @@ struct BoardQuiet: View {
             Image(systemName: kind == "drive" ? "calendar" : "bubble.left.and.text.bubble.right")
                 .font(.title3)
                 .foregroundStyle(Palette.faint)
-            Text(!signedIn ? "Sign in to your drive in Marble" : kind == "drive" ? "Nothing from your drive yet" : "No agents at work")
+            Text(!signedIn ? "Sign in to your drive in Marble" : kind == "drive" ? "Open Marble once to show your day here" : "No agents at work")
                 .font(.caption)
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)

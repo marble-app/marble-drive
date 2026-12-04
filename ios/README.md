@@ -292,42 +292,72 @@ and close back into it, so the way back is the way in. Rows push as rows do.
 
 ## Widgets and the Lock Screen
 
-An agent at work is on the Lock Screen and in the Dynamic Island as a Live
-Activity, and the Agents widget keeps the agents in sight on the Home Screen
-(small, medium and large) and on the Lock Screen. Each shows the same three
-things at its own size: where the work is and how it stands (a dot in the
-folder's colour, the caution colour when it waits on you), what the
-conversation is called, and the glance of the widget its turn draws.
+Every agent shares one Live Activity on the Lock Screen and in the Dynamic
+Island, and the Agents widget shows the same agents on the Home Screen
+(small, medium, large) and as Lock Screen accessories. A second widget,
+Your day, shows what matters now across the day: the next thing on the
+calendar, what is left to do (ticked from the widget), the weather, any
+agent that needs you, the projects, tomorrow's first thing at night.
 
-That widget is HTML, and a Lock Screen or a Home Screen widget draws natively
-from a few kilobytes, so each drawing carries its glance: a title, what is
-happening now, a count when the work counts ("3 of 4"), and up to four of
-its rows, each done, now, next or failed. The drawing skill asks the drawer
-for it as an inert JSON block at the end of the drawing
-(`<script type="application/json" data-glance>`); the drive reads it, or, for
-a drawing without one, reads its first heading, an "n of m" and its list
-rows (`server/agent/glance.js`), and keeps it on the event and on the chat.
+Both are **boards**: data in a small vocabulary of blocks that the drive
+composes and the phone draws natively (`Marble/Glance/Board.swift`,
+`BoardViews.swift`). A headline, a tally, one agent drawn large (its place,
+bar, steps, line and Stop), a question waiting, rows, progress rings, chips,
+an agent's steps, two columns; for the day, the next event counted down, the
+hours left, the sky, to-dos, projects, dates ahead and a front-page line. A
+block names agents by id, so the structure can be a minute old while every
+bar and clock is current.
 
-The app starts a Live Activity for each agent at work, three at most, while
-it is open (iOS lets an app start one only then), and keeps it current while
-it runs. It ends one with how the turn ended and leaves it on the Lock Screen
-for a quarter of an hour. Stop stops the turn without opening the app. Each
-activity's push token goes to the drive (`POST /drive/push/live`), which,
-once it has an APNs key (see Notifications), pushes each new drawing, a
-question waiting and the turn's end to it with the app closed
-(`server/live-activities.js`). Without a key the activity's clock still runs,
-and its state catches up whenever the app looks.
+The drive composes them (`server/glance-board.js`, `glance-drive.js`,
+`glance-keeper.js`, `GET /drive/glance/agents` and `/drive/glance/drive`).
+Rules make a sound board at once: a question first, one agent in front when
+one stands out, a tally and rings when many work, what is ready to read when
+all have finished; for the day, the sky and the shape of it in the morning,
+the next thing by day, what is left in the evening, tomorrow at night. When
+the work changes shape (an agent starts, asks, finishes) a small model
+designs the agents' board with the `glance-boards` skill, and the day's
+board now and then; what it answers is checked against each surface's room,
+and its headline says what the numbers do not ("The upload test timed out;
+Kyoto is planned"). `MARBLE_DRIVE_GLANCE_DESIGN=0` leaves both to the rules;
+`MARBLE_DRIVE_GLANCE_MODEL` (haiku) and `MARBLE_DRIVE_GLANCE_DRIVE_MODEL`
+(sonnet) pick the models.
 
-The widget reads what the app last saw (the app group's `agents.json`,
-written whenever the agents change) and, when that is over two minutes old,
-asks the drive itself with a copy of the sign-in kept in a keychain group the
-widget shares. It looks again every five minutes while an agent works and
-every half hour otherwise, within what iOS allows. Settings › Agents at work
-on the Lock Screen turns the Live Activities off.
+Each surface has a room, measured at the smallest phone it is drawn on
+(`BoardSurface.room`, and `SURFACES` on the drive): the Lock Screen 315 ×
+132 points inside its padding, the island 300 × 84, the widgets 123, 297 ×
+123 and 297 × 313 inside their margins. The drive fits every board by an
+estimate of each block's height in its type and drops what does not fit
+from the end; the app checks again with the real type and drops trailing
+blocks rather than clip one. `BoardTests` measures every fixture board on
+every surface at the smallest and largest phone and fails when one is over;
+CI's log prints each as `fit <board> <surface> <room> <height>`.
 
-`-MarbleScreen glance` draws every widget size, the Live Activity and the
-Dynamic Island in the app from the sample drive's agents, which is how CI
-photographs them.
+The app starts the agents' Live Activity while it is open and an agent works
+or waits, updates it whenever the board changes, and once nothing is live
+leaves what finished on the Lock Screen for a quarter of an hour. Its push
+token and the phone's push-to-start token go to the drive
+(`POST /drive/push/live`, `kind: board` or `start`); once the drive has an
+APNs key it pushes each new board with the app closed, and starts the
+activity by push when work begins with none showing (`AgentsBoardAttributes`
+is the type the start names). An activity a build before this one started
+for a single agent is ended the next time the app looks.
+
+The widgets read what the app last wrote to the app group (`board-agents.json`,
+`board-drive.json`, each agent's folder colour in `tints.json`) and ask the
+drive themselves when that is old, with the sign-in kept in a keychain group
+they share. A drive from before boards gets an agents' board made on the
+phone (`Board.fallback`). Your day redraws itself as each thing on its
+calendar starts, and asks the drive again when the board's `until` passes.
+The Projects tab sends what it compiled to the drive
+(`POST /drive/glance/projects`) for the day's board.
+
+`ios/tools/glance-fixtures.mjs [--model]` writes the boards for made-up
+drives (`test/fixtures/glance-scenarios.js`) into `Fixtures/Boards`, with a
+model's design of each beside the rules'. `-MarbleScreen board:<fixture>`
+draws one at real sizes (Lock Screen, island, small, medium) and
+`board-large:<fixture>` its large widget; `glance` and `glance:lock` still
+draw the one-agent views. Dispatching the iOS workflow with `screens` set
+photographs only those screens.
 
 ## Colours
 

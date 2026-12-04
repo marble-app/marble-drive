@@ -5,7 +5,7 @@
  "by": "model",
  "part": "evening",
  "head": "Fellowship forms are due Sunday",
- "sub": "Showers tomorrow, then the farmers market",
+ "sub": "Tomorrow: Farmers market, then showers",
  "n": {
   "ask": 0,
   "work": 0,
@@ -38,13 +38,10 @@
    "s": "Plan the slow day",
    "ph": "new",
    "p": "Trips › Kyoto Trip",
-   "now": "Placing the tea house",
+   "now": "April 10 is planned, tea at four",
    "up": 1796419800,
    "g": {
     "title": "April 10",
-    "now": "Placing the tea house",
-    "done": 3,
-    "of": 4,
     "rows": [
      {
       "t": "Nishiki market",
@@ -68,23 +65,18 @@
  ],
  "small": [
   {
-   "k": "head",
-   "text": "Forms due Sunday"
-  },
-  {
-   "k": "todo",
+   "k": "ahead",
    "items": [
     {
-     "id": "r2",
-     "t": "Answer the ryokan about April dates",
-     "done": false
-    },
-    {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
     }
    ]
+  },
+  {
+   "k": "next",
+   "t": "Farmers market",
+   "at": 1796490000
   }
  ],
  "medium": [
@@ -120,19 +112,23 @@
      "k": "todo",
      "items": [
       {
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
+       "done": false
+      },
+      {
        "id": "r2",
        "t": "Answer the ryokan about April dates",
        "done": false
-      },
+      }
+     ]
+    },
+    {
+     "k": "ahead",
+     "items": [
       {
-       "id": "r4",
-       "t": "Return the two library books",
-       "done": false
-      },
-      {
-       "id": "r5",
-       "t": "Call the dentist to move Tuesday",
-       "done": false
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
       }
      ]
     }
@@ -143,7 +139,7 @@
   {
    "k": "head",
    "text": "Fellowship forms are due Sunday",
-   "sub": "Showers tomorrow, then the farmers market"
+   "sub": "Tomorrow: Farmers market, then showers"
   },
   {
    "k": "ahead",
@@ -153,34 +149,6 @@
      "t": "Fellowship forms due"
     }
    ]
-  },
-  {
-   "k": "label",
-   "text": "Still to do"
-  },
-  {
-   "k": "todo",
-   "items": [
-    {
-     "id": "r2",
-     "t": "Answer the ryokan about April dates",
-     "done": false
-    },
-    {
-     "id": "r4",
-     "t": "Return the two library books",
-     "done": false
-    },
-    {
-     "id": "r5",
-     "t": "Call the dentist to move Tuesday",
-     "done": false
-    }
-   ]
-  },
-  {
-   "k": "label",
-   "text": "Tomorrow"
   },
   {
    "k": "next",
@@ -206,8 +174,33 @@
    "show": "tomorrow"
   },
   {
-   "k": "note",
-   "text": "3 agents to read, one failed"
+   "k": "label",
+   "text": "Still to do"
+  },
+  {
+   "k": "todo",
+   "items": [
+    {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
+     "done": false
+    },
+    {
+     "id": "r4",
+     "t": "Return the two library books",
+     "done": false
+    },
+    {
+     "id": "r5",
+     "t": "Call the dentist to move Tuesday",
+     "done": false
+    }
+   ]
   }
  ],
  "until": 1796443200

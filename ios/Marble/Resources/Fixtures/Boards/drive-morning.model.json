@@ -4,7 +4,7 @@
  "at": 1796398800,
  "by": "model",
  "part": "morning",
- "head": "Results slide first, then the lab talk at 3:30",
+ "head": "Morning: results slide, then the lab talk at 3:30",
  "sub": "Fellowship forms are due Sunday",
  "n": {
   "ask": 0,
@@ -116,15 +116,6 @@
        "done": false
       }
      ]
-    },
-    {
-     "k": "ahead",
-     "items": [
-      {
-       "date": "2026-12-06",
-       "t": "Fellowship forms due"
-      }
-     ]
     }
    ]
   }
@@ -132,7 +123,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Results slide first, then the lab talk at 3:30",
+   "text": "Morning: results slide, then the lab talk at 3:30",
    "sub": "Fellowship forms are due Sunday"
   },
   {
@@ -158,25 +149,8 @@
    }
   },
   {
-   "k": "hours",
-   "items": [
-    {
-     "at": 1796418000,
-     "t": "Lunch with Ana"
-    },
-    {
-     "at": 1796427000,
-     "t": "Lab talk"
-    },
-    {
-     "at": 1796432400,
-     "t": "Reading group"
-    }
-   ]
-  },
-  {
    "k": "label",
-   "text": "Still to do"
+   "text": "Focus"
   },
   {
    "k": "todo",
@@ -190,6 +164,28 @@
      "id": "r2",
      "t": "Answer the ryokan about April dates",
      "done": false
+    }
+   ]
+  },
+  {
+   "k": "label",
+   "text": "Coming up"
+  },
+  {
+   "k": "ahead",
+   "items": [
+    {
+     "date": "2026-12-06",
+     "t": "Fellowship forms due"
+    }
+   ]
+  },
+  {
+   "k": "hours",
+   "items": [
+    {
+     "at": 1796418000,
+     "t": "Lunch with Ana"
     }
    ]
   }

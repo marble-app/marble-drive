@@ -4,7 +4,7 @@
  "at": 1796425500,
  "by": "model",
  "part": "day",
- "head": "Lab talk at 3:30, results slide still open",
+ "head": "Lab talk at 3:30; the results slide is still open",
  "sub": "Fellowship forms are due Sunday",
  "n": {
   "ask": 0,
@@ -109,13 +109,9 @@
    "at": 1796427000
   },
   {
-   "k": "todo",
-   "items": [
-    {
-     "id": "r1",
-     "t": "Finish the results slide before the lab talk",
-     "done": false
-    }
+   "k": "tally",
+   "of": [
+    "work"
    ]
   }
  ],
@@ -150,6 +146,15 @@
        "done": false
       }
      ]
+    },
+    {
+     "k": "ahead",
+     "items": [
+      {
+       "date": "2026-12-06",
+       "t": "Fellowship forms due"
+      }
+     ]
     }
    ]
   }
@@ -157,7 +162,7 @@
  "large": [
   {
    "k": "head",
-   "text": "Lab talk at 3:30, results slide still open",
+   "text": "Lab talk at 3:30; the results slide is still open",
    "sub": "Fellowship forms are due Sunday"
   },
   {
@@ -191,24 +196,20 @@
   },
   {
    "k": "label",
-   "text": "Rest of today"
+   "text": "Later today"
   },
   {
    "k": "hours",
    "items": [
     {
-     "at": 1796427000,
-     "t": "Lab talk"
-    },
-    {
      "at": 1796432400,
      "t": "Reading group"
-    },
-    {
-     "at": 1796490000,
-     "t": "Farmers market"
     }
    ]
+  },
+  {
+   "k": "label",
+   "text": "Coming up"
   }
  ],
  "until": 1796427000
