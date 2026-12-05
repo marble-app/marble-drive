@@ -1,0 +1,262 @@
+{
+ "dpml": "2.0",
+ "title": "Sprint 14",
+ "root": {
+  "k": "doc",
+  "id": "bf000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "bf000001",
+    "text": "Sprint 14"
+   },
+   {
+    "k": "dashboard",
+    "id": "bf000002",
+    "a": {
+     "arrangement": "grid",
+     "data-marble-id": "bf000002"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "bf000003",
+      "a": {
+       "label": "Still open",
+       "of": "#tasks",
+       "measure": "count",
+       "where": "status!=done",
+       "data-marble-id": "bf000003"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "bf000004",
+      "a": {
+       "label": "Done",
+       "of": "#tasks",
+       "measure": "share",
+       "where": "status=done",
+       "format": "percent",
+       "data-marble-id": "bf000004"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "bf000005",
+      "a": {
+       "label": "Points left",
+       "of": "#tasks",
+       "measure": "sum:points",
+       "where": "status!=done",
+       "data-marble-id": "bf000005"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "overview-detail",
+    "id": "bf000006",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "bf000006"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "bf000007",
+      "a": {
+       "id": "tasks",
+       "view": "kanban-board",
+       "group-by": "status",
+       "show": "owner due points",
+       "add": "New task",
+       "removable": "",
+       "choose": "view:kanban-board,data-table,task-list density",
+       "data-marble-id": "bf000007"
+      },
+      "fields": [
+       {
+        "id": "bf000008",
+        "name": "title",
+        "type": "text",
+        "label": "Task",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Task",
+         "data-marble-id": "bf000008"
+        }
+       },
+       {
+        "id": "bf000009",
+        "name": "notes",
+        "type": "long-text",
+        "label": "Notes",
+        "a": {
+         "name": "notes",
+         "type": "long-text",
+         "label": "Notes",
+         "data-marble-id": "bf000009"
+        }
+       },
+       {
+        "id": "bf00000a",
+        "name": "status",
+        "type": "choice",
+        "label": "Status",
+        "a": {
+         "name": "status",
+         "type": "choice",
+         "label": "Status",
+         "data-marble-id": "bf00000a"
+        },
+        "options": [
+         {
+          "id": "bf00000b",
+          "value": "todo",
+          "label": "To do"
+         },
+         {
+          "id": "bf00000c",
+          "value": "doing",
+          "label": "Doing"
+         },
+         {
+          "id": "bf00000d",
+          "value": "done",
+          "label": "Done"
+         }
+        ]
+       },
+       {
+        "id": "bf00000e",
+        "name": "owner",
+        "type": "person",
+        "label": "Owner",
+        "a": {
+         "name": "owner",
+         "type": "person",
+         "label": "Owner",
+         "data-marble-id": "bf00000e"
+        }
+       },
+       {
+        "id": "bf00000f",
+        "name": "due",
+        "type": "date",
+        "label": "Due",
+        "a": {
+         "name": "due",
+         "type": "date",
+         "label": "Due",
+         "data-marble-id": "bf00000f"
+        }
+       },
+       {
+        "id": "bf00000g",
+        "name": "points",
+        "type": "number",
+        "label": "Points",
+        "a": {
+         "name": "points",
+         "type": "number",
+         "label": "Points",
+         "data-marble-id": "bf00000g"
+        }
+       },
+       {
+        "id": "bf00000h",
+        "name": "shipped",
+        "type": "toggle",
+        "label": "Shipped",
+        "a": {
+         "name": "shipped",
+         "type": "toggle",
+         "label": "Shipped",
+         "data-marble-id": "bf00000h"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "bf00000i",
+        "a": {
+         "status": "doing",
+         "owner": "Ada Kim",
+         "due": "2026-12-09",
+         "points": "3"
+        },
+        "t": {
+         "title": {
+          "id": "bf00000j",
+          "text": "Fix the sign-in redirect",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "bf00000k",
+          "text": "It loops after a password reset.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "bf00000l",
+        "a": {
+         "status": "todo",
+         "owner": "Jun Lee",
+         "points": "5"
+        },
+        "t": {
+         "title": {
+          "id": "bf00000m",
+          "text": "Export a board as CSV",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "bf00000n",
+        "a": {
+         "status": "done",
+         "owner": "Grace Wu",
+         "points": "2",
+         "shipped": ""
+        },
+        "t": {
+         "title": {
+          "id": "bf00000o",
+          "text": "Drag between columns",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "bf00000p",
+          "text": "Keyboard moves too.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": []
+     },
+     {
+      "k": "detail",
+      "id": "bf00000q",
+      "a": {
+       "fields": "title status owner due points notes",
+       "data-marble-id": "bf00000q"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

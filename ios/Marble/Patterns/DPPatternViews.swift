@@ -1,0 +1,508 @@
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
+
+// MARK: overview and detail
+
+/// An overview and the open record's detail. Side by side needs the
+/// overview's own first form plus a 360 point detail; under that the detail
+/// opens over the overview as a dialog, and under 600 points it pushes. The
+/// open record is `open` on the pattern, filed as a look.
+struct DPOverviewDetailView: View {
+    let node: DPNode
+    @Environment(DPDocument.self) private var doc
+    @State private var width: CGFloat = 0
+
+    private var collection: DPNode? { node.children.first { $0.kind == "collection" } }
+    private var detailFields: [String] { node.children.first { $0.kind == "detail" }?.names("fields") ?? [] }
+    private var openItem: DPItem? { node.attrs["open"].flatMap { id in collection?.items.first { $0.id == id } } }
+
+    private var openIn: String {
+        if width > 0, Double(width) < DPVocab.compactBelow, let v = DPOverrides.parse(node.attrs["compact"])["open-in"] { return v }
+        return node.attrs["open-in"] ?? DPVocab.defaultValue("overview-detail", "open-in")
+    }
+
+    private var drawn: String {
+        guard let c = collection else { return "push" }
+        let r = DPCollectionReading(node: c, width: width)
+        let overview = DPVocab.firstNeed("collection", "view", c.attrs["view"] ?? "list", groups: r.groups.count, columns: r.showFields.count)
+        return DPVocab.fitFor("overview-detail", "open-in", openIn, width: Double(width), overview: overview)
+    }
+
+    private func open(_ it: DPItem) { doc.setAttr(node.id, "open", it.id, look: true) }
+    private func close() { doc.setAttr(node.id, "open", nil, look: true) }
+
+    var body: some View {
+        Group {
+            if let c = collection {
+                switch drawn {
+                case "side-by-side":
+                    HStack(alignment: .top, spacing: 16) {
+                        DPCollectionView(node: c, onOpen: open, openID: openItem?.id)
+                            .frame(maxWidth: .infinity)
+                        pane(c).frame(width: 360)
+                    }
+                case "in-place":
+                    DPCollectionView(node: c, onOpen: { it in openItem?.id == it.id ? close() : open(it) }, openID: openItem?.id,
+                                     inPlaceDetail: { it in AnyView(DPDetailForm(collection: c, item: it, fields: detailFields)) })
+                default:
+                    DPCollectionView(node: c, onOpen: open, openID: openItem?.id)
+                        .navigationDestination(isPresented: Binding(get: { drawn == "push" && openItem != nil }, set: { if !$0 { close() } })) {
+                            if let it = openItem {
+                                ScrollView {
+                                    DPDetailForm(collection: c, item: it, fields: detailFields).padding(16)
+                                }
+                                .background(DPStyle.paper)
+                                .navigationTitle(c.titleField.map { it.words($0.name) } ?? "")
+                                #if os(iOS)
+                                .navigationBarTitleDisplayMode(.inline)
+                                #endif
+                            }
+                        }
+                        .sheet(item: Binding(get: { drawn == "dialog" || drawn == "sheet" ? openItem : nil }, set: { if $0 == nil { close() } })) { it in
+                            NavigationStack {
+                                ScrollView { DPDetailForm(collection: c, item: it, fields: detailFields).padding(16) }
+                                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() } } }
+                            }
+                            .presentationDetents(drawn == "sheet" ? [.medium, .large] : [.large])
+                        }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dpMeasureWidth($width)
+    }
+
+    @ViewBuilder private func pane(_ c: DPNode) -> some View {
+        if let it = openItem {
+            DPDetailForm(collection: c, item: it, fields: detailFields)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .dpCard()
+        } else {
+            Text("Open a \((c.titleField?.label ?? "record").lowercased()) to see it here.")
+                .foregroundStyle(DPStyle.muted)
+                .frame(maxWidth: .infinity, minHeight: 160)
+                .dpCard(DPStyle.paper2)
+        }
+    }
+}
+
+/// The open record's fields, each one an editor that files its own op.
+struct DPDetailForm: View {
+    let collection: DPNode
+    let item: DPItem
+    let fields: [String]
+
+    private var shown: [DPField] {
+        fields.isEmpty ? collection.fields : fields.compactMap { collection.field(named: $0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(shown) { f in
+                if f.isTitle {
+                    DPWordField(item: item, field: f, placeholder: f.label, big: true)
+                } else if f.type == "toggle" {
+                    DPRecordEditor(field: f, item: item)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                        DPRecordEditor(field: f, item: item)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One field of a record, as the control its type calls for.
+struct DPRecordEditor: View {
+    let field: DPField
+    let item: DPItem
+    @Environment(DPDocument.self) private var doc
+
+    var body: some View {
+        switch field.type {
+        case "text", "long-text":
+            DPWordField(item: item, field: field, placeholder: field.label)
+                .padding(8)
+                .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        case "choice":
+            DPChoicePicker(field: field, value: item.attrs[field.name] ?? field.options.first?.value ?? "") { doc.setAttr(item.id, field.name, $0) }
+        case "toggle":
+            Toggle(field.label, isOn: Binding(get: { item.has(field.name) }, set: { doc.setAttr(item.id, field.name, $0 ? "" : nil) }))
+        case "date":
+            DPDateEditor(value: item.attrs[field.name]) { doc.setAttr(item.id, field.name, $0) }
+        case "image":
+            if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt) }
+        default:
+            DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label)
+        }
+    }
+}
+
+struct DPChoicePicker: View {
+    let field: DPField
+    let value: String
+    let set: (String) -> Void
+
+    /// A few short options fit a segmented control; more go in a menu.
+    private var segmented: Bool {
+        field.options.count <= 4 && field.options.map(\.label.count).reduce(0, +) <= 28
+    }
+
+    var body: some View {
+        let picker = Picker(field.label, selection: Binding(get: { value }, set: set)) {
+            ForEach(field.options) { o in Text(o.label).tag(o.value) }
+        }
+        if segmented {
+            picker.pickerStyle(.segmented).labelsHidden()
+        } else {
+            picker.pickerStyle(.menu).labelsHidden()
+        }
+    }
+}
+
+struct DPDateEditor: View {
+    let value: String?
+    let set: (String?) -> Void
+
+    var body: some View {
+        if let value, let date = DPDerive.isoDate(value) {
+            DatePicker("", selection: Binding(get: { date }, set: { set(DPDerive.iso($0)) }), displayedComponents: .date)
+                .labelsHidden()
+                .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+        } else {
+            Button("Add a date") { set(DPDerive.today) }
+        }
+    }
+}
+
+/// A scalar typed as words (a number, an amount, a person, a link): filed as
+/// one setAttr when the person leaves the field.
+struct DPScalarField: View {
+    let id: String
+    let name: String
+    let value: String?
+    let type: String
+    var placeholder = ""
+    @Environment(DPDocument.self) private var doc
+    @State private var draft = ""
+    @FocusState private var mine: Bool
+
+    var body: some View {
+        TextField(placeholder, text: $draft)
+            .focused($mine)
+            .monospacedDigit()
+            .padding(8)
+            .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            #if os(iOS)
+            .keyboardType(type == "number" || type == "money" ? .decimalPad : (type == "url" ? .URL : .default))
+            .textInputAutocapitalization(type == "person" ? .words : .never)
+            #endif
+            .onAppear { draft = value ?? "" }
+            .onChange(of: value) { _, now in if !mine { draft = now ?? "" } }
+            .onChange(of: mine) { _, now in if !now { commit() } }
+            .onSubmit(commit)
+    }
+
+    private func commit() {
+        let v = draft.trimmingCharacters(in: .whitespaces)
+        if type == "number" || type == "money", !v.isEmpty, Double(v) == nil { draft = value ?? ""; return }
+        doc.setAttr(id, name, v.isEmpty ? nil : v)
+    }
+}
+
+// MARK: app
+
+/// The app's places. A sidebar while 760 points fit, a tab bar after that.
+/// The current place is `current` on the app, filed as a look.
+struct DPAppView: View {
+    let node: DPNode
+    @Environment(DPDocument.self) private var doc
+    @State private var width: CGFloat = 0
+
+    private var places: [DPNode] { node.children.filter { $0.kind == "place" } }
+    private var currentID: String {
+        let c = node.attrs["current"]
+        return (places.first { $0.id == c || $0.attrs["label"] == c } ?? places.first)?.id ?? ""
+    }
+    private var drawn: String { DPVocab.fitFor("app", "nav", node.attrs["nav"] ?? "sidebar", width: Double(width)) }
+    private var title: String { node.attrs["label"] ?? doc.title }
+
+    private func label(_ p: DPNode) -> String { p.attrs["label"] ?? "" }
+    /// A place may name its symbol; otherwise its first letter, so nothing is guessed.
+    private func icon(_ p: DPNode) -> String {
+        if let i = p.attrs["icon"] { return i }
+        guard let ch = label(p).lowercased().first, ch.isLetter, ch.isASCII else { return "circle" }
+        return "\(ch).circle"
+    }
+    private func select(_ id: String) { doc.setAttr(node.id, "current", id, look: true) }
+
+    var body: some View {
+        Group {
+            switch drawn {
+            case "sidebar":
+                NavigationSplitView {
+                    List(selection: Binding<String?>(get: { currentID }, set: { if let id = $0 { select(id) } })) {
+                        ForEach(places) { p in Label(label(p), systemImage: icon(p)).tag(p.id as String?) }
+                    }
+                    .navigationTitle(title)
+                } detail: {
+                    if let p = places.first(where: { $0.id == currentID }) {
+                        NavigationStack { place(p) }
+                    }
+                }
+            case "none":
+                NavigationStack {
+                    ScrollView { DPChildren(node: node).padding(16) }.background(DPStyle.paper).navigationTitle(title)
+                }
+            default:
+                TabView(selection: Binding<String>(get: { currentID }, set: { select($0) })) {
+                    ForEach(places) { p in
+                        Tab(label(p), systemImage: icon(p), value: p.id) {
+                            NavigationStack { place(p) }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .dpMeasureWidth($width)
+    }
+
+    private func place(_ p: DPNode) -> some View {
+        ScrollView {
+            DPChildren(node: p, skipTitle: label(p))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+        .background(DPStyle.paper)
+        .navigationTitle(label(p))
+    }
+}
+
+// MARK: tabs
+
+struct DPTabsView: View {
+    let node: DPNode
+    @Environment(DPDocument.self) private var doc
+    @State private var width: CGFloat = 0
+
+    private var tabs: [DPNode] { node.children.filter { $0.kind == "tab" } }
+    private var current: DPNode? {
+        let c = node.attrs["current"]
+        return tabs.first { $0.id == c || $0.attrs["label"] == c } ?? tabs.first
+    }
+    private var labelsWidth: Double {
+        tabs.reduce(0) { $0 + Double(Self.textWidth($1.attrs["label"] ?? "")) + 28 }
+    }
+    private var drawn: String {
+        DPVocab.fitFor("tabs", "style", node.attrs["style"] ?? "segmented", width: Double(width), labels: labelsWidth)
+    }
+    private var selection: Binding<String> {
+        Binding(get: { current?.id ?? "" }, set: { doc.setAttr(node.id, "current", $0, look: true) })
+    }
+
+    static func textWidth(_ s: String) -> CGFloat {
+        #if canImport(UIKit)
+        return (s as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .subheadline)]).width
+        #else
+        return (s as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .subheadline)]).width
+        #endif
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch drawn {
+            case "menu":
+                Menu {
+                    Picker("", selection: selection) { ForEach(tabs) { t in Text(t.attrs["label"] ?? "").tag(t.id) } }.pickerStyle(.inline)
+                } label: {
+                    HStack(spacing: 4) { Text(current?.attrs["label"] ?? "").fontWeight(.semibold); Image(systemName: "chevron.up.chevron.down").font(.caption2) }
+                        .foregroundStyle(DPStyle.ink)
+                }
+            case "underline":
+                HStack(spacing: 18) {
+                    ForEach(tabs) { t in
+                        Button { selection.wrappedValue = t.id } label: {
+                            VStack(spacing: 4) {
+                                Text(t.attrs["label"] ?? "").fontWeight(t.id == current?.id ? .semibold : .regular)
+                                Rectangle().fill(t.id == current?.id ? DPStyle.ink : Color.clear).frame(height: 2)
+                            }
+                            .fixedSize()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            default:
+                Picker("", selection: selection) { ForEach(tabs) { t in Text(t.attrs["label"] ?? "").tag(t.id) } }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+            }
+            if let current { DPChildren(node: current) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dpMeasureWidth($width)
+    }
+}
+
+// MARK: dashboard and stats
+
+struct DPDashboardView: View {
+    let node: DPNode
+    @State private var width: CGFloat = 0
+
+    private var drawn: String { DPVocab.fitFor("dashboard", "arrangement", node.attrs["arrangement"] ?? "grid", width: Double(width)) }
+
+    var body: some View {
+        Group {
+            if drawn == "grid" {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
+                    ForEach(node.children) { c in
+                        if c.kind == "stat" { DPStatView(node: c, asRow: false) } else { DPNodeView(node: c) }
+                    }
+                }
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(node.children) { c in
+                        if c.kind == "stat" { DPStatView(node: c, asRow: true) } else { DPNodeView(node: c) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dpMeasureWidth($width)
+    }
+}
+
+/// A number derived from a collection, computed on every change. A tile on
+/// a wide grid; on a phone, a row with its number at the end.
+struct DPStatView: View {
+    let node: DPNode
+    /// nil: decide by the room it has.
+    let asRow: Bool?
+    @Environment(DPDocument.self) private var doc
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let value = DPValueView.text(node.attrs, doc: doc)
+        let label = node.attrs["label"] ?? ""
+        let row = asRow ?? (Double(width) < DPVocab.compactBelow)
+        Group {
+            if row {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label).foregroundStyle(DPStyle.muted)
+                    Spacer()
+                    Text(value).font(.title3.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .dpCard()
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(label).font(.footnote).foregroundStyle(DPStyle.muted)
+                    Text(value).font(.title.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                }
+                .padding(14)
+                .frame(maxWidth: asRow == nil ? 280 : .infinity, alignment: .leading)
+                .dpCard()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dpMeasureWidth($width)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: forms
+
+/// A form keeps each value on its own field (`value`), filed as you go;
+/// there is no Save. Labels sit beside fields while 560 points fit.
+struct DPFormView: View {
+    let node: DPNode
+    @State private var width: CGFloat = 0
+
+    private var drawn: String { DPVocab.fitFor("form", "labels", node.attrs["labels"] ?? "top", width: Double(width)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(node.children) { c in
+                if c.kind == "field" {
+                    DPFormFieldView(node: c).dpCard()
+                } else {
+                    DPNodeView(node: c)
+                }
+            }
+        }
+        .environment(\.dpLabelsLeft, drawn == "left")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dpMeasureWidth($width)
+    }
+}
+
+struct DPFieldsetView: View {
+    let node: DPNode
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let label = node.label, !label.isEmpty {
+                Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted).padding(.leading, 4)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(node.children.enumerated()), id: \.element.id) { i, c in
+                    if i > 0 { Divider().padding(.leading, 14) }
+                    DPNodeView(node: c)
+                }
+            }
+            .dpCard()
+        }
+    }
+}
+
+struct DPFormFieldView: View {
+    let node: DPNode
+    @Environment(DPDocument.self) private var doc
+    @Environment(\.dpLabelsLeft) private var labelsLeft
+
+    var body: some View {
+        if let f = node.field {
+            VStack(alignment: .leading, spacing: 4) {
+                if f.type == "toggle" {
+                    Toggle(f.label, isOn: Binding(get: { node.attrs["value"] != nil }, set: { doc.setAttr(node.id, "value", $0 ? "" : nil) }))
+                } else if labelsLeft {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(f.label).frame(width: 180, alignment: .leading)
+                        control(f)
+                    }
+                } else {
+                    Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                    control(f)
+                }
+                if let hint = node.attrs["hint"] {
+                    Text(hint).font(.footnote).foregroundStyle(DPStyle.muted).padding(.leading, labelsLeft && f.type != "toggle" ? 192 : 0)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func control(_ f: DPField) -> some View {
+        switch f.type {
+        case "choice":
+            DPChoicePicker(field: f, value: node.attrs["value"] ?? f.options.first?.value ?? "") { doc.setAttr(node.id, "value", $0) }
+        case "date":
+            DPDateEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
+        default:
+            DPScalarField(id: node.id, name: "value", value: node.attrs["value"], type: f.type, placeholder: f.label)
+        }
+    }
+}

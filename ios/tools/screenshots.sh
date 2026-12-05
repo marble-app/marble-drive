@@ -37,6 +37,8 @@ WRITE=${WRITE:-"⏎Low tide again -> Saturday⏎- Bring the hand lens⏎[] Count
 for scheme in light dark; do
   xcrun simctl ui "$UDID" appearance "$scheme"
   for screen in $SCREENS; do
+    # ipad: screens are drawn on an iPad below, for the room a desk has.
+    case "$screen" in ipad:*) continue;; esac
     name=$(echo "$screen" | tr ':%' '--')
     xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
     tap=""
@@ -69,4 +71,43 @@ for scheme in light dark; do
     echo "shot $scheme-$name"
   done
 done
+# DPML 2 screens marked ipad: are drawn again on an iPad, where a pattern has
+# a desk's room: the sidebar, the board's columns, the detail as a dialog.
+IPAD_SCREENS=$(for s in $SCREENS; do case "$s" in ipad:*) echo "${s#ipad:}";; esac; done)
+if [ -n "$IPAD_SCREENS" ]; then
+  IPAD=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys,re
+d=json.load(sys.stdin)["devices"]
+best=None
+for rt,devs in d.items():
+    m=re.search(r"iOS-(\d+)-(\d+)",rt)
+    if not m: continue
+    ver=(int(m.group(1)),int(m.group(2)))
+    for x in devs:
+        n=x["name"]
+        if not n.startswith("iPad"): continue
+        score=(ver, "Pro" in n and "13" in n, "Pro" in n, n)
+        if best is None or score>best[0]: best=(score,x["udid"],n)
+print(best[1] if best else ""); print(best[2] if best else "no iPad",file=sys.stderr)')
+  if [ -n "$IPAD" ]; then
+    echo "ipad $IPAD"
+    xcrun simctl boot "$IPAD" 2>/dev/null || true
+    xcrun simctl bootstatus "$IPAD" -b
+    xcrun simctl status_bar "$IPAD" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100 || true
+    xcrun simctl install "$IPAD" "$APP"
+    xcrun simctl launch "$IPAD" "$BUNDLE" -MarbleDemo YES -MarbleScreen "dpml:sprint" >/dev/null
+    sleep 15
+    for scheme in light dark; do
+      xcrun simctl ui "$IPAD" appearance "$scheme"
+      for screen in $IPAD_SCREENS; do
+        name=$(echo "$screen" | tr ':%' '--')
+        xcrun simctl terminate "$IPAD" "$BUNDLE" 2>/dev/null || true
+        xcrun simctl launch "$IPAD" "$BUNDLE" -MarbleDemo YES -MarbleScreen "$screen" >/dev/null
+        sleep "${WAIT:-7}"
+        xcrun simctl io "$IPAD" screenshot "$OUT/$scheme-ipad-$name.png" >/dev/null 2>&1
+        echo "shot $scheme-ipad-$name"
+      done
+    done
+  fi
+fi
 xcrun simctl spawn "$UDID"  log show --predicate 'subsystem == "app.marbledrive.Marble"' --last 20m --style compact > "$OUT/app.log" 2>/dev/null || true

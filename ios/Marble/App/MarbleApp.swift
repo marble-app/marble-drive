@@ -48,6 +48,9 @@ struct RootView: View {
             if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
+            } else if startScreen.hasPrefix("dpml:") {
+                // CI's pictures of DPML 2 apps drawn natively (Patterns/).
+                DPMLGallery(screen: startScreen)
             } else if startScreen.hasPrefix("board") {
                 // CI's pictures of the boards: `board:<fixture>`, `board-large:<fixture>`.
                 BoardGallery(screen: startScreen)

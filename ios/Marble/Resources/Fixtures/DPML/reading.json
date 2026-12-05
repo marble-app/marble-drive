@@ -1,0 +1,208 @@
+{
+ "dpml": "2.0",
+ "title": "Reading list",
+ "root": {
+  "k": "doc",
+  "id": "fd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "fd000001",
+    "text": "Reading list"
+   },
+   {
+    "k": "overview-detail",
+    "id": "fd000002",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "fd000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "fd000003",
+      "a": {
+       "id": "papers",
+       "view": "cards",
+       "show": "venue year status",
+       "sort-by": "year:desc",
+       "add": "Add a paper",
+       "choose": "view:cards,data-table,list",
+       "data-marble-id": "fd000003"
+      },
+      "fields": [
+       {
+        "id": "fd000004",
+        "name": "title",
+        "type": "text",
+        "label": "Title",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Title",
+         "data-marble-id": "fd000004"
+        }
+       },
+       {
+        "id": "fd000005",
+        "name": "summary",
+        "type": "long-text",
+        "label": "Why it matters",
+        "a": {
+         "name": "summary",
+         "type": "long-text",
+         "label": "Why it matters",
+         "data-marble-id": "fd000005"
+        }
+       },
+       {
+        "id": "fd000006",
+        "name": "venue",
+        "type": "text",
+        "label": "Venue",
+        "a": {
+         "name": "venue",
+         "type": "text",
+         "label": "Venue",
+         "data-marble-id": "fd000006"
+        }
+       },
+       {
+        "id": "fd000007",
+        "name": "year",
+        "type": "number",
+        "label": "Year",
+        "a": {
+         "name": "year",
+         "type": "number",
+         "label": "Year",
+         "data-marble-id": "fd000007"
+        }
+       },
+       {
+        "id": "fd000008",
+        "name": "status",
+        "type": "choice",
+        "label": "Status",
+        "a": {
+         "name": "status",
+         "type": "choice",
+         "label": "Status",
+         "data-marble-id": "fd000008"
+        },
+        "options": [
+         {
+          "id": "fd000009",
+          "value": "queued",
+          "label": "Queued"
+         },
+         {
+          "id": "fd00000a",
+          "value": "reading",
+          "label": "Reading"
+         },
+         {
+          "id": "fd00000b",
+          "value": "read",
+          "label": "Read"
+         }
+        ]
+       },
+       {
+        "id": "fd00000c",
+        "name": "link",
+        "type": "url",
+        "label": "Link",
+        "a": {
+         "name": "link",
+         "type": "url",
+         "label": "Link",
+         "data-marble-id": "fd00000c"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "fd00000d",
+        "a": {
+         "year": "2025",
+         "status": "read",
+         "link": "https://example.org/genui"
+        },
+        "t": {
+         "title": {
+          "id": "fd00000e",
+          "text": "Generative interfaces in the wild",
+          "tag": "h3"
+         },
+         "venue": {
+          "id": "fd00000f",
+          "text": "CHI",
+          "tag": "span"
+         },
+         "summary": {
+          "id": "fd00000g",
+          "text": "Counts where generated pages break across devices.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fd00000h",
+        "a": {
+         "year": "2024",
+         "status": "reading"
+        },
+        "t": {
+         "title": {
+          "id": "fd00000i",
+          "text": "Malleable software at scale",
+          "tag": "h3"
+         },
+         "venue": {
+          "id": "fd00000j",
+          "text": "UIST",
+          "tag": "span"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fd00000k",
+        "a": {
+         "year": "2019",
+         "status": "queued"
+        },
+        "t": {
+         "title": {
+          "id": "fd00000l",
+          "text": "Responsive visualization, revisited",
+          "tag": "h3"
+         },
+         "venue": {
+          "id": "fd00000m",
+          "text": "VIS",
+          "tag": "span"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": []
+     },
+     {
+      "k": "detail",
+      "id": "fd00000n",
+      "a": {
+       "fields": "title venue year status link summary",
+       "data-marble-id": "fd00000n"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}
