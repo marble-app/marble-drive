@@ -56,7 +56,8 @@ struct DPOverviewDetailView: View {
                                     DPDetailForm(collection: c, item: it, fields: detailFields).padding(16)
                                 }
                                 .background(DPStyle.paper)
-                                .navigationTitle(c.titleField.map { it.words($0.name) } ?? "")
+                                // The title is the first field, typed in place; the bar does not repeat it.
+                                .navigationTitle("")
                                 #if os(iOS)
                                 .navigationBarTitleDisplayMode(.inline)
                                 #endif

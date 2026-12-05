@@ -133,26 +133,34 @@ struct DPCollectionView: View {
         .animation(.easeInOut(duration: 0.15), value: r.drawn)
     }
 
+    /// The pattern's own controls: its open dimensions and its add button on
+    /// one row that never wraps, and a paged board's column switcher on a row
+    /// of its own under them.
     @ViewBuilder private var header: some View {
         let choices = DPOverrides.choices(node.attrs["choose"], pattern: "collection")
         if !choices.isEmpty || r.addLabel != nil || r.drawn == "paged" {
-            HStack(spacing: 8) {
-                if r.drawn == "paged" { pagePicker }
-                Spacer(minLength: 0)
-                DPChooseMenus(node: node, pattern: "collection", choices: choices)
-                if let add = r.addLabel {
-                    Button {
-                        let group = r.drawn == "paged" ? (r.groupField.map { ($0.name, currentPage) }) : nil
-                        if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }) {
-                            if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
+            VStack(alignment: .leading, spacing: 10) {
+                if !choices.isEmpty || r.addLabel != nil {
+                    HStack(spacing: 14) {
+                        Spacer(minLength: 0)
+                        DPChooseMenus(node: node, pattern: "collection", choices: choices)
+                        if let add = r.addLabel {
+                            Button {
+                                let group = r.drawn == "paged" ? (r.groupField.map { ($0.name, currentPage) }) : nil
+                                if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }) {
+                                    if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
+                                }
+                            } label: {
+                                Label(add, systemImage: "plus").lineLimit(1)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(DPStyle.ink)
+                            .foregroundStyle(DPStyle.paper)
+                            .fixedSize()
                         }
-                    } label: {
-                        Label(add, systemImage: "plus")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(DPStyle.ink)
-                    .foregroundStyle(DPStyle.paper)
                 }
+                if r.drawn == "paged" { pagePicker }
             }
             .font(.subheadline)
         }
@@ -165,7 +173,7 @@ struct DPCollectionView: View {
             ForEach(r.groups) { g in Text("\(g.label) \(r.items(in: g.value).count)").tag(g.value) }
         }
         .pickerStyle(.segmented)
-        .fixedSize()
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var content: some View {
@@ -557,10 +565,11 @@ struct DPChooseMenus: View {
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
-                    Text(DPVocab.name(pattern, c.dim, current))
+                    Text(DPVocab.name(pattern, c.dim, current)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(.caption2)
                 }
                 .foregroundStyle(DPStyle.ink)
+                .fixedSize()
             }
             .accessibilityLabel("\(c.dim.replacingOccurrences(of: "-", with: " ").capitalized): \(DPVocab.name(pattern, c.dim, current))")
         }

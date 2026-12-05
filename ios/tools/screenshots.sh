@@ -73,7 +73,7 @@ for scheme in light dark; do
 done
 # DPML 2 screens marked ipad: are drawn again on an iPad, where a pattern has
 # a desk's room: the sidebar, the board's columns, the detail as a dialog.
-IPAD_SCREENS=$(for s in $SCREENS; do case "$s" in ipad:*) echo "${s#ipad:}";; esac; done)
+IPAD_SCREENS=$(for s in $SCREENS; do if [[ "$s" == ipad:* ]]; then echo "${s#ipad:}"; fi; done)
 if [ -n "$IPAD_SCREENS" ]; then
   IPAD=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys,re
