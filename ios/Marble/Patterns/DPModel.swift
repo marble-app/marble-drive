@@ -13,6 +13,9 @@ struct DPTreeJSON: Decodable {
     let dpml: String
     let title: String
     let root: DPRawNode
+    /// The page's base URL (document.baseURI), which the reader adds: what a
+    /// picture's src resolves against, as the page's own images do.
+    var base: String? = nil
 }
 
 struct DPRawNode: Decodable {
@@ -31,6 +34,8 @@ struct DPRawNode: Decodable {
     let alt: String?
     let href: String?
     let label: String?
+    /// Words with bold, italics, links or code: their inner markup (the reader adds it).
+    var html: String? = nil
     // a form's field (k "field") carries the field's own keys
     let name: String?
     let type: String?
@@ -72,6 +77,9 @@ struct DPRawText: Decodable {
     let id: String?
     let text: String
     let tag: String?
+    /// tree.mjs marks a field element holding b, i, a or code; the reader adds its markup.
+    var rich: Bool? = nil
+    var html: String? = nil
 }
 
 struct DPRawImage: Decodable {
@@ -136,6 +144,13 @@ struct DPText: Equatable {
     var id: String
     var text: String
     var tag: String
+    /// Its inner markup, when it holds bold, italics, links or code.
+    var html: String? = nil
+    /// The file says it holds markup, whether or not the markup came with it.
+    var rich = false
+
+    /// Its words as runs, with their markup.
+    var runs: [DPInlineRun] { html.map(DPInline.runs) ?? [DPInlineRun(text: text)] }
 }
 
 struct DPImage: Equatable {
@@ -180,6 +195,8 @@ final class DPItem: Identifiable {
     var refKey: String { key ?? id }
 
     func words(_ field: String) -> String { texts[field]?.text ?? "" }
+    /// A field's words with their markup, when they hold any.
+    func markup(_ field: String) -> String? { texts[field]?.html }
     func has(_ field: String) -> Bool { attrs[field] != nil }
 }
 
@@ -196,6 +213,8 @@ final class DPNode: Identifiable {
     var alt: String?
     var href: String?
     var label: String?
+    /// A block's inner markup, when its words hold bold, italics, links or code.
+    var html: String?
     /// A collection's schema and records.
     var fields: [DPField]
     var items: [DPItem]
@@ -248,6 +267,15 @@ enum DPDecode {
         return "n" + String((0..<7).map { _ in chars.randomElement()! })
     }
 
+    /// Inner markup kept only when it holds an inline element and gives the
+    /// same words the tree read, written the way DPInline writes it.
+    static func markup(_ html: String, words: String?) -> String? {
+        let runs = DPInline.runs(html)
+        guard DPInline.hasMarkup(runs) else { return nil }
+        if let words, DPInline.plain(runs) != words { return nil }
+        return DPInline.html(runs)
+    }
+
     static func field(_ f: DPRawField) -> DPField {
         let name = f.name ?? ""
         var out = DPField(id: id(f.id), name: name, type: f.type ?? "text", label: f.label ?? name, role: f.role,
@@ -267,7 +295,9 @@ enum DPDecode {
 
     static func item(_ r: DPRawItem, fields: [DPField] = []) -> DPItem {
         var texts: [String: DPText] = [:]
-        for (k, t) in r.t { texts[k] = DPText(id: id(t.id), text: t.text, tag: t.tag ?? "span") }
+        for (k, t) in r.t {
+            texts[k] = DPText(id: id(t.id), text: t.text, tag: t.tag ?? "span", html: t.html.flatMap { markup($0, words: t.text) }, rich: t.rich == true || t.html != nil)
+        }
         var images: [String: DPImage] = [:]
         for (k, i) in r.img ?? [:] { images[k] = DPImage(id: id(i.id), src: i.src ?? "", alt: i.alt ?? "") }
         var attrs = r.a
@@ -299,6 +329,7 @@ enum DPDecode {
         n.alt = r.alt
         n.href = r.href
         n.label = r.label
+        n.html = r.html.flatMap { markup($0, words: r.text) }
         n.runs = (r.runs ?? []).enumerated().map { i, run in
             var va = run.value?.a
             va?.removeValue(forKey: "data-marble-id")

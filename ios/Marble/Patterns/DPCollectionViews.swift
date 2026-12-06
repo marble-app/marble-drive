@@ -12,13 +12,18 @@ struct DPCollectionReading {
     var doc: DPDocument? = nil
     /// A dp-view drawing these records with attributes of its own.
     var lens: DPNode? = nil
-    /// What is typed in the search box: the page's, never filed.
-    var search: String = ""
+    /// What is typed in the search box: the page's, never filed. Nil reads
+    /// the document's (what the collection's own box holds).
+    var search: String? = nil
 
-    /// The collection's attributes, with a lens's laid over them.
+    /// The collection's attributes, with a lens's laid over them. A lens
+    /// takes no filter or search of the collection's (the web kit's rule): it
+    /// shows what the collection's own controls leave, under their own words.
     var attrs: [String: String] {
         guard let lens else { return node.attrs }
         var a = node.attrs
+        a.removeValue(forKey: "filter")
+        a.removeValue(forKey: "search")
         for (k, v) in lens.attrs where k != "of" { a[k] = v }
         return a
     }
@@ -125,31 +130,22 @@ struct DPCollectionReading {
     // MARK: which records, in what order
 
     /// The filter a person chose: `filtered="region=west"`, a look on the collection.
-    var filtered: [(String, String)] {
-        DPField.list(node.attrs["filtered"]).compactMap { t in
-            let kv = t.split(separator: "=", maxSplits: 1).map(String.init)
-            return kv.count == 2 ? (kv[0], kv[1]) : nil
-        }
+    var filtered: [(String, String)] { DPDocument.filterTerms(node) }
+
+    /// The document's rule for what a collection shows (its where, the filter,
+    /// the search), so a stat with `shown` counts what is drawn here.
+    private func passes(_ it: DPItem, ignoring: String? = nil) -> Bool {
+        if let doc { return doc.passes(it, in: node, attrs: attrs, search: search, ignoring: ignoring) }
+        return DPDocument.passesFilter(it, in: node, ignoring: ignoring) && DPDocument.matchesSearch(it, in: node, attrs: node.attrs, search: search ?? "")
     }
 
-    private func passes(_ it: DPItem) -> Bool {
-        if let w = attrs["where"], let doc, !doc.holds(w, for: it) { return false }
-        for (f, v) in filtered {
-            let field = node.field(named: f)
-            if field?.type == "tags" || field?.type == "refs" { if !DPField.list(it.attrs[f]).contains(v) { return false } }
-            else if (it.attrs[f] ?? it.words(f)) != v { return false }
-        }
-        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        if !q.isEmpty {
-            let fields = searchFields.isEmpty ? node.fields.filter { $0.isWords } : searchFields
-            let hay = fields.map { $0.isWords ? it.words($0.name) : (it.attrs[$0.name] ?? "") }.joined(separator: " ").lowercased()
-            if !hay.contains(q) { return false }
-        }
-        return true
-    }
+    var items: [DPItem] { sorted(node.items.filter { passes($0) }) }
 
-    var items: [DPItem] {
-        let all = node.items.filter(passes)
+    /// What the collection shows but for the filter on one field: a chart
+    /// pressed to filter by its x keeps every bar.
+    func items(ignoringFilterOn field: String) -> [DPItem] { sorted(node.items.filter { passes($0, ignoring: field) }) }
+
+    private func sorted(_ all: [DPItem]) -> [DPItem] {
         guard let sortBy = attrs["sort-by"], !sortBy.isEmpty else { return all }
         let parts = sortBy.split(separator: ":").map(String.init)
         let name = parts[0]
@@ -256,11 +252,16 @@ struct DPCollectionView: View {
     @State private var width: CGFloat = 0
     /// The column a paged board shows. Where someone is looking, so it is the page's.
     @State private var page: String?
-    @State private var search = ""
     @State private var confirming: DPNode?
+    /// A row's action that asks first (`confirm`), and the record it acts on.
+    @State private var asking: DPRowAsk?
     @FocusState private var focused: String?
 
-    private var r: DPCollectionReading { DPCollectionReading(node: node, width: width, doc: doc, lens: lens, search: search) }
+    private var r: DPCollectionReading { DPCollectionReading(node: node, width: width, doc: doc, lens: lens) }
+    /// The search box's words, kept on the document so `shown` follows them.
+    private var search: Binding<String> {
+        Binding(get: { doc.searches[node.id] ?? "" }, set: { doc.searches[node.id] = $0.isEmpty ? nil : $0 })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -279,6 +280,14 @@ struct DPCollectionView: View {
         .confirmationDialog(confirming?.attrs["confirm"] ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
             if let a = confirming { Button(a.attrs["label"] ?? "", role: .destructive) { doc.run(a); confirming = nil } }
         }
+        .confirmationDialog(asking?.action.attrs["confirm"] ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible) {
+            if let a = asking { Button(a.action.attrs["label"] ?? "", role: .destructive) { doc.run(a.action, on: a.item); asking = nil } }
+        }
+    }
+
+    /// A record's action: at once, or after its question.
+    private func runRow(_ a: DPNode, _ it: DPItem) {
+        if a.attrs["confirm"] != nil { asking = DPRowAsk(action: a, item: it) } else { doc.run(a, on: it) }
     }
 
     // MARK: the pattern's own controls
@@ -308,7 +317,7 @@ struct DPCollectionView: View {
                 if r.attrs["search"] != nil {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").foregroundStyle(DPStyle.muted)
-                        TextField("Search", text: $search)
+                        TextField("Search", text: search)
                             #if os(iOS)
                             .textInputAutocapitalization(.never)
                             .submitLabel(.search)
@@ -408,7 +417,45 @@ struct DPCollectionView: View {
         .accessibilityLabel("\(r.addLabel ?? "Add") here")
     }
 
-    private func rowStack(_ its: [DPItem], task: Bool) -> some View {
+    /// Rows a person can swipe: a removable collection's, or one with actions
+    /// on each record. An open-in-place detail keeps plain rows (its own
+    /// buttons would take the row's touches in a list).
+    private var swipeable: Bool { inPlaceDetail == nil && (r.removable || !r.itemActions.isEmpty) }
+
+    @ViewBuilder private func rowStack(_ its: [DPItem], task: Bool) -> some View {
+        if swipeable {
+            DPSwipeList(items: its, divider: task ? 46 : 14) { i, it in
+                rowContent(i, it, task: task)
+            } leading: { it in
+                // The first action offered on this record, at the start.
+                if let a = r.itemActions.first(where: { doc.offers($0, on: it) }) {
+                    Button(role: a.attrs["remove"] != nil ? .destructive : nil) { runRow(a, it) } label: { Text(a.attrs["label"] ?? "") }
+                        .tint(a.attrs["remove"] != nil ? nil : DPStyle.swipe)
+                }
+            } trailing: { it in
+                if r.removable {
+                    Button(role: .destructive) { doc.remove(it) } label: { Label("Remove", systemImage: "trash") }
+                }
+            } menu: { it in
+                menu(for: it, among: its)
+            }
+            .dpCard()
+            .clipShape(RoundedRectangle(cornerRadius: DPStyle.radius, style: .continuous))
+        } else {
+            plainRows(its, task: task)
+        }
+    }
+
+    private func rowContent(_ i: Int, _ it: DPItem, task: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if r.numbered {
+                Text("\(i + 1).").foregroundStyle(DPStyle.muted).monospacedDigit().frame(minWidth: 22, alignment: .trailing).padding(.leading, 12)
+            }
+            DPRow(item: it, reading: r, task: task, open: onOpen, isOpen: it.id == openID, focused: $focused)
+        }
+    }
+
+    private func plainRows(_ its: [DPItem], task: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(its.enumerated()), id: \.element.id) { i, it in
                 if i > 0 { Divider().padding(.leading, task ? 46 : 14) }
@@ -569,7 +616,7 @@ struct DPCollectionView: View {
             }
         }
         ForEach(r.itemActions.filter { doc.offers($0, on: it) }) { a in
-            Button(a.attrs["label"] ?? "", role: a.attrs["remove"] != nil ? .destructive : nil) { doc.run(a, on: it) }
+            Button(a.attrs["label"] ?? "", role: a.attrs["remove"] != nil ? .destructive : nil) { runRow(a, it) }
         }
         if r.reorderable, among.count > 1 {
             if among.first?.id != it.id { Button("Move up") { doc.shift(it, by: -1, among: among) } }
@@ -578,6 +625,53 @@ struct DPCollectionView: View {
         if r.removable {
             Button("Remove", role: .destructive) { doc.remove(it) }
         }
+    }
+}
+
+/// A record's action waiting on its question.
+struct DPRowAsk: Identifiable {
+    let action: DPNode
+    let item: DPItem
+    var id: String { action.id + "/" + item.id }
+}
+
+/// Rows in a list sized to its rows, so each can carry swipe actions inside
+/// a page that scrolls: the list itself does not scroll, and takes the height
+/// its rows need. Each row keeps its menu (hold) as well.
+struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: View {
+    let items: [DPItem]
+    /// Where the hairline between two rows starts.
+    let divider: CGFloat
+    @ViewBuilder let row: (Int, DPItem) -> Row
+    @ViewBuilder let leading: (DPItem) -> Leading
+    @ViewBuilder let trailing: (DPItem) -> Trailing
+    @ViewBuilder let menu: (DPItem) -> MenuItems
+    @State private var height: CGFloat?
+
+    var body: some View {
+        List {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                VStack(spacing: 0) {
+                    if i > 0 { Divider().padding(.leading, divider) }
+                    row(i, it)
+                }
+                .contextMenu { menu(it) }
+                .swipeActions(edge: .leading, allowsFullSwipe: true) { leading(it) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailing(it) }
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDisabled(true)
+        .environment(\.defaultMinListRowHeight, 1)
+        .contentMargins(.vertical, 0, for: .scrollContent)
+        // Until the rows have measured themselves, a guess with room to spare,
+        // so every row is laid out and measured on the first pass.
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, h in if h > 0 { height = h } }
+        .frame(height: height ?? CGFloat(max(items.count, 1)) * 72)
     }
 }
 
@@ -694,7 +788,7 @@ struct DPCard: View {
             }
             let notes = reading.node.fields.first { $0.type == "long-text" && !$0.isTitle }
             if let notes, !item.words(notes.name).isEmpty, reading.density != "compact" {
-                Text(item.words(notes.name)).font(.footnote).foregroundStyle(DPStyle.muted).lineLimit(2)
+                DPWords.text(item, notes.name, base: reading.doc?.base).font(.footnote).foregroundStyle(DPStyle.muted).lineLimit(2)
             }
             let fields = reading.showFields.filter { !(hideGroup && $0.name == reading.groupField?.name) && DPFieldValue.has($0, item) }
             if !fields.isEmpty {
@@ -716,13 +810,12 @@ struct DPCover: View {
     let image: DPImage?
     let title: String
     var height: CGFloat = 120
+    @Environment(DPDocument.self) private var doc: DPDocument?
 
     var body: some View {
         Group {
-            if let image, !image.src.isEmpty, let url = URL(string: image.src) {
-                AsyncImage(url: url) { phase in
-                    if let img = phase.image { img.resizable().scaledToFill() } else { placeholder }
-                }
+            if let image, !image.src.isEmpty, let url = doc?.resolve(image.src) ?? URL(string: image.src) {
+                DPPictureImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { placeholder }
             } else {
                 placeholder
             }
@@ -830,7 +923,7 @@ struct DPFieldValue: View {
                 let n = item.sub[field.name]?.items.count ?? 0
                 Text("\(field.label) \(n)")
             case "image": if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt).frame(maxHeight: 40) }
-            default: Text(item.words(field.name)).lineLimit(plain ? 2 : 1)
+            default: DPWords.text(item, field.name, base: doc.base).lineLimit(plain ? 2 : 1)
             }
         }
     }
@@ -903,32 +996,59 @@ struct DPWordField: View {
     var big = false
     @Environment(DPDocument.self) private var doc
     @State private var draft = ""
+    /// Words with markup are drawn with it until the person presses them to type.
+    @State private var editing = false
     @FocusState private var own: String?
 
     private var focus: FocusState<String?>.Binding { focused ?? $own }
     private var key: String { field.isTitle ? item.id : item.id + "/" + field.name }
     private var isFocused: Bool { focus.wrappedValue == key }
+    private var font: Font { big ? .title3.weight(.semibold) : (field.isTitle ? .body.weight(.medium) : .body) }
 
     var body: some View {
-        Group {
-            if field.type == "long-text" {
-                TextField(placeholder, text: $draft, axis: .vertical).lineLimit(2...8)
-            } else {
-                TextField(placeholder, text: $draft)
+        if let html = item.markup(field.name), !editing, !isFocused {
+            // Bold, italics, links and code, as the file has them. Typing them
+            // as plain words keeps the markup of what is not changed (setInner).
+            Text(DPInline.attributed(DPInline.runs(html), base: doc.base))
+                .font(font)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    editing = true
+                    DispatchQueue.main.async { focus.wrappedValue = key }
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Double-tap to edit")
+        } else {
+            Group {
+                if field.type == "long-text" {
+                    TextField(placeholder, text: $draft, axis: .vertical).lineLimit(2...8)
+                } else {
+                    TextField(placeholder, text: $draft)
+                }
             }
+            .font(font)
+            .focused(focus, equals: key)
+            .onAppear { draft = item.words(field.name) }
+            .onChange(of: item.words(field.name)) { _, now in if !isFocused { draft = now } }
+            .onChange(of: isFocused) { _, now in if !now { commit(); editing = false } }
+            .onChange(of: doc.refusals) { _, _ in if !isFocused { draft = item.words(field.name) } }
+            .onSubmit(commit)
+            #if os(iOS)
+            .submitLabel(.done)
+            #endif
         }
-        .font(big ? .title3.weight(.semibold) : (field.isTitle ? .body.weight(.medium) : .body))
-        .focused(focus, equals: key)
-        .onAppear { draft = item.words(field.name) }
-        .onChange(of: item.words(field.name)) { _, now in if !isFocused { draft = now } }
-        .onChange(of: isFocused) { _, now in if !now { commit() } }
-        .onSubmit(commit)
-        #if os(iOS)
-        .submitLabel(.done)
-        #endif
     }
 
     private func commit() { doc.setWords(item, field, draft) }
+}
+
+/// A record's words, with their bold, italics, links and code when they hold any.
+enum DPWords {
+    static func text(_ item: DPItem, _ field: String, base: URL?) -> Text {
+        if let html = item.markup(field) { return Text(DPInline.attributed(DPInline.runs(html), base: base)) }
+        return Text(verbatim: item.words(field))
+    }
 }
 
 // MARK: open dimensions and filters
@@ -992,6 +1112,7 @@ struct DPFilterMenu: View {
 
     private var values: [DPOption] {
         if !field.options.isEmpty { return field.options }
+        if field.type == "toggle" { return [DPOption(id: "on", value: "on", label: field.label), DPOption(id: "off", value: "off", label: "Not \(field.label.lowercased())")] }
         if field.type == "ref" || field.type == "refs", let t = reading.target(of: field) {
             return t.items.map { DPOption(id: $0.id, value: $0.refKey, label: $0.words(t.titleField?.name ?? "title")) }
         }
@@ -1002,11 +1123,7 @@ struct DPFilterMenu: View {
 
     private var chosen: String { reading.filtered.first { $0.0 == field.name }?.1 ?? "" }
 
-    private func set(_ v: String) {
-        var terms = reading.filtered.filter { $0.0 != field.name }.map { "\($0.0)=\($0.1)" }
-        if !v.isEmpty { terms.append("\(field.name)=\(v)") }
-        doc.setAttr(node.id, "filtered", terms.isEmpty ? nil : terms.joined(separator: " "), look: true)
-    }
+    private func set(_ v: String) { doc.setFilter(node, field.name, v) }
 
     var body: some View {
         Menu {

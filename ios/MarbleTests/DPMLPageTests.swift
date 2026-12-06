@@ -67,4 +67,28 @@ final class DPMLPageTests: XCTestCase {
         }
         _ = client
     }
+
+    /// Words with markup reach the phone with it (the reader adds `html`, and
+    /// the page's base), and an edit on the phone keeps the markup on the page.
+    func testWordsWithMarkupKeepItOnThePage() async throws {
+        let client = DemoDriveClient()
+        let engine = PageEngine(path: "Work/Sprint Board", client: client)
+        try await wait("the page to describe itself") { region(engine) != nil }
+        let node = try XCTUnwrap(region(engine))
+        let json = try XCTUnwrap(node.dpml)
+        let tree = try JSONDecoder().decode(DPTreeJSON.self, from: Data(json.utf8))
+        XCTAssertFalse((tree.base ?? "").isEmpty, "the reader sends the page's base")
+
+        let doc = try DPDocument(json: json, sink: DPPageSink(engine: engine, key: node.key))
+        let tasks = try XCTUnwrap(doc.collection("tasks"))
+        let card = try XCTUnwrap(tasks.items.first { $0.id == "sb-i1" })
+        XCTAssertEqual(card.markup("notes"), "It loops after a <b>password reset</b>.")
+        doc.setWords(card, try XCTUnwrap(tasks.field(named: "notes")), "It loops after a password reset in Safari.")
+        if case .setInner? = doc.lastFiled {} else { XCTFail("an edit of words with markup files setInner: \(String(describing: doc.lastFiled))") }
+        try await wait("the page to hold the edit with its bold") {
+            guard let json = region(engine)?.dpml, let d = try? DPDocument(json: json, sink: DPLogSink()) else { return false }
+            return d.collection("tasks")?.items.first { $0.id == "sb-i1" }?.markup("notes") == "It loops after a <b>password reset</b> in Safari."
+        }
+        _ = client
+    }
 }

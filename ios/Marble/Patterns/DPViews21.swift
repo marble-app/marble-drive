@@ -411,7 +411,11 @@ struct DPChartView: View {
     let reading: DPCollectionReading
     @Environment(DPDocument.self) private var doc
 
-    struct Point: Identifiable { let id: String; let label: String; let series: String; let value: Double }
+    struct Point: Identifiable {
+        let id: String; let label: String; let series: String; let value: Double
+        /// The value pressing this bar filters by, if every record in it holds one.
+        var filter: String? = nil
+    }
 
     private var xField: DPField? { reading.attrs["x"].flatMap { node.field(named: $0) } }
 
@@ -439,6 +443,15 @@ struct DPChartView: View {
         }
     }
 
+    /// The collection a press files its filter on: the records' own, never a
+    /// lens's flattened copy (the file holds no element for that).
+    private var filterTarget: DPNode? { doc.node(node.id) === node && node.nestedField == nil ? node : nil }
+    /// The bar's value the filter holds now, if it is this chart's x.
+    private var chosen: String? {
+        guard let x = xField else { return nil }
+        return DPDocument.filterTerms(node).first { $0.0 == x.name }?.1
+    }
+
     private var points: [Point] {
         let parts = (reading.attrs["y"] ?? "count").split(separator: ":").map(String.init)
         let kind = parts[0]
@@ -446,9 +459,14 @@ struct DPChartView: View {
         let series = reading.groupField
         var order: [String] = []
         var groups: [String: (label: String, series: String, values: [Double])] = [:]
-        for it in reading.items {
+        var byX: [String: [DPItem]] = [:]
+        // A press filters the collection by x; the chart keeps every bar, so
+        // the chosen one can be seen among the others and pressed again.
+        let items = xField.map { reading.items(ignoringFilterOn: $0.name) } ?? reading.items
+        for it in items {
             guard let kv = key(it) else { continue }
             let k = kv.0, label = kv.1
+            byX[k, default: []].append(it)
             let sname = series.map { s in s.option(it.attrs[s.name])?.label ?? it.attrs[s.name] ?? "" } ?? ""
             let gk = k + "\u{1}" + sname
             if groups[gk] == nil { groups[gk] = (label, sname, []); order.append(gk) }
@@ -466,7 +484,29 @@ struct DPChartView: View {
             case "max": v = g.values.max() ?? 0
             default: v = g.values.reduce(0, +)
             }
-            return Point(id: gk, label: g.label, series: g.series, value: v)
+            let x = String(gk.split(separator: "\u{1}", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+            let f = filterTarget != nil ? xField.flatMap { DPDocument.filterValue(of: byX[x] ?? [], field: $0) } : nil
+            return Point(id: gk, label: g.label, series: g.series, value: v, filter: f)
+        }
+    }
+
+    /// Press a bar: the collection shows only its records (`filtered`, a look
+    /// shared by every view of them); press it again to show them all.
+    private func press(_ label: String, in pts: [Point]) {
+        guard let c = filterTarget, let x = xField, let v = pts.first(where: { $0.label == label })?.filter else { return }
+        doc.toggleFilter(c, x.name, v)
+    }
+
+    private func faded(_ p: Point) -> Bool { chosen != nil && p.filter != chosen }
+
+    /// What the press chose, and the way back to every record.
+    @ViewBuilder private func chosenLine(_ pts: [Point]) -> some View {
+        if let chosen, let c = filterTarget, let x = xField, let p = pts.first(where: { $0.filter == chosen }) {
+            HStack(spacing: 8) {
+                Text("Only \(p.label)").font(.footnote.weight(.medium)).foregroundStyle(DPStyle.muted)
+                Spacer(minLength: 0)
+                Button("Show all") { doc.setFilter(c, x.name, nil) }.font(.footnote.weight(.semibold)).buttonStyle(.plain).foregroundStyle(DPStyle.accent)
+            }
         }
     }
 
@@ -490,22 +530,57 @@ struct DPChartView: View {
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
+                    .background(chosen != nil && p.filter == chosen ? DPStyle.accentSoft : Color.clear)
+                    .opacity(faded(p) ? 0.5 : 1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { press(p.label, in: pts) }
+                    .accessibilityAddTraits(p.filter != nil ? .isButton : [])
                 }
             }
             .dpCard()
         case "line":
-            lineChart(pts).frame(height: 220).padding(12).dpCard()
+            VStack(alignment: .leading, spacing: 8) {
+                pressable(lineChart(pts), pts).frame(height: 220)
+                chosenLine(pts)
+            }
+            .padding(12).dpCard()
         default:
-            barChart(pts).frame(height: 220).padding(12).dpCard()
+            VStack(alignment: .leading, spacing: 8) {
+                pressable(barChart(pts), pts).frame(height: 220)
+                chosenLine(pts)
+            }
+            .padding(12).dpCard()
+        }
+    }
+
+    /// A press on the plot finds the bar under it by its x.
+    private func pressable(_ chart: some View, _ pts: [Point]) -> some View {
+        chart.chartOverlay { proxy in
+            GeometryReader { geo in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { tap in
+                        guard let frame = proxy.plotFrame else { return }
+                        let x = tap.location.x - geo[frame].origin.x
+                        if let label: String = proxy.value(atX: x) { press(label, in: pts) }
+                    })
+            }
         }
     }
 
     /// One colour for one series; the system's for several.
     @ViewBuilder private func barChart(_ pts: [Point]) -> some View {
         if reading.groupField == nil {
-            Chart(pts) { p in BarMark(x: .value(xField?.label ?? "x", p.label), y: .value("Value", p.value)).foregroundStyle(DPStyle.accent) }
+            Chart(pts) { p in
+                BarMark(x: .value(xField?.label ?? "x", p.label), y: .value("Value", p.value))
+                    .foregroundStyle(DPStyle.accent)
+                    .opacity(faded(p) ? 0.3 : 1)
+            }
         } else {
-            Chart(pts) { p in BarMark(x: .value(xField?.label ?? "x", p.label), y: .value("Value", p.value)).foregroundStyle(by: .value("Series", p.series)) }
+            Chart(pts) { p in
+                BarMark(x: .value(xField?.label ?? "x", p.label), y: .value("Value", p.value))
+                    .foregroundStyle(by: .value("Series", p.series))
+                    .opacity(faded(p) ? 0.3 : 1)
+            }
         }
     }
 
@@ -853,6 +928,9 @@ struct DPCanvasView: View {
     private var unit: String { reading.attrs["unit"] ?? "" }
     private var planeW: Double { Double(reading.attrs["width"] ?? "") ?? 100 }
     private var planeH: Double { Double(reading.attrs["height"] ?? "") ?? 100 }
+    /// The plan's picture, under the records: a drive path or URL as the file
+    /// writes it, resolved against the page's base.
+    private var background: URL? { doc.resolve(reading.attrs["background"]) }
     private func n(_ it: DPItem, _ f: String?) -> Double? { f.flatMap { it.attrs[$0] }.flatMap { Double($0) } }
     private var placed: [DPItem] { reading.items.filter { n($0, xf) != nil && n($0, yf) != nil } }
     private var unplaced: [DPItem] { reading.items.filter { n($0, xf) == nil || n($0, yf) == nil } }
@@ -907,7 +985,23 @@ struct DPCanvasView: View {
         return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DPStyle.paper2)
                 .frame(width: width, height: CGFloat(planeH) * k)
+                .overlay {
+                    // The picture spans the whole plane, `width` by `height`
+                    // units, so its corners are the plane's and a record sits
+                    // on it where its x and y say.
+                    if let background {
+                        DPPictureImage(url: background) { image in
+                            image.resizable()
+                        } placeholder: {
+                            Color.clear
+                        }
+                        .frame(width: width, height: CGFloat(planeH) * k)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .accessibilityHidden(true)
+                    }
+                }
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(DPStyle.line))
+                .accessibilityLabel("Plan")
             ForEach(placed) { it in
                 let w = CGFloat(n(it, wf) ?? 12) * k, h = CGFloat(n(it, hf) ?? 12) * k
                 let x = CGFloat(n(it, xf) ?? 0) * k + (dragging == it.id ? drag.width : 0)
@@ -1039,6 +1133,8 @@ struct DPBlockField: View {
     let block: DPNode
     @Environment(DPDocument.self) private var doc
     @State private var draft = ""
+    /// A block with markup is drawn with it until the person presses it to type.
+    @State private var editing = false
     @FocusState private var focused: Bool
 
     private var font: Font {
@@ -1051,12 +1147,29 @@ struct DPBlockField: View {
     }
 
     var body: some View {
-        TextField(block.tag?.hasPrefix("h") == true ? "Heading" : "Write here", text: $draft, axis: .vertical)
-            .font(font)
-            .focused($focused)
-            .onAppear { draft = block.text ?? "" }
-            .onChange(of: block.text) { _, now in if !focused { draft = now ?? "" } }
-            .onChange(of: focused) { _, now in if !now, draft != (block.text ?? "") { doc.perform([.setText(id: block.id, text: draft)]) } }
+        if let html = block.html, !editing, !focused {
+            // Bold, italics, links and code as the file has them; typed as
+            // plain words, the markup of what is not changed is kept (setInner).
+            Text(DPInline.attributed(DPInline.runs(html), base: doc.base))
+                .font(font)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    editing = true
+                    DispatchQueue.main.async { focused = true }
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Double-tap to edit")
+        } else {
+            TextField(block.tag?.hasPrefix("h") == true ? "Heading" : "Write here", text: $draft, axis: .vertical)
+                .font(font)
+                .focused($focused)
+                .onAppear { draft = block.text ?? "" }
+                .onChange(of: block.text) { _, now in if !focused { draft = now ?? "" } }
+                .onChange(of: focused) { _, now in
+                    if !now { doc.setBlockWords(block, draft); editing = false }
+                }
+        }
     }
 }
 
@@ -1299,6 +1412,7 @@ struct DPPivotCell: View {
                     .onAppear { draft = current }
                     .onChange(of: current) { _, now in if !focused { draft = now } }
                     .onChange(of: focused) { _, now in if !now { commit(item, f) } }
+                    .onChange(of: doc.refusals) { _, _ in if !focused { draft = current } }
                     .onSubmit { commit(item, f) }
             } else if let item, let f = field {
                 Text(DPDerive.format(doc.fieldValue(item, f), f.type == "money" ? "money" : "number")).monospacedDigit()

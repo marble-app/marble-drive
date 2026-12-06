@@ -15,6 +15,20 @@ final class DPDocument {
     /// The last agent brief an action asked for (`run`). The app's sink would
     /// start the agent; here it is logged and kept for a picture.
     private(set) var lastRun: String?
+    /// Why the last gesture was not filed, in words for the person (a record
+    /// that already holds the values `unique` keeps to one record). The view
+    /// says it and clears it.
+    var refusal: String?
+    /// How many gestures have been refused: a field showing a draft puts the
+    /// file's value back when this moves.
+    private(set) var refusals = 0
+    /// What is typed in each collection's search box, by the collection's id.
+    /// Where someone is looking, so it is the page's and never filed; `shown`
+    /// on a stat or value counts what it leaves.
+    var searches: [String: String] = [:]
+    /// What a picture's src resolves against: the page's base, as the page's
+    /// own images resolve (the reader sends document.baseURI).
+    var base: URL?
 
     @ObservationIgnored let sink: DPOpSink
     @ObservationIgnored private var nodes: [String: DPNode] = [:]
@@ -29,6 +43,7 @@ final class DPDocument {
     init(tree: DPTreeJSON, sink: DPOpSink = DPLogSink()) {
         title = tree.title
         root = DPDecode.node(tree.root, parent: nil)
+        base = tree.base.flatMap { URL(string: $0) }
         self.sink = sink
         reindex()
     }
@@ -168,6 +183,14 @@ final class DPDocument {
         return DPExpr.lookup(s, field.name)
     }
 
+    /// A src as the file writes it (a drive path, a URL), resolved against the
+    /// page's base.
+    func resolve(_ src: String?) -> URL? {
+        guard let src = src?.trimmingCharacters(in: .whitespaces), !src.isEmpty else { return nil }
+        let u = URL(string: src, relativeTo: base) ?? src.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed).flatMap { URL(string: $0, relativeTo: base) }
+        return u?.absoluteURL
+    }
+
     func allNodes(_ kind: String) -> [DPNode] {
         var out: [DPNode] = []
         func walk(_ n: DPNode) { if n.kind == kind { out.append(n) }; n.children.forEach(walk) }
@@ -177,13 +200,24 @@ final class DPDocument {
 
     // MARK: gestures, each one op or two, recorded for undo
 
-    /// Move the tree, file the ops, and keep the way back.
-    func perform(_ ops: [DPOp], look: Bool = false) {
-        guard !ops.isEmpty else { return }
+    /// Move the tree, file the ops, and keep the way back. A gesture that
+    /// would leave two records of a collection holding the same values of its
+    /// `unique` fields is put back instead, nothing is filed, and `refusal`
+    /// says which record already holds them. Returns whether it was filed.
+    @discardableResult
+    func perform(_ ops: [DPOp], look: Bool = false) -> Bool {
+        guard !ops.isEmpty else { return false }
+        let before = look ? [:] : uniqueKeys(touched(by: ops))
         var undo: [DPOp] = []
         for op in ops {
             if let inv = invert(op) { undo.insert(inv, at: 0) }
             apply(op)
+        }
+        if !look, let why = uniqueClash(touched(by: ops), before: before) {
+            undo.forEach(apply)
+            refusal = why
+            refusals += 1
+            return false
         }
         sink.file(ops, look: look)
         lastFiled = ops.last
@@ -191,6 +225,98 @@ final class DPDocument {
         if !look {
             undoStack.append((ops, undo))
             redoStack.removeAll()
+        }
+        return true
+    }
+
+    // MARK: unique
+
+    /// The records ops reach: the records they set, move or insert, and the
+    /// records whose words they change.
+    private func touched(by ops: [DPOp]) -> [String] {
+        var out: [String] = []
+        func note(_ id: String?) { if let id, !out.contains(id) { out.append(id) } }
+        for op in ops {
+            switch op {
+            case let .setAttr(id, _, _), let .move(id, _, _): if owners[id] != nil { note(id) }
+            case let .setText(id, _), let .setInner(id, _): note(wordOwners[id]?.0.id)
+            case let .insert(parent, _, html):
+                if owners[parent] != nil { note(parent) }
+                func walk(_ es: [DPElement]) {
+                    for e in es {
+                        if e.tag == "dp-item", let id = e.attr("data-marble-id") { note(id) }
+                        if e.tag == "dp-item" || e.tag == "dp-collection" { walk(e.children) }
+                    }
+                }
+                walk(DPHTML.parse(html))
+            case .remove: break
+            }
+        }
+        return out
+    }
+
+    /// A record's values of a collection's unique fields, as the validator
+    /// joins them; nil when it lacks one (such a record is not checked).
+    func uniqueKey(_ item: DPItem, _ names: [String]) -> String? {
+        var parts: [String] = []
+        for n in names {
+            if n == "key", let k = item.key { parts.append(k); continue }
+            guard let v = item.attrs[n] ?? item.texts[n]?.text else { return nil }
+            parts.append(v)
+        }
+        return parts.joined(separator: "\u{1}")
+    }
+
+    private func uniqueKeys(_ ids: [String]) -> [String: String] {
+        var out: [String: String] = [:]
+        for id in ids {
+            guard let it = item(id), let c = owners[id], let u = c.attrs["unique"] else { continue }
+            if let k = uniqueKey(it, DPField.list(u)) { out[id] = k }
+        }
+        return out
+    }
+
+    /// The words for a clash, or nil when every record these ops reach still
+    /// holds values of its own. A record whose values did not change is not
+    /// held to them, so a file that already had a pair is not made worse to edit.
+    private func uniqueClash(_ ids: [String], before: [String: String]) -> String? {
+        for id in ids {
+            guard let it = item(id), let c = owners[id], let u = c.attrs["unique"] else { continue }
+            let names = DPField.list(u)
+            guard !names.isEmpty, let key = uniqueKey(it, names), before[id] != key else { continue }
+            if let other = c.items.first(where: { $0.id != id && uniqueKey($0, names) == key }) {
+                return Self.clashWords(other, names: names, in: c, doc: self)
+            }
+        }
+        return nil
+    }
+
+    /// "“S-0141” already has box “Box A1, rack 2”, row 1 and column 1."
+    static func clashWords(_ other: DPItem, names: [String], in c: DPNode, doc: DPDocument) -> String {
+        let title = other.words(c.titleField?.name ?? "title")
+        let who = title.isEmpty ? "Another record" : "“\(title)”"
+        let pairs = names.map { n -> String in
+            let f = c.field(named: n)
+            let raw = n == "key" ? (other.key ?? "") : (other.attrs[n] ?? other.words(n))
+            let shown = f.map { doc.display($0, raw) } ?? raw
+            let value = Double(shown) != nil ? shown : "“\(shown)”"
+            return "\((f?.label ?? n).lowercased()) \(value)"
+        }
+        let list = pairs.count > 1 ? pairs.dropLast().joined(separator: ", ") + " and " + pairs.last! : (pairs.first ?? "")
+        return "\(who) already has \(list)."
+    }
+
+    /// A field's value in words: a choice's label, a reference's title, a date as the web writes it.
+    func display(_ f: DPField, _ raw: String) -> String {
+        switch f.type {
+        case "choice": return f.option(raw)?.label ?? raw
+        case "ref":
+            guard let t = collection(f.attrs["of"]), let r = t.items.first(where: { $0.refKey == raw || $0.id == raw }) else { return raw }
+            let w = r.words(t.titleField?.name ?? "title")
+            return w.isEmpty ? raw : w
+        case "date": return DPDerive.shortDate(raw)
+        case "toggle": return f.label
+        default: return raw
         }
     }
 
@@ -219,17 +345,33 @@ final class DPDocument {
     }
 
     /// Words typed into a record's field. If the record has no element for
-    /// that field yet, the first words insert one.
+    /// that field yet, the first words insert one. Words that held bold,
+    /// italics, links or code file setInner with the markup of what was not
+    /// edited kept; once none is left, setText.
     func setWords(_ item: DPItem, _ field: DPField, _ text: String) {
         if let t = item.texts[field.name] {
             guard t.text != text else { return }
-            perform([.setText(id: t.id, text: text)])
+            perform([Self.wordsOp(id: t.id, html: t.html, to: text)])
         } else {
             guard !text.isEmpty else { return }
             let tag = field.type == "long-text" ? "p" : (field.isTitle ? "h3" : "span")
             let e = DPElement(tag: tag, attrs: [("field", field.name), ("data-marble-id", newID())], text: text)
             perform([.insert(parentID: item.id, beforeID: nil, html: DPHTML.write(e))])
         }
+    }
+
+    /// Words typed into a block of a writing surface, kept as setWords keeps them.
+    func setBlockWords(_ block: DPNode, _ text: String) {
+        guard (block.text ?? "") != text else { return }
+        perform([Self.wordsOp(id: block.id, html: block.html, to: text)])
+    }
+
+    /// The op for new words in an element: setInner when the element's markup
+    /// survives the edit, else setText.
+    static func wordsOp(id: String, html: String?, to text: String) -> DPOp {
+        guard let html else { return .setText(id: id, text: text) }
+        let runs = DPInline.edit(DPInline.runs(html), to: text)
+        return DPInline.hasMarkup(runs) ? .setInner(id: id, html: DPInline.html(runs)) : .setText(id: id, text: text)
     }
 
     func toggle(_ item: DPItem, _ field: String) {
@@ -352,22 +494,80 @@ final class DPDocument {
         return flat
     }
 
-    /// The records a collection shows now: its `where` and the person's
-    /// filter (`shown` on a stat counts only these).
+    /// The records a collection shows now: its `where`, the person's filter
+    /// and what is typed in its search box (`shown` on a stat counts only these).
     func visible(_ c: DPNode) -> [DPItem] {
-        let filters = DPField.list(c.attrs["filtered"]).compactMap { t -> (String, String)? in
+        c.items.filter { passes($0, in: c) }
+    }
+
+    /// Whether a collection shows a record now: its where (a lens's, when a
+    /// lens draws it), the person's filter (but the term on `ignoring`, for a
+    /// chart that keeps every bar), and the words in its search box.
+    func passes(_ it: DPItem, in c: DPNode, attrs: [String: String]? = nil, search: String? = nil, ignoring: String? = nil) -> Bool {
+        let a = attrs ?? c.attrs
+        if let w = a["where"], !holds(w, for: it) { return false }
+        // The search is the collection's own box, in the fields it names, for
+        // a lens drawing its records too.
+        return Self.passesFilter(it, in: c, ignoring: ignoring) && Self.matchesSearch(it, in: c, attrs: c.attrs, search: search ?? searches[c.id] ?? "")
+    }
+
+    /// The filter a person chose: `filtered="region=west"`, a look on the collection.
+    static func filterTerms(_ c: DPNode) -> [(String, String)] {
+        DPField.list(c.attrs["filtered"]).compactMap { t in
             let kv = t.split(separator: "=", maxSplits: 1).map(String.init)
             return kv.count == 2 ? (kv[0], kv[1]) : nil
         }
-        return c.items.filter { it in
-            if let w = c.attrs["where"], !holds(w, for: it) { return false }
-            for (f, v) in filters {
-                let t = c.field(named: f)?.type
-                if t == "tags" || t == "refs" { if !DPField.list(it.attrs[f]).contains(v) { return false } }
-                else if (it.attrs[f] ?? it.words(f)) != v { return false }
+    }
+
+    /// The web kit's rule: tags and refs hold the value among theirs, a toggle
+    /// is on or off, anything else is the value.
+    static func passesFilter(_ it: DPItem, in c: DPNode, ignoring: String? = nil) -> Bool {
+        for (f, v) in filterTerms(c) where f != ignoring {
+            switch c.field(named: f)?.type {
+            case "tags", "refs": if !DPField.list(it.attrs[f]).contains(v) { return false }
+            case "toggle": if (it.has(f) ? "on" : "off") != v { return false }
+            default: if (it.attrs[f] ?? it.words(f)) != v { return false }
             }
-            return true
         }
+        return true
+    }
+
+    /// The search box's words, in the fields `search` names (every word field
+    /// when it names none), as the web kit looks: case aside, anywhere in them.
+    static func matchesSearch(_ it: DPItem, in c: DPNode, attrs: [String: String], search: String) -> Bool {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return true }
+        let named = DPField.list(attrs["search"]).compactMap { c.field(named: $0) }
+        let fields = named.isEmpty ? c.fields.filter { $0.isWords } : named
+        let hay = fields.map { $0.isWords ? it.words($0.name) : (it.attrs[$0.name] ?? "") }.joined(separator: " ").lowercased()
+        return hay.contains(q)
+    }
+
+    /// Choose one value of a field as the filter, or none; filed as a look.
+    func setFilter(_ c: DPNode, _ field: String, _ value: String?) {
+        var terms = Self.filterTerms(c).filter { $0.0 != field }.map { "\($0.0)=\($0.1)" }
+        if let value, !value.isEmpty { terms.append("\(field)=\(value)") }
+        setAttr(c.id, "filtered", terms.isEmpty ? nil : terms.joined(separator: " "), look: true)
+    }
+
+    /// A chart's bar pressed: filter by its value, or, pressed again, clear it.
+    func toggleFilter(_ c: DPNode, _ field: String, _ value: String) {
+        let now = Self.filterTerms(c).first { $0.0 == field }?.1
+        setFilter(c, field, now == value ? nil : value)
+    }
+
+    /// The value a chart's bar filters by: the one value of its x field all
+    /// its records hold, as the file writes it. A bar of a month that holds
+    /// several dates, or a value with a space in it (`filtered` is words split
+    /// on spaces, on the web too), has none, and is not pressable.
+    static func filterValue(of items: [DPItem], field: DPField) -> String? {
+        var one: String?
+        for it in items {
+            guard let v = field.isWords ? it.texts[field.name]?.text : it.attrs[field.name] else { return nil }
+            if one == nil { one = v } else if one != v { return nil }
+        }
+        guard let v = one, !v.isEmpty, !v.contains(where: { $0.isWhitespace }), field.type != "toggle" else { return nil }
+        return v
     }
 
     /// What a collection's `where` asks of a record, as `field = value` pairs
@@ -513,8 +713,21 @@ final class DPDocument {
         case let .setText(id, text):
             if let (it, name) = wordOwners[id] {
                 it.texts[name]?.text = text
+                it.texts[name]?.html = nil
             } else if let n = nodes[id] {
                 n.text = text
+                n.html = nil
+            }
+        case let .setInner(id, html):
+            let runs = DPInline.runs(html)
+            let markup = DPInline.hasMarkup(runs) ? DPInline.html(runs) : nil
+            if let (it, name) = wordOwners[id] {
+                it.texts[name]?.text = DPInline.plain(runs)
+                it.texts[name]?.html = markup
+                if markup != nil { it.texts[name]?.rich = true }
+            } else if let n = nodes[id] {
+                n.text = DPInline.plain(runs)
+                n.html = markup
             }
         case let .insert(parentID, beforeID, html):
             for e in DPHTML.parse(html) { insert(e, parentID: parentID, beforeID: beforeID) }
@@ -571,7 +784,9 @@ final class DPDocument {
             // A block into a writing surface.
             let b = DPNode(id: e.attr("data-marble-id") ?? newID(), kind: "html")
             b.tag = e.tag
-            b.text = e.text
+            let w = Self.words(of: e)
+            b.text = w.text
+            b.html = w.html
             b.parent = doc
             let at = beforeID.flatMap { x in doc.children.firstIndex { $0.id == x } } ?? doc.children.count
             doc.children.insert(b, at: at)
@@ -582,11 +797,19 @@ final class DPDocument {
             if e.tag == "img" {
                 it.images[name] = DPImage(id: id, src: e.attr("src") ?? "", alt: e.attr("alt") ?? "")
             } else {
-                it.texts[name] = DPText(id: id, text: e.text.trimmingCharacters(in: .whitespacesAndNewlines), tag: e.tag)
+                let w = Self.words(of: e)
+                it.texts[name] = DPText(id: id, text: w.text, tag: e.tag, html: w.html, rich: w.html != nil)
                 wordOwners[id] = (it, name)
             }
             if !it.order.contains(name) { it.order.append(name) }
         }
+    }
+
+    /// An element's words as tree.mjs reads them, and its markup when it holds any.
+    static func words(of e: DPElement) -> (text: String, html: String?) {
+        guard let inner = e.inner else { return (e.text.trimmingCharacters(in: .whitespacesAndNewlines), nil) }
+        let runs = DPInline.runs(inner)
+        return (DPInline.plain(runs), DPInline.hasMarkup(runs) ? DPInline.html(runs) : nil)
     }
 
     private func item(from e: DPElement, fields: [DPField] = []) -> DPItem {
@@ -603,7 +826,7 @@ final class DPDocument {
                 } else if let name = c.attr("field") {
                     let id = c.attr("data-marble-id") ?? newID()
                     if c.tag == "img" { images[name] = DPImage(id: id, src: c.attr("src") ?? "", alt: c.attr("alt") ?? "") }
-                    else { texts[name] = DPText(id: id, text: c.text.trimmingCharacters(in: .whitespacesAndNewlines), tag: c.tag) }
+                    else { let w = Self.words(of: c); texts[name] = DPText(id: id, text: w.text, tag: c.tag, html: w.html, rich: w.html != nil) }
                     order.append(name)
                 } else {
                     walk(c)
@@ -638,7 +861,7 @@ final class DPDocument {
         let names = item.order + item.texts.keys.filter { !item.order.contains($0) }.sorted() + item.images.keys.filter { !item.order.contains($0) }.sorted()
         for name in names {
             if let t = item.texts[name] {
-                e.children.append(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text))
+                e.children.append(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text, inner: t.html))
             } else if let i = item.images[name] {
                 e.children.append(DPElement(tag: "img", attrs: [("field", name), ("data-marble-id", i.id), ("src", i.src), ("alt", i.alt)]))
             }
@@ -658,9 +881,13 @@ final class DPDocument {
             if nodes[id] == nil, name == "key", let it = item(id) { return .setAttr(id: id, name: name, value: it.key) }
             let before = nodes[id]?.attrs[name] ?? item(id)?.attrs[name]
             return .setAttr(id: id, name: name, value: before)
-        case let .setText(id, _):
-            if let (it, name) = wordOwners[id] { return .setText(id: id, text: it.words(name)) }
-            if let n = nodes[id], n.kind == "html" { return .setText(id: id, text: n.text ?? "") }
+        case let .setText(id, _), let .setInner(id, _):
+            // Words that held markup come back with it.
+            if let (it, name) = wordOwners[id] {
+                if let h = it.texts[name]?.html { return .setInner(id: id, html: h) }
+                return .setText(id: id, text: it.words(name))
+            }
+            if let h = nodes[id]?.html { return .setInner(id: id, html: h) }
             return .setText(id: id, text: nodes[id]?.text ?? "")
         case let .insert(_, _, html):
             guard let first = DPHTML.parse(html).first, let id = first.attr("data-marble-id") else { return nil }
@@ -673,7 +900,7 @@ final class DPDocument {
                 return .insert(parentID: c.id, beforeID: nextSibling(after: it, in: c), html: html(of: it))
             }
             if let (it, name) = wordOwners[id], let t = it.texts[name] {
-                return .insert(parentID: it.id, beforeID: nil, html: DPHTML.write(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text)))
+                return .insert(parentID: it.id, beforeID: nil, html: DPHTML.write(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text, inner: t.html)))
             }
             return nil
         }

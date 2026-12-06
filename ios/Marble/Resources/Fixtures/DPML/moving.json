@@ -1,0 +1,550 @@
+{
+ "dpml": "2.2",
+ "title": "Moving the studio",
+ "root": {
+  "k": "doc",
+  "id": "ea000000",
+  "c": [
+   {
+    "k": "app",
+    "id": "ea000001",
+    "a": {
+     "nav": "sidebar",
+     "label": "Moving the studio",
+     "data-marble-id": "ea000001"
+    },
+    "c": [
+     {
+      "k": "place",
+      "id": "ea000002",
+      "a": {
+       "label": "Boxes",
+       "icon": "shippingbox",
+       "data-marble-id": "ea000002"
+      },
+      "c": [
+       {
+        "k": "dashboard",
+        "id": "ea000003",
+        "a": {
+         "arrangement": "grid",
+         "data-marble-id": "ea000003"
+        },
+        "c": [
+         {
+          "k": "stat",
+          "id": "ea000004",
+          "a": {
+           "label": "Boxes shown",
+           "of": "#boxes",
+           "measure": "count",
+           "shown": "",
+           "data-marble-id": "ea000004"
+          },
+          "c": []
+         },
+         {
+          "k": "stat",
+          "id": "ea000005",
+          "a": {
+           "label": "Still to pack",
+           "of": "#boxes",
+           "measure": "count",
+           "where": "!packed",
+           "data-marble-id": "ea000005"
+          },
+          "c": []
+         }
+        ]
+       },
+       {
+        "k": "overview-detail",
+        "id": "ea000006",
+        "a": {
+         "open-in": "side-by-side",
+         "data-marble-id": "ea000006"
+        },
+        "c": [
+         {
+          "k": "collection",
+          "id": "ea000007",
+          "a": {
+           "id": "boxes",
+           "view": "task-list",
+           "show": "room",
+           "search": "title room notes",
+           "filter": "room",
+           "removable": "",
+           "add": "Add a box",
+           "data-marble-id": "ea000007"
+          },
+          "fields": [
+           {
+            "id": "ea000008",
+            "name": "title",
+            "type": "text",
+            "label": "Box",
+            "a": {
+             "name": "title",
+             "type": "text",
+             "label": "Box",
+             "data-marble-id": "ea000008"
+            }
+           },
+           {
+            "id": "ea000009",
+            "name": "packed",
+            "type": "toggle",
+            "label": "Packed",
+            "a": {
+             "name": "packed",
+             "type": "toggle",
+             "label": "Packed",
+             "data-marble-id": "ea000009"
+            }
+           },
+           {
+            "id": "ea00000a",
+            "name": "room",
+            "type": "choice",
+            "label": "Room",
+            "a": {
+             "name": "room",
+             "type": "choice",
+             "label": "Room",
+             "data-marble-id": "ea00000a"
+            },
+            "options": [
+             {
+              "id": "ea00000b",
+              "value": "studio",
+              "label": "Studio"
+             },
+             {
+              "id": "ea00000c",
+              "value": "kitchen",
+              "label": "Kitchen"
+             },
+             {
+              "id": "ea00000d",
+              "value": "office",
+              "label": "Office"
+             }
+            ]
+           },
+           {
+            "id": "ea00000e",
+            "name": "notes",
+            "type": "long-text",
+            "label": "Notes",
+            "a": {
+             "name": "notes",
+             "type": "long-text",
+             "label": "Notes",
+             "data-marble-id": "ea00000e"
+            }
+           }
+          ],
+          "items": [
+           {
+            "id": "ea00000g",
+            "a": {
+             "room": "studio"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000h",
+              "text": "Paints and brushes",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000i",
+              "text": "Wrap the wet palettes in film, and do not stack anything on them.",
+              "tag": "p",
+              "rich": true,
+              "html": "Wrap the <b>wet palettes</b> in film, and <i>do not</i> stack anything on them."
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000l",
+            "a": {
+             "room": "studio",
+             "packed": ""
+            },
+            "t": {
+             "title": {
+              "id": "ea00000m",
+              "text": "Large canvases",
+              "tag": "span"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000n",
+            "a": {
+             "room": "kitchen"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000o",
+              "text": "Mugs and kettle",
+              "tag": "span"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000p",
+            "a": {
+             "room": "office"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000q",
+              "text": "Plan drawers",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000r",
+              "text": "Label every drawer. The spare key is in the tin marked B-12.",
+              "tag": "p",
+              "rich": true,
+              "html": "Label every drawer. The spare key is in the tin marked <code>B-12</code>."
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000t",
+            "a": {
+             "room": "office",
+             "packed": ""
+            },
+            "t": {
+             "title": {
+              "id": "ea00000u",
+              "text": "Books and catalogues",
+              "tag": "span"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000v",
+            "a": {
+             "room": "office"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000w",
+              "text": "Printer",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000x",
+              "text": "The manual is on the maker's site.",
+              "tag": "p",
+              "rich": true,
+              "html": "The manual is on <a href=\"https://example.org/printer\">the maker's site</a>."
+             }
+            },
+            "img": {}
+           }
+          ],
+          "c": [
+           {
+            "k": "action",
+            "id": "ea00000f",
+            "a": {
+             "for": "item",
+             "label": "Mark packed",
+             "set": "packed",
+             "where": "!packed",
+             "data-marble-id": "ea00000f"
+            },
+            "c": []
+           }
+          ],
+          "actions": [
+           {
+            "k": "action",
+            "id": "ea00000f",
+            "a": {
+             "for": "item",
+             "label": "Mark packed",
+             "set": "packed",
+             "where": "!packed",
+             "data-marble-id": "ea00000f"
+            },
+            "c": []
+           }
+          ]
+         },
+         {
+          "k": "detail",
+          "id": "ea00000z",
+          "a": {
+           "fields": "title room packed notes",
+           "data-marble-id": "ea00000z"
+          },
+          "c": []
+         }
+        ]
+       },
+       {
+        "k": "html",
+        "tag": "h2",
+        "id": "ea000010",
+        "text": "Boxes by room"
+       },
+       {
+        "k": "view",
+        "id": "ea000011",
+        "a": {
+         "of": "#boxes",
+         "view": "chart",
+         "x": "room",
+         "y": "count",
+         "mark": "bar",
+         "data-marble-id": "ea000011"
+        },
+        "c": []
+       }
+      ]
+     },
+     {
+      "k": "place",
+      "id": "ea000012",
+      "a": {
+       "label": "Plan",
+       "icon": "square.split.2x2",
+       "data-marble-id": "ea000012"
+      },
+      "c": [
+       {
+        "k": "collection",
+        "id": "ea000013",
+        "a": {
+         "id": "furniture",
+         "view": "canvas",
+         "x-by": "x",
+         "y-by": "y",
+         "w-by": "w",
+         "h-by": "h",
+         "unit": "cm",
+         "width": "600",
+         "height": "400",
+         "background": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAGQCAYAAAByNR6YAAAQAElEQVR4AezdCZRkV3kf8HurtYGEArYBQ8ziYGJDjAEbMFhgFoslYFY7JHB8DMEOxMZsM9Uz1SM0/XokTfdM14xABIMCMgSfY7ASCPu+bw5gAgSDwCzChGOwWZwILTNiup7v69HSs/RMVferqrf8+tTrelXvvXu/73dLo39X9/R0+ktZbtu4wfxr353bmmvQtv82vJab+1ou1rZtr2f9bvz/bew2b9cJPggQIECAQOUEFESg3gICVknrt/DMx0RbcwxKelnUdhiv5ea8lou1rO0LUeEEaiwgYNV48ZRO4EQCjhEgQIDA9AQErJLsi59vsDXn51dKelnUdhiv5ea8lou1rO0LUeEEaiwgYK27eA4QIECAAAECBDYmIGBtzO2Yq4qfc7A15+dWjlnglj3htdyc13Kxli17+Ta/XR3WQkDAqsUyKZIAAQIECBCok4CAVdJqFT/nYGvOz62U9LKo7TANfy237nfX1faFqHACNRYQsGq8eEonQIAAAQIEqikwdMDq9rJoO9ag+PmG1m0t+p1fbXvNey0362evjl7Ptr2eh+13vf89D3u98479f2OTTdZ7vRz9/NAB6+gLPSZAgAABAgQIVEmgSrUIWFVaDbUQIECAAAECjRAQsBqxjJogQIBAGQLGIECgLAEBqyxJ4xAgQIAAAQIEbhAQsG6AcEegDAFjECBAgACBQkDAKhRsBAgQIECAAIESBSoWsErszFAECBAgQIAAgSkJCFhTgjctAQIECNRIQKkERhQQsEYEczoBAgQIECBA4GQCAtbJhBwnQKAMAWMQIECgVQICVquWW7MECBAgQIDAJAQErEkolzGHMQgQIECAAIHaCAhYtVkqhRIgQIAAgeoJqOj4AgLW8V08S4AAAQIECBDYsICAtWE6FxIgQKAMAWMQINBEAQGriauqJwIECBAgQGCqAgLWVPlNXoaAMQgQIECAQNUEBKyqrYh6CBAgQIAAgdoLdEKofQ8aIECAAAECBAhUSsA7WJVaDsUQIECAwE0CdgjUWEDAqvHiKZ0AAQIECBCopoCAVc11URWBMgSMQYAAAQJTEhCwpgRvWgIECBAgQKC5AgLWidbWMQIECBAgQIDABgQErA2guYQAAQIECExTwNzVFxCwqr9GKiRAgAABAgRqJiBg1WzBlEuAQBkCxiBAgMB4BQSs8foanQABAgQIEGihgIDVwkUvo2VjECBAgAABAusLCFjr2zhCgAABAgQI1EugMtUKWJVZCoUQIECAAAECTREQsJqykvogQIBAGQLGIECgFAEBqxRGgxAgQIAAAQIEbhYQsG62sEegDAFjECBAgACBIGB5ERAgQIAAAQIEShaoXsAquUHDESBAgAABAgQmLSBgTVrcfAQIECBQSwFFExhFQMAaRcu5BAgQIECAAIEhBASsIZCcQoBAGQLGIECAQHsEBKz2rLVOCRAgQIAAgQkJCFgTgi5jGmMQIECAAAEC9RAQsOqxTqokQIAAAQJVFVDXcQQErOOgeIoAAQIECBAgsBkBAWszeq4lQIBAGQLGIECgcQICVuOWVEMECBAgQIDAtAUErGmvgPnLEDAGAQIECBColICAVanlUAwBAgQIECDQBIHDAasJneiBAAECBAgQIFARAQGrIguhDAIECBA4VsAzBOoqIGDVdeXUTYAAAQIECFRWQMCq7NIojEAZAsYgQIAAgWkICFjTUDcnAQIECBAg0GgBAesky+swAQIECBAgQGBUAQFrVDHnEyBAgACB6QuooOICAlbFF0h5BAgQIECAQP0EBKz6rZmKCRAoQ8AYBAgQGKOAgDVGXEMTIECAAAEC7RQQsNq57mV0bQwCBAgQIEBgHQEBax0YTxMgQIAAAQJ1FKhGzQJWNdZBFQQIECBAgECDBASsBi2mVggQIFCGgDEIENi8gIC1eUMjECBAgAABAgSOEBCwjuDwgEAZAsYgQIAAgbYLCFhtfwXonwABAgQIEChdoJIBq/QuDUiAAAECBAgQmKCAgDVBbFMRIECAQK0FFE9gaAEBa2gqJxIgQIAAAQIEhhMQsIZzchYBAmUIGIMAAQItERCwWrLQ2iRAgAABAgQmJyBgTc66jJmMQYAAAQIECNRAQMCqwSIpkQABAgQIVFtAdUcLCFhHi3hMgAABAgQIENikgIC1SUCXEyBAoAwBYxAg0CwBAatZ66kbAgQIECBAoAICAlYFFkEJZQgYgwABAgQIVEdAwKrOWqiEAAECBAgQaIjATQGrIf1ogwABAgQIECAwdQEBa+pLoAACBAgQOIGAQwRqKSBg1XLZFE2AAAECBAhUWUDAqvLqqI1AGQLGIECAAIGJCwhYEyc3IQECBAgQINB0AQHr5CvsDAIECBAgQIDASAIC1khcTiZAgAABAlURUEeVBQSsKq+O2ggQIECAAIFaCghYtVw2RRMgUIaAMQgQIDAuAQFrXLLGJUCAAAECBForIGC1dunLaNwYBAgQIECAwPEEBKzjqXiOAAECBAgQqK9ABSoXsCqwCEogQIAAAQIEmiUgYDVrPXVDgACBMgSMQYDAJgUErE0CupwAAQIECBAgcLSAgHW0iMcEyhAwBgECBAi0WkDAavXya54AAQIECBAYh0BVA9Y4ejUmAQIECBAgQGAiAgLWRJhNQoAAAQLNENAFgeEEBKzhnJxFgAABAgQIEBhaQMAamsqJBAiUIWAMAgQItEFAwGrDKuuRAAECBAgQmKiAgDVR7jImMwYBAgQIECBQdQEBq+orpD4CBAgQIFAHATUeISBgHcHhAQECBAgQIEBg8wIC1uYNjUCAAIEyBIxBgECDBASsBi2mVggQIECAAIFqCAhY1VgHVZQhYAwCBAgQIFARAQGrIguhDAIECBAgQKA5AmsDVnO60gkBAgQIECBAYIoCAtYU8U1NgAABAsMIOIdA/QQErPqtmYoJECBAgACBigsIWBVfIOURKEPAGAQIECAwWQEBa7LeZiNAgAABAgRaICBgDbXITiJAgAABAgQIDC8gYA1v5UwCBAgQIFAtAdVUVkDAquzSKIwAAQIECBCoq4CAVdeVUzcBAmUIGIMAAQJjERCwxsJqUAIECBAgQKDNAgJWm1e/jN6NQYAAAQIECBwjIGAdQ+IJAgQIECBAoO4C065fwJr2CpifAAECBAgQaJyAgNW4JdUQAQIEyhAwBgECmxEQsDaj51oCBAgQIECAwHEEBKzjoHiKQBkCxiBAgACB9goIWO1de50TIECAAAECYxKocMAaU8eGJUCAAAECBAiMWUDAGjOw4QkQIECgYQLaITCEgIA1BJJTCBAgQIAAAQKjCAhYo2g5lwCBMgSMQYAAgcYLCFiNX2INEiBAgAABApMWELAmLV7GfMYgQIAAAQIEKi0gYFV6eRRHgAABAgTqI6DSmwUErJst7BEgQIAAAQIEShEQsEphNAgBAgTKEDAGAQJNERCwmrKS+iBAgAABAgQqIyBgVWYpFFKGgDEIECBAgEAVBASsKqyCGggQIECAAIFGCRwVsBrVm2YIECBAgAABAlMRELCmwm5SAgQIEBhJwMkEaiYgYNVswZRLgAABAgQIVF9AwKr+GqmQQBkCxiBAgACBCQoIWBPENhUBAgQI1Eegv5R9yHbYoD6rVp1KBaxh18J5BAgQINBIgW4vizduqcEPr9nSrlse8vumoPlBEqMJCFijeTmbAAECBBoskILWw+u2jbvekMcvpyU/lDa3EQQErBGwnEqAAAECBFonEMPpeQgHWtf3JhvubPJ6lxMgQKDmAsonQOBEAjGEb6fthyc6x7FjBQSsY008Q4AAAQIECNwgkL4F+eS0/ccbHrobUkDAGhLKaesLOEKAAAECBAgcKSBgHenhEQECBAgQINAMgal2IWBNld/kBAgQIECgugKXZNnZe/decLfqVljdygSs6q6NyggQIDBdAbO3XuDgGfEhncHK1/fu3nVO6zFGBBCwRgRzOgECBAgQaItADOFfFb2ems98s7i3DS8gYA1v5UwCowo4nwABArUWyPP8X+chv+ZF55333Vo3MoXiBawpoJuSAAECBAjUQSDGUNw+W4daq1ZjtQNW1bTUQ4AAAQIEWiTQ7WV/kraHtqjl0loVsEqjNBABAgQItEVAnwROJiBgnUzIcQIECBAgQIDAiAIC1ohgTidAoAwBYxAgUHWBixezu158cXbrqtdZ1foErKqujLoIECBAgMAUBQ6FcOnKgfD+KZZQ66kFrJoun7IJECBAgMBYBWJ+Th7DR8Y6R4MHF7AavLhaI0CAAAECGxHYv3fXQ2OIZ3YG4UMjXu/0GwQErBsg3BEgQIAAAQKHBQ6tDG4R8vCVwalnCliHSUb+LGCNTOYCAgQIjFHA0AQqILBtLnt3dy67x+zs7DUVKKeWJQhYtVw2RRMgQIAAAQJVFhCwqrw6atuIgGsIECBAgMDUBQSsqS+BAggQIECAQHUE+ovZpfv3ZA+oTkX1rOTYgFXPPlRNgAABAgQIbFKgv7Tw6BDDswcr8Rc3OVTrLxewWv8SAECAAIF6CKhy/AJ5yJ+VZrkuP/WWb0r3bpsQELA2gedSAgQIECDQFIGlpaV/EUN4ch7Ca/3twc2vqoC1eUMjEKiJgDIJECCwvkCv1/v/eR4eG2Zmltc/y5FhBQSsYaWcR4AAAQIEGi4wO5e9f3b2/Csb3uZE2hOwRmB2KgECBAgQIEBgGAEBaxgl5xAgQIAAgeoKbLqy5aWFx296EAMcISBgHcHhAQECBAgQaJdAf8/CM2LI37p3MXtUuzofb7cC1nh9jU6AQB0E1EigzQJ5nuV5+D/b5rL3tpmh7N4FrLJFjUeAAAECBGoisLyUbUml3jXG8Lx071aigIBVImaLh9I6AQIECNRQYCYPb40xZt1e9tEall/pkgWsSi+P4ggQIECAwPgEtsxlX9+6fX5hfDNMe+TpzS9gTc/ezAQIECBAgEBDBQSshi6stggQIFCGgDGaKbC8tPC4ZnZWna4ErOqshUoIECBAgMDYBfqL2X+OIX/73t27zhn7ZC2eQMBq8eJrfRIC5iBAgEB1BJaXL/j5PIa9qaL/sW3Hzk+ke7cxCQhYY4I1LAECBAgQqJpAXFn5ixjCymmD0/64arU1rZ7KB6ymgeuHAAECBAhMTSDvPD/E8AfP37Hj+1OroSUTC1gtWWhtEiBAgECpArUcrDu38zPd7dmball8zYoWsGq2YMolQIAAAQIEqi8gYFV/jVRIoJkCuiJAYOwCL8+ys5YXs4/u25399tgnM8ERAgLWERweECBAgACB5ghce3p4Ywj5PWMMX2lOV/XoRMCqxzodr0rPESBAgACBdQX6i9llKVg9KuQzjy/+SZx1T3RgLAIC1lhYDUqAAAECBKYrEDvx2yHEF87u2PlXYaIfJisEBKxCwUaAAAECBBomsHX7/EK3N//ShrVVm3YErNoslUIJEGiLgD4JbFRg//7spzZ6revKFRCwgJp3xwAAEABJREFUyvU0GgECBAgQmIrA8lL2l4OD4VPLy8tnTqUAkx4hIGAdweFBMwR0QYAAgfYIXHLJJacvL2YfiCE8NQ/x1bOzs9e0p/vqdipgVXdtVEaAAAECBE4qcP21P3pxjOERIcTnz87N7wk+KiFw3IBVicoUQYAAAQIECJxUoHPa2bs7nc7Dur35l530ZCdMTEDAmhi1iQgQIEBgkwIuP47Ali1brtuybedHjnPIU1MUELCmiG9qAgQIECAwqkB/aX7H8lL230a9zvmTFRCwJuttNgLTFTA7AQK1Fdh34YV36i9l7w4hXhTz+Pngo9ICAlall0dxBAgQIEDgsMDglENvzUO4VwzhnO7c/MWHn/W5qgIC1mgr42wCBAgQIDAVgZnQ+b14Srj31l72yakUYNKRBDojne1kAgQIECBAYCIC/aWFf7t2oi29nV/qdrMfrH3u5n17VRPoVK0g9RAgQIAAgTYL7Ftc+Pf9xexrIeTv3Lv3gru12aLOvQtYdV49tRMgUJqAgQhUQSAFq8vzmL8h1fLjFLAesm3b+d9I+241FBCwarhoSiZAgACBZgrETrx0EMIzunPZr3Z7Cx9vZpft6ErAasc6T6BLUxAgQIDAsAL7F7Nf6C9lL1lezN619pqt2+c/sK2XvW7tc/brKSBg1XPdVE2AAAECNRUoQtUghq+l8l8QQ/7TWZadkfbdxiUwpXEFrCnBm5YAAQIE2ikQQ/inkIdXxtC5T3du4QEpYB0IPhonIGA1bkk1RIAAgVIFDDaiwJ49e261b3f2hOJbgGn7m+Wl7Klrh+jOZU9P2x9t7e38wtrn7TdLQMBq1nrqhgABAgSmLNAZXHde3glvyfPwW+mdqnd2QuerUy7J9FMQELCmgG7KlglolwCBRgn0F3f9Wnpn6jVp+1DarkzvUL16bYMxD68Leed+s3PZvdI7Vdu8U7VWpz37AlZ71lqnBAgQIDCEQApQ919ezD6cwtNHUnj6erp/zRGXxfx26d2px6XnzkjvUH0m5uGv0/5Nt+6O7MvduZ2fvekJO60UqEPAauXCaJoAAQIEJiOQAlS+dsvj4NMxhoem2QdFeErbx9L+Tbdub/5d6d2p23V72YPSO1RPTdsrbzpoh8ANAgLWDRDuCBAgQIBAIRCLT2lLAerhKTz9h61z2Z+lh8e5eYrA+gIC1vo2jhAgQIAAAQIENiQgYG2IzUUECJQhYAwCBAg0VUDAaurK6osAAQIECBCYmoCANTX6MiY2BgECBAgQIFBFAQGriquiJgIECBAgUGcBtQcBy4uAAAECBAgQIFCygIBVMqjhCBAgUIKAIQgQqLmAgFXzBVQ+AQIECBAgUD0BAat6a6KiMgSMQYAAAQIEpiggYE0R39QECBAgQIBAMwXWC1jN7FZXBAgQIECAAIEJCAhYE0A2BQECBAiUJWAcAvUQELDqsU6qJECAAAECBGokIGDVaLGUSqAMAWMQIECAwPgFBKzxG5uBAAECBAgQaJmAgDXygruAAAECBAgQIHBiAQHrxD6OEiBAgACBegioslICAlallkMxBAgQIECAQBMEBKwmrKIeCBAoQ8AYBAgQKE1AwCqN0kAECBAgQIAAgcMCAtZhB5/LEDAGAQIECBAgsCogYK0y+ESAAAECBAg0VWAafQlY01A3JwECBAgQINBoAQGr0curOQIECJQhYAwCBEYVELBGFXM+AQIECBAgQOAkAgLWSYAcJlCGgDEIECBAoF0CAla71lu3BAgQIECAwAQEahKwJiBhCgIECBAgQIBASQICVkmQhiFAgACBFgpomcA6AgLWOjCeJkCAAAECBAhsVEDA2qic6wgQKEPAGAQIEGikgIDVyGXVFAECBAgQIDBNAQFrmvplzG0MAgQIECBAoHICAlbllkRBBAgQIECg/gJt70DAavsrQP8ECBAgQIBA6QICVumkBiRAgEAZAsYgQKDOAgJWnVdP7QQIECBAgEAlBQSsSi6LosoQMAYBAgQIEJiWgIA1LXnzEiBAgAABAo0VOEHAamzPGiNAgAABAgQIjFVAwBorr8EJECBAoHQBAxKogYCAVYNFUiIBAgQIECBQLwEBq17rpVoCZQgYgwABAgTGLCBgjRnY8AQIECBAgED7BASsjay5awgQIECAAAECJxAQsE6A4xABAgQIEKiTgFqrIyBgVWctVEKAAAECBAg0REDAashCaoMAgTIEjEGAAIFyBASschyNQoAAAQIECBC4SUDAuonCThkCxiBAgAABAgRCELC8CggQIECAAIGmC0y8PwFr4uQmJECAAAECBJouIGA1fYX1R4AAgTIEjEGAwEgCAtZIXE4mQIAAAQIECJxcQMA6uZEzCJQhYAwCBAgQaJGAgNWixdYqAQIECBAgMBmB+gSsyXiYhQABAgQIECCwaQEBa9OEBiBAgACBNgvoncDxBASs46l4jgABAgQIECCwCQEBaxN4LiVAoAwBYxAgQKB5AgJW89ZURwQIECBAgMCUBQSsKS9AGdMbgwABAgQIEKiWgIBVrfVQDQECBAgQaIpAq/sQsFq9/JonQIAAAQIExiEgYI1D1ZgECBAoQ8AYBAjUVkDAqu3SKZwAAQIECBCoqoCAVdWVUVcZAsYgQIAAAQJTERCwpsJuUgIECBAgQKDJAicOWE3uXG8ECBAgQIAAgTEJCFhjgjUsAQIECIxPwMgEqi4gYFV9hdRHgAABAgQI1E5AwKrdkimYQBkCxiBAgACBcQoIWOPUNTYBAgQIECDQSgEBa4PL7jICBAgQIECAwHoCAtZ6Mp4nQIAAAQL1E1BxRQQErIoshDIIECBAgACB5ggIWM1ZS50QIFCGgDEIECBQgkCpAau/lOW29Q1KWC9DENiQwPJi9uE125vWDvLyLDtreXf2/H27s8fuW9p170uz7JZrj9snQIAAgdEFSg1Yo0/vigYKaKliAv2l7EMxhnvfVFYMB2/aTztX32LmTrETXpp3wjvyMPj8j08PX09PH3Hbuze7z+Li4m2OeNIDAgQIEFhXYCwBq9vLou1mg3X1HSAwOYHPz85lD1vdetnT1k67ffv5V5yycurP5oPOA/MQnjaIobf2+P792U91BuFzp8aDP0ph7crlpezitcftEyBAoB4Ck61yLAFrsi2YjQCBzQq88Lzz/mF2x85PzfayN2zrZa9bO97pV4Xri+AVQn5eev6KGMJdw5qPfRdeeKf+nuwpRRBb87RdAgQItFpAwGr18muewMkFnptlVxfBq9tb2N3tZY9N25PXXpWfsvKkkIc3Dq4PP1xezL6wbzF71trj9psjoBMCBIYXELCGt3ImAQLHEeicdqtXhxAfk+dhT4jhUHq367TggwABAi0XELBa/gLQ/iQFmjnXli1bruv25t8zO5f10jtdv9ady165ttP+YvaK5aXs9f2l7DfXPm+fAAECTRYQsJq8unojUAGBvBP/OoT83qmUj6SwdcXevRfcLe27ESBAoNECtQpYjV4JzRFoqMDs9vnLZnsL9xwMOg9OLX5w27bzv5Hu3QgQINBoAQGr0curOQLVEdi2Y+cn0rcPn7u2ouL3ay0XvwT1ouyX1z5vn0DNBJRL4BgBAesYEk8QIDApgTgIvxRi+NU4E76Yvn34qpdcdNHtJzW3eQgQIDBOAQFrnLrGJkDghAKzvewNM6edffuQx24KWr/7k5mfPPSEFzhIgACBmggIWDVZKGUSaKrA6t9CnJvfF04Jd0+B6/K1ffrnedZq2CdAoE4CAladVmv9Wh0hUHuBbjf7wdom9u3JHnhKOPid5cWF4jfIrz1knwABApUX6FS+QgUSINBKgZWVzkz6tuEPYswv7C/Of9qvd2jly0DTtRdobwMCVnvXXucEKi1Q/K3D9C3Du+R5fHGI8ZdnDq38YqULVhwBAgTWCAhYazDsEiBQPYHZufmLOqeFn9u6I3tn9aobf0VmIECgngKNCFjLyxf8fH8p25m2jy0vzX95eSn7btrPi63YX31uMftoeryzOLeeS6VqAu0V2LIl+9Ha7vfu3vWQ/p7sKWufs0+AAIEqCdQ6YC3vWfiD4mcz4srKNxPqQtoeHEO8RwzhZ9P+6q3Yj8VzMTwkPbFQnLu8mP2v/p6FZ6THbo0X0GATBWIcvCjk4Y39xWx/E/vTEwEC9ReoZcBaXlx4cvGuVMzzV4cY75/n4fvpD9v/mof4hBg694mHTrnz1QfCLYqt2B90wn2LY3kIr8rz/Icxhl8Pef7a9Ifzl/btzn47+CBAoFYCs3PZU9J/z68JMbxoOb07XaviFUuAQCsEOifrskrHL9m9+7bpD9P3xZi/qXhXKtX20RjjuekP29t157LnzPbm37a1t/MLW1/84v+bZdmBYiv2t23LPl8cm+1lz56dW/iZEOOjUij7VIjhnnknvC2N+Z5i7DSeGwECNRFI/z0/K31h9dwYwhU1KVmZBAi0SKA2Aav4mYvr4/VfjDGcm9bni4M8PLrbyx66dfv8B9LjkW7d7fPvm53LHhgH4XHpwi+lMR91sHP955d373pQeuxGgEBNBNIXVn+atufUpFxllitgNAKVFqhFwErfyvvDTmfw0fSOU/HvlL0pfevvAdvmsvduVrb4W0m3OhAekL7V8Lb0VfAdY2fwyX2L2TM3O67rCRCYjsDLs+ys/lJW/DzmdAowKwECBG4QqHzASt++OzcFoEuLetN9P71j9bvFt/6Kx2Vsz8mya9M7Wk9MY6/+sOwghMvSnA8rY2xjEKi0QAOLu+70+J9SW8XfKH7/pVl2y7TvRoAAgakIVDpg7V/MfiHE/M3pW3idkIeLZ3vZbIwxL1uqGDONvTWN+9IYQye9m/WWvXsvuHvwQYBArQS6c/MX53ko3sH6rR+fEd4jZNVq+RRLoFEClQ5YKzH89xjimUn8fVt780UASrvju6V3x16URv9QiOHszsrKX6b9E90cI0CgggKzc1mWh/C0FLSuvebss9NuBYtUEgECjReobMDat5g9K4ZwnzzkV9zqQHhSHMM7V+Goj2KOlXiLJ4Y8/G0KWffdu5T9/lGneEiAQA0E0jvSb0hB69Fbtmy5rgblKpFAyQKGq4JAJQPW/v37bzEIYakAyjvx6cXPSRX7k9i2b9/+4zzvrP6gewp4i0Utk5jXHAQIjFdgcXHxNuOdwegECBC4WaBz82519gbXX5XFGG6b3uJ/b/E7rCZd2eyOnX+V5v5gClh3XDl41XmTnt98BAiUK9Bfmt92ajz4seJvGQ4zsnMIECCwWYFKBqz0bcHnHm4svvLw/eQ/x054RTFrCno31FI8shEgUE+BzsFU97+59vTw7izLzkj7bgQIEBirQOUCVvHLPuPhH2y/7pqD+bvG2v0JBr/6uvD2dLj4+Y1b9xd33T/tuw0t4EQC1RLo9uZfmiralb5gOues08Or074bAQIExipQuYAVO4NHFh2nb9G9M32leaDYn8ZWzJ1qePfq3HFltc15cPcAAArHSURBVKbVfZ8IEKilQLeXzYcQXziYCf3ggwCBdgpMsOvKBazU+73TFtK7WG8s7qe53VRDHn9lmnWYmwCBcgSKd7Km8XOd5VRvFAIE6iRQxYD1swXgSqfzv4v7qW55/rli/jyE1ZqKfRsBAgRaLKB1AgSGFKhewMoPh5nTD3X+35A9jO20lZlwuIZ4uKbggwCBxgj0l+YfvLyUfeaS3btv25imNEKAQGUEOpWp5MZCYrhTsfuCHTv+sbif5nbr68LhgBVy72AFH6UIGKQyAisxfjPk4S7Xd65/a2WKUggBAo0RqFzAykN+faHb7/en/g+1XnXmmbGoJeZxpri3ESDQHIHt27O/78TwpBDCA/uL2WXp3o0AAQKlCVQuYKUw8w+Huztwu8P3R3ye6IM8P3DjO1ffm+jEJiNAYCICW3vZJ/M8XJSHsPrzlhOZ1CQECLRCoHIBK8SwGmY6g5XbT3sFZm6s4Yaapl2P+QkQKF9gdi57cdr+S/kjG7FdArolcKRA5QJW+mpy9R2sfBCm/qsRUi33WeXKw3dX730iQIAAAQIECAwhULmAFUL8bCg+Ynh0cTfNLY/hUcX8+Y01FQ9sBAiMRaAKg158cXbr4l+TqEItaiBAoN4C1QtYg/wtBWke8qkGrCzLkk1+blHLoNN5c3FvI0Cg2QIrB8NlMQ7+ZxG0mt2p7ggQGLdAZ9wTjDr+7HnZ36RwdWUM8cx9S9lvjHp9Weff8rTOOUUNabxvbd9+/lfTfcVvyiNAYLMCK3FmR4jh9isHwkuCDwIECGxCoHIB63AvcfUHTgchvODw48l/7nQGLyxmzQfh4uLeRoBA8wWKL6YGIcymkPWM5cVs9R3s5netQwJjFmjp8JUMWGff5g4vy0P4XgzhqdN4Fyv9wfqw9Hp4SqrhO9dcH/407bsRINASgW29rB8H4fGzc9n7W9KyNgkQGINAJQPWc57znJ/EPMwX/aavJl+/uLh4m2J/Elu/n/1MCnZ/UczVSTVkWXao2LcRINAega07srdXqFulECBQQ4FKBqzC8eqD4dUhD99MYefOp8aDb05BZ+y1rs5xKLwjfXvgDsXPgW3pzb+mqMVGgAABAgQIEBhFYOyhZZRi1p6bws4ghM5T03PXpe03zzojvCSM+ePMM0Lxs18PSNNc18lnfifG9D5aeuBWcwHlE9igwN69F9x9eXHh/A1e7jICBFosUNmAVaxJd27nZ/MQ/13az9P2vOWl7OIUvEqv+fLLL5/pL2WXxBD+KM9DCnbxd7bO7fxcmtONAIEWC8SVwVPT11m79u7edU6LGbROgMAGBIYJKxsYtrxLZnvz70jfKvzjYsQUgF545unhXZdk2dnF4zK2Yqy/+8aX353Gel7aQujEZ3d78+9a3feJAIFWC8ycfqv96Yuu78c42NVqCM0TIDCyQOUDVtFRdy57Zfp23bkpaF0dY3jUwTPCl9K7Wb+X53ksjm9kK67dt5g9M411RRqzGPuqGOO5s9vnL9vIeK4hQKB5Alu2bLku/blwUYzhEfuXdt2reR3WvSP1E6iuQC0CVsG3dfv8B1LAun8e8itTqvq5tP15f8/Cp5cXs0cUx0fZ0nWP3Le08NkUz16TxrljGvfrg5mZ+63OMcpAziVAoPEC6R3tl4Y8Pn1Lb+cXG9+sBgkQKE2gNgGr6Li7I/tKmDmr+CrywuJxCkf3S19ZfiCFrH/sL2avWl5aePy+pV333nfhhXcqjl+aZbcs9vfuze5THEvnXLa8OP+DkOfvDTHcN8/DgXTers7pZ//Ktm3nfy3tuxFolYBmhxPozs2/frgznUWAAIHDArUKWEXJs7Oz13R72fkrMdwp5OHPU0i6NoWs26bA9Icx5G/Nw+Dz+SmHvt1fyvIfnxGuKfY7g/C54lg651kxxp8urgnp2kEn3C2NNV98G6AY20aAAAECBAgQKEOgdgHrxqa3b8++053Lfn92LjszBaZH5iHsT8c+nof8irT/vbS/eiv2i+fSg4+nULWvOLe4prg2jfH36flN3FxKgECbBPbsueAeS0vzd25Tz3olQGBjArUNWGvbTYHp/bO9bGt6N+ohs72Fe872sjuk/Vhsxf5sei7tPySFqm5x7tpr7RMgQGAYgeJfeZjJV758SohbhjnfOQSmKmDyqQs0ImBNXVEBBAg0XqDbzX6Q3gV/e3pX/FlZlp3R+IY1SIDApgQ6m7raxQQIEGimwHG7GoTwshjCrc46LRa/APm453iSAAEChYCAVSjYCBAgMITAtrnsvem0l+ch/m26dyNAgMC6AgLWujQObErAxQQaKtDtZX8yu2PnpxranrYIEChJQMAqCdIwBAgQIECAQPUFJlWhgDUpafMQIECAAAECrREQsFqz1BolQKAsgf0XXvgv+0vZS/r9C+9S1pj1GUelBAgMIyBgDaPkHAIECKwRiDOHTk0PXxAOrTwh3bsRIEDgGAEB6xgSTxAYr4DR6y/wornsWyEPXwkhf2L9u9EBAQLjEBCwxqFqTAIEmi8Qw5tSk49YXFy8Tbp3I0CAwBECNQxYR9TvAQECBKYiMOjM/Fmeh3Pn5ub+aSoFmJQAgUoLCFiVXh7FESBQVYFt287/xuxc9sGq1qeuKQiYksAaAQFrDYZdAgQIECBAgEAZAgJWGYrGIECgDAFjECBAoDECYwlY/aUst91s0JhXi0YIEDhC4JLdu2+b/qy7sr9n4RlHHPCAAIHWC4wlYLVedVoA5iVAYKICz9+x4/t5yG8TBvlvTHRikxEgUHmBUgNWt5dF2/oGlX81KJAAgdEF8viJEMOvj36hKwi0R6CNnZYasNoIqGcCBNotEGP+iTyEM9qtoHsCBI4WELCOFvGYAAECIwh0ewu7Z3vZL41wyQZOdQkBAnUTELDqtmLqJUCAAAECBCovIGBVfokUWIaAMQgQIECAwCQFBKxJapuLAIFGCuzfv/8W/d2+TdjIxdUUgQ0KDBmwNji6ywgQINACgcHBq14RYnh/C1rVIgECQwoIWENCOY0AAQLrCsTwzRSw7nj55ZfPrHuOA+MRMCqBigoIWBVdGGURIFAjgRj/LlUbv/Wtr9413bsRIEAgCFheBATaLaD7EgRiCN9ZHeZQfsfVe58IEGi9gIDV+pcAAAIENiuwdfv8B7q9LG7bsfNjmx3L9QQINENAwNrsOrqeAAECBAgQIHCUgIB1FIiHBAgQIECgCQJ6mK6AgDVdf7MTIECAAAECDRQQsBq4qFoiQKAMgdHG6C9lV/YXs9eOdpWzCRBoqoCA1dSV1RcBApMVyMO1acJbps2NAAECfk2D18D4BIxMoE0CeQwH0nZGm3rWKwEC6wt4B2t9G0cIECAwtEAM4fq0nTb0BU4kQGBaAhOZV8CaCLNJCBBoukC3lz0obY9pep/6I0BgOIGhA1Z/KcttDLwG6vcaSH8UPCz9j//h6d5tzAKt+e+jYf8/WO9lYT3r9+fdJNZsvdfL0c8PHbCOvtBjAgQIECBAgACB4wsIWMd38SyBcQoYmwABAgQaLiBgNXyBtUeAAAECBAhMXqCeAWvyTmYkQIAAAQIECAwtIGANTeVEAgQIECBwYgFHCdwoIGDdKOGeAAECBAgQIFCSgIBVEqRhCBAoQ8AYBAgQaIaAgNWMddQFAQIECBAgUCEBAatCi1FGKcYgQIAAAQIEpi/wzwAAAP//t8SaPwAAAAZJREFUAwD6jUi9OyQfQgAAAABJRU5ErkJggg==",
+         "data-marble-id": "ea000013"
+        },
+        "fields": [
+         {
+          "id": "ea000014",
+          "name": "title",
+          "type": "text",
+          "label": "Thing",
+          "a": {
+           "name": "title",
+           "type": "text",
+           "label": "Thing",
+           "data-marble-id": "ea000014"
+          }
+         },
+         {
+          "id": "ea000015",
+          "name": "x",
+          "type": "number",
+          "label": "Across",
+          "a": {
+           "name": "x",
+           "type": "number",
+           "label": "Across",
+           "data-marble-id": "ea000015"
+          }
+         },
+         {
+          "id": "ea000016",
+          "name": "y",
+          "type": "number",
+          "label": "Down",
+          "a": {
+           "name": "y",
+           "type": "number",
+           "label": "Down",
+           "data-marble-id": "ea000016"
+          }
+         },
+         {
+          "id": "ea000017",
+          "name": "w",
+          "type": "number",
+          "label": "Width",
+          "a": {
+           "name": "w",
+           "type": "number",
+           "label": "Width",
+           "data-marble-id": "ea000017"
+          }
+         },
+         {
+          "id": "ea000018",
+          "name": "h",
+          "type": "number",
+          "label": "Depth",
+          "a": {
+           "name": "h",
+           "type": "number",
+           "label": "Depth",
+           "data-marble-id": "ea000018"
+          }
+         }
+        ],
+        "items": [
+         {
+          "id": "ea000019",
+          "a": {
+           "x": "40",
+           "y": "40",
+           "w": "90",
+           "h": "90"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001a",
+            "text": "Easel",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001b",
+          "a": {
+           "x": "250",
+           "y": "30",
+           "w": "160",
+           "h": "70"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001c",
+            "text": "Desk",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001d",
+          "a": {
+           "x": "470",
+           "y": "20",
+           "w": "110",
+           "h": "40"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001e",
+            "text": "Shelves",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001f",
+          "a": {
+           "x": "150",
+           "y": "200",
+           "w": "120",
+           "h": "80"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001g",
+            "text": "Plan chest",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001h",
+          "a": {},
+          "t": {
+           "title": {
+            "id": "ea00001i",
+            "text": "Drying rack",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         }
+        ],
+        "c": [],
+        "actions": []
+       }
+      ]
+     },
+     {
+      "k": "place",
+      "id": "ea00001j",
+      "a": {
+       "label": "Notes",
+       "icon": "doc.text",
+       "data-marble-id": "ea00001j"
+      },
+      "c": [
+       {
+        "k": "document",
+        "id": "ea00001k",
+        "a": {
+         "id": "day-notes",
+         "data-marble-id": "ea00001k"
+        },
+        "c": [
+         {
+          "k": "html",
+          "tag": "h2",
+          "id": "ea00001l",
+          "text": "Moving day"
+         },
+         {
+          "k": "html",
+          "tag": "p",
+          "id": "ea00001m",
+          "text": "The van comes at 8:30. Marta has the keys at the front desk, not the office.",
+          "html": "The van comes at <b>8:30</b>. Marta has the keys at the front desk, <i>not</i> the office."
+         },
+         {
+          "k": "html",
+          "tag": "p",
+          "id": "ea00001p",
+          "text": "Book the parking bay online the day before, and give the driver the code 4471.",
+          "html": "Book the parking bay <a href=\"https://example.org/permits\">online</a> the day before, and give the driver the code <code>4471</code>."
+         },
+         {
+          "k": "html",
+          "tag": "h3",
+          "id": "ea00001s",
+          "text": "After the move"
+         },
+         {
+          "k": "html",
+          "tag": "p",
+          "id": "ea00001t",
+          "text": "Check the plan drawers first: they are the only boxes without a lock.",
+          "html": "Check the <b>plan drawers</b> first: they are the only boxes without a lock."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

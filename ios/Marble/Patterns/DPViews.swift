@@ -23,6 +23,8 @@ enum DPStyle {
     static let line = Color(dpLight: 0xE6E2D8, dpDark: 0x2C3135)
     static let accent = Color(dpLight: 0x4F6F8C, dpDark: 0x9DC0DC)
     static let accentSoft = Color(dpLight: 0xE8EEF3, dpDark: 0x1D2932)
+    /// A swipe action's fill: the light accent in both schemes, dark enough for white words.
+    static let swipe = Color(dpLight: 0x4F6F8C, dpDark: 0x4F6F8C)
     static let radius: CGFloat = 12
 }
 
@@ -163,6 +165,7 @@ struct DPDocumentView: View {
             }
         }
         .environment(document)
+        .dpRefusals(document)
         .tint(DPStyle.accent)
     }
 }
@@ -177,6 +180,7 @@ struct DPRegionView: View {
         DPChildren(node: document.root)
             .environment(document)
             .environment(\.dpInPage, true)
+            .dpRefusals(document)
             .tint(DPStyle.accent)
     }
 }
@@ -273,8 +277,10 @@ struct DPHTMLView: View {
         }
     }
 
-    /// The line, with any derived value computed in place.
+    /// The line, with any derived value computed in place, and its bold,
+    /// italics, links and code.
     private var words: Text {
+        if node.runs.isEmpty, let html = node.html { return Text(DPInline.attributed(DPInline.runs(html), base: doc.base)) }
         guard !node.runs.isEmpty else { return Text(verbatim: node.text ?? "") }
         var s = AttributedString()
         for run in node.runs {
@@ -293,15 +299,14 @@ struct DPHTMLView: View {
 struct DPPicture: View {
     let src: String?
     let alt: String?
+    @Environment(DPDocument.self) private var doc: DPDocument?
 
     var body: some View {
-        if let src, let url = URL(string: src) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFit()
-                } else {
-                    Text(alt ?? "").font(.footnote).foregroundStyle(DPStyle.muted)
-                }
+        if let url = doc?.resolve(src) ?? src.flatMap({ URL(string: $0) }) {
+            DPPictureImage(url: url) { image in
+                image.resizable().scaledToFit()
+            } placeholder: {
+                Text(alt ?? "").font(.footnote).foregroundStyle(DPStyle.muted)
             }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityLabel(alt ?? "")
@@ -309,6 +314,81 @@ struct DPPicture: View {
             Text(alt).font(.footnote).foregroundStyle(DPStyle.muted)
         }
     }
+}
+
+/// A picture at a URL: fetched, or, for a `data:` or `file:` URL, read at once.
+struct DPPictureImage<Content: View, Placeholder: View>: View {
+    let url: URL
+    @ViewBuilder let content: (Image) -> Content
+    @ViewBuilder let placeholder: () -> Placeholder
+
+    var body: some View {
+        if let image = Self.local(url) {
+            content(image)
+        } else {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { content(image) } else { placeholder() }
+            }
+        }
+    }
+
+    static func local(_ url: URL) -> Image? {
+        let data: Data?
+        switch url.scheme {
+        case "data":
+            let s = url.absoluteString
+            guard let comma = s.firstIndex(of: ",") else { return nil }
+            let head = s[s.startIndex..<comma], body = String(s[s.index(after: comma)...])
+            data = head.hasSuffix(";base64") ? Data(base64Encoded: body.removingPercentEncoding ?? body, options: .ignoreUnknownCharacters) : body.removingPercentEncoding.map { Data($0.utf8) }
+        case "file":
+            data = try? Data(contentsOf: url)
+        default:
+            return nil
+        }
+        guard let data else { return nil }
+        #if canImport(UIKit)
+        return UIImage(data: data).map { Image(uiImage: $0) }
+        #else
+        return NSImage(data: data).map { Image(nsImage: $0) }
+        #endif
+    }
+}
+
+extension DPInline {
+    /// Runs as SwiftUI draws them: bold, italics and code as their intents, a
+    /// link tinted and pressable (resolved against the page's base).
+    static func attributed(_ runs: [DPInlineRun], base: URL? = nil) -> AttributedString {
+        var out = AttributedString()
+        for r in runs {
+            var a = AttributedString(r.text)
+            var intent: InlinePresentationIntent = []
+            if r.bold { intent.insert(.stronglyEmphasized) }
+            if r.italic { intent.insert(.emphasized) }
+            if r.code { intent.insert(.code) }
+            if !intent.isEmpty { a.inlinePresentationIntent = intent }
+            if let h = r.href, let u = URL(string: h, relativeTo: base) { a.link = u.absoluteURL }
+            out += a
+        }
+        return out
+    }
+}
+
+/// A gesture the document refused (two records holding the values `unique`
+/// keeps to one), said where the person is looking.
+struct DPRefusalAlert: ViewModifier {
+    let document: DPDocument
+
+    func body(content: Content) -> some View {
+        content.alert("Not saved", isPresented: Binding(get: { document.refusal != nil }, set: { if !$0 { document.refusal = nil } })) {
+            Button("OK", role: .cancel) { document.refusal = nil }
+        } message: {
+            Text(document.refusal ?? "")
+        }
+    }
+}
+
+extension View {
+    func dpRefusals(_ document: DPDocument) -> some View { modifier(DPRefusalAlert(document: document)) }
 }
 
 /// A part only a web engine can draw. The phone shows what it says it shows.

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Marble
 
@@ -155,5 +156,160 @@ final class DPMLTests: XCTestCase {
         let added = try XCTUnwrap(sm.addItem(to: try XCTUnwrap(sm.collection("#samples")), attrs: [("row", "2"), ("col", "3")]))
         XCTAssertEqual(added.attrs["box"], boxes.items[1].refKey)
         XCTAssertEqual(DPDocument.setTerms("due=(today + 3) done"), ["due=(today + 3)", "done"])
+    }
+
+    // MARK: what used to fall back on the phone
+
+    /// `shown` counts what the collection shows now: its where, the person's
+    /// filter, and the words in its search box, as on the web.
+    func testShownFollowsTheSearch() throws {
+        let doc = try document("moving")
+        let boxes = try XCTUnwrap(doc.collection("#boxes"))
+        let stat = try XCTUnwrap(doc.allNodes("stat").first { $0.attrs["shown"] != nil })
+        XCTAssertEqual(DPValueView.text(stat.attrs, doc: doc), "6")
+        doc.searches[boxes.id] = "paint"
+        XCTAssertEqual(DPValueView.text(stat.attrs, doc: doc), "1", "the search box narrows what shown counts")
+        doc.searches[boxes.id] = "DRAWER"
+        XCTAssertEqual(doc.visible(boxes).map { $0.words("title") }, ["Plan drawers"], "any case, in the fields search names (notes too)")
+        doc.searches[boxes.id] = "o"
+        doc.setFilter(boxes, "room", "office")
+        XCTAssertEqual(DPValueView.text(stat.attrs, doc: doc), "3", "the filter and the search together")
+        XCTAssertEqual(DPCollectionReading(node: boxes, width: 393, doc: doc).items.count, 3, "the list draws what the stat counts")
+        // A view of the same records follows the collection's own box, and draws none of its own.
+        let lens = try XCTUnwrap(doc.allNodes("view").first)
+        let lensReading = DPCollectionReading(node: boxes, width: 393, doc: doc, lens: lens)
+        XCTAssertEqual(lensReading.items.count, 3)
+        XCTAssertNil(lensReading.attrs["search"])
+        doc.searches[boxes.id] = nil
+        doc.setFilter(boxes, "room", nil)
+        XCTAssertEqual(DPValueView.text(stat.attrs, doc: doc), "6")
+    }
+
+    /// `unique`: a gesture that would leave two records holding the same values
+    /// is put back, nothing is filed, and the person is told which record has them.
+    func testUniqueIsKeptOnThePhone() throws {
+        let gr = try document("grades")
+        let sink = gr.sink as! DPLogSink
+        let scores = try XCTUnwrap(gr.collection("#scores"))
+        let filed = sink.filed.count
+        XCTAssertNil(gr.addItem(to: scores, attrs: [("student", "ada"), ("work", "a1")]))
+        XCTAssertEqual(scores.items.count, 5)
+        XCTAssertEqual(sink.filed.count, filed, "nothing filed")
+        XCTAssertEqual(gr.refusal, "Another record already has student “Ada Kim” and assignment “Sketch study”.")
+        XCTAssertFalse(gr.canUndo)
+        gr.refusal = nil
+        // An empty cell of the grid still adds the record that belongs there.
+        let added = try XCTUnwrap(gr.addItem(to: scores, attrs: [("student", "grace"), ("work", "a2")]))
+        XCTAssertEqual(scores.items.count, 6)
+        XCTAssertNil(gr.refusal)
+        if case let .insert(parent, _, html)? = sink.filed.last?.op {
+            XCTAssertEqual(parent, scores.id)
+            XCTAssertTrue(html.contains("student=\"grace\"") && html.contains("work=\"a2\""), html)
+        } else { XCTFail("an empty cell's add files an insert") }
+        // Moving a record onto another's values is refused, and it keeps its own.
+        gr.setAttr(added.id, "work", "a1")
+        XCTAssertEqual(added.attrs["work"], "a2")
+        XCTAssertEqual(gr.refusal, "Another record already has student “Grace Wu” and assignment “Sketch study”.")
+        gr.refusal = nil
+        gr.setAttr(added.id, "score", "77")
+        XCTAssertEqual(added.attrs["score"], "77", "a field unique does not name is free")
+        // A pair the file already holds does not block other edits to it.
+        gr.apply(.insert(parentID: scores.id, beforeID: nil, html: "<dp-item data-marble-id=\"dup1\" student=\"ada\" work=\"a1\" score=\"50\"></dp-item>"))
+        gr.setAttr("dup1", "score", "51")
+        XCTAssertEqual(gr.item("dup1")?.attrs["score"], "51")
+        XCTAssertNil(gr.refusal)
+
+        // A freezer box: an empty cell adds a sample in the open box; a taken one is refused.
+        let sm = try document("samples")
+        let boxes = try XCTUnwrap(sm.collection("#boxes")), samples = try XCTUnwrap(sm.collection("#samples"))
+        sm.setAttr(sm.allNodes("overview-detail")[0].id, "open", boxes.items[0].id, look: true)
+        let s1 = try XCTUnwrap(sm.addItem(to: samples, attrs: [("row", "2"), ("col", "4")]))
+        XCTAssertEqual(s1.attrs["box"], boxes.items[0].refKey)
+        XCTAssertNil(sm.addItem(to: samples, attrs: [("row", "1"), ("col", "1")]))
+        XCTAssertEqual(sm.refusal, "“S-0141” already has box “Box A1, rack 2”, row 1 and column 1.")
+    }
+
+    /// A chart's bar pressed files the look the filter menu files (`filtered`
+    /// on the collection), and pressed again clears it. The chart keeps every bar.
+    func testABarPressFilters() throws {
+        let an = try document("analytics")
+        let sink = an.sink as! DPLogSink
+        let sales = try XCTUnwrap(an.collection("#sales"))
+        let month = try XCTUnwrap(sales.field(named: "month"))
+        let october = sales.items.filter { $0.attrs["month"]?.hasPrefix("2026-10") == true }
+        XCTAssertEqual(DPDocument.filterValue(of: october, field: month), "2026-10-01", "a month's bar holds one date")
+        XCTAssertNil(DPDocument.filterValue(of: sales.items, field: month), "a bar of several values is not pressable")
+        an.toggleFilter(sales, "month", "2026-10-01")
+        XCTAssertEqual(sink.filed.last?.op, .setAttr(id: sales.id, name: "filtered", value: "month=2026-10-01"))
+        XCTAssertEqual(sink.filed.last?.look, true, "a look, not undone")
+        XCTAssertFalse(an.canUndo)
+        let reading = DPCollectionReading(node: sales, width: 393, doc: an)
+        XCTAssertEqual(reading.items.count, 2, "the records show October's orders")
+        XCTAssertEqual(reading.items(ignoringFilterOn: "month").count, 6, "the chart keeps every bar")
+        an.setFilter(sales, "region", "east")
+        XCTAssertEqual(sales.attrs["filtered"], "month=2026-10-01 region=east")
+        XCTAssertEqual(DPCollectionReading(node: sales, width: 393, doc: an).items.count, 1)
+        an.toggleFilter(sales, "month", "2026-10-01")
+        XCTAssertEqual(sales.attrs["filtered"], "region=east", "pressed again, the bar's filter clears")
+        // A choice's bar, from a view of the records.
+        let mv = try document("moving")
+        let boxes = try XCTUnwrap(mv.collection("#boxes"))
+        DPMLGallery.perform("bar=studio", on: mv)
+        XCTAssertEqual(boxes.attrs["filtered"], "room=studio")
+        XCTAssertEqual(mv.visible(boxes).count, 2)
+        DPMLGallery.perform("bar=studio", on: mv)
+        XCTAssertNil(boxes.attrs["filtered"])
+    }
+
+    /// Bold, italics, links and code reach the phone; typing keeps the markup
+    /// of what was not changed (setInner), and undo brings it back.
+    func testWordsKeepTheirMarkup() throws {
+        let doc = try document("moving")
+        let sink = doc.sink as! DPLogSink
+        let boxes = try XCTUnwrap(doc.collection("#boxes"))
+        let notes = try XCTUnwrap(boxes.field(named: "notes"))
+        let paints = try XCTUnwrap(boxes.items.first { $0.words("title") == "Paints and brushes" })
+        let html = "Wrap the <b>wet palettes</b> in film, and <i>do not</i> stack anything on them."
+        XCTAssertEqual(paints.markup("notes"), html)
+        let drawn = DPInline.attributed(DPInline.runs(html))
+        XCTAssertTrue(drawn.runs.contains { $0.inlinePresentationIntent == .stronglyEmphasized && String(drawn[$0.range].characters) == "wet palettes" })
+        doc.setWords(paints, notes, paints.words("notes") + " Ask first.")
+        let id = try XCTUnwrap(paints.texts["notes"]?.id)
+        XCTAssertEqual(sink.filed.last?.op, .setInner(id: id, html: "Wrap the <b>wet palettes</b> in film, and <i>do not</i> stack anything on them. Ask first."))
+        doc.undo()
+        XCTAssertEqual(sink.filed.last?.op, .setInner(id: id, html: html))
+        XCTAssertEqual(paints.markup("notes"), html)
+        doc.setWords(paints, notes, "Nothing special.")
+        XCTAssertEqual(sink.filed.last?.op, .setText(id: id, text: "Nothing special."), "no markup left: setText")
+        doc.undo()
+        XCTAssertEqual(paints.markup("notes"), html, "undo puts the markup back")
+        let printer = try XCTUnwrap(boxes.items.first { $0.words("title") == "Printer" })
+        XCTAssertEqual(DPInline.runs(try XCTUnwrap(printer.markup("notes"))).first { $0.href != nil }?.href, "https://example.org/printer")
+        // A document's block.
+        let block = try XCTUnwrap(doc.allNodes("document").first?.children.first { $0.html?.contains("<code>4471</code>") == true })
+        doc.setBlockWords(block, (block.text ?? "") + " Thanks, Marta.")
+        if case let .setInner(bid, h)? = sink.filed.last?.op {
+            XCTAssertEqual(bid, block.id)
+            XCTAssertTrue(h.hasSuffix("<code>4471</code>. Thanks, Marta."), h)
+            XCTAssertTrue(h.contains("<a href=\"https://example.org/permits\">online</a>"), h)
+        } else { XCTFail("a block with markup files setInner") }
+        // A removed record comes back with its markup.
+        doc.remove(paints)
+        doc.undo()
+        XCTAssertEqual(boxes.items.first { $0.id == paints.id }?.markup("notes"), html)
+    }
+
+    /// A plan's picture: its src resolves against the page's base, and a data
+    /// URL is drawn at once.
+    func testAPlanDrawsItsPicture() throws {
+        let doc = try document("moving")
+        let furniture = try XCTUnwrap(doc.collection("#furniture"))
+        let url = try XCTUnwrap(doc.resolve(furniture.attrs["background"]))
+        XCTAssertEqual(url.scheme, "data")
+        XCTAssertNotNil(DPPictureImage<EmptyView, EmptyView>.local(url), "the picture decodes")
+        doc.base = URL(string: "https://drive.example/a/Work/")
+        XCTAssertEqual(doc.resolve("plans/floor plan.png")?.absoluteString, "https://drive.example/a/Work/plans/floor%20plan.png")
+        XCTAssertEqual(doc.resolve("/a/Home/plan.png")?.absoluteString, "https://drive.example/a/Home/plan.png")
+        XCTAssertEqual(doc.resolve("https://example.org/p.png")?.absoluteString, "https://example.org/p.png")
     }
 }

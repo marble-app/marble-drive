@@ -219,9 +219,73 @@
     }
     return out;
   };
-  // A region that is itself a pattern is the one child of its document.
-  const readRegion = (el) => (isDp(el)
+  const MARKS = new Set(['b', 'strong', 'i', 'em', 'a', 'code']);
+  const MARK_SKIP = new Set(['script', 'style', 'template', 'noscript', 'svg', 'canvas', 'marble-alt', 'button', 'input', 'select', 'textarea', 'option']);
+  const markEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const markSkipped = (el) => el.hasAttribute('data-marble-transient') || MARK_SKIP.has(el.tagName.toLowerCase());
+
+  function marksOf(el) {
+    let out = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) out += markEsc(n.nodeValue);
+      else if (n.nodeType === 1 && !markSkipped(n)) {
+        const t = n.tagName.toLowerCase();
+        if (t === 'a') out += '<a href="' + markEsc(n.getAttribute('href') || '').replace(/"/g, '&quot;') + '">' + marksOf(n) + '</a>';
+        else if (MARKS.has(t)) out += '<' + t + '>' + marksOf(n) + '</' + t + '>';
+        else out += marksOf(n);
+      }
+    }
+    return out;
+  }
+
+  function hasMarks(el) {
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 1 || markSkipped(n)) continue;
+      if (MARKS.has(n.tagName.toLowerCase()) || hasMarks(n)) return true;
+    }
+    return false;
+  }
+
+  function withMarks(tree, byId) {
+    const item = (it) => {
+      for (const w of Object.values(it.t || {})) {
+        if (!w.rich) continue;
+        const el = byId(w.id);
+        if (el) w.html = marksOf(el);
+      }
+      for (const sub of Object.values(it.sub || {})) (sub.items || []).forEach(item);
+    };
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (n.k === 'html' && n.text && !n.runs && n.tag !== 'a') {
+        const el = byId(n.id);
+        if (el && hasMarks(el)) n.html = marksOf(el);
+      }
+      (n.items || []).forEach(item);
+      (n.c || []).forEach(walk);
+    };
+    walk(tree.root);
+    return tree;
+  }
+
+  function idsUnder(root) {
+    const map = new Map();
+    const walk = (el) => {
+      for (const c of el.children) {
+        const id = c.getAttribute('data-marble-id') || c.getAttribute('id');
+        if (id && !map.has(id)) map.set(id, c);
+        walk(c);
+      }
+    };
+    walk(root);
+    return (id) => (id ? map.get(id) || null : null);
+  }
+  // A region that is itself a pattern is the one child of its document. The
+  // tree carries the page's base, which a picture's src resolves against, and
+  // the markup of words that hold any.
+  const byIdIn = (root) => (id) => (id ? root.querySelector('[data-marble-id="' + CSS.escape(id) + '"]') || document.getElementById(id) : null);
+  const readRegion = (el) => withMarks({ ...(isDp(el)
     ? { dpml: VERSION, title: '', root: { k: 'doc', id: `doc:${idOf(el)}`, c: [read(el)].filter(Boolean) } }
-    : readTree(el));
+    : readTree(el)), base: document.baseURI }, byIdIn(el));
   window.__dpmlRead = { version: VERSION, regions, read: readRegion };
 })();
