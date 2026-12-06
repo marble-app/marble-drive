@@ -1,0 +1,335 @@
+{
+ "dpml": "2.2",
+ "title": "Workout log",
+ "root": {
+  "k": "doc",
+  "id": "df000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "df000001",
+    "text": "Workout log"
+   },
+   {
+    "k": "overview-detail",
+    "id": "df000002",
+    "a": {
+     "open-in": "push",
+     "data-marble-id": "df000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "df000003",
+      "a": {
+       "id": "workouts",
+       "view": "list",
+       "sort-by": "date:desc",
+       "show": "date volume",
+       "add": "Log a workout",
+       "data-marble-id": "df000003"
+      },
+      "fields": [
+       {
+        "id": "df000004",
+        "name": "title",
+        "type": "text",
+        "label": "Workout",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Workout",
+         "data-marble-id": "df000004"
+        }
+       },
+       {
+        "id": "df000005",
+        "name": "date",
+        "type": "date",
+        "label": "Date",
+        "a": {
+         "name": "date",
+         "type": "date",
+         "label": "Date",
+         "data-marble-id": "df000005"
+        }
+       },
+       {
+        "id": "df000006",
+        "name": "volume",
+        "type": "number",
+        "label": "Volume (kg)",
+        "a": {
+         "name": "volume",
+         "type": "number",
+         "label": "Volume (kg)",
+         "calc": "sum(exercises.volume)",
+         "data-marble-id": "df000006"
+        }
+       },
+       {
+        "id": "df000007",
+        "name": "exercises",
+        "type": "records",
+        "label": "Exercises",
+        "a": {
+         "name": "exercises",
+         "type": "records",
+         "label": "Exercises",
+         "view": "list",
+         "show": "sets reps weight volume",
+         "add": "Add an exercise",
+         "removable": "",
+         "data-marble-id": "df000007"
+        },
+        "fields": [
+         {
+          "id": "df000008",
+          "name": "title",
+          "type": "text",
+          "label": "Exercise",
+          "a": {
+           "name": "title",
+           "type": "text",
+           "label": "Exercise",
+           "data-marble-id": "df000008"
+          }
+         },
+         {
+          "id": "df000009",
+          "name": "lift",
+          "type": "choice",
+          "label": "Lift",
+          "a": {
+           "name": "lift",
+           "type": "choice",
+           "label": "Lift",
+           "data-marble-id": "df000009"
+          },
+          "options": [
+           {
+            "id": "df00000a",
+            "value": "squat",
+            "label": "Squat"
+           },
+           {
+            "id": "df00000b",
+            "value": "bench",
+            "label": "Bench press"
+           },
+           {
+            "id": "df00000c",
+            "value": "dead",
+            "label": "Deadlift"
+           }
+          ]
+         },
+         {
+          "id": "df00000d",
+          "name": "sets",
+          "type": "number",
+          "label": "Sets",
+          "a": {
+           "name": "sets",
+           "type": "number",
+           "label": "Sets",
+           "data-marble-id": "df00000d"
+          }
+         },
+         {
+          "id": "df00000e",
+          "name": "reps",
+          "type": "number",
+          "label": "Reps",
+          "a": {
+           "name": "reps",
+           "type": "number",
+           "label": "Reps",
+           "data-marble-id": "df00000e"
+          }
+         },
+         {
+          "id": "df00000f",
+          "name": "weight",
+          "type": "number",
+          "label": "Weight (kg)",
+          "a": {
+           "name": "weight",
+           "type": "number",
+           "label": "Weight (kg)",
+           "data-marble-id": "df00000f"
+          }
+         },
+         {
+          "id": "df00000g",
+          "name": "volume",
+          "type": "number",
+          "label": "Volume",
+          "a": {
+           "name": "volume",
+           "type": "number",
+           "label": "Volume",
+           "calc": "sets * reps * weight",
+           "data-marble-id": "df00000g"
+          }
+         }
+        ]
+       }
+      ],
+      "items": [
+       {
+        "id": "df00000h",
+        "a": {
+         "date": "2026-12-01"
+        },
+        "t": {
+         "title": {
+          "id": "df00000i",
+          "text": "Legs and push",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "exercises": {
+          "id": "df00000j",
+          "a": {
+           "field": "exercises",
+           "data-marble-id": "df00000j"
+          },
+          "items": [
+           {
+            "id": "df00000k",
+            "a": {
+             "lift": "squat",
+             "sets": "5",
+             "reps": "5",
+             "weight": "80"
+            },
+            "t": {
+             "title": {
+              "id": "df00000l",
+              "text": "Back squat",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "df00000m",
+            "a": {
+             "lift": "bench",
+             "sets": "3",
+             "reps": "8",
+             "weight": "55"
+            },
+            "t": {
+             "title": {
+              "id": "df00000n",
+              "text": "Bench press",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "df00000o",
+        "a": {
+         "date": "2026-12-04"
+        },
+        "t": {
+         "title": {
+          "id": "df00000p",
+          "text": "Pull and legs",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "exercises": {
+          "id": "df00000q",
+          "a": {
+           "field": "exercises",
+           "data-marble-id": "df00000q"
+          },
+          "items": [
+           {
+            "id": "df00000r",
+            "a": {
+             "lift": "dead",
+             "sets": "3",
+             "reps": "5",
+             "weight": "110"
+            },
+            "t": {
+             "title": {
+              "id": "df00000s",
+              "text": "Deadlift",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "df00000t",
+            "a": {
+             "lift": "squat",
+             "sets": "3",
+             "reps": "5",
+             "weight": "85"
+            },
+            "t": {
+             "title": {
+              "id": "df00000u",
+              "text": "Back squat",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "df00000v",
+      "a": {
+       "fields": "title date exercises",
+       "data-marble-id": "df00000v"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "df00000w",
+    "text": "Best weight by lift"
+   },
+   {
+    "k": "view",
+    "id": "df00000x",
+    "a": {
+     "of": "#workouts.exercises",
+     "view": "chart",
+     "x": "lift",
+     "y": "max:weight",
+     "mark": "table",
+     "data-marble-id": "df00000x"
+    },
+    "c": []
+   }
+  ]
+ }
+}

@@ -50,7 +50,8 @@ final class DPXCollection {
 
 /// What `#id` names on the page: a collection, or a form field's value.
 enum DPXPageTarget {
-    case collection(DPXCollection)
+    /// A collection, and the id of the record open in its overview-detail.
+    case collection(DPXCollection, open: String?)
     case value(String?, type: String)
 }
 
@@ -172,7 +173,7 @@ enum DPExpr {
     }
 
     private static let aggs: Set<String> = ["sum", "count", "avg", "min", "max", "share"]
-    private static let fns: Set<String> = ["round", "abs", "if", "streak", "len", "days", "floor", "ceil"]
+    private static let fns: Set<String> = ["round", "abs", "if", "streak", "len", "days", "floor", "ceil", "has", "month"]
 
     static func parse(_ src: String) throws -> DPXNode {
         let toks = try lex(src)
@@ -303,13 +304,23 @@ enum DPExpr {
             case .value(let v, let type):
                 if parts.count == 1 { return asVal(v, present: v != nil, type: type) }
                 return .coll(DPXCollection(fields: [], items: [], nested: false), path: Array(parts.dropFirst()), scope: nil)
-            case .collection(let c):
+            case .collection(let c, let open):
+                // #files.open is the record open in that collection's detail;
+                // its fields read as #files.open.key, #files.open.title.
+                if parts.count > 1, parts[1] == "open" {
+                    guard let open, let rec = c.items.first(where: { $0.id != nil && $0.id == open }) else { return .null }
+                    if parts.count > 2 {
+                        return lookup(DPXScope(rec: rec, page: scope.page, calcs: c.calcs), parts.dropFirst(2).joined(separator: "."))
+                    }
+                    return .str(rec.key ?? rec.id ?? "")
+                }
                 return .coll(c, path: Array(parts.dropFirst()), scope: nil)
             }
         }
         var parts = name.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         var s: DPXScope? = scope
-        while parts.first == "parent", s != nil { s = s?.parent; parts.removeFirst() }
+        // parent.x reads the parent record; a field may itself be called parent.
+        while parts.first == "parent", parts.count > 1, s != nil { s = s?.parent; parts.removeFirst() }
         guard let sc = s, let rec = sc.rec, let f = parts.first else { return .literal(name) }
         if f == "key", parts.count == 1, rec.types["key"] == nil {
             if let k = rec.key ?? rec.id { return .str(k) }
@@ -427,6 +438,24 @@ enum DPExpr {
             }
             let args = argNodes.map { value(scope, $0) }
             func arg(_ i: Int) -> DPXValue { i < args.count ? args[i] : .null }
+            if fn == "has" {
+                // has(tags, value): a tags, refs or dates field holds that value.
+                let raw: String
+                if case .name(let n)? = argNodes.first { raw = scope.rec?.attrs[n] ?? "" } else { raw = jsString(arg(0)) }
+                let want: String
+                if case .date(_, let iso) = arg(1) { want = iso } else { want = jsString(arg(1)) }
+                var parts = raw.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+                if raw.isEmpty || raw.first?.isWhitespace == true { parts.insert("", at: 0) }
+                if raw.last?.isWhitespace == true { parts.append("") }
+                return .bool(parts.contains(want))
+            }
+            if fn == "month" {
+                // month(date): the date's month as YYYY-MM, to compare with a month field.
+                let iso: String
+                if case .date(_, let d) = arg(0) { iso = d } else { iso = jsString(arg(0)) }
+                let m = String(iso.prefix(7))
+                return m.isEmpty ? .null : .str(m)
+            }
             switch fn {
             case "if": return truthy(arg(0)) ? arg(1) : arg(2)
             case "round":

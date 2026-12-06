@@ -1,5 +1,5 @@
 {
- "dpml": "2.1",
+ "dpml": "2.2",
  "title": "Files",
  "root": {
   "k": "doc",
@@ -233,6 +233,24 @@
       "c": []
      }
     ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "af00000q",
+    "text": "In the open folder"
+   },
+   {
+    "k": "view",
+    "id": "af00000r",
+    "a": {
+     "of": "#files",
+     "view": "list",
+     "show": "size modified",
+     "where": "parent = #files.open.key",
+     "data-marble-id": "af00000r"
+    },
+    "c": []
    }
   ]
  }

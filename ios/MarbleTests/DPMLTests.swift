@@ -34,13 +34,17 @@ final class DPMLTests: XCTestCase {
             let got = DPVocab.fitFor(c["pattern"] as! String, c["dim"] as! String, c["value"] as! String, width: (c["width"] as! NSNumber).doubleValue,
                                      groups: (ctx["groups"] as? NSNumber)?.intValue ?? 1, columns: (ctx["columns"] as? NSNumber)?.intValue ?? 0,
                                      labels: (ctx["labels"] as? NSNumber)?.doubleValue ?? 0, overview: (ctx["overview"] as? NSNumber)?.doubleValue ?? 0,
-                                     days: (ctx["days"] as? NSNumber)?.intValue ?? 0)
+                                     days: (ctx["days"] as? NSNumber)?.intValue ?? 0, cols: (ctx["cols"] as? NSNumber)?.intValue ?? 0)
             if got != c["expect"] as? String { wrong += 1 }
         }
         XCTAssertEqual(wrong, 0, "fit cases that differ from vocab.mjs")
     }
 
     func testTheSameNumbersAsTheWeb() throws {
+        // A calc may read today (a habit's streak): pin it to the day the
+        // JavaScript answers were written, as the expression test does.
+        DPExpr.todayOverride = try JSONDecoder().decode(DPExprCases.self, from: Data(contentsOf: url("exprs"))).today
+        defer { DPExpr.todayOverride = nil }
         let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url("derive"))) as? [[String: Any]])
         var docs: [String: DPDocument] = [:]
         for c in cases {

@@ -2423,14 +2423,14 @@
    "fixture": "files",
    "item": "af00000b",
    "src": "parent",
-   "expect": "parent",
+   "expect": null,
    "battery": true
   },
   {
    "fixture": "files",
    "item": "af00000b",
    "src": "!parent",
-   "expect": false,
+   "expect": true,
    "battery": true
   },
   {
@@ -2698,7 +2698,7 @@
    "fixture": "files",
    "item": "af00000d",
    "src": "parent",
-   "expect": "parent",
+   "expect": "research",
    "battery": true
   },
   {
@@ -2719,7 +2719,7 @@
    "fixture": "files",
    "item": "af00000d",
    "src": "parent = research",
-   "expect": false,
+   "expect": true,
    "battery": true
   },
   {
@@ -2973,7 +2973,7 @@
    "fixture": "files",
    "item": "af00000f",
    "src": "parent",
-   "expect": "parent",
+   "expect": "dpml",
    "battery": true
   },
   {
@@ -3258,6 +3258,1014 @@
    "page": true,
    "src": "avg(#files.size) * 2",
    "expect": 131.33333333333334,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "round(avg(#scores.score where student = parent.key), 1)",
+   "field": "average",
+   "expect": 90
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "round(avg(#scores.score where student = parent.key), 1)",
+   "field": "average",
+   "expect": 82
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "round(avg(#scores.score where student = parent.key), 1)",
+   "field": "average",
+   "expect": 95
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student",
+   "expect": "ada",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "!student",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student = ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student > ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student <= ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "student = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "key",
+   "expect": "cd000007",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work",
+   "expect": "a1",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "!work",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work = a1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work > a1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work <= a1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "work = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "key",
+   "expect": "cd000007",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score",
+   "expect": 92,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "!score",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score = 92",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score > 92",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score <= 92",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score * 2 + 1",
+   "expect": 185,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "score > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "round(score / 3, 2)",
+   "expect": 30.67,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "-score % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000007",
+   "src": "if(score > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student",
+   "expect": "ada",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "!student",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student = ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student > ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student <= ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "student = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "key",
+   "expect": "cd000008",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work",
+   "expect": "a2",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "!work",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work = a1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work > a1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work <= a1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "work = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "key",
+   "expect": "cd000008",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score",
+   "expect": 88,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "!score",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score = 92",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score > 92",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score <= 92",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score * 2 + 1",
+   "expect": 177,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "score > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "round(score / 3, 2)",
+   "expect": 29.33,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "-score % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000008",
+   "src": "if(score > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student",
+   "expect": "jun",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "!student",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student = ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student > ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student <= ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "student = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "key",
+   "expect": "cd000009",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work",
+   "expect": "a1",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "!work",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work = a1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work > a1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work <= a1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "work = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "key",
+   "expect": "cd000009",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score",
+   "expect": 79,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "!score",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score = 92",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score > 92",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score <= 92",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score * 2 + 1",
+   "expect": 159,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "score > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "round(score / 3, 2)",
+   "expect": 26.33,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "-score % 4",
+   "expect": -3,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd000009",
+   "src": "if(score > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "count(#scores)",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "sum(#scores.score)",
+   "expect": 439,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "min(#scores.score)",
+   "expect": 79,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "avg(#scores.score) * 2",
+   "expect": 175.6,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "title",
+   "expect": "Ada Kim",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "average",
+   "expect": 90,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "!average",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "average != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "average * 2 + 1",
+   "expect": 181,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "average > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "round(average / 3, 2)",
+   "expect": 30,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "-average % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000g",
+   "src": "if(average > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "title",
+   "expect": "Jun Lee",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "average",
+   "expect": 82,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "!average",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "average != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "average * 2 + 1",
+   "expect": 165,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "average > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "round(average / 3, 2)",
+   "expect": 27.33,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "-average % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000i",
+   "src": "if(average > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "title",
+   "expect": "Grace Wu",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "average",
+   "expect": 95,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "!average",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "average != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "average * 2 + 1",
+   "expect": 191,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "average > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "round(average / 3, 2)",
+   "expect": 31.67,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "-average % 4",
+   "expect": -3,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000k",
+   "src": "if(average > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "count(#students)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "sum(#students.average)",
+   "expect": 267,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "min(#students.average)",
+   "expect": 82,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "avg(#students.average) * 2",
+   "expect": 178,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000p",
+   "src": "title",
+   "expect": "Sketch study",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000p",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000p",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000r",
+   "src": "title",
+   "expect": "Prototype",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000r",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000r",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000t",
+   "src": "title",
+   "expect": "Critique",
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000t",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "item": "cd00000t",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "grades",
+   "page": true,
+   "src": "count(#works)",
+   "expect": 3,
    "battery": true
   },
   {
@@ -3601,6 +4609,620 @@
    "page": true,
    "src": "count(#buy where aisle = produce)",
    "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "sum(exercises.volume)",
+   "field": "volume",
+   "expect": 3320
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000k",
+   "src": "sets * reps * weight",
+   "field": "volume",
+   "expect": 2000
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000m",
+   "src": "sets * reps * weight",
+   "field": "volume",
+   "expect": 1320
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "sum(exercises.volume)",
+   "field": "volume",
+   "expect": 2925
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000r",
+   "src": "sets * reps * weight",
+   "field": "volume",
+   "expect": 1650
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000t",
+   "src": "sets * reps * weight",
+   "field": "volume",
+   "expect": 1275
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "title",
+   "expect": "Legs and push",
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date",
+   "expect": {
+    "date": "2026-12-01"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "!date",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date = 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date > 2026-12-01",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date <= 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date < today",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "today - date",
+   "expect": 4,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "days(date)",
+   "expect": -4,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date + 7",
+   "expect": {
+    "date": "2026-12-08"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "date >= 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "volume",
+   "expect": 3320,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "!volume",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "volume != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "volume * 2 + 1",
+   "expect": 6641,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "volume > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "round(volume / 3, 2)",
+   "expect": 1106.67,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "-volume % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "if(volume > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "exercises",
+   "expect": {
+    "collection": 2
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "!exercises",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "exercises != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "count(exercises)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "sum(exercises.sets)",
+   "expect": 8,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "avg(exercises.sets)",
+   "expect": 4,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "max(exercises.sets)",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "sum(exercises.reps)",
+   "expect": 13,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "avg(exercises.reps)",
+   "expect": 6.5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "max(exercises.reps)",
+   "expect": 8,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "sum(exercises.weight)",
+   "expect": 135,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "avg(exercises.weight)",
+   "expect": 67.5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "max(exercises.weight)",
+   "expect": 80,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "sum(exercises.volume)",
+   "expect": 3320,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "avg(exercises.volume)",
+   "expect": 1660,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000h",
+   "src": "max(exercises.volume)",
+   "expect": 2000,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "title",
+   "expect": "Pull and legs",
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date",
+   "expect": {
+    "date": "2026-12-04"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "!date",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date = 2026-12-01",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date > 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date <= 2026-12-01",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date < today",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "today - date",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "days(date)",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date + 7",
+   "expect": {
+    "date": "2026-12-11"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "date >= 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "volume",
+   "expect": 2925,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "!volume",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "volume != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "volume * 2 + 1",
+   "expect": 5851,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "volume > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "round(volume / 3, 2)",
+   "expect": 975,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "-volume % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "if(volume > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "exercises",
+   "expect": {
+    "collection": 2
+   },
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "!exercises",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "exercises != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "count(exercises)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "sum(exercises.sets)",
+   "expect": 6,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "avg(exercises.sets)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "max(exercises.sets)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "sum(exercises.reps)",
+   "expect": 10,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "avg(exercises.reps)",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "max(exercises.reps)",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "sum(exercises.weight)",
+   "expect": 195,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "avg(exercises.weight)",
+   "expect": 97.5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "max(exercises.weight)",
+   "expect": 110,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "sum(exercises.volume)",
+   "expect": 2925,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "avg(exercises.volume)",
+   "expect": 1462.5,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "item": "df00000o",
+   "src": "max(exercises.volume)",
+   "expect": 1650,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "page": true,
+   "src": "count(#workouts)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "page": true,
+   "src": "sum(#workouts.volume)",
+   "expect": 6245,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "page": true,
+   "src": "min(#workouts.volume)",
+   "expect": 2925,
+   "battery": true
+  },
+  {
+   "fixture": "gym",
+   "page": true,
+   "src": "avg(#workouts.volume) * 2",
+   "expect": 6245,
    "battery": true
   },
   {
@@ -5949,6 +7571,929 @@
    "page": true,
    "src": "avg(#lines.amount) * 2",
    "expect": 192,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!returned",
+   "expect": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!returned",
+   "expect": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!returned",
+   "expect": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due < today",
+   "expect": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due < today",
+   "expect": false
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due < today",
+   "expect": false
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book",
+   "expect": "b1",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!book",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book = b1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book > b1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book <= b1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "book = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "key",
+   "expect": "ad00000c",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member",
+   "expect": "m1",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!member",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member = m1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member > m1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member <= m1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "member = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "key",
+   "expect": "ad00000c",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due",
+   "expect": {
+    "date": "2026-11-28"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!due",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due = 2026-11-28",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due > 2026-11-28",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due <= 2026-11-28",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due < today",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "today - due",
+   "expect": 7,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "days(due)",
+   "expect": -7,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due + 7",
+   "expect": {
+    "date": "2026-12-05"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "due >= 2026-12-01",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "returned",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "!returned",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000c",
+   "src": "returned != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book",
+   "expect": "b2",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!book",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book = b1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book > b1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book <= b1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "book = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "key",
+   "expect": "ad00000d",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member",
+   "expect": "m1",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!member",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member = m1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member > m1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member <= m1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "member = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "key",
+   "expect": "ad00000d",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due",
+   "expect": {
+    "date": "2026-12-19"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!due",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due = 2026-11-28",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due > 2026-11-28",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due <= 2026-11-28",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due < today",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "today - due",
+   "expect": -14,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "days(due)",
+   "expect": 14,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due + 7",
+   "expect": {
+    "date": "2026-12-26"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "due >= 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "returned",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "!returned",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
+   "src": "returned != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "title",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!title",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book",
+   "expect": "b3",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!book",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book = b1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book > b1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book <= b1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "book = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "key",
+   "expect": "ad00000e",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member",
+   "expect": "m2",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!member",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member = m1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member > m1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member <= m1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "member = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "key",
+   "expect": "ad00000e",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due",
+   "expect": {
+    "date": "2026-12-12"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!due",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due = 2026-11-28",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due > 2026-11-28",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due <= 2026-11-28",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due < today",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "today - due",
+   "expect": -7,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "days(due)",
+   "expect": 7,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due + 7",
+   "expect": {
+    "date": "2026-12-19"
+   },
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "due >= 2026-12-01",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "returned",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "!returned",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000e",
+   "src": "returned != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "page": true,
+   "src": "count(#loans)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "page": true,
+   "src": "share(#loans where returned)",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "page": true,
+   "src": "count(#loans where !returned) = 0",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "title",
+   "expect": "Ines Duarte",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "loans",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "!loans",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000k",
+   "src": "loans != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "title",
+   "expect": "Theo Grant",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "loans",
+   "expect": null,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "!loans",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000m",
+   "src": "loans != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "page": true,
+   "src": "count(#members)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000r",
+   "src": "title",
+   "expect": "The Design of Everyday Things",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000r",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000r",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000t",
+   "src": "title",
+   "expect": "Thinking with Type",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000t",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000t",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000v",
+   "src": "title",
+   "expect": "A Pattern Language",
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000v",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000v",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "library",
+   "page": true,
+   "src": "count(#books)",
+   "expect": 3,
    "battery": true
   },
   {
@@ -9708,10 +12253,2631 @@
    "battery": true
   },
   {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "count(#samples where box = parent.key)",
+   "field": "count",
+   "expect": 3
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "count(#samples where box = parent.key)",
+   "field": "count",
+   "expect": 1
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box = #boxes.open.key",
+   "expect": false
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box = #boxes.open.key",
+   "expect": false
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box = #boxes.open.key",
+   "expect": false
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000q",
+   "src": "box = #boxes.open.key",
+   "expect": false
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "title",
+   "expect": "Box A1, rack 2",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "count",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "!count",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "count != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "count * 2 + 1",
+   "expect": 7,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "count > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "round(count / 3, 2)",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "-count % 4",
+   "expect": -3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000006",
+   "src": "if(count > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "title",
+   "expect": "Box A2, rack 2",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "count",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "!count",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "count != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "count * 2 + 1",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "count > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "round(count / 3, 2)",
+   "expect": 0.33,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "-count % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd000008",
+   "src": "if(count > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "count(#boxes)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "sum(#boxes.count)",
+   "expect": 4,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "min(#boxes.count)",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "avg(#boxes.count) * 2",
+   "expect": 4,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "title",
+   "expect": "S-0141",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box",
+   "expect": "bx1",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "!box",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box = bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box > bx1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box <= bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "box = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "key",
+   "expect": "cd00000k",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "!row",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row = 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row > 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row <= 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row * 2 + 1",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "row > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "round(row / 3, 2)",
+   "expect": 0.33,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "-row % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "if(row > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "!col",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col = 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col > 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col <= 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col * 2 + 1",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "col > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "round(col / 3, 2)",
+   "expect": 0.33,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "-col % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "if(col > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "status",
+   "expect": "frozen",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "!status",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "status != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "status = frozen",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "status > frozen",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000k",
+   "src": "status <= frozen",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "title",
+   "expect": "S-0142",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box",
+   "expect": "bx1",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "!box",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box = bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box > bx1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box <= bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "box = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "key",
+   "expect": "cd00000m",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "!row",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row = 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row > 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row <= 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row * 2 + 1",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "row > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "round(row / 3, 2)",
+   "expect": 0.33,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "-row % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "if(row > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "!col",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col = 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col > 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col <= 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col * 2 + 1",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "col > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "round(col / 3, 2)",
+   "expect": 0.67,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "-col % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "if(col > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "status",
+   "expect": "out",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "!status",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "status != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "status = frozen",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "status > frozen",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000m",
+   "src": "status <= frozen",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "title",
+   "expect": "S-0177",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box",
+   "expect": "bx1",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "!box",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box = bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box > bx1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box <= bx1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "box = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "key",
+   "expect": "cd00000o",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "!row",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row = 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row > 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row <= 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row * 2 + 1",
+   "expect": 7,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "row > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "round(row / 3, 2)",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "-row % 4",
+   "expect": -3,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "if(row > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "!col",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col = 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col > 1",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col <= 1",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col * 2 + 1",
+   "expect": 11,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "col > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "round(col / 3, 2)",
+   "expect": 1.67,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "-col % 4",
+   "expect": -1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "if(col > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "status",
+   "expect": "frozen",
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "!status",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "status != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "status = frozen",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "status > frozen",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "item": "cd00000o",
+   "src": "status <= frozen",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "count(#samples)",
+   "expect": 4,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "sum(#samples.row)",
+   "expect": 7,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "min(#samples.row)",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "avg(#samples.row) * 2",
+   "expect": 3.5,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "sum(#samples.col)",
+   "expect": 10,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "min(#samples.col)",
+   "expect": 1,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "avg(#samples.col) * 2",
+   "expect": 5,
+   "battery": true
+  },
+  {
+   "fixture": "samples",
+   "page": true,
+   "src": "count(#samples where status = frozen)",
+   "expect": 3,
+   "battery": true
+  },
+  {
    "fixture": "settings21",
    "form": "ef000002",
    "src": "digest = weekly",
    "expect": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "sum(#costs.amount where payer = parent.key)",
+   "field": "paid",
+   "expect": 240
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "round(sum(#costs.each where has(split, parent.key)), 2)",
+   "field": "share",
+   "expect": 112
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "round(paid - share, 2)",
+   "field": "balance",
+   "expect": 128
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "sum(#costs.amount where payer = parent.key)",
+   "field": "paid",
+   "expect": 96
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "round(sum(#costs.each where has(split, parent.key)), 2)",
+   "field": "share",
+   "expect": 142
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "round(paid - share, 2)",
+   "field": "balance",
+   "expect": -46
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "sum(#costs.amount where payer = parent.key)",
+   "field": "paid",
+   "expect": 60
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "round(sum(#costs.each where has(split, parent.key)), 2)",
+   "field": "share",
+   "expect": 142
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "round(paid - share, 2)",
+   "field": "balance",
+   "expect": -82
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "round(amount / len(split), 2)",
+   "field": "each",
+   "expect": 80
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "round(amount / len(split), 2)",
+   "field": "each",
+   "expect": 32
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "round(amount / len(split), 2)",
+   "field": "each",
+   "expect": 30
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "title",
+   "expect": "Ada",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "paid",
+   "expect": 240,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "!paid",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "paid != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "paid * 2 + 1",
+   "expect": 481,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "paid > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "round(paid / 3, 2)",
+   "expect": 80,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "-paid % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "if(paid > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "share",
+   "expect": 112,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "!share",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "share != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "share * 2 + 1",
+   "expect": 225,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "share > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "round(share / 3, 2)",
+   "expect": 37.33,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "-share % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "if(share > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "balance",
+   "expect": 128,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "!balance",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "balance != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "balance * 2 + 1",
+   "expect": 257,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "balance > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "round(balance / 3, 2)",
+   "expect": 42.67,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "-balance % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000007",
+   "src": "if(balance > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "title",
+   "expect": "Jun",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "paid",
+   "expect": 96,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "!paid",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "paid != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "paid * 2 + 1",
+   "expect": 193,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "paid > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "round(paid / 3, 2)",
+   "expect": 32,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "-paid % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "if(paid > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "share",
+   "expect": 142,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "!share",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "share != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "share * 2 + 1",
+   "expect": 285,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "share > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "round(share / 3, 2)",
+   "expect": 47.33,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "-share % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "if(share > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "balance",
+   "expect": -46,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "!balance",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "balance != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "balance * 2 + 1",
+   "expect": -91,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "balance > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "round(balance / 3, 2)",
+   "expect": -15.33,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "-balance % 4",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc000009",
+   "src": "if(balance > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "title",
+   "expect": "Grace",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "paid",
+   "expect": 60,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "!paid",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "paid != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "paid * 2 + 1",
+   "expect": 121,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "paid > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "round(paid / 3, 2)",
+   "expect": 20,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "-paid % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "if(paid > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "share",
+   "expect": 142,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "!share",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "share != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "share * 2 + 1",
+   "expect": 285,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "share > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "round(share / 3, 2)",
+   "expect": 47.33,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "-share % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "if(share > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "balance",
+   "expect": -82,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "!balance",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "balance != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "balance * 2 + 1",
+   "expect": -163,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "balance > 3",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "round(balance / 3, 2)",
+   "expect": -27.33,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "-balance % 4",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000b",
+   "src": "if(balance > 10, \"big\", \"small\")",
+   "expect": "small",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "count(#people)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "sum(#people.paid)",
+   "expect": 396,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "min(#people.paid)",
+   "expect": 60,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "avg(#people.paid) * 2",
+   "expect": 264,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "sum(#people.share)",
+   "expect": 396,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "min(#people.share)",
+   "expect": 112,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "avg(#people.share) * 2",
+   "expect": 264,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "sum(#people.balance)",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "min(#people.balance)",
+   "expect": -82,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "avg(#people.balance) * 2",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "title",
+   "expect": "Campsite, two nights",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount",
+   "expect": 240,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "!amount",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount = 240",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount > 240",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount <= 240",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount * 2 + 1",
+   "expect": 481,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "amount > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "round(amount / 3, 2)",
+   "expect": 80,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "-amount % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "if(amount > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer",
+   "expect": "ada",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "!payer",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer = ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer > ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer <= ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "payer = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "key",
+   "expect": "dc00000k",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "split",
+   "expect": "ada jun grace",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "!split",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "split != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "len(split)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "split = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "key",
+   "expect": "dc00000k",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "each",
+   "expect": 80,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "!each",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "each != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "each * 2 + 1",
+   "expect": 161,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "each > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "round(each / 3, 2)",
+   "expect": 26.67,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "-each % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000k",
+   "src": "if(each > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "title",
+   "expect": "Groceries",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount",
+   "expect": 96,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "!amount",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount = 240",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount > 240",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount <= 240",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount * 2 + 1",
+   "expect": 193,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "amount > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "round(amount / 3, 2)",
+   "expect": 32,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "-amount % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "if(amount > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer",
+   "expect": "jun",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "!payer",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer = ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer > ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer <= ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "payer = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "key",
+   "expect": "dc00000m",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "split",
+   "expect": "ada jun grace",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "!split",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "split != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "len(split)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "split = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "key",
+   "expect": "dc00000m",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "each",
+   "expect": 32,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "!each",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "each != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "each * 2 + 1",
+   "expect": 65,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "each > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "round(each / 3, 2)",
+   "expect": 10.67,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "-each % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000m",
+   "src": "if(each > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "title",
+   "expect": "Climbing day pass",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "!title",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "title != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount",
+   "expect": 60,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "!amount",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount = 240",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount > 240",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount <= 240",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount * 2 + 1",
+   "expect": 121,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "amount > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "round(amount / 3, 2)",
+   "expect": 20,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "-amount % 4",
+   "expect": 0,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "if(amount > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer",
+   "expect": "grace",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "!payer",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer = ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer > ada",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer <= ada",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "payer = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "key",
+   "expect": "dc00000o",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "split",
+   "expect": "jun grace",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "!split",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "split != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "len(split)",
+   "expect": 2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "split = parent.key",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "key",
+   "expect": "dc00000o",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "each",
+   "expect": 30,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "!each",
+   "expect": false,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "each != zzz",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "each * 2 + 1",
+   "expect": 61,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "each > 3",
+   "expect": true,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "round(each / 3, 2)",
+   "expect": 10,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "-each % 4",
+   "expect": -2,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "item": "dc00000o",
+   "src": "if(each > 10, \"big\", \"small\")",
+   "expect": "big",
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "count(#costs)",
+   "expect": 3,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "sum(#costs.amount)",
+   "expect": 396,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "min(#costs.amount)",
+   "expect": 60,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "avg(#costs.amount) * 2",
+   "expect": 264,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "sum(#costs.each)",
+   "expect": 142,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "min(#costs.each)",
+   "expect": 30,
+   "battery": true
+  },
+  {
+   "fixture": "split",
+   "page": true,
+   "src": "avg(#costs.each) * 2",
+   "expect": 94.66666666666667,
+   "battery": true
   },
   {
    "fixture": "sprint",

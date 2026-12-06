@@ -1,5 +1,5 @@
 {
- "dpml": "2.1",
+ "dpml": "2.2",
  "title": "Recipe box",
  "root": {
   "k": "doc",
@@ -200,6 +200,7 @@
          "type": "records",
          "label": "Steps",
          "view": "list",
+         "numbered": "",
          "add": "Add a step",
          "data-marble-id": "bb00000i"
         },

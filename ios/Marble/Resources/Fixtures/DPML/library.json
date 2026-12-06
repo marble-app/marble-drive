@@ -1,0 +1,344 @@
+{
+ "dpml": "2.2",
+ "title": "Library loans",
+ "root": {
+  "k": "doc",
+  "id": "ad000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ad000001",
+    "text": "Library loans"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "ad000002",
+    "text": "overdue",
+    "runs": [
+     {
+      "value": {
+       "id": "ad000003",
+       "a": {
+        "of": "#loans",
+        "measure": "count",
+        "where": "!returned due < today",
+        "data-marble-id": "ad000003"
+       }
+      }
+     },
+     {
+      "text": " overdue"
+     }
+    ]
+   },
+   {
+    "k": "overview-detail",
+    "id": "ad000004",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "ad000004"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ad000005",
+      "a": {
+       "id": "loans",
+       "view": "list",
+       "where": "!returned",
+       "sort-by": "due",
+       "show": "book member due",
+       "highlight": "due < today",
+       "add": "Lend a book",
+       "data-marble-id": "ad000005"
+      },
+      "fields": [
+       {
+        "id": "ad000006",
+        "name": "title",
+        "type": "text",
+        "label": "Note",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Note",
+         "data-marble-id": "ad000006"
+        }
+       },
+       {
+        "id": "ad000007",
+        "name": "book",
+        "type": "ref",
+        "label": "Book",
+        "a": {
+         "name": "book",
+         "type": "ref",
+         "label": "Book",
+         "of": "#books",
+         "data-marble-id": "ad000007"
+        }
+       },
+       {
+        "id": "ad000008",
+        "name": "member",
+        "type": "ref",
+        "label": "Member",
+        "a": {
+         "name": "member",
+         "type": "ref",
+         "label": "Member",
+         "of": "#members",
+         "data-marble-id": "ad000008"
+        }
+       },
+       {
+        "id": "ad000009",
+        "name": "due",
+        "type": "date",
+        "label": "Due",
+        "a": {
+         "name": "due",
+         "type": "date",
+         "label": "Due",
+         "data-marble-id": "ad000009"
+        }
+       },
+       {
+        "id": "ad00000a",
+        "name": "returned",
+        "type": "toggle",
+        "label": "Returned",
+        "a": {
+         "name": "returned",
+         "type": "toggle",
+         "label": "Returned",
+         "data-marble-id": "ad00000a"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "ad00000c",
+        "a": {
+         "book": "b1",
+         "member": "m1",
+         "due": "2026-11-28"
+        },
+        "t": {},
+        "img": {}
+       },
+       {
+        "id": "ad00000d",
+        "a": {
+         "book": "b2",
+         "member": "m1",
+         "due": "2026-12-19"
+        },
+        "t": {},
+        "img": {}
+       },
+       {
+        "id": "ad00000e",
+        "a": {
+         "book": "b3",
+         "member": "m2",
+         "due": "2026-12-12"
+        },
+        "t": {},
+        "img": {}
+       }
+      ],
+      "c": [
+       {
+        "k": "action",
+        "id": "ad00000b",
+        "a": {
+         "label": "Returned",
+         "for": "item",
+         "set": "returned",
+         "key": "r",
+         "data-marble-id": "ad00000b"
+        },
+        "c": []
+       }
+      ],
+      "actions": [
+       {
+        "k": "action",
+        "id": "ad00000b",
+        "a": {
+         "label": "Returned",
+         "for": "item",
+         "set": "returned",
+         "key": "r",
+         "data-marble-id": "ad00000b"
+        },
+        "c": []
+       }
+      ]
+     },
+     {
+      "k": "detail",
+      "id": "ad00000f",
+      "a": {
+       "fields": "book member due returned",
+       "data-marble-id": "ad00000f"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "ad00000g",
+    "text": "Members"
+   },
+   {
+    "k": "collection",
+    "id": "ad00000h",
+    "a": {
+     "id": "members",
+     "view": "list",
+     "show": "loans",
+     "add": "Add a member",
+     "data-marble-id": "ad00000h"
+    },
+    "fields": [
+     {
+      "id": "ad00000i",
+      "name": "title",
+      "type": "text",
+      "label": "Member",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Member",
+       "data-marble-id": "ad00000i"
+      }
+     },
+     {
+      "id": "ad00000j",
+      "name": "loans",
+      "type": "referrers",
+      "label": "On loan",
+      "a": {
+       "name": "loans",
+       "type": "referrers",
+       "label": "On loan",
+       "of": "#loans",
+       "by": "member",
+       "where": "!returned",
+       "data-marble-id": "ad00000j"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ad00000k",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "ad00000l",
+        "text": "Ines Duarte",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "m1"
+     },
+     {
+      "id": "ad00000m",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "ad00000n",
+        "text": "Theo Grant",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "m2"
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "ad00000o",
+    "text": "Books"
+   },
+   {
+    "k": "collection",
+    "id": "ad00000p",
+    "a": {
+     "id": "books",
+     "view": "list",
+     "add": "Add a book",
+     "data-marble-id": "ad00000p"
+    },
+    "fields": [
+     {
+      "id": "ad00000q",
+      "name": "title",
+      "type": "text",
+      "label": "Book",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Book",
+       "data-marble-id": "ad00000q"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ad00000r",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "ad00000s",
+        "text": "The Design of Everyday Things",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "b1"
+     },
+     {
+      "id": "ad00000t",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "ad00000u",
+        "text": "Thinking with Type",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "b2"
+     },
+     {
+      "id": "ad00000v",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "ad00000w",
+        "text": "A Pattern Language",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "b3"
+     }
+    ],
+    "c": [],
+    "actions": []
+   }
+  ]
+ }
+}

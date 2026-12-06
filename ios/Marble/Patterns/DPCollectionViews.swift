@@ -178,8 +178,28 @@ struct DPCollectionReading {
 
     /// The drawn form: the view's first fit that this width meets.
     var drawn: String {
-        DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count, days: Int(attrs["days"] ?? "") ?? 14)
+        DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count, days: Int(attrs["days"] ?? "") ?? 14,
+                       cols: view == "pivot" ? groups(of: attrs["cols-by"]).count : 0)
     }
+
+    /// The values a field takes, as groups: a choice's options, a ref's
+    /// records, or the values the records hold, in order. A pivot's rows and
+    /// columns.
+    func groups(of name: String?) -> [DPOption] {
+        guard let name, let f = node.field(named: name) else { return [] }
+        if f.type == "choice" { return f.options }
+        if f.type == "ref", let t = target(of: f) {
+            return t.items.map { DPOption(id: "\(f.name)=\($0.refKey)", value: $0.refKey, label: $0.words(t.titleField?.name ?? "title")) }
+        }
+        var seen: [String] = []
+        for it in node.items { let v = it.attrs[f.name] ?? it.words(f.name); if !v.isEmpty, !seen.contains(v) { seen.append(v) } }
+        let numeric = ["number", "money", "range", "rating"].contains(f.type)
+        seen.sort { numeric ? (Double($0) ?? 0) < (Double($1) ?? 0) : $0.localizedStandardCompare($1) == .orderedAscending }
+        return seen.map { DPOption(id: "\(f.name)=\($0)", value: $0, label: $0) }
+    }
+
+    /// Records are numbered in order by the kit (`numbered`), never typed.
+    var numbered: Bool { attrs["numbered"] != nil }
 
     var rowPadding: CGFloat {
         switch density { case "compact": return 6; case "comfortable": return 14; default: return 10 }
@@ -340,6 +360,7 @@ struct DPCollectionView: View {
         case "focus": DPFocusView(node: node, reading: r)
         case "matrix", "matrix-week": DPMatrixView(node: node, reading: r, onOpen: onOpen)
         case "canvas", "placed-list": DPCanvasView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "pivot", "pivot-list": DPPivotView(node: node, reading: r, onOpen: onOpen, openID: openID)
         default: rows(task: false)
         }
     }
@@ -387,8 +408,13 @@ struct DPCollectionView: View {
             ForEach(Array(its.enumerated()), id: \.element.id) { i, it in
                 if i > 0 { Divider().padding(.leading, task ? 46 : 14) }
                 VStack(spacing: 0) {
-                    DPRow(item: it, reading: r, task: task, open: onOpen, isOpen: it.id == openID, focused: $focused)
-                        .contextMenu { menu(for: it, among: its) }
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        if r.numbered {
+                            Text("\(i + 1).").foregroundStyle(DPStyle.muted).monospacedDigit().frame(minWidth: 22, alignment: .trailing).padding(.leading, 12)
+                        }
+                        DPRow(item: it, reading: r, task: task, open: onOpen, isOpen: it.id == openID, focused: $focused)
+                    }
+                    .contextMenu { menu(for: it, among: its) }
                     if it.id == openID, let inPlaceDetail {
                         inPlaceDetail(it).padding(.horizontal, 14).padding(.bottom, 12)
                     }

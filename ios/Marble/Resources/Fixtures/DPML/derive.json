@@ -525,6 +525,83 @@
   "expect": 181
  },
  {
+  "fixture": "grades",
+  "collection": "scores",
+  "measure": "count",
+  "where": "",
+  "expect": 5
+ },
+ {
+  "fixture": "grades",
+  "collection": "scores",
+  "measure": "sum:score",
+  "where": "",
+  "expect": 439
+ },
+ {
+  "fixture": "grades",
+  "collection": "scores",
+  "measure": "avg:score",
+  "where": "",
+  "expect": 87.8
+ },
+ {
+  "fixture": "grades",
+  "collection": "scores",
+  "measure": "min:score",
+  "where": "",
+  "expect": 79
+ },
+ {
+  "fixture": "grades",
+  "collection": "scores",
+  "measure": "max:score",
+  "where": "",
+  "expect": 95
+ },
+ {
+  "fixture": "grades",
+  "collection": "students",
+  "measure": "count",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "grades",
+  "collection": "students",
+  "measure": "sum:average",
+  "where": "",
+  "expect": 267
+ },
+ {
+  "fixture": "grades",
+  "collection": "students",
+  "measure": "avg:average",
+  "where": "",
+  "expect": 89
+ },
+ {
+  "fixture": "grades",
+  "collection": "students",
+  "measure": "min:average",
+  "where": "",
+  "expect": 82
+ },
+ {
+  "fixture": "grades",
+  "collection": "students",
+  "measure": "max:average",
+  "where": "",
+  "expect": 95
+ },
+ {
+  "fixture": "grades",
+  "collection": "works",
+  "measure": "count",
+  "where": "",
+  "expect": 3
+ },
+ {
   "fixture": "groceries",
   "collection": "buy",
   "measure": "count",
@@ -614,6 +691,41 @@
   "measure": "share",
   "where": "!got",
   "expect": 60
+ },
+ {
+  "fixture": "gym",
+  "collection": "workouts",
+  "measure": "count",
+  "where": "",
+  "expect": 2
+ },
+ {
+  "fixture": "gym",
+  "collection": "workouts",
+  "measure": "sum:volume",
+  "where": "",
+  "expect": 6245
+ },
+ {
+  "fixture": "gym",
+  "collection": "workouts",
+  "measure": "avg:volume",
+  "where": "",
+  "expect": 3122.5
+ },
+ {
+  "fixture": "gym",
+  "collection": "workouts",
+  "measure": "min:volume",
+  "where": "",
+  "expect": 2925
+ },
+ {
+  "fixture": "gym",
+  "collection": "workouts",
+  "measure": "max:volume",
+  "where": "",
+  "expect": 3320
  },
  {
   "fixture": "habits",
@@ -866,6 +978,55 @@
   "measure": "max:amount",
   "where": "",
   "expect": 120
+ },
+ {
+  "fixture": "library",
+  "collection": "loans",
+  "measure": "count",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "library",
+  "collection": "loans",
+  "measure": "count",
+  "where": "returned",
+  "expect": 0
+ },
+ {
+  "fixture": "library",
+  "collection": "loans",
+  "measure": "count",
+  "where": "!returned",
+  "expect": 3
+ },
+ {
+  "fixture": "library",
+  "collection": "loans",
+  "measure": "share",
+  "where": "returned",
+  "expect": 0
+ },
+ {
+  "fixture": "library",
+  "collection": "loans",
+  "measure": "share",
+  "where": "!returned",
+  "expect": 100
+ },
+ {
+  "fixture": "library",
+  "collection": "members",
+  "measure": "count",
+  "where": "",
+  "expect": 2
+ },
+ {
+  "fixture": "library",
+  "collection": "books",
+  "measure": "count",
+  "where": "",
+  "expect": 3
  },
  {
   "fixture": "pizza21",
@@ -1559,6 +1720,468 @@
   "measure": "share",
   "where": "verdict!=keep",
   "expect": 75
+ },
+ {
+  "fixture": "samples",
+  "collection": "boxes",
+  "measure": "count",
+  "where": "",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "boxes",
+  "measure": "sum:count",
+  "where": "",
+  "expect": 4
+ },
+ {
+  "fixture": "samples",
+  "collection": "boxes",
+  "measure": "avg:count",
+  "where": "",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "boxes",
+  "measure": "min:count",
+  "where": "",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "boxes",
+  "measure": "max:count",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "count",
+  "where": "",
+  "expect": 4
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "count",
+  "where": "status=frozen",
+  "expect": 3
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "count",
+  "where": "status=out",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "count",
+  "where": "status!=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "share",
+  "where": "status=frozen",
+  "expect": 75
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "share",
+  "where": "status=out",
+  "expect": 25
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "share",
+  "where": "status!=frozen",
+  "expect": 25
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:row",
+  "where": "",
+  "expect": 7
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:row",
+  "where": "status=frozen",
+  "expect": 6
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:row",
+  "where": "status=out",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:row",
+  "where": "status!=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:row",
+  "where": "",
+  "expect": 1.75
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:row",
+  "where": "status=frozen",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:row",
+  "where": "status=out",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:row",
+  "where": "status!=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:row",
+  "where": "",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:row",
+  "where": "status=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:row",
+  "where": "status=out",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:row",
+  "where": "status!=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:row",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:row",
+  "where": "status=frozen",
+  "expect": 3
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:row",
+  "where": "status=out",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:row",
+  "where": "status!=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:col",
+  "where": "",
+  "expect": 10
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:col",
+  "where": "status=frozen",
+  "expect": 8
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:col",
+  "where": "status=out",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "sum:col",
+  "where": "status!=frozen",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:col",
+  "where": "",
+  "expect": 2.5
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:col",
+  "where": "status=frozen",
+  "expect": 2.6666666666666665
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:col",
+  "where": "status=out",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "avg:col",
+  "where": "status!=frozen",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:col",
+  "where": "",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:col",
+  "where": "status=frozen",
+  "expect": 1
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:col",
+  "where": "status=out",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "min:col",
+  "where": "status!=frozen",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:col",
+  "where": "",
+  "expect": 5
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:col",
+  "where": "status=frozen",
+  "expect": 5
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:col",
+  "where": "status=out",
+  "expect": 2
+ },
+ {
+  "fixture": "samples",
+  "collection": "samples",
+  "measure": "max:col",
+  "where": "status!=frozen",
+  "expect": 2
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "count",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "sum:paid",
+  "where": "",
+  "expect": 396
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "avg:paid",
+  "where": "",
+  "expect": 132
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "min:paid",
+  "where": "",
+  "expect": 60
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "max:paid",
+  "where": "",
+  "expect": 240
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "sum:share",
+  "where": "",
+  "expect": 396
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "avg:share",
+  "where": "",
+  "expect": 132
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "min:share",
+  "where": "",
+  "expect": 112
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "max:share",
+  "where": "",
+  "expect": 142
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "sum:balance",
+  "where": "",
+  "expect": 0
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "avg:balance",
+  "where": "",
+  "expect": 0
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "min:balance",
+  "where": "",
+  "expect": -82
+ },
+ {
+  "fixture": "split",
+  "collection": "people",
+  "measure": "max:balance",
+  "where": "",
+  "expect": 128
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "count",
+  "where": "",
+  "expect": 3
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "sum:amount",
+  "where": "",
+  "expect": 396
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "avg:amount",
+  "where": "",
+  "expect": 132
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "min:amount",
+  "where": "",
+  "expect": 60
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "max:amount",
+  "where": "",
+  "expect": 240
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "sum:each",
+  "where": "",
+  "expect": 142
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "avg:each",
+  "where": "",
+  "expect": 47.333333333333336
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "min:each",
+  "where": "",
+  "expect": 30
+ },
+ {
+  "fixture": "split",
+  "collection": "costs",
+  "measure": "max:each",
+  "where": "",
+  "expect": 80
  },
  {
   "fixture": "sprint",

@@ -673,11 +673,22 @@ struct DPStatView: View {
 struct DPFormView: View {
     let node: DPNode
     @State private var width: CGFloat = 0
+    /// What is typed in the form's search box (`search`): the page's.
+    @State private var query = ""
 
     private var drawn: String { DPVocab.fitFor("form", "labels", node.attrs["labels"] ?? "top", width: Double(width)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if node.attrs["search"] != nil {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(DPStyle.muted)
+                    TextField("Search settings", text: $query)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
             ForEach(node.children) { c in
                 if c.kind == "field" {
                     DPFormFieldView(node: c).dpCard()
@@ -687,15 +698,34 @@ struct DPFormView: View {
             }
         }
         .environment(\.dpLabelsLeft, drawn == "left")
+        .environment(\.dpFormQuery, query)
         .frame(maxWidth: .infinity, alignment: .leading)
         .dpMeasureWidth($width)
     }
 }
 
+private struct DPFormQueryKey: EnvironmentKey { static let defaultValue = "" }
+extension EnvironmentValues {
+    /// A form's search: fields whose label does not hold it are not drawn.
+    var dpFormQuery: String {
+        get { self[DPFormQueryKey.self] }
+        set { self[DPFormQueryKey.self] = newValue }
+    }
+}
+
 struct DPFieldsetView: View {
     let node: DPNode
+    @Environment(\.dpFormQuery) private var query
+
+    private var matches: Bool {
+        query.isEmpty || node.children.contains { $0.field?.label.localizedCaseInsensitiveContains(query) == true }
+    }
 
     var body: some View {
+        if matches { group }
+    }
+
+    private var group: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label = node.label, !label.isEmpty {
                 Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted).padding(.leading, 4)
@@ -716,8 +746,10 @@ struct DPFormFieldView: View {
     @Environment(DPDocument.self) private var doc
     @Environment(\.dpLabelsLeft) private var labelsLeft
 
+    @Environment(\.dpFormQuery) private var query
+
     var body: some View {
-        if let f = node.field, doc.shows(node) {
+        if let f = node.field, doc.shows(node), query.isEmpty || f.label.localizedCaseInsensitiveContains(query) {
             VStack(alignment: .leading, spacing: 4) {
                 if f.type == "toggle" {
                     Toggle(f.label, isOn: Binding(get: { node.attrs["value"] != nil }, set: { doc.setAttr(node.id, "value", $0 ? "" : nil) }))

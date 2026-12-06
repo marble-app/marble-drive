@@ -103,7 +103,8 @@ final class DPDocument {
         func walk(_ n: DPNode) {
             if n.kind == "collection", n.nestedField == nil, let h = n.attrs["id"] {
                 taken.insert(h)
-                if h == id, found == nil { found = .collection(DPXCollection.of(fields: n.fields, items: n.items)) }
+                let open = n.parent?.kind == "overview-detail" ? n.parent?.attrs["open"] : nil
+                if h == id, found == nil { found = .collection(DPXCollection.of(fields: n.fields, items: n.items), open: open) }
             }
             if n.kind == "field", let f = n.field {
                 let v: String? = f.type == "toggle" ? (n.attrs["value"] != nil ? "" : nil) : n.attrs["value"]

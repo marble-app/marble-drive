@@ -269,8 +269,11 @@ struct DPTimelineView: View {
     private func s(_ it: DPItem) -> Int? { it.attrs[startField].map { DPExpr.dayOf($0) } }
     private func e(_ it: DPItem) -> Int? { endField.flatMap { it.attrs[$0] }.map { DPExpr.dayOf($0) } }
     private var lanes: [(DPOption?, [DPItem])] {
-        if reading.groupField != nil { return reading.groups.map { ($0, reading.items(in: $0.value).filter { s($0) != nil }) } }
-        return [(nil, reading.items.filter { s($0) != nil })]
+        let dated = reading.items.filter { s($0) != nil }
+        if reading.groupField != nil {
+            return reading.groups.map { g -> (DPOption?, [DPItem]) in (Optional(g), dated.filter { reading.group(of: $0) == g.value }) }
+        }
+        return [(nil, dated)]
     }
     private var range: (Int, Int) {
         let all = reading.items.compactMap(s) + reading.items.compactMap(e)
@@ -455,7 +458,14 @@ struct DPChartView: View {
         let keys = xField.map { ["date", "datetime", "choice"].contains($0.type) } == true ? order.sorted() : order
         return keys.map { gk in
             let g = groups[gk]!
-            let v: Double = kind == "avg" ? (g.values.isEmpty ? 0 : g.values.reduce(0, +) / Double(g.values.count)) : (kind == "count" ? Double(g.values.count) : g.values.reduce(0, +))
+            let v: Double
+            switch kind {
+            case "avg": v = g.values.isEmpty ? 0 : g.values.reduce(0, +) / Double(g.values.count)
+            case "count": v = Double(g.values.count)
+            case "min": v = g.values.min() ?? 0
+            case "max": v = g.values.max() ?? 0
+            default: v = g.values.reduce(0, +)
+            }
             return Point(id: gk, label: g.label, series: g.series, value: v)
         }
     }
@@ -1134,6 +1144,127 @@ struct DPActionStyle: ViewModifier {
             content.buttonStyle(.borderedProminent).tint(DPStyle.ink).foregroundStyle(DPStyle.paper)
         } else {
             content.buttonStyle(.bordered).tint(DPStyle.ink)
+        }
+    }
+}
+
+
+// MARK: grid by two
+
+/// Records laid out by two fields: rows by one (`rows-by`), columns by the
+/// other (`cols-by`), each cell the record there (its `value`), and a
+/// summary of each row (`summary`: avg, sum, count, min, max). Press a cell
+/// to open its record, or an empty one to add a record there. Under the
+/// room its columns need, each row lists its cells.
+struct DPPivotView: View {
+    let node: DPNode
+    let reading: DPCollectionReading
+    var onOpen: ((DPItem) -> Void)?
+    var openID: String?
+    @Environment(DPDocument.self) private var doc
+
+    private var rowsBy: String? { reading.attrs["rows-by"] }
+    private var colsBy: String? { reading.attrs["cols-by"] }
+    private var valueField: DPField? { reading.attrs["value"].flatMap { node.field(named: $0) } }
+    private var summary: String? { reading.attrs["summary"] }
+
+    private func cell(_ row: String, _ col: String) -> [DPItem] {
+        reading.items.filter { ($0.attrs[rowsBy ?? ""] ?? $0.words(rowsBy ?? "")) == row && ($0.attrs[colsBy ?? ""] ?? $0.words(colsBy ?? "")) == col }
+    }
+    private func text(_ it: DPItem) -> String {
+        guard let f = valueField else { return it.words(reading.titleField?.name ?? "title") }
+        if f.isCalc { return DPDerive.format(doc.calcValue(it, f), f.type == "money" ? "money" : "number") }
+        if f.isWords { return it.words(f.name) }
+        if f.type == "money" { return DPDerive.format(Double(it.attrs[f.name] ?? ""), "money", currency: f.attrs["currency"] ?? "USD") }
+        return it.attrs[f.name] ?? ""
+    }
+    private func summarize(_ row: String) -> String {
+        guard let summary, let f = valueField else { return "" }
+        let its = reading.items.filter { ($0.attrs[rowsBy ?? ""] ?? "") == row }
+        let nums = its.compactMap { DPExpr.num(doc.fieldValue($0, f)) }
+        let v: Double?
+        switch summary {
+        case "count": v = Double(its.count)
+        case "sum": v = nums.reduce(0, +)
+        case "min": v = nums.min()
+        case "max": v = nums.max()
+        default: v = nums.isEmpty ? nil : nums.reduce(0, +) / Double(nums.count)
+        }
+        return DPDerive.format(v, f.type == "money" ? "money" : "number")
+    }
+    private func add(_ row: String, _ col: String) {
+        guard reading.addLabel != nil, let r = rowsBy, let c = colsBy else { return }
+        if let it = doc.addItem(to: node, attrs: [(r, row), (c, col)]) { onOpen?(it) }
+    }
+    private var summaryTitle: String {
+        switch summary { case "count": return "Count"; case "sum": return "Total"; case "min": return "Lowest"; case "max": return "Highest"; default: return "Average" }
+    }
+
+    var body: some View {
+        let rows = reading.groups(of: rowsBy)
+        let cols = reading.groups(of: colsBy)
+        if reading.drawn == "pivot-list" {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(rows) { r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(r.label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted)
+                            Spacer()
+                            if summary != nil { Text("\(summaryTitle) \(summarize(r.value))").font(.subheadline).foregroundStyle(DPStyle.muted).monospacedDigit() }
+                        }
+                        VStack(spacing: 0) {
+                            ForEach(Array(cols.enumerated()), id: \.element.id) { j, c in
+                                if j > 0 { Divider().padding(.leading, 14) }
+                                let its = cell(r.value, c.value)
+                                HStack {
+                                    Text(c.label)
+                                    Spacer()
+                                    Text(its.first.map(text) ?? "–").foregroundStyle(its.isEmpty ? DPStyle.faint : DPStyle.ink).monospacedDigit()
+                                }
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                                .onTapGesture { if let it = its.first { onOpen?(it) } else { add(r.value, c.value) } }
+                            }
+                        }
+                        .dpCard()
+                    }
+                }
+            }
+        } else {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Text("").frame(width: CGFloat(DPVocab.pivotRow), alignment: .leading)
+                    ForEach(cols) { c in Text(c.label).lineLimit(1).frame(width: CGFloat(DPVocab.pivotCell)) }
+                    if summary != nil { Text(summaryTitle).frame(width: CGFloat(DPVocab.pivotCell)) }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(DPStyle.muted)
+                .padding(.vertical, 8)
+                ForEach(rows) { r in
+                    Divider()
+                    HStack(spacing: 0) {
+                        Text(r.label).fontWeight(.medium).lineLimit(1).frame(width: CGFloat(DPVocab.pivotRow), alignment: .leading)
+                        ForEach(cols) { c in
+                            let its = cell(r.value, c.value)
+                            Text(its.first.map(text) ?? "")
+                                .font(.callout)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .frame(width: CGFloat(DPVocab.pivotCell) - 6, height: 36)
+                                .background(its.first.map { $0.id == openID } == true ? DPStyle.accentSoft : (its.isEmpty ? Color.clear : DPStyle.paper2), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .frame(width: CGFloat(DPVocab.pivotCell))
+                                .contentShape(Rectangle())
+                                .onTapGesture { if let it = its.first { onOpen?(it) } else { add(r.value, c.value) } }
+                                .accessibilityLabel("\(r.label), \(c.label): \(its.first.map(text) ?? "empty")")
+                        }
+                        if summary != nil { Text(summarize(r.value)).fontWeight(.semibold).monospacedDigit().frame(width: CGFloat(DPVocab.pivotCell)) }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(.horizontal, 10)
+            .dpCard()
         }
     }
 }
