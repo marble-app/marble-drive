@@ -205,6 +205,8 @@ struct NodeView: View {
             FlowBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
         case "tools":
             if pageTools == nil { ToolsRow(node: node, engine: engine) }
+        case "dpml":
+            DPMLRegion(node: node, engine: engine)
         default:
             EmptyView()
         }

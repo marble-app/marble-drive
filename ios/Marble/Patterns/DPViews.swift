@@ -71,7 +71,15 @@ extension View {
 }
 
 private struct DPLabelsLeftKey: EnvironmentKey { static let defaultValue = false }
+private struct DPInPageKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    /// Drawn inside a page that scrolls (a DPML region of a live page), so a
+    /// pattern adds no bar or scroll view of its own.
+    var dpInPage: Bool {
+        get { self[DPInPageKey.self] }
+        set { self[DPInPageKey.self] = newValue }
+    }
+
     /// A form that has room puts its labels beside its fields.
     var dpLabelsLeft: Bool {
         get { self[DPLabelsLeftKey.self] }
@@ -156,6 +164,20 @@ struct DPDocumentView: View {
         }
         .environment(document)
         .tint(DPStyle.accent)
+    }
+}
+
+/// A DPML region of a page the app draws natively: the patterns in the
+/// page's own column, with no bar and no scroll view of their own. The page
+/// scrolls them, and a detail that pushes goes onto the page's own stack.
+struct DPRegionView: View {
+    let document: DPDocument
+
+    var body: some View {
+        DPChildren(node: document.root)
+            .environment(document)
+            .environment(\.dpInPage, true)
+            .tint(DPStyle.accent)
     }
 }
 

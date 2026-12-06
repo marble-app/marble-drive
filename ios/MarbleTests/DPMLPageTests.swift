@@ -1,0 +1,70 @@
+import XCTest
+@testable import Marble
+
+/// A DPML region of a live page, end to end in a real web view: dpml-read.js
+/// finds it, native.js posts it as k "dpml" instead of guessing at it,
+/// PatternKit reads it, and a gesture on the phone lands on the page and comes
+/// back in the next read. The page is Fixtures/Sprint Board.html.
+@MainActor
+final class DPMLPageTests: XCTestCase {
+    private struct TimedOut: Error {}
+
+    private func wait(_ what: String, timeout: Double = 30, until done: () -> Bool) async throws {
+        let end = Date().addingTimeInterval(timeout)
+        while !done() {
+            if Date() > end { XCTFail("timed out waiting for \(what)"); throw TimedOut() }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private func region(_ engine: PageEngine) -> PageNode? {
+        func find(_ nodes: [PageNode]) -> PageNode? {
+            for n in nodes {
+                if n.k == "dpml" { return n }
+                if let f = find(n.c ?? []) { return f }
+            }
+            return nil
+        }
+        return engine.tree.flatMap { find($0.nodes) }
+    }
+
+    /// What the page holds now for a record's field, read the way the app reads it.
+    private func value(_ engine: PageEngine, _ item: String, _ field: String) -> String? {
+        guard let json = region(engine)?.dpml, let doc = try? DPDocument(json: json, sink: DPLogSink()) else { return nil }
+        return doc.collection("tasks")?.items.first { $0.id == item }?.attrs[field]
+    }
+
+    func testARegionIsDrawnFromItsRecordsAndAGestureComesBack() async throws {
+        let client = DemoDriveClient()
+        let engine = PageEngine(path: "Work/Sprint Board", client: client)
+        try await wait("the page to describe itself") { region(engine) != nil }
+
+        let node = try XCTUnwrap(region(engine))
+        XCTAssertEqual(node.key, "m:sb-board", "the region is the box that holds the patterns, not the page")
+        let tree = try XCTUnwrap(engine.tree)
+        XCTAssertTrue(tree.nodes.contains { $0.t?.contains("Anything not done") == true }, "the words after the region are still the page's")
+        XCTAssertFalse(tree.nodes.contains { $0.k == "board" || $0.k == "cards" }, "nothing in the region was guessed at")
+
+        let doc = try DPDocument(json: XCTUnwrap(node.dpml), sink: DPPageSink(engine: engine, key: node.key))
+        let tasks = try XCTUnwrap(doc.collection("tasks"))
+        XCTAssertEqual(tasks.items.count, 4)
+        XCTAssertEqual(tasks.attrs["view"], "kanban-board")
+        XCTAssertEqual(DPDerive.derive(tasks, measure: "count", whereClause: "status!=done"), 3)
+        XCTAssertEqual(DPDerive.derive(tasks, measure: "sum:points", whereClause: "status!=done"), 10)
+
+        // A card moved to Doing on the phone is moved on the page.
+        let card = try XCTUnwrap(tasks.items.first { $0.id == "sb-i2" })
+        doc.moveToGroup(card, field: "status", value: "doing")
+        XCTAssertEqual(card.attrs["status"], "doing", "the phone shows the move at once")
+        try await wait("the page to hold the move") { value(engine, "sb-i2", "status") == "doing" }
+
+        // Opening a record is a look, and the page keeps it too.
+        let od = try XCTUnwrap(doc.allNodes("overview-detail").first)
+        doc.setAttr(od.id, "open", "sb-i2", look: true)
+        try await wait("the page to hold the open record") {
+            guard let json = region(engine)?.dpml, let d = try? DPDocument(json: json, sink: DPLogSink()) else { return false }
+            return d.allNodes("overview-detail").first?.attrs["open"] == "sb-i2"
+        }
+        _ = client
+    }
+}

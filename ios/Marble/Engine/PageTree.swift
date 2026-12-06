@@ -29,7 +29,7 @@ struct PageTokens: Decodable, Equatable {
 final class PageNode: Decodable, Identifiable {
     /// text, section, group, list, cards, board, choose, button, check,
     /// toggle, field, menu, slider, img, island, table, details, bar, rule,
-    /// flow, tools
+    /// flow, tools, dpml
     let k: String
     let key: String
     var id: String { key }
@@ -114,6 +114,10 @@ final class PageNode: Decodable, Identifiable {
     let add: String?
     let flow: PageNode?
     let tools: PageNode?
+
+    /// A part of the page written in DPML (k "dpml"): the tree tree.mjs
+    /// reads from it, as JSON, which PatternKit draws natively.
+    let dpml: String?
 
     var isHeading: Bool { (h ?? 0) > 0 }
 }

@@ -853,6 +853,55 @@
 
   let budget = 6000;
 
+  // ------------------------------------------------------------------ DPML
+
+  // A part of the page written in DPML (records held in pattern elements)
+  // says what it is, so it is not guessed at: dpml-read.js, injected beside
+  // this script, reads it as the tree PatternKit draws, and the app draws it
+  // natively. A gesture there comes back as Marble ops (act 'dpml'), applied
+  // and filed here the way the page's own kit files them.
+  let dpRegions = null;
+  const dpmlNode = (el) => {
+    try {
+      return { k: 'dpml', key: keyOf(el), dpml: JSON.stringify(window.__dpmlRead.read(el)) };
+    } catch (err) {
+      post({ type: 'error', message: `dpml: ${String(err?.stack || err)}` });
+      return null;
+    }
+  };
+  // With no host (a sample page) the ops are made here, as the kit does.
+  const dpByID = (id) => window.marble?.byId?.(id) || document.querySelector(`[data-marble-id="${CSS.escape(id)}"]`);
+  const dpApplyHere = (op) => {
+    const el = op.id ? dpByID(op.id) : null;
+    if (op.type === 'setAttr') { if (op.value === null || op.value === undefined) el?.removeAttribute(op.name); else el?.setAttribute(op.name, op.value); }
+    else if (op.type === 'setText') { if (el) el.textContent = op.text; }
+    else if (op.type === 'remove') el?.remove();
+    else if (op.type === 'move') { const p = dpByID(op.parentId); if (p && el) p.insertBefore(el, op.beforeId ? dpByID(op.beforeId) : null); }
+    else if (op.type === 'insert') {
+      const t = document.createElement('template');
+      t.innerHTML = op.html;
+      dpByID(op.parentId)?.insertBefore(t.content, op.beforeId ? dpByID(op.beforeId) : null);
+    }
+  };
+  const fileDpml = ({ ops = [], look = false } = {}) => {
+    // The app sends the ops as JSON, the bytes PatternKit filed.
+    if (typeof ops === 'string') ops = JSON.parse(ops);
+    const m = window.marble?.apply && window.marble?.op ? window.marble : null;
+    const inverse = [];
+    for (const op of ops) {
+      if (m) {
+        if (!look) { try { inverse.unshift(m.invert(op)); } catch { /* nothing to invert */ } }
+        m.apply(op);
+      } else dpApplyHere(op);
+    }
+    if (m) {
+      for (const op of ops) m.op(op, look ? { look: true } : undefined);
+      if (!look && inverse.length) m.record?.({ redo: ops, undo: inverse });
+    }
+    window.dpml?.schedule?.();
+    return true;
+  };
+
   const textNode = (el, cs) => {
     const t = runs(el, cs).trim();
     if (!t) return null;
@@ -1089,6 +1138,8 @@
     if (!shown(el, cs)) return null;
     budget -= 1;
     const tag = el.tagName;
+
+    if (dpRegions?.has(el)) return dpmlNode(el);
 
     // A note, or any editable area holding lines, is one writing surface.
     if (isFlow(el)) return flowNode(el);
@@ -1698,6 +1749,11 @@
     inkColour = bcs.color;
     budget = 6000;
     const start = performance.now();
+    try {
+      dpRegions = window.__dpmlRead ? new Set(window.__dpmlRead.regions(body)) : null;
+    } catch {
+      dpRegions = null;
+    }
     const notesAt = notesHost();
     if (notesAt) {
       const node = notesNode(notesAt);
@@ -1878,6 +1934,10 @@
         break;
       case 'remove':
         return fileRemove(el);
+      case 'dpml':
+        fileDpml(value ?? {});
+        soon(60);
+        return true;
       case 'move':
         return fileMove(el, value);
       case 'reveal':

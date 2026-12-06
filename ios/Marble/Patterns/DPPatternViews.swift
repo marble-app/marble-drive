@@ -532,8 +532,39 @@ struct DPAppView: View {
         return "\(ch).circle"
     }
     private func select(_ id: String) { doc.setAttr(node.id, "current", id, look: true) }
+    @Environment(\.dpInPage) private var inPage
 
     var body: some View {
+        if inPage { inPageBody } else { ownScreen }
+    }
+
+    /// Inside a page that scrolls, a tab bar or a split view has no screen to
+    /// own: the places are a picker over the current one, as the web draws an
+    /// app in a narrow frame.
+    private var inPageBody: some View {
+        let selection = Binding<String>(get: { currentID }, set: { select($0) })
+        return VStack(alignment: .leading, spacing: 12) {
+            if places.count > 1 {
+                if places.count <= 4 {
+                    Picker(title, selection: selection) {
+                        ForEach(places) { p in Text(label(p)).tag(p.id) }
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    Picker(title, selection: selection) {
+                        ForEach(places) { p in Label(label(p), systemImage: icon(p)).tag(p.id) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+            if let p = places.first(where: { $0.id == currentID }) {
+                DPChildren(node: p, skipTitle: label(p))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var ownScreen: some View {
         Group {
             switch drawn {
             case "sidebar":
