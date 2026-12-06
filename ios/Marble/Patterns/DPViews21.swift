@@ -1003,14 +1003,16 @@ struct DPCanvasView: View {
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(DPStyle.line))
                 .accessibilityLabel("Plan")
             ForEach(placed) { it in
-                let w = CGFloat(n(it, wf) ?? 12) * k, h = CGFloat(n(it, hf) ?? 12) * k
+                // As the web sizes a placed record: its w and h in units, and
+                // never under 56 by 36 points (what a record without them takes).
+                let w = max(CGFloat(n(it, wf) ?? 0) * k, 56), h = max(CGFloat(n(it, hf) ?? 0) * k, 36)
                 let x = CGFloat(n(it, xf) ?? 0) * k + (dragging == it.id ? drag.width : 0)
                 let y = CGFloat(n(it, yf) ?? 0) * k + (dragging == it.id ? drag.height : 0)
                 Group {
                     if let pic = doc.picture(of: node) {
                         // 2.3: the collection's picture draws each record on the plan.
                         DPPictureView(picture: pic, scope: doc.scope(of: it))
-                            .frame(width: max(w, 24), height: max(h, 20))
+                            .frame(width: w, height: h)
                             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(it.id == openID ? DPStyle.accent : Color.clear, lineWidth: 2))
                     } else {
                         Text(it.words(reading.titleField?.name ?? "title"))
@@ -1018,7 +1020,7 @@ struct DPCanvasView: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.center)
                             .padding(2)
-                            .frame(width: max(w, 24), height: max(h, 20))
+                            .frame(width: w, height: h)
                             .background(it.id == openID ? DPStyle.accentSoft : DPStyle.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(it.id == openID ? DPStyle.accent : DPStyle.faint))
                     }
@@ -1038,7 +1040,7 @@ struct DPCanvasView: View {
     }
 
     private func move(_ it: DPItem, dx: Double, dy: Double) {
-        let w = n(it, wf) ?? 12, h = n(it, hf) ?? 12
+        let w = n(it, wf) ?? 0, h = n(it, hf) ?? 0
         let x = min(max(((n(it, xf) ?? 0) + dx).rounded(), 0), max(planeW - w, 0))
         let y = min(max(((n(it, yf) ?? 0) + dy).rounded(), 0), max(planeH - h, 0))
         var ops: [DPOp] = []
@@ -1049,7 +1051,7 @@ struct DPCanvasView: View {
 
     /// A record with no place goes to the middle of the plane, ready to drag.
     func place(_ it: DPItem) {
-        let w = n(it, wf) ?? 12, h = n(it, hf) ?? 12
+        let w = n(it, wf) ?? 0, h = n(it, hf) ?? 0
         doc.perform([.setAttr(id: it.id, name: xf, value: DPExpr.jsNumber(((planeW - w) / 2).rounded())),
                      .setAttr(id: it.id, name: yf, value: DPExpr.jsNumber(((planeH - h) / 2).rounded()))])
     }
