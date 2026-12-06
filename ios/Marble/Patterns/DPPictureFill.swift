@@ -176,14 +176,14 @@ enum DPPictureFill {
 extension DPDocument {
     /// A collection's picture: its own, or, for a nested collection, the one
     /// on the records field that shapes it.
-    func picture(of collection: DPNode) -> DPPicture? {
+    func picture(of collection: DPNode) -> DPPictureTemplate? {
         if let p = collection.picture { return p }
         guard let name = collection.nestedField, let owner = collection.parent, let f = owner.field(named: name) else { return nil }
         return f.picture
     }
 
     /// The picture filled in for a record, or for a form's values.
-    func filled(_ picture: DPPicture, scope: DPXScope?) -> DPSVGNode? {
+    func filled(_ picture: DPPictureTemplate, scope: DPXScope?) -> DPSVGNode? {
         guard let svg = picture.svg, let scope else { return nil }
         return DPPictureFill.fill(svg) { src in (try? DPExpr.evaluate(src, scope)) ?? .null }
     }

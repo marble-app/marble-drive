@@ -172,7 +172,7 @@ struct DPSVGNode: Equatable {
     }
 }
 
-struct DPPicture: Equatable {
+struct DPPictureTemplate: Equatable {
     let id: String
     let attrs: [String: String]
     let svg: DPSVGNode?
@@ -205,7 +205,7 @@ struct DPField: Identifiable, Equatable {
     /// A records field's own fields.
     var fields: [DPField] = []
     /// 2.3: a records field's picture, for each nested record.
-    var picture: DPPicture? = nil
+    var picture: DPPictureTemplate? = nil
 
     var isWords: Bool { type == "text" || type == "long-text" }
     /// Kept as an attribute on the record (not words, a picture or records).
@@ -312,7 +312,7 @@ final class DPNode: Identifiable {
     /// 2.3: a dp-sheet's cells; a collection's dp-picture (or a picture's own);
     /// a dp-suggest's options.
     var cells: [DPCell] = []
-    var picture: DPPicture?
+    var picture: DPPictureTemplate?
     var options: [DPOption] = []
     /// A form's field (kind "field"): its definition; its value is attrs["value"].
     var field: DPField?
@@ -390,10 +390,10 @@ enum DPDecode {
         return a
     }
 
-    static func picture(_ p: DPRawPicture) -> DPPicture {
+    static func picture(_ p: DPRawPicture) -> DPPictureTemplate {
         var a = p.a ?? [:]
         a.removeValue(forKey: "data-marble-id")
-        return DPPicture(id: id(p.id), attrs: a, svg: p.svg.map(DPSVGNode.init))
+        return DPPictureTemplate(id: id(p.id), attrs: a, svg: p.svg.map(DPSVGNode.init))
     }
 
     static func item(_ r: DPRawItem, fields: [DPField] = []) -> DPItem {
@@ -436,7 +436,7 @@ enum DPDecode {
         n.html = r.html.flatMap { markup($0, words: r.text) }
         n.cells = (r.cells ?? []).map { DPCell(id: id($0.id), at: $0.at, text: $0.text, calc: $0.calc) }
         if let p = r.picture { n.picture = picture(p) }
-        else if r.k == "picture" { n.picture = DPPicture(id: n.id, attrs: attrs, svg: r.svg.map(DPSVGNode.init)) }
+        else if r.k == "picture" { n.picture = DPPictureTemplate(id: n.id, attrs: attrs, svg: r.svg.map(DPSVGNode.init)) }
         if r.k == "suggest" { n.options = (r.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label) } }
         n.runs = (r.runs ?? []).enumerated().map { i, run in
             var va = run.value?.a

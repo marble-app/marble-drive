@@ -9,7 +9,7 @@ import SwiftUI
 
 /// A record's (or a form's) picture, filled and drawn.
 struct DPPictureView: View {
-    let picture: DPPicture
+    let picture: DPPictureTemplate
     let scope: DPXScope?
     @Environment(DPDocument.self) private var doc
 
