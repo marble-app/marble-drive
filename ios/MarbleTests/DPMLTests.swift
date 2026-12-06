@@ -162,7 +162,7 @@ final class DPMLTests: XCTestCase {
 
     /// `shown` counts what the collection shows now: its where, the person's
     /// filter, and the words in its search box, as on the web.
-    func testShownFollowsTheSearch() throws {
+    @MainActor func testShownFollowsTheSearch() throws {
         let doc = try document("moving")
         let boxes = try XCTUnwrap(doc.collection("#boxes"))
         let stat = try XCTUnwrap(doc.allNodes("stat").first { $0.attrs["shown"] != nil })
@@ -231,7 +231,7 @@ final class DPMLTests: XCTestCase {
 
     /// A chart's bar pressed files the look the filter menu files (`filtered`
     /// on the collection), and pressed again clears it. The chart keeps every bar.
-    func testABarPressFilters() throws {
+    @MainActor func testABarPressFilters() throws {
         let an = try document("analytics")
         let sink = an.sink as! DPLogSink
         let sales = try XCTUnwrap(an.collection("#sales"))
@@ -301,7 +301,7 @@ final class DPMLTests: XCTestCase {
 
     /// A plan's picture: its src resolves against the page's base, and a data
     /// URL is drawn at once.
-    func testAPlanDrawsItsPicture() throws {
+    @MainActor func testAPlanDrawsItsPicture() throws {
         let doc = try document("moving")
         let furniture = try XCTUnwrap(doc.collection("#furniture"))
         let url = try XCTUnwrap(doc.resolve(furniture.attrs["background"]))

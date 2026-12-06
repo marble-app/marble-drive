@@ -17,13 +17,12 @@ struct DPCollectionReading {
     var search: String? = nil
 
     /// The collection's attributes, with a lens's laid over them. A lens
-    /// takes no filter or search of the collection's (the web kit's rule): it
-    /// shows what the collection's own controls leave, under their own words.
+    /// takes no filter, search or add of the collection's (the web kit draws
+    /// none on a view): it shows what the collection's own controls leave.
     var attrs: [String: String] {
         guard let lens else { return node.attrs }
         var a = node.attrs
-        a.removeValue(forKey: "filter")
-        a.removeValue(forKey: "search")
+        for k in ["filter", "search", "add"] { a.removeValue(forKey: k) }
         for (k, v) in lens.attrs where k != "of" { a[k] = v }
         return a
     }
@@ -655,6 +654,7 @@ struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: V
                     if i > 0 { Divider().padding(.leading, divider) }
                     row(i, it)
                 }
+                .labelStyle(.titleAndIcon)
                 .contextMenu { menu(it) }
                 .swipeActions(edge: .leading, allowsFullSwipe: true) { leading(it) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailing(it) }
@@ -885,7 +885,10 @@ struct DPFieldValue: View {
             case "rating": DPStars(value: Int(Double(v ?? "") ?? 0), max: Int(field.attrs["max"] ?? "") ?? 5)
             case "money": Text(DPDerive.format(v.flatMap { Double($0) }, "money", currency: field.attrs["currency"] ?? "USD")).monospacedDigit()
             case "toggle":
-                if v != nil { Label(field.label, systemImage: "checkmark") } else if plain { Text("–") }
+                // Not a Label: a list row lends a Label its own style and size.
+                if v != nil {
+                    HStack(spacing: 3) { Image(systemName: "checkmark").imageScale(.small); Text(field.label) }
+                } else if plain { Text("–") }
             case "url": Text(URL(string: v ?? "")?.host() ?? v ?? "").underline()
             case "email": Text(v ?? "").underline()
             case "color":

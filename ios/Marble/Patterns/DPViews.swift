@@ -316,6 +316,12 @@ struct DPPicture: View {
     }
 }
 
+/// Pictures read from `data:` and `file:` URLs, so a plan dragged over its
+/// picture does not decode it again on every frame.
+enum DPPictureCache {
+    @MainActor static var images: [String: Image] = [:]
+}
+
 /// A picture at a URL: fetched, or, for a `data:` or `file:` URL, read at once.
 struct DPPictureImage<Content: View, Placeholder: View>: View {
     let url: URL
@@ -332,7 +338,16 @@ struct DPPictureImage<Content: View, Placeholder: View>: View {
         }
     }
 
-    static func local(_ url: URL) -> Image? {
+    @MainActor static func local(_ url: URL) -> Image? {
+        guard url.scheme == "data" || url.scheme == "file" else { return nil }
+        let key = url.absoluteString
+        if let hit = DPPictureCache.images[key] { return hit }
+        let image = decode(url)
+        if let image { DPPictureCache.images[key] = image }
+        return image
+    }
+
+    private static func decode(_ url: URL) -> Image? {
         let data: Data?
         switch url.scheme {
         case "data":
