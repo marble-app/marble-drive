@@ -132,8 +132,15 @@ for (const id of HELD) {
 test('every starter can undo', async () => {
   // Four of them shipped without `history`, so Mod+Z did nothing while the
   // carrier kept a complete inverse for every gesture.
-  const { STARTERS } = await import('../server/gallery.js');
+  // A starter whose own kit binds the keys says so instead (`undoBy`): the
+  // DPML kit does, and `history` beside it would undo two steps a press.
+  const { STARTERS, build } = await import('../server/gallery.js');
   for (const starter of STARTERS) {
-    assert.ok(starter.parts.includes('history'), `${starter.id} binds undo`);
+    assert.ok(starter.parts.includes('history') || starter.undoBy, `${starter.id} binds undo`);
   }
+  const { declaredVersion } = await import('../server/dpml.js');
+  const dpml = await build('dpml', { name: 'x' });
+  assert.ok(!dpml.includes('<script'), 'the DPML starter carries no script: its kit is served');
+  const kit = await fsp.readFile(path.join(REPO, 'runtime', 'dpml', declaredVersion(dpml), 'dpml.js'), 'utf8');
+  assert.ok(kit.includes("=== 'z'") && /\.undo\(\)/.test(kit), 'and the kit it is served binds Mod+Z');
 });

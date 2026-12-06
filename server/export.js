@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
+import { inlineKit } from './dpml.js';
 import { refreshed } from './favicon.js';
 import { blobsIn, flattenChunks } from './flatten.js';
 import { DOC_EXT } from './paths.js';
@@ -125,7 +126,9 @@ export async function* exportEntries({ root, blobs, top }) {
       const { handle, info: file } = opened;
       try {
         if (entry.name.endsWith(DOC_EXT) && file.size <= DOC_WHOLE_MAX) {
-          const source = refreshed(await handle.readFile('utf8'));
+          // As /drive/download gives it: a DPML document that leans on the
+          // host's kit leaves with a copy of it (server/dpml.js).
+          const source = inlineKit(refreshed(await handle.readFile('utf8')));
           await handle.close();
           yield blobsIn(source).length
             ? { name: `${top}/${inside}`, modified: file.mtimeMs, deflate: true, size: await flatSize(source, blobs), chunks: () => flattenChunks(source, blobs) }

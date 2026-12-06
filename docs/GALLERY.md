@@ -99,6 +99,16 @@ That is the intended way to extend a document — the generic parts handle the
 generic gestures, and a document is allowed to know things about itself, up to
 and including what an edit to it means.
 
+## Two not in the gallery
+
+`app` is what New makes in Build mode: an app with nothing in it yet. `dpml`
+is what an agent asks `create_document` for when it writes an app in DPML: a
+task board whose records are the markup, with the open task beside it, two
+numbers worked out from the tasks, and a New task button. It declares its DPML
+version and carries none of the kit, which Marble serves to every document
+that declares a version it has (`server/dpml.js`); a download puts a copy in.
+Its preview would run no script, and the kit is a script, so it has no card.
+
 ## What a card shows
 
 Nothing you have to read but the name.

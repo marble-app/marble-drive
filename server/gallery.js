@@ -87,6 +87,31 @@ export const STARTERS = [
     ideas: [],
   },
   {
+    // An app written in DPML (the owner's Design Pattern Markup Language): a
+    // task board whose records are the markup, with the open task beside it,
+    // two numbers worked out from the tasks, and an add. It declares its DPML
+    // version and carries no kit: Marble serves the kit for that version to
+    // every document that declares it (server/dpml.js), and puts a copy in
+    // when the file is downloaded, since a file opened from a disk has no
+    // host to ask. Serving it is what keeps a copy out of every app: the kit
+    // is about 430 KB, more than an agent can read of a document whole, and
+    // every copy is a version that stops getting fixes.
+    //
+    // No parts: the kit draws and edits everything, and records an inverse
+    // for every gesture. It binds Mod+Z itself, on the document; `history`
+    // binds it on the window without asking whether it was taken, so with
+    // both one press would undo two steps. `undoBy` says who binds it here.
+    // Not in the gallery: a preview runs no script, and the kit is a script.
+    id: 'dpml',
+    title: 'DPML app',
+    blurb: 'A task board written as design patterns. The records are the markup, and the kit Marble serves draws them.',
+    parts: [],
+    undoBy: 'the DPML kit',
+    listed: false,
+    hint: 'A tracker for my review invitations',
+    ideas: [],
+  },
+  {
     id: 'doc',
     title: 'Document',
     blurb: 'Notes on a page. Select words and the toolbar acts on them; the toolbar is in the file.',

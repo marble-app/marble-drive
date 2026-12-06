@@ -30,6 +30,7 @@ import { ownStrings } from './own-strings.js';
 import { byOf, createVersions } from './versions.js';
 import { dataUri as iconUri, markFor, refreshed, svg as iconSvg } from './favicon.js';
 import { blobsIn, extract, flatten, PLACEHOLDER } from './flatten.js';
+import { inlineKit as withDpmlCopy, kitPath as dpmlKitPath, withKit as withDpmlKit } from './dpml.js';
 import { attachment, exportEntries, exportName } from './export.js';
 import { zipStream } from './zip-write.js';
 import { createTouched } from './touched.js';
@@ -589,7 +590,11 @@ export async function createDrive(config, { log = console, agentProviders = null
   };
 
   const injectCarrier = (raw, docPath, visit = null) => {
-    const source = withPhone(raw);
+    // A document that declares a DPML version the host has gets that kit,
+    // in its head beside phone.js and before anything it runs itself; its
+    // own copy then steps aside (server/dpml.js). Visitors get it too: the
+    // kit is what draws the page.
+    const source = withPhone(withDpmlKit(raw));
     // tab-rest.js first: it stands in for EventSource before any stream opens.
     let tags =
       `<script src="${runtimeUrl('tab-rest.js')}" data-hidden-ms="${config.tabHiddenSeconds * 1000}" data-idle-ms="${config.tabIdleMinutes * 60_000}" data-marble-transient></script>\n` +
@@ -1553,9 +1558,13 @@ export async function createDrive(config, { log = console, agentProviders = null
 
       if (route.startsWith('/runtime/')) {
         const file = route.slice('/runtime/'.length);
-        const resolve = Object.hasOwn(RUNTIME, file) ? RUNTIME[file] : null;
-        if (!resolve) return text(res, 404, `no runtime module "${file}"`);
-        const js = await fsp.readFile(resolve(), 'utf8').catch(() => null);
+        // A DPML kit, by version: /runtime/dpml/2.3/dpml.js and dpml.built.css,
+        // each version kept for as long as the host is (server/dpml.js).
+        const where = file.startsWith('dpml/')
+          ? dpmlKitPath(file.slice('dpml/'.length))
+          : Object.hasOwn(RUNTIME, file) ? RUNTIME[file]() : null;
+        if (!where) return text(res, 404, `no runtime module "${file}"`);
+        const js = await fsp.readFile(where, 'utf8').catch(() => null);
         if (js === null) return text(res, 404, `no runtime module "${file}"`);
         const type = file.endsWith('.css') ? 'text/css' : 'text/javascript';
         // Kept for good at the address a page names (runtimeUrl), because a new
@@ -2301,10 +2310,11 @@ export async function createDrive(config, { log = console, agentProviders = null
         const source = await store.read(docPath);
         if (source === null) return text(res, 404, `no document "${docPath}"`);
         // Whole means as it is served, glass marble swapped for the flat one
-        // included; `flatten=0` is the bytes on disk, exactly.
+        // included, and a DPML document's kit put in when it leans on the
+        // host's (server/dpml.js); `flatten=0` is the bytes on disk, exactly.
         const whole = url.searchParams.get('flatten') === '0'
           ? { source, inlined: 0 }
-          : await flatten(refreshed(source), store.blobs);
+          : await flatten(withDpmlCopy(refreshed(source)), store.blobs);
         const { name } = splitPath(docPath);
         return send(res, 200, whole.source, {
           'Content-Type': 'text/html; charset=utf-8',

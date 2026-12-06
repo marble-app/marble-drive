@@ -55,11 +55,13 @@ What is here is everything to do with there being more than one folder:
 | `server/share-policy.js` | what each level may change, and what no link may: the page's code |
 | `server/sse.js` | two channels: this document moved, and the folder did |
 | `server/gallery.js` | starters, composed from Marble's affordance parts |
+| `server/dpml.js` | DPML in the host: the kit served by version to a document that declares it, put back into a file that leaves, and DPML's validator for check_document |
 | `server/favicon.js` | the mark: one marble, bare for a document and tiled for the Drive, inline in the head of both |
 | `server/flatten.js` | blobs out of a document, and blobs back into it |
 | `server/backup.js` | the documents *and* the history, off the box |
 | `lib/affordances.drive.js` | optional affordance overrides by name; none today |
 | `runtime/drive.js` | `marble.drive` — the carrier surface a Drive needs |
+| `runtime/dpml/<version>/` | a DPML kit and its validator, one folder per version, brought in by `tools/dpml-sync.mjs` and never taken out |
 | `templates/drive.mrbl` | the Drive, as a document |
 | `server/app-updates.js` | bringing a drive's own copies of the app pages forward: base (the version it was built from, out of `templates/lineage/`), ours (the copy), theirs (today's template), merged by line with ids masked (`server/app-merge.js`) |
 | `tools/` | scripts that maintain a running host or look at one — a screenshot over CDP, the phone and seam tours, regenerating the live Agents document from its template. None is imported by the host |
@@ -85,6 +87,15 @@ extension to it, both marked transient. A document carries its own behaviour, so
 two hosts render the same file identically. The mark is not injected either — it
 is spliced into the document at build time, which is why a downloaded `.mrbl`
 opened from a file:// URL still has an icon in the tab.
+
+One exception, asked for by the document: a page written in DPML says which
+version of DPML's kit it is drawn by (`<meta name="dpml" content="2.3">`), and
+when the host has that version it serves the kit at
+`/runtime/dpml/<version>/`, in the head before anything the page runs, so the
+page's own copy, if it has one, steps aside. A version the host lacks is left
+to the page's copy. Downloading the page puts a copy in when it has none, so the
+file still renders the same anywhere. Why, and what happens to the stylesheet:
+`server/dpml.js`.
 
 **The write path announces; the watcher does not repeat it.** An op is applied,
 a snapshot is taken of what it replaced, and every client except the one that

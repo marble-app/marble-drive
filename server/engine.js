@@ -17,7 +17,8 @@
 // still reached as files. `@bdhmin/marble/package.json` *is* exported, which is
 // what gives us the package root to resolve against.
 
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = new URL('./', import.meta.resolve('@bdhmin/marble/package.json'));
 
 const load = (relative) => import(new URL(relative, ROOT).href);
@@ -62,4 +63,8 @@ export const { readParts } = scaffold;
 // The format's own invariants, asked of a document arriving from outside. The
 // alternative was a second opinion written here, which would drift.
 export const { examine } = doctor;
+// parse5, as Marble has it: DPML's validator reads a document with it
+// (server/dpml.js). Resolved from the package, never by a path into it, since
+// npm hoists it beside marble on a sprite and a linked checkout keeps it inside.
+export const parse5Url = pathToFileURL(createRequire(new URL('package.json', ROOT)).resolve('parse5')).href;
 export const { classifyOverlap, createTouched, diffSources, forkAlt, idsOfOps, mergeOps, mergeWrite } = collab;
