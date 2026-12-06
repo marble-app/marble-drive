@@ -1,0 +1,82 @@
+{
+ "athletes": [
+  {
+   "position": "offense",
+   "items": [
+    {
+     "id": "15818",
+     "displayName": "Keenan Allen",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/15818.png"
+     }
+    },
+    {
+     "id": "4696044",
+     "displayName": "Kaelon Black",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4696044.png"
+     }
+    },
+    {
+     "id": "2577185",
+     "displayName": "Jake Brendel",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/2577185.png"
+     }
+    }
+   ]
+  },
+  {
+   "position": "defense",
+   "items": [
+    {
+     "id": "4040605",
+     "displayName": "Nick Bosa",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4040605.png"
+     }
+    },
+    {
+     "id": "4693644",
+     "displayName": "Ji'Ayir Brown",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4693644.png"
+     }
+    },
+    {
+     "id": "2971282",
+     "displayName": "DeForest Buckner",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/2971282.png"
+     }
+    }
+   ]
+  },
+  {
+   "position": "injuredReserveOrOut",
+   "items": [
+    {
+     "id": "4430835",
+     "displayName": "Alfred Collins",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4430835.png"
+     }
+    },
+    {
+     "id": "4394894",
+     "displayName": "Andrew Farmer II",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4394894.png"
+     }
+    },
+    {
+     "id": "4239088",
+     "displayName": "Darrick Forrest",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nfl/players/full/4239088.png"
+     }
+    }
+   ]
+  }
+ ]
+}

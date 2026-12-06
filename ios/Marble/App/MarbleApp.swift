@@ -45,7 +45,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if startScreen.hasPrefix("glance") {
+            if startScreen == "game" {
+                // CI's pictures of a game on the Lock Screen and in the island.
+                GameGallery()
+            } else if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
             } else if startScreen.hasPrefix("dpml:") {
@@ -63,6 +66,8 @@ struct RootView: View {
         .onOpenURL { url in open(url) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, session.phase == .ready {
+                // The followed team's game: looked at every ten seconds while open.
+                GameWatch.shared.wake(session)
                 Task {
                     await session.refreshAgents()
                     // A compile that went on, or ended, while the app was away.
@@ -74,7 +79,10 @@ struct RootView: View {
                     await notifier.readStatus()
                 }
             }
-            if phase == .background { Notifier.scheduleLook() }
+            if phase == .background {
+                Notifier.scheduleLook()
+                GameWatch.shared.sleep()
+            }
         }
         .onChange(of: notifier.pendingRoute) { _, route in
             guard let route, session.phase == .ready else { return }

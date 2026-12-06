@@ -78,6 +78,7 @@ import { createAlive } from './alive.js';
 import { createApns } from './apns.js';
 import { createLiveActivities, createLiveTaps } from './live-activities.js';
 import { createGlanceKeeper } from './glance-keeper.js';
+import { createGameWatch } from './game-watch.js';
 import { readDay } from './day.js';
 import { createNotices } from './notices.js';
 import { createNoticeTaps } from './notice-taps.js';
@@ -1291,6 +1292,9 @@ export async function createDrive(config, { log = console, agentProviders = null
     zone: config.dayZone ?? 'America/Los_Angeles',
     log,
   });
+  // A followed team's game on the phone's Lock Screen (server/game-watch.js).
+  const games = createGameWatch({ dir: store.marbleDir, live: liveActivities, log });
+  games.start();
   const phoneTaps = {
     event(...args) {
       for (const tap of [noticeTaps, liveTaps]) {
@@ -1958,6 +1962,20 @@ export async function createDrive(config, { log = console, agentProviders = null
         await fsp.mkdir(path.dirname(glanceFile), { recursive: true });
         await fsp.writeFile(glanceFile, `${JSON.stringify({ at: Date.now(), items }, null, 1)}\n`);
         return json(res, 200, { ok: true, items: items.length });
+      }
+
+      // The team the phone follows, and its game as the Lock Screen draws it.
+      if (route === '/drive/glance/game' && req.method === 'GET') {
+        return json(res, 200, await games.answer());
+      }
+
+      if (route === '/drive/glance/game' && req.method === 'POST') {
+        const body = await readJson(req, 1024);
+        try {
+          return json(res, 200, await games.setFollow(body?.follow ?? null));
+        } catch (err) {
+          return json(res, 400, { error: err.message });
+        }
       }
 
       if (route === '/drive/push/live/off' && req.method === 'POST') {
@@ -3177,6 +3195,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       sockets.close();
       consoleApp?.close();
       stopBackups();
+      games.stop();
       daily?.stop();
       alive?.stop();
       watcher.close();
