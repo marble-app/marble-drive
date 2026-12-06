@@ -201,8 +201,12 @@ struct FigureMark: Decodable, Identifiable {
     let hatch: Bool?
     let dash: Bool?
     let slim: Bool?
+    /// Its name, and what is said after it (a time, a count).
     let t: String?
+    let s: String?
     let tip: String?
+    /// A line that marks now.
+    let now: Bool?
     /// How far along it is, and what colour that is drawn in.
     let p: Double?
     let pc: String?

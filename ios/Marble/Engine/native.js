@@ -956,6 +956,21 @@
   // is positioned inside whom, which boxes line up, which are painted.
 
   const r4 = (v) => Math.round(v * 10000) / 10000;
+
+  // A figure keeps its place on screen while the page redraws it: a chart a
+  // script draws again after every edit has new elements each time, so its
+  // key comes from the nearest part with an id of its own and the path down
+  // from there. The app's scroll and pinch on it then survive the edit.
+  const figureKey = (el, kind) => {
+    if (el.hasAttribute('data-marble-id')) return keyOf(el);
+    const path = [];
+    let n = el;
+    while (n.parentElement && !n.hasAttribute('data-marble-id') && n !== document.body) {
+      path.unshift([...n.parentElement.children].indexOf(n));
+      n = n.parentElement;
+    }
+    return n.hasAttribute('data-marble-id') ? `${keyOf(n)}:${kind}:${path.join('.')}` : keyOf(el);
+  };
   const styleOf = (el) => {
     const cs = getComputedStyle(el);
     return cs.display === 'none' || cs.visibility === 'hidden' ? null : cs;
@@ -1108,8 +1123,16 @@
       if (paint.by === 'pseudo' || paint.by === 'line' || cross <= 8) node.slim = true;
       if (k === 'bar' && alphaOf(paint.c) < 0.3 && cross >= crossSize * 0.6) node.k = 'band';
     }
+    // Its name is its first line of words; the rest (a time, a count) is
+    // said after it.
     const words = wordsIn(el);
-    if (words) node.t = words.slice(0, 80);
+    if (words) {
+      const lines = [...el.querySelectorAll('*')].filter((x) => textLeaf(x) && plain(x) && styleOf(x) && !x.querySelector('*')).map(plain);
+      if (lines.length > 1 && words.startsWith(lines[0])) {
+        node.t = lines[0].slice(0, 80);
+        node.s = lines.slice(1).join(' · ').slice(0, 80);
+      } else node.t = words.slice(0, 80);
+    }
     const said = sayOf(el);
     if (said && said !== words) node.tip = said;
     // A fill inside it: how far along it is.
@@ -1309,7 +1332,7 @@
     const crossOf = (r) => (axis === 'x' ? r.height : r.width);
     const elRect = el.getBoundingClientRect();
     const crossAll = axis === 'x' ? elRect.height : elRect.width;
-    const out = { k: 'lanes', key: keyOf(el), axis, len: lead.l, lanes: [], back: [] };
+    const out = { k: 'lanes', key: figureKey(el, 'lanes'), axis, len: lead.l, lanes: [], back: [] };
     let scale = null;
     const rowSigs = new Set(rows.filter((row, i) => aligned(found[i])).map(signature));
     const outsideBefore = [];
@@ -1414,6 +1437,15 @@
       }
       delete r._x;
     }
+    // A row with no id of its own is known by its name (and which of that
+    // name it is), so it keeps its place while the page redraws the chart.
+    const named = new Map();
+    for (const r of out.lanes) {
+      if (r.id || !r.t) continue;
+      const n = (named.get(r.t) ?? 0) + 1;
+      named.set(r.t, n);
+      r.id = `@${r.t}${n > 1 ? `#${n}` : ''}`;
+    }
     const nowRule = out.back.find((b) => b.now);
     if (nowRule) out.now = nowRule.a;
     else if (axis === 'x') {
@@ -1492,7 +1524,7 @@
     if (data.length < 2) return null;
     const scaleBeside = [el.previousElementSibling, el.nextElementSibling].some((s) => s && absKids(s).length >= 2 && scaleOf(marksOfAbs({ el: s }), sizeOf(s), 'x'));
     if (!meaningful(data, scaleBeside, Boolean(el.querySelector(':scope > [role="slider"]')))) return null;
-    const node = { k: 'lanes', key: keyOf(el), axis: 'x', len: Math.round(size.W), strip: true, lanes: [{ key: `${keyOf(el)}:r`, marks: data.slice(0, 120) }] };
+    const node = { k: 'lanes', key: figureKey(el, 'strip'), axis: 'x', len: Math.round(size.W), strip: true, lanes: [{ key: `${figureKey(el, 'strip')}:r`, marks: data.slice(0, 120) }] };
     const rules = marks.filter((m) => m.k === 'rule').map((m) => ({ k: 'rule', a: m.a, b: m.b, c: m.c, t: m.tip || m.t, dash: m.dash }));
     if (rules.length) node.back = rules;
     const label = sayOf(el);
@@ -1547,7 +1579,7 @@
     const inLabel = (it) => it.r.right <= x0 + 2;
     const asMark = (it) => ({ el: it.el, cs: it.cs, box: { x: it.r.left - x0, y: 0, w: it.r.width, h: it.r.height } });
     const size = { W, H: er.height };
-    const node = { k: 'lanes', key: keyOf(el), axis: 'x', len: Math.round(W), lanes: [] };
+    const node = { k: 'lanes', key: figureKey(el, 'lanes'), axis: 'x', len: Math.round(W), lanes: [] };
     let first = 0;
     const head = lines[0].items.filter((it) => !inLabel(it));
     if (head.length >= 3 && head.every((it) => plain(it.el) && !hexa(it.cs.backgroundColor))) {
@@ -1643,7 +1675,7 @@
     const left = Math.min(...cells.map((b) => b.r.left));
     const labels = [...boxes.filter((b) => !cells.includes(b) && b.t && b.t.length <= 40 && !headRows.some((r) => r.cells.includes(b))), ...headRows.flatMap((r) => r.cells.filter((b) => b.t))];
     const cols = colsAt.map(() => '');
-    const node = { k: 'matrix', key: keyOf(el), cell: Math.round(med), grid: [] };
+    const node = { k: 'matrix', key: figureKey(el, 'matrix'), cell: Math.round(med), grid: [] };
     for (const l of labels) {
       if (l.r.bottom <= top + 2) cols[colOf(l.r.left + Math.min(l.r.width, med) / 2)] ||= l.t;
     }
@@ -1752,7 +1784,7 @@
     // A board of free cards or sticky notes is a canvas, not a figure.
     const bigWords = marks.filter((m) => wordsIn(m.el).length > 60).length;
     if (bigWords > marks.length * 0.3) return null;
-    const node = { k: 'plane', key: keyOf(el), ar: r4(size.W / Math.max(1, size.H)), marks: [], labels: [] };
+    const node = { k: 'plane', key: figureKey(el, 'plane'), ar: r4(size.W / Math.max(1, size.H)), marks: [], labels: [] };
     for (const m of marks.slice(0, 300)) {
       budget -= 1;
       const { x, y, w, h } = m.box;

@@ -67,6 +67,13 @@ private func hatch(_ context: GraphicsContext, _ rect: CGRect, _ colour: Color) 
 
 // MARK: - Lanes across an axis
 
+/// Where the axis is scrolled to, read only by the scale so that scrolling
+/// redraws the scale's labels and nothing else.
+@Observable
+final class LaneScroll {
+    var x: CGFloat = 0
+}
+
 /// Rows on one shared axis. The names stay put down the left; the axis
 /// scrolls under the finger, opens on now, and pinches wider or narrower.
 /// A tap on a row or its bar opens what it is and what can be done to it; a
@@ -83,6 +90,7 @@ struct LanesBlock: View {
     @State private var position = ScrollPosition(edge: .leading)
     @State private var placed = false
     @State private var openedID: String?
+    @State private var scroll = LaneScroll()
 
     private var rows: [LaneRow] { node.lanes ?? [] }
     private var ticks: [FigureTick] { node.ticks ?? [] }
@@ -115,6 +123,7 @@ struct LanesBlock: View {
             }
             .scrollIndicators(.hidden)
             .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, new in scroll.x = new }
             .simultaneousGesture(magnify)
         }
         .padding(.vertical, Space.xs)
@@ -147,7 +156,11 @@ struct LanesBlock: View {
         }
         let at = node.now ?? node.view?.a
         guard let at, length > viewport else { return }
-        position.scrollTo(x: max(0, CGFloat(at) * length - viewport * 0.3))
+        // Once the axis has been laid out, or the scroll has nowhere to go.
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            position.scrollTo(x: max(0, min(CGFloat(at) * length - viewport * 0.3, length - viewport)))
+        }
     }
 
     private var magnify: some Gesture {
@@ -184,7 +197,7 @@ struct LanesBlock: View {
     private var chart: some View {
         VStack(alignment: .leading, spacing: 0) {
             if headHeight > 0 {
-                LaneScale(coarse: coarse, fine: fine, now: node.now, length: length, height: headHeight)
+                LaneScale(coarse: coarse, fine: fine, now: node.now, length: length, height: headHeight, scroll: scroll)
                 Rectangle().fill(theme.line).frame(height: 0.5)
             }
             ZStack(alignment: .topLeading) {
@@ -329,13 +342,21 @@ struct LaneScale: View {
     let now: Double?
     let length: CGFloat
     let height: CGFloat
+    var scroll: LaneScroll? = nil
     @Environment(\.docTheme) private var theme
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        // A coarse division scrolled partly off the left keeps its words in
+        // view at the edge until its end pushes them off, as Calendar's
+        // month names do.
+        let pin = scroll?.x ?? 0
+        return ZStack(alignment: .topLeading) {
             ForEach(coarse) { tick in
-                let w = CGFloat(tick.b - tick.a) * length
-                let point = w < 8
+                let start = CGFloat(tick.a) * length
+                let end = CGFloat(tick.b) * length
+                let point = end - start < 8
+                let x = point ? start : min(max(start, pin), max(start, end - 96))
+                let w = end - x
                 HStack(spacing: 4) {
                     Text(tick.t).font(.caption.weight(.semibold)).foregroundStyle(tick.on == true ? theme.accent : theme.ink)
                     if let s = tick.s { Text(s).font(.caption).foregroundStyle(theme.muted) }
@@ -343,7 +364,7 @@ struct LaneScale: View {
                 .lineLimit(1)
                 .padding(.leading, point ? 0 : 6)
                 .frame(width: point ? 72 : max(0, w), alignment: point ? .center : .leading)
-                .offset(x: point ? CGFloat(tick.a) * length - 36 : CGFloat(tick.a) * length, y: fine.isEmpty ? (height - 16) / 2 : 4)
+                .offset(x: point ? start - 36 : x, y: fine.isEmpty ? (height - 16) / 2 : 4)
             }
             ForEach(fine) { tick in
                 let w = CGFloat(tick.b - tick.a) * length
@@ -749,17 +770,19 @@ struct DayColumn: View {
                     context.fill(Path(CGRect(x: 0, y: CGFloat(band.a) * size.height, width: size.width, height: CGFloat(band.b - band.a) * size.height)), with: .color(Color(css: band.c) ?? theme.ink.opacity(0.04)))
                 }
                 if let now = column.now ?? (node.lanes?.contains { $0.now != nil } == true ? nil : node.now) {
-                    context.fill(Path(CGRect(x: 0, y: CGFloat(now) * size.height - 0.75, width: size.width, height: 1.5)), with: .color(theme.accent))
+                    let colour = Color(css: column.rules?.first { $0.now == true }?.c) ?? theme.accent
+                    context.fill(Path(CGRect(x: 0, y: CGFloat(now) * size.height - 0.75, width: size.width, height: 1.5)), with: .color(colour))
+                    context.fill(Path(ellipseIn: CGRect(x: -3.5, y: CGFloat(now) * size.height - 3.5, width: 7, height: 7)), with: .color(colour))
                 }
             }
-            ForEach(column.marks ?? []) { mark in
+            ForEach((column.marks ?? []).filter { $0.k != "rule" && $0.k != "band" }) { mark in
                 let top = CGFloat(mark.a) * height
                 let tall = max(CGFloat(mark.b - mark.a) * height, 18)
                 let fill = Color(css: mark.c) ?? theme.accent.opacity(0.2)
                 Button { if mark.press == true { engine.press(mark.key) } } label: {
                     VStack(alignment: .leading, spacing: 1) {
                         if let t = mark.t { Text(t).font(.caption.weight(.medium)).foregroundStyle(theme.ink).lineLimit(tall > 34 ? 2 : 1) }
-                        if tall > 40, let tip = FigureWords.detail(mark.tip, name: mark.t) { Text(tip).font(.caption2).foregroundStyle(theme.muted).lineLimit(1) }
+                        if tall > 34, let more = FigureWords.detail(mark.tip, name: mark.t) ?? mark.s { Text(more).font(.caption2).foregroundStyle(theme.muted).lineLimit(1) }
                     }
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
