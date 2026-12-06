@@ -459,6 +459,8 @@ struct DPCollectionView: View {
                 }
             }
         }
+        // A row slid open stays inside the card's rounded corners.
+        .clipShape(RoundedRectangle(cornerRadius: DPStyle.radius, style: .continuous))
         .dpCard()
     }
 
@@ -693,11 +695,11 @@ struct DPSwipeRow<Content: View>: View {
             a.run()
         } label: {
             Group {
-                if let img = a.systemImage { Image(systemName: img).font(.body.weight(.semibold)) } else { Text(a.label).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+                if let img = a.systemImage { Image(systemName: img).font(.body.weight(.semibold)) } else { Text(a.label).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).frame(width: button - 20) }
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .leading : .trailing)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 10)
             .background(a.destructive ? Color.red : DPStyle.swipe)
         }
         .buttonStyle(.plain)
