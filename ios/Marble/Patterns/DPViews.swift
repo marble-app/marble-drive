@@ -233,7 +233,13 @@ struct DPNodeView: View {
         case "action": DPActionButton(node: node)
         case "steps": DPStepsView(node: node)
         case "step": DPChildren(node: node)
-        case "document": DPDocumentEditView(node: node)
+        case "document": if node.attrs["read"] != nil { DPReaderView(node: node) } else { DPDocumentEditView(node: node) }
+        case "banner": DPBannerView(node: node)
+        case "sheet": DPSheetView(node: node)
+        case "rule": DPRuleNote(node: node)
+        case "picture":
+            // A form's picture draws the form's values (a configurator's preview).
+            if let pic = node.picture { DPPictureView(picture: pic, scope: doc.scope(for: node)).frame(maxWidth: 420, maxHeight: 260).frame(maxWidth: .infinity) }
         case "contents": DPContentsView(node: node)
         default: EmptyView()
         }
@@ -388,17 +394,47 @@ extension DPInline {
     }
 }
 
-/// A gesture the document refused (two records holding the values `unique`
-/// keeps to one), said where the person is looking.
+/// What the document has to say where the person is looking: a gesture it
+/// refused (`unique`, a rule that refuses), the words an action says after
+/// it acts (with Undo), and, before an action that names the person, who
+/// they are.
 struct DPRefusalAlert: ViewModifier {
     let document: DPDocument
+    @State private var name = ""
 
     func body(content: Content) -> some View {
-        content.alert("Not saved", isPresented: Binding(get: { document.refusal != nil }, set: { if !$0 { document.refusal = nil } })) {
-            Button("OK", role: .cancel) { document.refusal = nil }
-        } message: {
-            Text(document.refusal ?? "")
-        }
+        content
+            .alert("Not saved", isPresented: Binding(get: { document.refusal != nil }, set: { if !$0 { document.refusal = nil } })) {
+                Button("OK", role: .cancel) { document.refusal = nil }
+            } message: {
+                Text(document.refusal ?? "")
+            }
+            .alert("Who are you?", isPresented: Binding(get: { document.waitingForMe != nil }, set: { if !$0 { document.waitingForMe = nil } })) {
+                TextField("Your name", text: $name)
+                ForEach(document.personNames().prefix(4), id: \.self) { n in Button(n) { document.setMe(n) } }
+                Button("Continue") { document.setMe(name) }
+                Button("Cancel", role: .cancel) { document.waitingForMe = nil }
+            } message: {
+                Text("This app notes who made each change.")
+            }
+            .overlay(alignment: .bottom) {
+                if let words = document.said {
+                    HStack(spacing: 14) {
+                        Text(words).font(.subheadline)
+                        Button("Undo") { document.undo(); document.said = nil }.font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: words) {
+                        try? await Task.sleep(for: .seconds(4))
+                        if document.said == words { withAnimation { document.said = nil } }
+                    }
+                }
+            }
+            .animation(.snappy, value: document.said)
     }
 }
 
@@ -430,6 +466,19 @@ struct DPValueView: View {
 
     var body: some View {
         Text(Self.text(node.attrs, doc: doc)).fontWeight(.semibold).monospacedDigit()
+    }
+
+    /// The number a stat or value works out, for a bar or a ring.
+    static func number(_ a: [String: String], doc: DPDocument) -> Double? {
+        if let calc = a["calc"] { return DPExpr.num(doc.value(calc, in: doc.pageScope)) }
+        var c = doc.collection(a["of"])
+        if a["shown"] != nil, let full = c {
+            let tmp = DPNode(id: full.id, kind: "collection")
+            tmp.fields = full.fields
+            tmp.items = doc.visible(full)
+            c = tmp
+        }
+        return DPDerive.derive(c, measure: a["measure"] ?? "count", whereClause: a["where"], page: { doc.pageTarget($0) })
     }
 
     static func text(_ a: [String: String], doc: DPDocument) -> String {

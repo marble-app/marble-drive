@@ -119,8 +119,14 @@ struct DPDetailForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if collection.attrs["parent-by"] != nil { DPBreadcrumbs(collection: collection, item: item) }
+            // 2.3: the collection's picture heads the open record.
+            if let pic = doc.picture(of: collection) {
+                DPPictureView(picture: pic, scope: doc.scope(of: item)).frame(maxWidth: .infinity, maxHeight: 200)
+            }
             ForEach(shown) { f in
-                if f.isTitle {
+                if f.isTitle, f.isCalc || collection.attrs["derive"] != nil {
+                    Text(DPExpr.display(doc.fieldValue(item, f)) ?? "").font(.title3.weight(.semibold))
+                } else if f.isTitle {
                     DPWordField(item: item, field: f, placeholder: f.label, big: true)
                 } else if f.type == "toggle" && !f.isCalc {
                     DPRecordEditor(field: f, item: item)
@@ -131,7 +137,10 @@ struct DPDetailForm: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                        HStack(spacing: 4) {
+                            Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                            if let h = f.attrs["help"] { DPHelpButton(words: h).font(.footnote) }
+                        }
                         DPRecordEditor(field: f, item: item)
                     }
                 }
@@ -168,21 +177,20 @@ struct DPRecordEditor: View {
     /// A choice offers what its current option may move to (`to`), and no
     /// option already at its limit.
     private var choiceField: DPField {
-        let cur = item.attrs[field.name]
-        guard let c = doc.collection(of: item) else { return field }
-        let allowed = field.option(cur)?.to
-        let opts = field.options.filter { o in
-            if o.value == cur { return true }
-            if let allowed, !allowed.isEmpty, !allowed.contains(o.value) { return false }
-            if let limit = o.limit, c.items.filter({ $0.attrs[field.name] == o.value }).count >= limit { return false }
-            return true
-        }
-        return DPField(id: field.id, name: field.name, type: field.type, label: field.label, role: field.role, attrs: field.attrs, options: opts)
+        // Its `to`, its limits, and (2.3) each option's `when` on this record.
+        DPField(id: field.id, name: field.name, type: field.type, label: field.label, role: field.role, attrs: field.attrs, options: doc.offeredOptions(field, for: item))
     }
 
     var body: some View {
-        if field.isCalc {
+        if field.isCalc || item.isDerived {
             DPFieldValue(field: field, item: item, plain: true).font(.body.weight(.medium))
+        } else if field.stages {
+            DPStagesEditor(field: field, item: item)
+        } else if field.gauge != nil, field.type != "range" {
+            HStack(spacing: 10) {
+                DPFieldGauge(field: field, item: item, large: true)
+                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label).frame(maxWidth: 120)
+            }
         } else {
             switch field.type {
             case "text", "long-text":
@@ -535,6 +543,15 @@ struct DPAppView: View {
         return "\(ch).circle"
     }
     private func select(_ id: String) { doc.setAttr(node.id, "current", id, look: true) }
+    /// badgeOf() in parts.js: a number over 0 (rounded), or words; nil otherwise.
+    private func badge(_ p: DPNode) -> String? {
+        guard let src = p.attrs["badge"] else { return nil }
+        switch doc.value(src, in: doc.pageScope) {
+        case .num(let n): let r = Int(n.rounded()); return n.isFinite && r != 0 ? String(r) : nil
+        case .str(let s): return s.isEmpty ? nil : s
+        default: return nil
+        }
+    }
     @Environment(\.dpInPage) private var inPage
 
     var body: some View {
@@ -588,9 +605,15 @@ struct DPAppView: View {
             default:
                 TabView(selection: Binding<String>(get: { currentID }, set: { select($0) })) {
                     ForEach(places) { p in
-                        Tab(label(p), systemImage: icon(p), value: p.id) {
+                        // 2.3: badge="expression": a steady dot while over 0, the
+                        // number in its name, never a digit on the tab.
+                        let n = badge(p)
+                        Tab(value: p.id) {
                             NavigationStack { place(p) }
+                        } label: {
+                            Label(label(p), systemImage: icon(p)).accessibilityLabel(n.map { "\(label(p)), \($0)" } ?? label(p))
                         }
+                        .badge(n == nil ? nil : Text(""))
                     }
                 }
             }
@@ -714,12 +737,32 @@ struct DPStatView: View {
     @Environment(DPDocument.self) private var doc
     @State private var width: CGFloat = 0
 
+    /// 2.3: a stat drawn as a bar or a ring against its `max` (100).
+    private var gauge: (kind: String, share: Double)? {
+        guard let a = node.attrs["as"], a == "bar" || a == "ring" else { return nil }
+        let n = DPValueView.number(node.attrs, doc: doc) ?? 0
+        return (a, n / (Double(node.attrs["max"] ?? "") ?? 100))
+    }
+
     var body: some View {
         let value = DPValueView.text(node.attrs, doc: doc)
         let label = node.attrs["label"] ?? ""
         let row = asRow ?? (Double(width) < DPVocab.compactBelow)
         Group {
-            if row {
+            if let g = gauge {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(label).foregroundStyle(DPStyle.muted)
+                        Spacer()
+                        Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+                        if g.kind == "ring" { DPGauge(kind: "ring", share: g.share, size: 28, label: label) }
+                    }
+                    if g.kind == "bar" { DPGauge(kind: "bar", share: g.share, label: label) }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dpCard()
+            } else if row {
                 HStack(alignment: .firstTextBaseline) {
                     Text(label).foregroundStyle(DPStyle.muted)
                     Spacer()
@@ -837,7 +880,10 @@ struct DPFormFieldView: View {
                         control(f)
                     }
                 } else {
-                    Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                    HStack(spacing: 4) {
+                        Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
+                        if let h = f.attrs["help"] { DPHelpButton(words: h).font(.footnote) }
+                    }
                     control(f)
                 }
                 if let hint = node.attrs["hint"] {
@@ -853,7 +899,10 @@ struct DPFormFieldView: View {
     @ViewBuilder private func control(_ f: DPField) -> some View {
         switch f.type {
         case "choice":
-            DPChoicePicker(field: f, value: node.attrs["value"] ?? f.options.first?.value ?? "") { doc.setAttr(node.id, "value", $0) }
+            // 2.3: an option with when is offered only while it holds on the form.
+            let sc = doc.scope(for: node)
+            let offered = DPField(id: f.id, name: f.name, type: f.type, label: f.label, role: f.role, attrs: f.attrs, options: f.options.filter { $0.value == node.attrs["value"] || doc.holds($0.when, in: sc) })
+            DPChoicePicker(field: offered, value: node.attrs["value"] ?? f.options.first?.value ?? "") { doc.setAttr(node.id, "value", $0) }
         case "date":
             DPDateEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
         case "datetime", "time":

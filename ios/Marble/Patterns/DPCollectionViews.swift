@@ -44,9 +44,11 @@ struct DPCollectionReading {
     var tickField: DPField? { node.fields.first { $0.type == "toggle" && !$0.isOne } ?? node.fields.first { $0.type == "toggle" } }
     var titleField: DPField? { node.titleField }
     var showFields: [DPField] { names("show").compactMap { node.field(named: $0) } }
-    var addLabel: String? { attrs["add"] }
-    var removable: Bool { attrs["removable"] != nil }
-    var reorderable: Bool { attrs["sort-by"] == nil && (attrs["reorder"] ?? "manual") == "manual" }
+    /// 2.3: records worked out from the page: drawn, never edited.
+    var derived: Bool { node.attrs["derive"] != nil }
+    var addLabel: String? { derived ? nil : attrs["add"] }
+    var removable: Bool { !derived && attrs["removable"] != nil }
+    var reorderable: Bool { !derived && attrs["sort-by"] == nil && (attrs["reorder"] ?? "manual") == "manual" }
     var coverField: DPField? { attrs["cover"].flatMap { node.field(named: $0) } }
     var filterFields: [DPField] { names("filter").compactMap { node.field(named: $0) } }
     var searchFields: [DPField] { names("search").compactMap { node.field(named: $0) } }
@@ -138,30 +140,18 @@ struct DPCollectionReading {
         return DPDocument.passesFilter(it, in: node, ignoring: ignoring) && DPDocument.matchesSearch(it, in: node, attrs: node.attrs, search: search ?? "")
     }
 
-    var items: [DPItem] { sorted(node.items.filter { passes($0) }) }
+    /// What the collection draws, in the document's order: where, filter and
+    /// search, the sort (best search hits first), the limit and the page.
+    var items: [DPItem] {
+        if let doc { return doc.shown(node, attrs: attrs, search: search) }
+        return node.items.filter { passes($0) }
+    }
 
     /// What the collection shows but for the filter on one field: a chart
     /// pressed to filter by its x keeps every bar.
-    func items(ignoringFilterOn field: String) -> [DPItem] { sorted(node.items.filter { passes($0, ignoring: field) }) }
-
-    private func sorted(_ all: [DPItem]) -> [DPItem] {
-        guard let sortBy = attrs["sort-by"], !sortBy.isEmpty else { return all }
-        let parts = sortBy.split(separator: ":").map(String.init)
-        let name = parts[0]
-        let desc = parts.count > 1 && parts[1] == "desc"
-        let field = node.field(named: name)
-        let numeric = ["number", "money", "range", "rating"].contains(field?.type ?? "") || field?.isCalc == true
-        func key(_ it: DPItem) -> String {
-            if let f = field, f.isCalc, let doc { return DPExpr.display(doc.calcValue(it, f)) ?? "" }
-            if let f = field, f.type == "choice" { return String(format: "%04d", f.options.firstIndex { $0.value == it.attrs[name] } ?? 9999) }
-            return it.attrs[name] ?? it.words(name)
-        }
-        return all.enumerated().sorted { a, b in
-            let ka = key(a.element), kb = key(b.element)
-            if ka == kb { return a.offset < b.offset }
-            let less: Bool = numeric ? (Double(ka) ?? 0) < (Double(kb) ?? 0) : ka.localizedStandardCompare(kb) == .orderedAscending
-            return desc ? !less : less
-        }.map { $0.element }
+    func items(ignoringFilterOn field: String) -> [DPItem] {
+        if let doc { return doc.shown(node, attrs: attrs, search: search, ignoring: field) }
+        return node.items.filter { passes($0, ignoring: field) }
     }
 
     func items(in group: String) -> [DPItem] { items.filter { self.group(of: $0) == group } }
@@ -259,7 +249,11 @@ struct DPCollectionView: View {
     private var r: DPCollectionReading { DPCollectionReading(node: node, width: width, doc: doc, lens: lens) }
     /// The search box's words, kept on the document so `shown` follows them.
     private var search: Binding<String> {
-        Binding(get: { doc.searches[node.id] ?? "" }, set: { doc.searches[node.id] = $0.isEmpty ? nil : $0 })
+        Binding(get: { doc.searches[node.id] ?? "" }, set: {
+            doc.searches[node.id] = $0.isEmpty ? nil : $0
+            // A new search starts again from the first page.
+            if node.attrs["page"] != nil { doc.setAttr(node.id, "page", nil, look: true) }
+        })
     }
 
     var body: some View {
@@ -358,6 +352,23 @@ struct DPCollectionView: View {
     }
 
     @ViewBuilder private var content: some View {
+        let notes = doc.brokenAll(node)
+        if !notes.isEmpty {
+            Label(notes.joined(separator: " · "), systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(dpLight: 0xA07A2C, dpDark: 0xD9B25E))
+        }
+        drawnContent
+        if let info = doc.pageInfo(node, attrs: r.attrs), info.total > info.page * info.size {
+            let next = min(info.size, info.total - info.page * info.size)
+            HStack {
+                Button("Show \(next) more") { doc.setAttr(node.id, "page", String(info.page + 1), look: true) }
+                    .buttonStyle(.bordered).tint(DPStyle.ink)
+                Spacer()
+                Text("\(info.page * info.size) of \(info.total)").font(.footnote).foregroundStyle(DPStyle.muted).monospacedDigit()
+            }
+        }
+    }
+
+    @ViewBuilder private var drawnContent: some View {
         switch r.drawn {
         case "task-list": rows(task: true)
         case "cards": cards
@@ -775,6 +786,10 @@ struct DPRow: View {
             } else if reading.isHighlighted(item) {
                 Circle().fill(DPStyle.accent).frame(width: 8, height: 8).accessibilityLabel("Stands out")
             }
+            // 2.3: the collection's picture, a mark at the start of the row.
+            if let pic = doc.picture(of: reading.node) {
+                DPPictureView(picture: pic, scope: doc.scope(of: item)).frame(width: 36, height: 36)
+            }
             let inline = reading.width >= 520
             Group {
                 if inline {
@@ -796,7 +811,10 @@ struct DPRow: View {
     @ViewBuilder private var title: some View {
         let ticked = task && reading.tickField.map { item.has($0.name) } == true
         let strong = reading.isHighlighted(item)
-        if let f = reading.titleField, open == nil {
+        if let f = reading.titleField, f.isCalc || reading.derived {
+            // Worked out (a calc title, a derived record): words to read.
+            Text(DPExpr.display(doc.fieldValue(item, f)) ?? item.words(f.name)).fontWeight(strong ? .semibold : .medium).foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)
+        } else if let f = reading.titleField, open == nil {
             DPWordField(item: item, field: f, placeholder: f.label, focused: focused)
                 .foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)
         } else if !item.words(reading.titleField?.name ?? "title").isEmpty {
@@ -816,6 +834,11 @@ struct DPRow: View {
             .font(.footnote)
             .foregroundStyle(DPStyle.muted)
         }
+        // 2.3: a rule it breaks, or an option no longer offered, in its own words.
+        let broken = doc.broken(item, in: reading.node)
+        if !broken.isEmpty {
+            Label(broken.joined(separator: " · "), systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(dpLight: 0xA07A2C, dpDark: 0xD9B25E))
+        }
     }
 }
 
@@ -830,7 +853,10 @@ struct DPCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let cover = reading.coverField {
+            if let doc = reading.doc, let pic = doc.picture(of: reading.node) {
+                // 2.3: the collection's picture leads the card.
+                DPPictureView(picture: pic, scope: doc.scope(of: item)).frame(maxWidth: .infinity, maxHeight: 160)
+            } else if let cover = reading.coverField {
                 DPCover(image: item.images[cover.name], title: item.words(reading.titleField?.name ?? "title"))
             } else if let img = item.images.values.first {
                 DPPicture(src: img.src, alt: img.alt).frame(maxHeight: 140)
@@ -917,7 +943,11 @@ struct DPFieldValue: View {
 
     var body: some View {
         let v = item.attrs[field.name]
-        if field.isCalc {
+        if field.gauge != nil {
+            DPFieldGauge(field: field, item: item)
+        } else if field.stages {
+            DPStagesTrail(field: field, value: v)
+        } else if field.isCalc {
             Text(DPDerive.format(doc.calcValue(item, field), field.type == "money" ? "money" : (field.attrs["format"] ?? "number"), currency: field.attrs["currency"] ?? "USD"))
                 .monospacedDigit()
         } else {
@@ -1188,7 +1218,8 @@ struct DPFilterMenu: View {
         Menu {
             Picker(field.label, selection: Binding(get: { chosen }, set: set)) {
                 Text("Any \(field.label.lowercased())").tag("")
-                ForEach(values) { o in Text(o.label).tag(o.value) }
+                // 2.3: each value says how many records it would leave.
+                ForEach(values) { o in Text("\(o.label)  \(doc.facetCount(node, field: field.name, value: o.value))").tag(o.value) }
             }
             .pickerStyle(.inline)
         } label: {

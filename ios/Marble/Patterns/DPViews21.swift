@@ -1006,14 +1006,23 @@ struct DPCanvasView: View {
                 let w = CGFloat(n(it, wf) ?? 12) * k, h = CGFloat(n(it, hf) ?? 12) * k
                 let x = CGFloat(n(it, xf) ?? 0) * k + (dragging == it.id ? drag.width : 0)
                 let y = CGFloat(n(it, yf) ?? 0) * k + (dragging == it.id ? drag.height : 0)
-                Text(it.words(reading.titleField?.name ?? "title"))
-                    .font(.caption.weight(.medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .padding(2)
-                    .frame(width: max(w, 24), height: max(h, 20))
-                    .background(it.id == openID ? DPStyle.accentSoft : DPStyle.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(it.id == openID ? DPStyle.accent : DPStyle.faint))
+                Group {
+                    if let pic = doc.picture(of: node) {
+                        // 2.3: the collection's picture draws each record on the plan.
+                        DPPictureView(picture: pic, scope: doc.scope(of: it))
+                            .frame(width: max(w, 24), height: max(h, 20))
+                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(it.id == openID ? DPStyle.accent : Color.clear, lineWidth: 2))
+                    } else {
+                        Text(it.words(reading.titleField?.name ?? "title"))
+                            .font(.caption.weight(.medium))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .padding(2)
+                            .frame(width: max(w, 24), height: max(h, 20))
+                            .background(it.id == openID ? DPStyle.accentSoft : DPStyle.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(it.id == openID ? DPStyle.accent : DPStyle.faint))
+                    }
+                }
                     .offset(x: x, y: y)
                     .onTapGesture { onOpen?(it) }
                     .gesture(DragGesture(minimumDistance: 4)
