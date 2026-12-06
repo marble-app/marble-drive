@@ -56,8 +56,11 @@ function lex(src) {
     const d = src.slice(i).match(/^\d{4}-\d{2}-\d{2}(T[\d:]+)?/);
     if (d) { out.push({ t: 'str', v: d[0] }); i += d[0].length; continue; }
     // A range of cells (B2:B9) is one word.
-    const rg = src.slice(i).match(/^[A-Z]{1,3}\d+:[A-Z]{1,3}\d+/);
-    if (rg) { out.push({ t: 'word', v: rg[0] }); i += rg[0].length; continue; }
+    const rg = src.slice(i).match(/^[A-Za-z]{1,3}\d+:[A-Za-z]{1,3}\d+/);
+    if (rg) { out.push({ t: 'word', v: rg[0].toUpperCase() }); i += rg[0].length; continue; }
+    // A cell before a minus is a cell, not the start of a hyphenated word: B2-C2.
+    const cl = src.slice(i).match(/^[A-Z]{1,3}\d+(?=-)/);
+    if (cl) { out.push({ t: 'word', v: cl[0] }); i += cl[0].length; continue; }
     const n = src.slice(i).match(/^\d+(\.\d+)?/);
     if (n) { out.push({ t: 'num', v: parseFloat(n[0]) }); i += n[0].length; continue; }
     const w = src.slice(i).match(/^#?[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)*/);
@@ -113,6 +116,7 @@ export function parse(src) {
       if (t.v === 'now') return { k: 'now' };
       if (t.v === 'me') return { k: 'me' };
       if (t.v === 'true' || t.v === 'false') return { k: 'bool', v: t.v === 'true' };
+      if (isOp('(') && !AGG.has(t.v) && !FN.has(t.v)) throw new ExprError(`there is no function called ${t.v}`);
       if (isOp('(') && (AGG.has(t.v) || FN.has(t.v))) {
         take();
         if (AGG.has(t.v)) {
@@ -160,7 +164,7 @@ export function scopeOf(rec, { parent = null, page = () => null, calcs = null } 
 
 function lookup(scope, name) {
   // In a dp-sheet, B2 is a cell's value.
-  if (scope.sheet && CELL.test(name)) return scope.sheet.cell(name);
+  if (scope.sheet && /^[A-Za-z]{1,3}\d+$/.test(name)) return scope.sheet.cell(name.toUpperCase());
   if (name.startsWith('#')) {
     const [id, ...rest] = name.slice(1).split('.');
     const target = scope.page(id);
@@ -251,6 +255,8 @@ function value(scope, node) {
     }
     case 'cmp': {
       const L = value(scope, node.l), R = value(scope, node.r);
+      // 2.3: while nobody has said who they are, nothing is theirs.
+      if ((node.l.k === 'me' && L === null) || (node.r.k === 'me' && R === null)) return node.op === '!=';
       const ld = L && typeof L === 'object' && 'day' in L, rd = R && typeof R === 'object' && 'day' in R;
       let a = L, b = R;
       if (ld && rd && L.t !== undefined && R.t !== undefined) { a = L.t; b = R.t; }
@@ -269,8 +275,8 @@ function value(scope, node) {
     }
     case 'agg': {
       // In a dp-sheet, an aggregate takes a cell or a range.
-      if (scope.sheet && (RANGE.test(node.path) || CELL.test(node.path))) {
-        const vals = scope.sheet.range(node.path);
+      if (scope.sheet && (RANGE.test(node.path) || /^[A-Za-z]{1,3}\d+$/.test(node.path))) {
+        const vals = scope.sheet.range(node.path.toUpperCase());
         const nums = vals.map(num).filter((n) => n !== null);
         if (node.fn === 'count') return vals.filter((v) => v !== null && v !== '').length;
         if (node.fn === 'sum') return nums.reduce((t, n) => t + n, 0);

@@ -514,6 +514,7 @@ export function validate(tree) {
       names.add(f.name);
       if (!FIELD_TYPES.includes(f.type)) say(errors, f, `field "${f.name}" type="${f.type}" is not one of: ${FIELD_TYPES.join(', ')}`);
       if (f.type === 'choice' && !(f.options || []).length) say(errors, f, `choice field "${f.name}" lists no <option>s`);
+      for (const o of f.options || []) if (o.value !== f.name && fields.some((x) => x.name === o.value)) say(warnings, f, `option "${o.value}" of ${f.name} is also a field's name, so ${f.name} = ${o.value} compares with that field; write ${f.name} = "${o.value}"`);
       for (const o of f.options || []) for (const t of o.to || []) if (!f.options.some((x) => x.value === t)) say(errors, f, `option "${o.value}" moves to "${t}", which is not an option of ${f.name}`);
       if ((f.type === 'ref' || f.type === 'refs')) {
         const of = (f.a.of || '').replace(/^#/, '');
@@ -680,7 +681,7 @@ export function validate(tree) {
     if (view === 'thread') {
       if (n.a['reply-by']) sameCol('reply-by', ['ref']);
       if (n.a['resolve-by']) fieldOf('resolve-by', ['toggle']);
-      if (n.a['on-by']) fieldOf('on-by', ['ref', 'anchor']);
+      if (n.a['on-by']) { fieldOf('on-by', ['ref', 'anchor']); const of = (byName.get(n.a['on-by'])?.a?.of || '').replace(/^#/, ''); if (of && of === n.a.id) say(errors, n, `on-by="${n.a['on-by']}" ties comments to another collection's records, not this one's`); }
     }
     if (view === 'focus' && n.a.advance !== undefined && !(+n.a.advance > 0)) say(errors, n, `advance="${n.a.advance}" is a number of seconds`);
     if (view === 'canvas') { if (n.a['w-by']) fieldOf('w-by', ['number', 'range']); if (n.a['h-by']) fieldOf('h-by', ['number', 'range']); }
@@ -768,7 +769,7 @@ export function validate(tree) {
     let inner = scope;
     if (n.k === 'collection') {
       checkFields(n, n.fields, `#${n.a.id || 'a collection'}`);
-      if (!n.fields.some((f) => f.name === 'title' || f.role === 'title')) say(warnings, n, 'no field is the title (name one "title", or give one role="title")');
+      if (!n.a.derive && !n.fields.some((f) => f.name === 'title' || f.role === 'title')) say(warnings, n, 'no field is the title (name one "title", or give one role="title")');
       checkView(n, n.fields);
       checkItems(n.items, n.fields, `#${n.a.id || 'this collection'}`);
       // unique: no two records share the same values of these fields.

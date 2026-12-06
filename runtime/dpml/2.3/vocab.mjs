@@ -188,6 +188,8 @@ export const PATTERNS = {
       // 2.3
       'derive', 'log', 'limit', 'page-size', 'page', 'picked', 'links-by', 'context', 'window', 'advance', 'reply-by', 'resolve-by', 'on-by', 'run',
       'at-by', 'tiles', 'credit', 'center', 'zoom', 'src-by', 'now-by'],
+    // Where a person is looking in a collection: filed as looks, each person's own.
+    state: { filtered: 'look', page: 'look', picked: 'look', window: 'look', center: 'look', zoom: 'look' },
     // Which attributes a view reads, so the validator can check them.
     viewAttrs: { calendar: ['date-by'], timeline: ['start-by'], chart: ['x'], tree: ['parent-by'], matrix: ['by'], canvas: ['x-by', 'y-by'], pivot: ['rows-by', 'cols-by'], graph: ['links-by'], slots: ['start-by'], map: ['at-by'], player: ['src-by'] },
     // Choosable attributes that are not dimensions: their values are field names.

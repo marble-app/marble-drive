@@ -10,7 +10,7 @@
 (() => {
   if (window.__dpmlKit) return;
   window.__dpmlKit = true;
-  const VOCAB = {"VERSION":"2.3","COMPACT_BELOW":600,"PATTERNS":{"app":{"atlas":"app-shell","tag":"dp-app","dims":{"nav":{"values":["sidebar","tabs","none"],"default":"sidebar","names":{"sidebar":"Sidebar","tabs":"Tabs","none":"None"},"fits":{"sidebar":[{"as":"sidebar","needs":760},{"as":"tab-bar","needs":0}],"tabs":[{"as":"tabs","needs":600},{"as":"tab-bar","needs":0}],"none":[{"as":"none","needs":0}]}}},"state":{"current":"look"},"swift":{"sidebar":"NavigationSplitView","tab-bar":"TabView","tabs":"TabView (.sidebarAdaptable)"}},"overview-detail":{"atlas":"overview-detail","tag":"dp-overview-detail","dims":{"open-in":{"values":["side-by-side","push","pop-up","in-place"],"default":"side-by-side","names":{"side-by-side":"Side by side","push":"Push","pop-up":"Pop-up","in-place":"In place"},"fits":{"side-by-side":[{"as":"side-by-side","needs":"overview"},{"as":"dialog","needs":600},{"as":"push","needs":0}],"push":[{"as":"push","needs":0}],"pop-up":[{"as":"dialog","needs":600},{"as":"sheet","needs":0}],"in-place":[{"as":"in-place","needs":0}]}}},"state":{"open":"look"},"swift":{"side-by-side":"NavigationSplitView","push":"NavigationStack + navigationDestination","dialog":".sheet (form sheet)","sheet":".sheet with detents","in-place":"DisclosureGroup"}},"detail":{"atlas":"property-inspector","tag":"dp-detail","dims":{},"attrs":["fields"]},"tabs":{"atlas":"tabs","tag":"dp-tabs","dims":{"style":{"values":["segmented","underline"],"default":"segmented","names":{"segmented":"Segmented","underline":"Underline"},"fits":{"segmented":[{"as":"segmented","needs":"labels"},{"as":"menu","needs":0}],"underline":[{"as":"underline","needs":"labels"},{"as":"menu","needs":0}]}}},"state":{"current":"look"},"swift":{"segmented":"Picker(.segmented)","underline":"Picker(.segmented)","menu":"Picker(.menu)"}},"dashboard":{"atlas":"dashboard","tag":"dp-dashboard","dims":{"arrangement":{"values":["grid","column"],"default":"grid","names":{"grid":"Grid","column":"Column"},"fits":{"grid":[{"as":"grid","needs":600},{"as":"column","needs":0}],"column":[{"as":"column","needs":0}]}}},"swift":{"grid":"LazyVGrid(.adaptive(minimum: 260))","column":"VStack"}},"form":{"atlas":"form","tag":"dp-form","dims":{"labels":{"values":["top","left"],"default":"top","names":{"top":"Above the field","left":"Beside the field"},"fits":{"top":[{"as":"top","needs":0}],"left":[{"as":"left","needs":560},{"as":"top","needs":0}]}},"commit":{"values":["instant"],"default":"instant","names":{"instant":"As you go"},"fits":{"instant":[{"as":"instant","needs":0}]}}},"swift":{"top":"Form","left":"Form + LabeledContent"}},"collection":{"atlas":"browse-collections","tag":"dp-collection","dims":{"view":{"values":["list","task-list","cards","kanban-board","data-table","calendar","timeline","chart","tree","thread","focus","matrix","canvas","pivot","compare","graph","slots","map","player"],"default":"list","names":{"list":"List","task-list":"Checklist","cards":"Cards","kanban-board":"Board","data-table":"Table","calendar":"Calendar","timeline":"Timeline","chart":"Chart","tree":"Tree","thread":"Thread","focus":"One at a time","matrix":"Grid","canvas":"Plan","pivot":"Grid by two","compare":"Compare","graph":"Graph","slots":"Times","map":"Map","player":"Player"},"atlas":{"list":"feed","task-list":"task-list","cards":"card","kanban-board":"kanban-board","data-table":"data-table","calendar":"calendar","timeline":"gantt-timeline","chart":"chart","tree":"tree-view","thread":"chat-thread","focus":"carousel","matrix":"task-list","canvas":"zoomable-canvas","pivot":"pivot-table","compare":"comparison-table","graph":"node-editor","slots":"availability-picker","map":"map-explorer","player":"media-player"},"fits":{"list":[{"as":"list","needs":0}],"task-list":[{"as":"task-list","needs":0}],"cards":[{"as":"cards","needs":0}],"kanban-board":[{"as":"columns","needs":"groups"},{"as":"paged","needs":0}],"data-table":[{"as":"table","needs":"columns"},{"as":"stacked","needs":0}],"calendar":[{"as":"calendar","needs":0}],"timeline":[{"as":"timeline","needs":480},{"as":"lanes","needs":0}],"chart":[{"as":"chart","needs":0}],"tree":[{"as":"tree","needs":0}],"thread":[{"as":"thread","needs":0}],"focus":[{"as":"focus","needs":0}],"matrix":[{"as":"matrix","needs":"days"},{"as":"matrix-week","needs":0}],"canvas":[{"as":"canvas","needs":420},{"as":"placed-list","needs":0}],"pivot":[{"as":"pivot","needs":"cells"},{"as":"pivot-list","needs":0}],"compare":[{"as":"compare","needs":"compare"},{"as":"compare-one","needs":0}],"graph":[{"as":"graph","needs":480},{"as":"graph-list","needs":0}],"slots":[{"as":"slots","needs":512},{"as":"slots-agenda","needs":0}],"map":[{"as":"map","needs":300},{"as":"map-list","needs":0}],"player":[{"as":"player-wide","needs":720},{"as":"player","needs":0}]}},"span":{"values":["month","week","agenda"],"default":"month","names":{"month":"Month","week":"Week","agenda":"Agenda"},"fits":{"month":[{"as":"month","needs":448},{"as":"agenda","needs":0}],"week":[{"as":"week","needs":600},{"as":"agenda","needs":0}],"agenda":[{"as":"agenda","needs":0}]}},"scale":{"values":["day","week","month","all"],"default":"all","names":{"day":"Day","week":"Week","month":"Month","all":"Whole"},"fits":{"day":[{"as":"day","needs":0}],"week":[{"as":"week","needs":0}],"month":[{"as":"month","needs":0}],"all":[{"as":"all","needs":0}]}},"mark":{"values":["bar","line","table"],"default":"bar","names":{"bar":"Bars","line":"Lines","table":"Table"},"fits":{"bar":[{"as":"bar","needs":0}],"line":[{"as":"line","needs":0}],"table":[{"as":"table","needs":0}]}},"density":{"values":["compact","standard","comfortable"],"default":"standard","names":{"compact":"Compact","standard":"Standard","comfortable":"Comfortable"},"fits":{"compact":[{"as":"compact","needs":0}],"standard":[{"as":"standard","needs":0}],"comfortable":[{"as":"comfortable","needs":0}]}},"reorder":{"values":["manual","none"],"default":"manual","names":{"manual":"By hand","none":"Fixed"},"fits":{"manual":[{"as":"manual","needs":0}],"none":[{"as":"none","needs":0}]}}},"attrs":["group-by","sort-by","show","add","removable","empty","field","where","filter","filtered","search","highlight","cover","numbered","date-by","end-by","color-by","start-by","x","y","bucket","parent-by","author-by","time-by","me","by","days","x-by","y-by","w-by","h-by","unit","width","height","background","rows-by","cols-by","value","summary","unique","derive","log","limit","page-size","page","picked","links-by","context","window","advance","reply-by","resolve-by","on-by","run","at-by","tiles","credit","center","zoom","src-by","now-by"],"viewAttrs":{"calendar":["date-by"],"timeline":["start-by"],"chart":["x"],"tree":["parent-by"],"matrix":["by"],"canvas":["x-by","y-by"],"pivot":["rows-by","cols-by"],"graph":["links-by"],"slots":["start-by"],"map":["at-by"],"player":["src-by"]},"fieldChoices":["group-by","sort-by"],"room":{"boardColumn":236,"boardGap":10,"tableTitle":220,"tableField":120,"tablePad":24,"matrixName":160,"matrixDay":30,"pivotRow":140,"pivotCell":64,"compareRow":140,"compareCol":170},"swift":{"list":"List","task-list":"List + Toggle rows","cards":"LazyVGrid(.adaptive(minimum: 220))","columns":"ScrollView { HStack of column Lists }","paged":"Picker(.segmented) over one column","table":"Table","stacked":"List of cards","calendar":"LazyVGrid of 7 days / agenda List","timeline":"Canvas or GeometryReader bars by lane","lanes":"List by lane","chart":"Swift Charts (BarMark, LineMark)","tree":"OutlineGroup / List(children:)","thread":"ScrollView of bubbles + composer","focus":"one record + toolbar keys","matrix":"Grid of day cells","canvas":"ZStack positioned by fields","compare":"Grid: a label column and a column per record","compare-one":"TabView(.page) of records, differences marked","graph":"Canvas edges under positioned nodes","graph-list":"List with linked chips","slots":"Grid of days by times","slots-agenda":"List by day","map":"MapKit Map with Annotation per record","map-list":"List with coordinates","player":"AVPlayer stage over a reorderable List","player-wide":"HStack: stage and queue"}},"stat":{"atlas":"stat-tile","tag":"dp-stat","dims":{"as":{"values":["tile","bar","ring"],"default":"tile","names":{"tile":"Number","bar":"Bar","ring":"Ring"},"fits":{"tile":[{"as":"tile","needs":0}],"bar":[{"as":"bar","needs":0}],"ring":[{"as":"ring","needs":0}]}}},"attrs":["of","measure","where","format","label","max"],"swift":{"stat":"LabeledContent / Gauge","bar":"ProgressView(value:total:)","ring":"Gauge(.accessoryCircularCapacity)"}},"value":{"atlas":"stat-tile","tag":"dp-value","dims":{},"attrs":["of","measure","where","format"]},"island":{"atlas":null,"tag":"dp-island","dims":{},"attrs":["alt"],"swift":{"island":"WKWebView, or the alt text"}},"view":{"atlas":"coordinated-views","tag":"dp-view","dims":{},"attrs":["of"],"borrows":"collection"},"action":{"atlas":"bulk-actions","tag":"dp-action","dims":{},"attrs":["label","set","remove","confirm","key","for","where","run","of","add","with","says"]},"steps":{"atlas":"wizard","tag":"dp-steps","dims":{"style":{"values":["numbered","bar"],"default":"numbered","names":{"numbered":"Numbered","bar":"Bar"},"fits":{"numbered":[{"as":"numbered","needs":480},{"as":"bar","needs":0}],"bar":[{"as":"bar","needs":0}]}}},"state":{"current":"file"},"swift":{"numbered":"step header + NavigationStack","bar":"ProgressView + title"}},"document":{"atlas":"document-editor","tag":"dp-document","dims":{"size":{"values":["small","standard","large"],"default":"standard","names":{"small":"Small","standard":"Standard","large":"Large"},"fits":{"small":[{"as":"small","needs":0}],"standard":[{"as":"standard","needs":0}],"large":[{"as":"large","needs":0}]}},"measure":{"values":["narrow","standard","wide"],"default":"standard","names":{"narrow":"Narrow","standard":"Standard","wide":"Wide"},"fits":{"narrow":[{"as":"narrow","needs":0}],"standard":[{"as":"standard","needs":0}],"wide":[{"as":"wide","needs":640},{"as":"standard","needs":0}]}}},"attrs":["read","at"],"swift":{"document":"TextEditor per block (AttributedString)","read":"ScrollView of Text, scrollPosition kept"}},"contents":{"atlas":"contextual-help","tag":"dp-contents","dims":{},"attrs":["for"],"swift":{"contents":"List of headings, scrollTo on press"}},"picture":{"atlas":"card","tag":"dp-picture","dims":{},"attrs":[],"swift":{"picture":"Canvas drawing the SVG subset"}},"sheet":{"atlas":"spreadsheet","tag":"dp-sheet","dims":{},"attrs":["cols","rows","head","widths"],"swift":{"sheet":"ScrollView([.horizontal, .vertical]) { Grid }"}},"cell":{"atlas":"spreadsheet","tag":"dp-cell","dims":{},"attrs":["at","calc"]},"banner":{"atlas":"banner","tag":"dp-banner","dims":{"tone":{"values":["note","good","warn","bad"],"default":"note","names":{"note":"Note","good":"Good","warn":"Warning","bad":"Problem"},"fits":{"note":[{"as":"note","needs":0}],"good":[{"as":"good","needs":0}],"warn":[{"as":"warn","needs":0}],"bad":[{"as":"bad","needs":0}]}}},"attrs":["dismiss","dismissed"],"state":{"dismissed":"look"},"swift":{"banner":"a tinted row with its words and actions"}},"tour":{"atlas":"onboarding-tour","tag":"dp-tour","dims":{},"attrs":["seen"],"state":{"seen":"look"},"swift":{"tour":".popoverTip (TipKit-like) in order"}},"tip":{"atlas":"onboarding-tour","tag":"dp-tip","dims":{},"attrs":["for","label"]},"suggest":{"atlas":"suggestion-chips","tag":"dp-suggest","dims":{},"attrs":["for","send"],"swift":{"suggest":"ScrollView(.horizontal) of Buttons"}},"rule":{"atlas":"form","tag":"dp-rule","dims":{},"attrs":["test","says","for","refuse"]}},"FIELD_TYPES":["text","long-text","choice","toggle","person","date","number","money","url","image","datetime","time","email","tags","color","range","rating","dates","ref","refs","records","month","referrers","place","code","file","audio","video","reactions","anchor"],"GROUPABLE":["choice","person","ref","date","datetime","toggle"]};
+  const VOCAB = {"VERSION":"2.3","COMPACT_BELOW":600,"PATTERNS":{"app":{"atlas":"app-shell","tag":"dp-app","dims":{"nav":{"values":["sidebar","tabs","none"],"default":"sidebar","names":{"sidebar":"Sidebar","tabs":"Tabs","none":"None"},"fits":{"sidebar":[{"as":"sidebar","needs":760},{"as":"tab-bar","needs":0}],"tabs":[{"as":"tabs","needs":600},{"as":"tab-bar","needs":0}],"none":[{"as":"none","needs":0}]}}},"state":{"current":"look"},"swift":{"sidebar":"NavigationSplitView","tab-bar":"TabView","tabs":"TabView (.sidebarAdaptable)"}},"overview-detail":{"atlas":"overview-detail","tag":"dp-overview-detail","dims":{"open-in":{"values":["side-by-side","push","pop-up","in-place"],"default":"side-by-side","names":{"side-by-side":"Side by side","push":"Push","pop-up":"Pop-up","in-place":"In place"},"fits":{"side-by-side":[{"as":"side-by-side","needs":"overview"},{"as":"dialog","needs":600},{"as":"push","needs":0}],"push":[{"as":"push","needs":0}],"pop-up":[{"as":"dialog","needs":600},{"as":"sheet","needs":0}],"in-place":[{"as":"in-place","needs":0}]}}},"state":{"open":"look"},"swift":{"side-by-side":"NavigationSplitView","push":"NavigationStack + navigationDestination","dialog":".sheet (form sheet)","sheet":".sheet with detents","in-place":"DisclosureGroup"}},"detail":{"atlas":"property-inspector","tag":"dp-detail","dims":{},"attrs":["fields"]},"tabs":{"atlas":"tabs","tag":"dp-tabs","dims":{"style":{"values":["segmented","underline"],"default":"segmented","names":{"segmented":"Segmented","underline":"Underline"},"fits":{"segmented":[{"as":"segmented","needs":"labels"},{"as":"menu","needs":0}],"underline":[{"as":"underline","needs":"labels"},{"as":"menu","needs":0}]}}},"state":{"current":"look"},"swift":{"segmented":"Picker(.segmented)","underline":"Picker(.segmented)","menu":"Picker(.menu)"}},"dashboard":{"atlas":"dashboard","tag":"dp-dashboard","dims":{"arrangement":{"values":["grid","column"],"default":"grid","names":{"grid":"Grid","column":"Column"},"fits":{"grid":[{"as":"grid","needs":600},{"as":"column","needs":0}],"column":[{"as":"column","needs":0}]}}},"swift":{"grid":"LazyVGrid(.adaptive(minimum: 260))","column":"VStack"}},"form":{"atlas":"form","tag":"dp-form","dims":{"labels":{"values":["top","left"],"default":"top","names":{"top":"Above the field","left":"Beside the field"},"fits":{"top":[{"as":"top","needs":0}],"left":[{"as":"left","needs":560},{"as":"top","needs":0}]}},"commit":{"values":["instant"],"default":"instant","names":{"instant":"As you go"},"fits":{"instant":[{"as":"instant","needs":0}]}}},"swift":{"top":"Form","left":"Form + LabeledContent"}},"collection":{"atlas":"browse-collections","tag":"dp-collection","dims":{"view":{"values":["list","task-list","cards","kanban-board","data-table","calendar","timeline","chart","tree","thread","focus","matrix","canvas","pivot","compare","graph","slots","map","player"],"default":"list","names":{"list":"List","task-list":"Checklist","cards":"Cards","kanban-board":"Board","data-table":"Table","calendar":"Calendar","timeline":"Timeline","chart":"Chart","tree":"Tree","thread":"Thread","focus":"One at a time","matrix":"Grid","canvas":"Plan","pivot":"Grid by two","compare":"Compare","graph":"Graph","slots":"Times","map":"Map","player":"Player"},"atlas":{"list":"feed","task-list":"task-list","cards":"card","kanban-board":"kanban-board","data-table":"data-table","calendar":"calendar","timeline":"gantt-timeline","chart":"chart","tree":"tree-view","thread":"chat-thread","focus":"carousel","matrix":"task-list","canvas":"zoomable-canvas","pivot":"pivot-table","compare":"comparison-table","graph":"node-editor","slots":"availability-picker","map":"map-explorer","player":"media-player"},"fits":{"list":[{"as":"list","needs":0}],"task-list":[{"as":"task-list","needs":0}],"cards":[{"as":"cards","needs":0}],"kanban-board":[{"as":"columns","needs":"groups"},{"as":"paged","needs":0}],"data-table":[{"as":"table","needs":"columns"},{"as":"stacked","needs":0}],"calendar":[{"as":"calendar","needs":0}],"timeline":[{"as":"timeline","needs":480},{"as":"lanes","needs":0}],"chart":[{"as":"chart","needs":0}],"tree":[{"as":"tree","needs":0}],"thread":[{"as":"thread","needs":0}],"focus":[{"as":"focus","needs":0}],"matrix":[{"as":"matrix","needs":"days"},{"as":"matrix-week","needs":0}],"canvas":[{"as":"canvas","needs":420},{"as":"placed-list","needs":0}],"pivot":[{"as":"pivot","needs":"cells"},{"as":"pivot-list","needs":0}],"compare":[{"as":"compare","needs":"compare"},{"as":"compare-one","needs":0}],"graph":[{"as":"graph","needs":480},{"as":"graph-list","needs":0}],"slots":[{"as":"slots","needs":512},{"as":"slots-agenda","needs":0}],"map":[{"as":"map","needs":300},{"as":"map-list","needs":0}],"player":[{"as":"player-wide","needs":720},{"as":"player","needs":0}]}},"span":{"values":["month","week","agenda"],"default":"month","names":{"month":"Month","week":"Week","agenda":"Agenda"},"fits":{"month":[{"as":"month","needs":448},{"as":"agenda","needs":0}],"week":[{"as":"week","needs":600},{"as":"agenda","needs":0}],"agenda":[{"as":"agenda","needs":0}]}},"scale":{"values":["day","week","month","all"],"default":"all","names":{"day":"Day","week":"Week","month":"Month","all":"Whole"},"fits":{"day":[{"as":"day","needs":0}],"week":[{"as":"week","needs":0}],"month":[{"as":"month","needs":0}],"all":[{"as":"all","needs":0}]}},"mark":{"values":["bar","line","table"],"default":"bar","names":{"bar":"Bars","line":"Lines","table":"Table"},"fits":{"bar":[{"as":"bar","needs":0}],"line":[{"as":"line","needs":0}],"table":[{"as":"table","needs":0}]}},"density":{"values":["compact","standard","comfortable"],"default":"standard","names":{"compact":"Compact","standard":"Standard","comfortable":"Comfortable"},"fits":{"compact":[{"as":"compact","needs":0}],"standard":[{"as":"standard","needs":0}],"comfortable":[{"as":"comfortable","needs":0}]}},"reorder":{"values":["manual","none"],"default":"manual","names":{"manual":"By hand","none":"Fixed"},"fits":{"manual":[{"as":"manual","needs":0}],"none":[{"as":"none","needs":0}]}}},"attrs":["group-by","sort-by","show","add","removable","empty","field","where","filter","filtered","search","highlight","cover","numbered","date-by","end-by","color-by","start-by","x","y","bucket","parent-by","author-by","time-by","me","by","days","x-by","y-by","w-by","h-by","unit","width","height","background","rows-by","cols-by","value","summary","unique","derive","log","limit","page-size","page","picked","links-by","context","window","advance","reply-by","resolve-by","on-by","run","at-by","tiles","credit","center","zoom","src-by","now-by"],"state":{"filtered":"look","page":"look","picked":"look","window":"look","center":"look","zoom":"look"},"viewAttrs":{"calendar":["date-by"],"timeline":["start-by"],"chart":["x"],"tree":["parent-by"],"matrix":["by"],"canvas":["x-by","y-by"],"pivot":["rows-by","cols-by"],"graph":["links-by"],"slots":["start-by"],"map":["at-by"],"player":["src-by"]},"fieldChoices":["group-by","sort-by"],"room":{"boardColumn":236,"boardGap":10,"tableTitle":220,"tableField":120,"tablePad":24,"matrixName":160,"matrixDay":30,"pivotRow":140,"pivotCell":64,"compareRow":140,"compareCol":170},"swift":{"list":"List","task-list":"List + Toggle rows","cards":"LazyVGrid(.adaptive(minimum: 220))","columns":"ScrollView { HStack of column Lists }","paged":"Picker(.segmented) over one column","table":"Table","stacked":"List of cards","calendar":"LazyVGrid of 7 days / agenda List","timeline":"Canvas or GeometryReader bars by lane","lanes":"List by lane","chart":"Swift Charts (BarMark, LineMark)","tree":"OutlineGroup / List(children:)","thread":"ScrollView of bubbles + composer","focus":"one record + toolbar keys","matrix":"Grid of day cells","canvas":"ZStack positioned by fields","compare":"Grid: a label column and a column per record","compare-one":"TabView(.page) of records, differences marked","graph":"Canvas edges under positioned nodes","graph-list":"List with linked chips","slots":"Grid of days by times","slots-agenda":"List by day","map":"MapKit Map with Annotation per record","map-list":"List with coordinates","player":"AVPlayer stage over a reorderable List","player-wide":"HStack: stage and queue"}},"stat":{"atlas":"stat-tile","tag":"dp-stat","dims":{"as":{"values":["tile","bar","ring"],"default":"tile","names":{"tile":"Number","bar":"Bar","ring":"Ring"},"fits":{"tile":[{"as":"tile","needs":0}],"bar":[{"as":"bar","needs":0}],"ring":[{"as":"ring","needs":0}]}}},"attrs":["of","measure","where","format","label","max"],"swift":{"stat":"LabeledContent / Gauge","bar":"ProgressView(value:total:)","ring":"Gauge(.accessoryCircularCapacity)"}},"value":{"atlas":"stat-tile","tag":"dp-value","dims":{},"attrs":["of","measure","where","format"]},"island":{"atlas":null,"tag":"dp-island","dims":{},"attrs":["alt"],"swift":{"island":"WKWebView, or the alt text"}},"view":{"atlas":"coordinated-views","tag":"dp-view","dims":{},"attrs":["of"],"borrows":"collection"},"action":{"atlas":"bulk-actions","tag":"dp-action","dims":{},"attrs":["label","set","remove","confirm","key","for","where","run","of","add","with","says"]},"steps":{"atlas":"wizard","tag":"dp-steps","dims":{"style":{"values":["numbered","bar"],"default":"numbered","names":{"numbered":"Numbered","bar":"Bar"},"fits":{"numbered":[{"as":"numbered","needs":480},{"as":"bar","needs":0}],"bar":[{"as":"bar","needs":0}]}}},"state":{"current":"file"},"swift":{"numbered":"step header + NavigationStack","bar":"ProgressView + title"}},"document":{"atlas":"document-editor","tag":"dp-document","dims":{"size":{"values":["small","standard","large"],"default":"standard","names":{"small":"Small","standard":"Standard","large":"Large"},"fits":{"small":[{"as":"small","needs":0}],"standard":[{"as":"standard","needs":0}],"large":[{"as":"large","needs":0}]}},"measure":{"values":["narrow","standard","wide"],"default":"standard","names":{"narrow":"Narrow","standard":"Standard","wide":"Wide"},"fits":{"narrow":[{"as":"narrow","needs":0}],"standard":[{"as":"standard","needs":0}],"wide":[{"as":"wide","needs":640},{"as":"standard","needs":0}]}}},"attrs":["read","at"],"swift":{"document":"TextEditor per block (AttributedString)","read":"ScrollView of Text, scrollPosition kept"}},"contents":{"atlas":"contextual-help","tag":"dp-contents","dims":{},"attrs":["for"],"swift":{"contents":"List of headings, scrollTo on press"}},"picture":{"atlas":"card","tag":"dp-picture","dims":{},"attrs":[],"swift":{"picture":"Canvas drawing the SVG subset"}},"sheet":{"atlas":"spreadsheet","tag":"dp-sheet","dims":{},"attrs":["cols","rows","head","widths"],"swift":{"sheet":"ScrollView([.horizontal, .vertical]) { Grid }"}},"cell":{"atlas":"spreadsheet","tag":"dp-cell","dims":{},"attrs":["at","calc"]},"banner":{"atlas":"banner","tag":"dp-banner","dims":{"tone":{"values":["note","good","warn","bad"],"default":"note","names":{"note":"Note","good":"Good","warn":"Warning","bad":"Problem"},"fits":{"note":[{"as":"note","needs":0}],"good":[{"as":"good","needs":0}],"warn":[{"as":"warn","needs":0}],"bad":[{"as":"bad","needs":0}]}}},"attrs":["dismiss","dismissed"],"state":{"dismissed":"look"},"swift":{"banner":"a tinted row with its words and actions"}},"tour":{"atlas":"onboarding-tour","tag":"dp-tour","dims":{},"attrs":["seen"],"state":{"seen":"look"},"swift":{"tour":".popoverTip (TipKit-like) in order"}},"tip":{"atlas":"onboarding-tour","tag":"dp-tip","dims":{},"attrs":["for","label"]},"suggest":{"atlas":"suggestion-chips","tag":"dp-suggest","dims":{},"attrs":["for","send"],"swift":{"suggest":"ScrollView(.horizontal) of Buttons"}},"rule":{"atlas":"form","tag":"dp-rule","dims":{},"attrs":["test","says","for","refuse"]}},"FIELD_TYPES":["text","long-text","choice","toggle","person","date","number","money","url","image","datetime","time","email","tags","color","range","rating","dates","ref","refs","records","month","referrers","place","code","file","audio","video","reactions","anchor"],"GROUPABLE":["choice","person","ref","date","datetime","toggle"]};
   const PATTERNS = VOCAB.PATTERNS;
 function fitFor(patternKey, dim, value, width, ctx = {}) {
   const p = PATTERNS[patternKey];
@@ -88,8 +88,11 @@ function lex(src) {
     const d = src.slice(i).match(/^\d{4}-\d{2}-\d{2}(T[\d:]+)?/);
     if (d) { out.push({ t: 'str', v: d[0] }); i += d[0].length; continue; }
     // A range of cells (B2:B9) is one word.
-    const rg = src.slice(i).match(/^[A-Z]{1,3}\d+:[A-Z]{1,3}\d+/);
-    if (rg) { out.push({ t: 'word', v: rg[0] }); i += rg[0].length; continue; }
+    const rg = src.slice(i).match(/^[A-Za-z]{1,3}\d+:[A-Za-z]{1,3}\d+/);
+    if (rg) { out.push({ t: 'word', v: rg[0].toUpperCase() }); i += rg[0].length; continue; }
+    // A cell before a minus is a cell, not the start of a hyphenated word: B2-C2.
+    const cl = src.slice(i).match(/^[A-Z]{1,3}\d+(?=-)/);
+    if (cl) { out.push({ t: 'word', v: cl[0] }); i += cl[0].length; continue; }
     const n = src.slice(i).match(/^\d+(\.\d+)?/);
     if (n) { out.push({ t: 'num', v: parseFloat(n[0]) }); i += n[0].length; continue; }
     const w = src.slice(i).match(/^#?[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)*/);
@@ -145,6 +148,7 @@ function parse(src) {
       if (t.v === 'now') return { k: 'now' };
       if (t.v === 'me') return { k: 'me' };
       if (t.v === 'true' || t.v === 'false') return { k: 'bool', v: t.v === 'true' };
+      if (isOp('(') && !AGG.has(t.v) && !FN.has(t.v)) throw new ExprError(`there is no function called ${t.v}`);
       if (isOp('(') && (AGG.has(t.v) || FN.has(t.v))) {
         take();
         if (AGG.has(t.v)) {
@@ -192,7 +196,7 @@ function scopeOf(rec, { parent = null, page = () => null, calcs = null } = {}) {
 
 function lookup(scope, name) {
   // In a dp-sheet, B2 is a cell's value.
-  if (scope.sheet && CELL.test(name)) return scope.sheet.cell(name);
+  if (scope.sheet && /^[A-Za-z]{1,3}\d+$/.test(name)) return scope.sheet.cell(name.toUpperCase());
   if (name.startsWith('#')) {
     const [id, ...rest] = name.slice(1).split('.');
     const target = scope.page(id);
@@ -283,6 +287,8 @@ function value(scope, node) {
     }
     case 'cmp': {
       const L = value(scope, node.l), R = value(scope, node.r);
+      // 2.3: while nobody has said who they are, nothing is theirs.
+      if ((node.l.k === 'me' && L === null) || (node.r.k === 'me' && R === null)) return node.op === '!=';
       const ld = L && typeof L === 'object' && 'day' in L, rd = R && typeof R === 'object' && 'day' in R;
       let a = L, b = R;
       if (ld && rd && L.t !== undefined && R.t !== undefined) { a = L.t; b = R.t; }
@@ -301,8 +307,8 @@ function value(scope, node) {
     }
     case 'agg': {
       // In a dp-sheet, an aggregate takes a cell or a range.
-      if (scope.sheet && (RANGE.test(node.path) || CELL.test(node.path))) {
-        const vals = scope.sheet.range(node.path);
+      if (scope.sheet && (RANGE.test(node.path) || /^[A-Za-z]{1,3}\d+$/.test(node.path))) {
+        const vals = scope.sheet.range(node.path.toUpperCase());
         const nums = vals.map(num).filter((n) => n !== null);
         if (node.fn === 'count') return vals.filter((v) => v !== null && v !== '').length;
         if (node.fn === 'sum') return nums.reduce((t, n) => t + n, 0);
@@ -876,7 +882,12 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (cls) el.className = cls;
       parent.insertBefore(el, before === undefined ? parent.firstChild : before);
     } else if (before !== undefined && el.nextSibling !== before && el !== before) {
-      parent.insertBefore(el, before);
+      // At the end means after the records: a part already standing among
+      // the kit's own trailing parts stays where it is, so two of them never
+      // swap places on every paint (and a composer keeps its focus).
+      let tail = true;
+      if (before === null) for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (!n.hasAttribute('data-marble-transient')) { tail = false; break; }
+      if (before !== null || !tail) parent.insertBefore(el, before);
     }
     return el;
   }
@@ -1131,11 +1142,19 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const label = action.getAttribute('label') || 'Do it';
     if (action.hasAttribute('confirm') && !(await confirmBox(action.getAttribute('confirm'), label))) return false;
     // 2.3: an action that names the person asks who they are first, once.
-    if (/\bme\b/.test((action.getAttribute('set') || '') + ' ' + (action.getAttribute('with') || '') + ' ' + (action.getAttribute('where') || '')) && !(await needMe())) return false;
+    if (/\bme\b/.test((action.getAttribute('set') || '') + ' ' + (action.getAttribute('with') || '') + ' ' + (action.getAttribute('where') || ''))) {
+      const had = meName();
+      if (!(await needMe())) return false;
+      // The name was just given: expressions must read it, not the page as it was.
+      if (!had) PAGE = pageLookup();
+    }
     if (action.hasAttribute('data-marble-run') && !action.hasAttribute('add') && !action.hasAttribute('set') && !action.hasAttribute('remove')) { if (window.marbleRun?.run) window.marbleRun.run(action); else toast(`${label} starts an agent in Marble`); return true; }
     const says = action.getAttribute('says');
-    if (action.hasAttribute('remove')) { const ok = commit(targets.map((t) => ({ type: 'remove', id: idOf(t) }))); if (ok !== false) toast(says || `${label}: ${targets.length}`, { undo: true }); return ok !== false; }
-    const ops = targets.flatMap((t) => setOps(t, action.getAttribute('set')));
+    // set, add and remove together are one step: the new records are made
+    // from the acted ones before those are removed (moving a record).
+    const removing = action.hasAttribute('remove');
+    if (removing && !action.hasAttribute('add') && !action.hasAttribute('set')) { const ok = commit(targets.map((t) => ({ type: 'remove', id: idOf(t) }))); if (ok !== false) toast(says || `${label}: ${targets.length}`, { undo: true }); return ok !== false; }
+    const ops = removing ? [] : targets.flatMap((t) => setOps(t, action.getAttribute('set')));
     // add="#col" or add="field": one new record for each record acted on (or
     // one for a loose action), with its values worked out on that record.
     if (action.hasAttribute('add')) {
@@ -1159,9 +1178,10 @@ function formatValue(v, format = 'number', currency = 'USD') {
         ops.push(newItemOp(col, fields, withValues(t, action.getAttribute('with'), fields)).op);
       }
     }
+    if (removing) for (const t of targets) ops.push({ type: 'remove', id: idOf(t) });
     if (ops.length) {
       const ok = commit(ops);
-      if (ok !== false && says) toast(says, { undo: true });
+      if (ok !== false && (says || removing)) toast(says || `${label}: ${targets.length}`, { undo: true });
       if (action.hasAttribute('data-marble-run')) { if (window.marbleRun?.run) window.marbleRun.run(action); else toast(`${label} starts an agent in Marble`); }
       return ok !== false;
     }
@@ -1244,7 +1264,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const days = +(A('days') || 14);
     // A pivot's room counts its columns and the summary column beside them.
     const pcols = view === 'pivot' && byName.get(A('cols-by')) ? axisOf(byName.get(A('cols-by')), all).length + (A('summary') ? 1 : 0) : 0;
-    let fit = fitFor('collection', 'view', view, w, { groups: groups?.length || 1, columns: show.length, days, cols: pcols });
+    const pickedN = view === 'compare' ? ((col.getAttribute('picked') || '').split(/\s+/).filter(Boolean).length || Math.min(+(A('limit') || 3), all.length) || 1) : 0;
+    let fit = fitFor('collection', 'view', view, w, { groups: groups?.length || 1, columns: show.length, days, cols: pcols, picked: pickedN });
     if (fit === 'calendar') fit = fitFor('collection', 'span', valueOf(col, 'collection', 'span'), w);
     const density = valueOf(col, 'collection', 'density');
     if (!col.dataset.dpKey) col.dataset.dpKey = 'c' + (++keySeq);
@@ -2445,6 +2466,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const room = P.collection.room;
     if (first.needs === 'groups') return groups * (room.boardColumn + room.boardGap);
     if (first.needs === 'columns') return room.tableTitle + show * room.tableField + room.tablePad;
+    if (first.needs === 'compare') return room.compareRow + ((col.getAttribute('picked') || '').split(/\s+/).filter(Boolean).length || Math.min(+(attrOf(col, 'limit') || 3), items(col).length) || 1) * room.compareCol;
     return typeof first.needs === 'number' ? first.needs : 0;
   }
   function paintOverviewDetail(od) {
@@ -2536,6 +2558,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
       for (const x of root.querySelectorAll('.dp-refs [data-unref]')) x.onclick = (e) => { e.stopPropagation(); const f = x.closest('.dp-refs').dataset.f; const now = (item.getAttribute(f) || '').split(/\s+/).filter((k) => k && k !== x.dataset.unref); setAttr(item, f, now.length ? now.join(' ') : null); };
       for (const ed of root.querySelectorAll('.dp-dtitle[data-f], .dp-props > [contenteditable][data-f]')) wireDetailText(ed, item, col, fields);
     }
+    // An action is offered only where its where holds, on the record as it is now.
+    for (const b of root.querySelectorAll('.dp-dhead [data-act]')) { const a = rowActs.find((x) => (M()?.id?.(x) || x.getAttribute('label')) === b.dataset.act); b.hidden = !!a && !actionOffered(a, item); }
     // Breadcrumbs: the open record's parents, for a tree.
     const pf = fields.find((f) => f.name === attrOf(col, 'parent-by'));
     const crumbs = root.querySelector('.dp-crumbs');
@@ -2788,6 +2812,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
           if (e.target.closest('.dp-switch')) setAttr(fe, 'value', fe.hasAttribute('value') ? null : '');
         };
         if ('value' in c && c.localName !== 'button') c.onchange = () => setAttr(fe, 'value', c.value);
+        // A slider sits in a box with its number; it files from the input.
+        const rng = c.querySelector?.('input[type="range"]');
+        if (rng) { rng.onchange = () => setAttr(fe, 'value', rng.value); rng.oninput = () => { const o = c.querySelector('output'); if (o) o.textContent = rng.value; }; }
         if (c.isContentEditable) {
           let timer = null;
           const file = () => { if (c.textContent !== (fe.getAttribute('value') || '')) setAttr(fe, 'value', c.textContent); };
@@ -2805,6 +2832,10 @@ function formatValue(v, format = 'number', currency = 'USD') {
       else if (c.localName === 'select' && f.type === 'choice') { for (const o of c.options) if (o.value) o.disabled = o.value !== val && !optionOffered(f, o.value, fe); if (c.value !== (val || '')) c.value = val || ''; }
       else if (c.isContentEditable) { if (c.textContent !== (val || '')) c.textContent = val || ''; }
       else if ('value' in c && c.value !== (val || '')) c.value = val || '';
+      else { const rng = c.querySelector?.('input[type="range"]'); if (rng && rng.value !== (val || '')) { rng.value = val || ''; const o = c.querySelector('output'); if (o) o.textContent = val || ''; } }
+      // A field kind 2.3 added fills its own control in a form too.
+      const kk = (f.a?.as && FIELD_AS[f.a.as]) || FIELD_KINDS[f.type];
+      if (kk?.syncForm) kk.syncForm(c, f, fe);
     }
   }
 
@@ -3027,10 +3058,12 @@ function formatValue(v, format = 'number', currency = 'USD') {
     standard: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 6h10M5 10h10M5 14h10"/></svg>',
     wide: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6h15M2.5 10h15M2.5 14h15"/></svg>',
   };
+  const HEADS = new Set(['h1', 'h2', 'h3', 'h4']);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = () => matchMedia('(pointer: coarse)').matches;
   const NUM = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const NUM2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const plain = (v) => (v && typeof v === 'object' && 'iso' in v ? v.iso : v);
   const offered = (f, v, el) => (typeof optionOffered === 'function' ? optionOffered(f, v, el) : true);
 
@@ -3134,7 +3167,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (c.calc !== undefined) {
       v = plain(v);
       if (v === null || v === undefined || v === '') return { s: '', num: false };
-      if (typeof v === 'number') return { s: NUM.format(v), num: true };
+      if (typeof v === 'number') return { s: Number.isInteger(Math.round(v * 1e6) / 1e6) ? NUM.format(v) : NUM2.format(v), num: true };
       if (typeof v === 'boolean') return { s: v ? 'Yes' : 'No', num: false };
       return { s: String(v), num: false };
     }
@@ -3147,7 +3180,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const rows = clamp(Math.round(+el.getAttribute('rows') || 1), 1, 1000);
     const head = (el.getAttribute('head') || '').split(/\s+/);
     const cells = cellsOf(el);
-    const sheet = (el.id && PAGE(el.id)?.sheet) || sheetOf(cells, PAGE);
+    // Worked out from the cells as they are now: a lookup made before the last
+    // edit may still hold the old values.
+    const sheet = sheetOf(cells, PAGE);
     return { cols, rows, headRow: head.includes('row'), headCol: head.includes('col'), cells, byAt: new Map(cells.map((c) => [c.at, c])), sheet, probs: sheetProblems(cells, sheet),
       widths: (el.getAttribute('widths') || '').split(/\s+/).filter(Boolean).map(Number) };
   }
@@ -3156,7 +3191,10 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (!el.dataset.dpKey) el.dataset.dpKey = 's' + (++sheetSeq);
     const key = 'dps' + el.dataset.dpKey;
     const st = sheetState(el);
-    const sel = el.__sel && splitA1(el.__sel) && splitA1(el.__sel)[0] <= st.cols && splitA1(el.__sel)[1] <= st.rows ? el.__sel : null;
+    const inSheet = (a) => { const p = a && splitA1(a); return !!p && p[0] <= st.cols && p[1] <= st.rows; };
+    // Like any spreadsheet, one cell is always the chosen one.
+    if (!inSheet(el.__sel)) el.__sel = firstCell(st);
+    const sel = el.__sel;
     const box = ensure(el, 'sheet', 'div', 'dp-sheetbox', el.firstChild);
     // The formula line: the selected cell's name, and what it holds.
     const fl = ensure(box, 'fl', 'div', 'dp-sfl', box.firstChild);
@@ -3181,7 +3219,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const grid = ensure(box, 'grid', 'div', 'dp-sgrid', null);
     setA(grid, 'tabindex', '0');
     setA(grid, 'role', 'grid');
-    setA(grid, 'aria-label', el.getAttribute('label') || 'Sheet');
+    let head = el.previousElementSibling; while (head && isTransient(head)) head = head.previousElementSibling;
+    setA(grid, 'aria-label', head && HEADS.has(head.localName) ? text(head) : 'Sheet');
     setA(grid, 'aria-activedescendant', sel ? `${key}-${sel}` : null);
     if (!grid.__w) { grid.__w = true; wireGrid(el, grid); }
     if (el.__edit) return;
@@ -3191,7 +3230,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     for (let c = 1; c <= st.cols; c++) { cg += `<col style="width:${w(c)}rem">`; total += w(c); }
     const sc = sel ? splitA1(sel) : null;
     let h = `<table class="dp-stable" role="presentation" style="width:${total}rem"><colgroup>${cg}</colgroup><thead><tr role="row"><th class="dp-scorner" aria-hidden="true"></th>`;
-    for (let c = 1; c <= st.cols; c++) h += `<th role="columnheader" class="dp-sletter${sc && sc[0] === c ? ' dp-son' : ''}">${colName(c)}</th>`;
+    for (let c = 1; c <= st.cols; c++) h += `<th role="columnheader" class="dp-sletter${sc && sc[0] === c ? ' dp-son' : ''}${st.headCol && c === 1 ? ' dp-sfirst' : ''}">${colName(c)}</th>`;
     h += '</tr></thead><tbody>';
     for (let r = 1; r <= st.rows; r++) {
       h += `<tr role="row"><th role="rowheader" class="dp-srow${sc && sc[1] === r ? ' dp-son' : ''}">${r}</th>`;
@@ -3289,7 +3328,6 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (!fromBlur) grid?.focus({ preventScroll: true });
   }
   function wireGrid(el, grid) {
-    grid.addEventListener('focus', () => { if (!el.__sel) selectCell(el, firstCell(sheetState(el)), false); });
     grid.addEventListener('click', (e) => {
       const td = e.target.closest('td[data-at]');
       if (!td || e.target.closest('.dp-sedit')) return;
@@ -3324,7 +3362,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     fx.addEventListener('focus', () => { before = fx.value; });
     fx.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); const at = el.__sel; if (at && fx.value !== before) fileCell(el, at, fx.value); before = fx.value; gridOf(el)?.focus({ preventScroll: true }); }
-      else if (e.key === 'Escape') { e.preventDefault(); fx.value = before ?? ''; before = null; gridOf(el)?.focus({ preventScroll: true }); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fx.value = before ?? ''; before = null; gridOf(el)?.focus({ preventScroll: true }); }
     });
     fx.addEventListener('blur', () => { const at = el.__sel; if (at && before !== null && fx.value !== before) fileCell(el, at, fx.value); before = null; });
   }
@@ -3509,7 +3547,6 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (b.dataset.words !== words) { b.dataset.words = words; b.setAttribute('aria-label', 'Help: ' + words); }
     return b;
   }
-  const HEADS = new Set(['h1', 'h2', 'h3', 'h4']);
   function helpPlace(el, words) {
     if (el.localName === 'dp-collection') return; // in its bar, from the collection's hook
     if (el.localName === 'dp-field') {
@@ -3587,7 +3624,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
     }
     if (helpPinned && !e.target.closest?.('[data-dp-pop="help"]')) hideHelp();
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && helpFor) hideHelp(); });
+  // Escape puts the words away, and only that.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && helpFor) { e.stopPropagation(); hideHelp(); } }, true);
   addEventListener('scroll', () => { if (helpFor && !ANCHORS) hideHelp(); }, { capture: true, passive: true });
 
   // ------------------------------------------------------------ the tour
@@ -3648,7 +3686,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       else if (e.target.closest('[data-prev]')) showTip(t, tourAt - 1);
       else if (e.target.closest('[data-next]')) { if (last) endTour(t, true); else showTip(t, tourAt + 1); }
     };
-    card.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); endTour(t, true); } };
+    card.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(t, true); } };
     show(card);
     requestAnimationFrame(() => {
       target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
@@ -3683,7 +3721,6 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const navs = [':scope > .dp-side', ':scope > .dp-tabbar', ':scope > .dp-tabs-bottom'].map((s) => app.querySelector(s)).filter(Boolean);
     for (const nav of navs) for (const b of nav.querySelectorAll('button[data-i]')) { const pl = places[+b.dataset.i]; putBadge(b, pl ? badgeOf(pl) : '', pl?.getAttribute('label')); }
     // The palette's way in for a hand without a keyboard, and its key for one with.
-    const fit = app.dataset.dpFit;
     for (const nav of navs) {
       const want = app.hasAttribute('palette') && !nav.hidden;
       const kind = nav.classList.contains('dp-side') ? 'side' : nav.classList.contains('dp-tabbar') ? 'top' : 'bottom';
@@ -3694,9 +3731,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
       b.setAttribute('aria-label', `Search places, records and actions (${MAC ? '⌘K' : 'Ctrl K'})`);
       const h = kind === 'side' ? `${PICON.search}<span>Search</span><kbd>${MAC ? '⌘K' : 'Ctrl K'}</kbd>` : kind === 'bottom' ? `${PICON.search}<span>Search</span>` : PICON.search;
       html(b, h);
+      if (kind === 'top') b.title = `Search (${MAC ? '⌘K' : 'Ctrl K'})`;
       b.onclick = (e) => { e.stopPropagation(); openPalette(app); };
     }
-    void fit;
   } });
   PAINTERS.push({ sel: 'dp-tabs', paint(tabs) {
     const list = kids(tabs, 'dp-tab');
@@ -3792,6 +3829,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
         if (e.key === 'ArrowDown') { e.preventDefault(); palActive = Math.min(palShown.length - 1, palActive + 1); drawPalette(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); palActive = Math.max(0, palActive - 1); drawPalette(); }
         else if (e.key === 'Enter') { e.preventDefault(); runEntry(palShown[palActive]); }
+        // A search box takes Escape to clear itself; here it closes the palette.
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(p); }
       });
       const list = p.querySelector('.dp-pallist');
       list.addEventListener('click', (e) => { const r = e.target.closest('[data-i]'); if (r) runEntry(palShown[+r.dataset.i]); });
@@ -4789,6 +4828,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       b.style.left = sx.toFixed(1) + 'px'; b.style.top = sy.toFixed(1) + 'px';
     }
     for (const [id, b] of have) if (!keep.has(id)) b.remove();
+    placeLabels(pl, W);
     // The scale: a round distance about a hundred points long.
     const mpp = (156543.03392 * Math.cos((view.lat * Math.PI) / 180)) / 2 ** view.z;
     const m = niceBelow(mpp * 100);
@@ -4798,6 +4838,25 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const cr = map.querySelector('.dp-credit');
     if (cr.textContent !== (st.credit || '')) cr.textContent = st.credit || '';
     cr.hidden = !st.credit;
+  }
+  // Each pin's title beside it, right if it fits, else left; a title that
+  // would cover another pin or title is left off (the pin still says it).
+  // The open pin's title is placed first.
+  function placeLabels(pl, W) {
+    const pins = [...pl.children].map((b) => ({ b, x: parseFloat(b.style.left), y: parseFloat(b.style.top), lab: b.querySelector('.dp-pinlab') })).filter((p) => p.lab);
+    pins.sort((a, b) => (b.b.classList.contains('dp-pin-open') - a.b.classList.contains('dp-pin-open')) || a.y - b.y);
+    const taken = pins.map((p) => ({ x: p.x - 12, y: p.y - 31, w: 24, h: 32, b: p.b }));
+    // The zoom buttons, the scale and the credit are in the way too.
+    for (const c of pl.parentElement.querySelectorAll(':scope > .dp-mapctl, :scope > .dp-scalebar, :scope > .dp-credit:not([hidden])')) taken.push({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight, b: null });
+    const hit = (r, skip) => taken.some((t) => t.b !== skip && r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y);
+    for (const p of pins) {
+      const w = p.lab.offsetWidth, h = p.lab.offsetHeight || 20;
+      const right = { x: p.x + 13, y: p.y - 28, w, h }, left = { x: p.x - 13 - w, y: p.y - 28, w, h };
+      const side = right.x + w <= W - 2 && !hit(right, p.b) ? 'r' : left.x >= 2 && !hit(left, p.b) ? 'l' : '';
+      p.lab.classList.toggle('dp-lab-left', side === 'l');
+      p.lab.classList.toggle('dp-lab-off', !side);
+      if (side) taken.push({ ...(side === 'r' ? right : left), b: null });
+    }
   }
   function wireMap(st) {
     const map = st.v.querySelector('.dp-map');
@@ -4815,6 +4874,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (st.col.getAttribute('zoom') !== z) ops.push({ type: 'setAttr', id, name: 'zoom', value: z });
       if (ops.length) commit(ops, { look: true }); else schedule();
     };
+    // A map fitted to its places would refit when one moves or is added;
+    // the view the person is looking at is kept (a look) first.
+    const freezeView = () => { if (st.col.hasAttribute('center') && st.col.hasAttribute('zoom')) return; st.live = st.live || { ...st.view }; fileView(); };
     map.addEventListener('click', (e) => {
       const zb = e.target.closest('[data-zoom]');
       if (zb) { const view = st.live || st.view; st.live = { ...view, z: clamp(Math.round(view.z) + +zb.dataset.zoom, ZMIN, ZMAX) }; fileView(); return; }
@@ -4873,6 +4935,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       // A press on the map, not a pan: add a place there.
       if (e.type === 'pointerup' && st.canAdd) {
         const [lat, lng] = screenOf(st.live || st.view, st.W, st.H).from(...local(e));
+        freezeView();
         addItem(st.col, st.fields, null, null, { [st.af.name]: placeStr([lat, lng]) });
       }
     };
@@ -4904,7 +4967,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
         const [x, y] = local(ev);
         const [lat, lng] = screenOf(st.live || st.view, st.W, st.H).from(p0[0] + x - s0[0], p0[1] + y - s0[1]);
         const v = placeStr([lat, lng]);
-        if (item.getAttribute(st.af.name) !== v) setAttr(item, st.af.name, v); else schedule();
+        if (item.getAttribute(st.af.name) !== v) { freezeView(); setAttr(item, st.af.name, v); } else schedule();
       };
       addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', stop);
     };
@@ -5197,6 +5260,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (b.__h !== inner) { b.innerHTML = inner; b.__h = inner; }
       b.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${titleOf(i) || ''}`.trim());
       b.onclick = (e) => { e.stopPropagation(); if (i === P.cur && P.media && !P.media.paused) { P.media.pause(); return; } playRecord(P, i); };
+      // The now toggle is this play mark; the core's radio for it would say it twice.
+      const radio = i.querySelector(':scope > .dp-radio');
+      if (radio && nowF && ctx.fields.find((f) => f.type === 'toggle' && f.a?.one !== undefined) === nowF) radio.hidden = true;
     }
   });
   function playRecord(P, item) {
@@ -5277,6 +5343,38 @@ function formatValue(v, format = 'number', currency = 'USD') {
       codeTab(e, (back) => { if (!back) document.execCommand('insertText', false, '  '); });
     });
   }
+  // In a form the value is the field's own value attribute; the core draws
+  // the control, and these fill and file it.
+  PAINTERS.push({ sel: 'dp-form dp-field[type="place"], dp-form dp-field[type="code"]', paint(fe) {
+    if (fe.closest('dp-collection')) return;
+    const c = [...fe.children].find((x) => x.dataset?.dpK === 'ctl');
+    if (!c) return;
+    const v = fe.getAttribute('value') || '';
+    if (fe.getAttribute('type') === 'place') {
+      const ins = c.querySelectorAll('input[data-ll]');
+      if (!c.__w) {
+        c.__w = true;
+        const file = () => { const a = ins[0].value.trim(), b = ins[1].value.trim(); const nv = a === '' && b === '' ? null : parsePlace(a + ',' + b) ? `${+a},${+b}` : undefined; if (nv !== undefined && nv !== fe.getAttribute('value')) setAttr(fe, 'value', nv); };
+        for (const i of ins) i.addEventListener('change', file);
+      }
+      const p = parsePlace(v);
+      if (!c.contains(document.activeElement)) { ins[0].value = p ? String(p[0]) : ''; ins[1].value = p ? String(p[1]) : ''; }
+      return;
+    }
+    const ta = c.querySelector('textarea'); const gut = c.querySelector('.dp-gutter');
+    const lines = () => { const n = Math.max(1, ta.value.split('\n').length); if (gut.__n !== n) { gut.__n = n; gut.textContent = Array.from({ length: n }, (_, k) => k + 1).join('\n'); } ta.rows = clamp(n, 4, 24); };
+    if (!c.__w) {
+      c.__w = true;
+      let timer = null;
+      const file = () => { if (ta.value !== (fe.getAttribute('value') || '')) setAttr(fe, 'value', ta.value); };
+      ta.addEventListener('input', () => { lines(); clearTimeout(timer); timer = setTimeout(file, 900); });
+      ta.addEventListener('blur', () => { clearTimeout(timer); file(); });
+      ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { ta.blur(); return; } codeTab(e, (back) => { if (!back) { ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } }); });
+    }
+    if (document.activeElement !== ta && ta.value !== v) ta.value = v;
+    lines();
+  } });
   FIELD_KINDS.code = {
     control(f, id) {
       return `<label class="dp-wide" for="${id}">${esc(f.label)}${f.a?.lang ? ` <span class="dp-flab">${esc(f.a.lang)}</span>` : ''}</label>`
@@ -5326,6 +5424,1138 @@ function formatValue(v, format = 'number', currency = 'USD') {
       lines();
     },
   };
+})();
+
+  // ---------------------------------------------------------------- kit/23/views.js
+/* DPML 2.3, the views group: compare and graph; and what 2.3 adds to the
+   timeline (dependencies, numbers, a resizable end, a context strip, the
+   strip under a chart too), to one at a time (stories) and to the thread
+   (replies, resolving, comments anchored to records or blocks, reactions,
+   an agent run per message, suggestion chips). Inlined into the kit's
+   closure by kit/build.mjs; its names live in this function so they never
+   meet another module's. Everything drawn is transient; every gesture is an
+   op, and the file is the state. */
+(() => {
+  pageOnlyAdd('data-dp-reply', 'data-dp-folded', 'data-dp-threads', 'data-dp-story', 'data-dp-coverfill', 'data-dp-paused');
+  WATCH.push('dp-suggest');
+
+  const ICON3 = {
+    bubble: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4h11a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5H9.5L6 16.2v-2.7H4.5A1.5 1.5 0 0 1 3 12V5.5A1.5 1.5 0 0 1 4.5 4Z"/></svg>',
+    bubblePlus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4h11a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5H9.5L6 16.2v-2.7H4.5A1.5 1.5 0 0 1 3 12V5.5A1.5 1.5 0 0 1 4.5 4Z"/><path d="M10 6.4v4.6M7.7 8.7h4.6"/></svg>',
+    reply: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4.5 9H11a4.5 4.5 0 0 1 4.5 4.5V15"/></svg>',
+    pause: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1"/><rect x="11.5" y="4.5" width="3" height="11" rx="1"/></svg>',
+    play: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.5 4.7v10.6a.7.7 0 0 0 1.05.6l8.5-5.3a.7.7 0 0 0 0-1.2l-8.5-5.3a.7.7 0 0 0-1.05.6Z"/></svg>',
+    x: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l7 7M13.5 6.5l-7 7"/></svg>',
+    react: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.75"/><path d="M7.4 11.6c.7.9 1.6 1.3 2.6 1.3s1.9-.4 2.6-1.3"/><circle cx="7.8" cy="8.3" r=".4" fill="currentColor"/><circle cx="12.2" cy="8.3" r=".4" fill="currentColor"/></svg>',
+  };
+  const p2 = (n) => String(n).padStart(2, '0');
+  const itemSel = (K, it) => `${K} > dp-item[${M()?.id?.(it) ? `data-marble-id="${M().id(it)}"` : `data-dp-tmp="${idOf(it)}"`}]`;
+  const snip = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+  const nameOf = (it) => titleOf(it) || labelOf(it) || '—';
+  const refocus = (root, sel) => requestAnimationFrame(() => requestAnimationFrame(() => root.querySelector(sel)?.focus()));
+  // A finger holds before it drags; once held, the page must not scroll.
+  let held = false;
+  window.addEventListener('touchmove', (e) => { if (held) e.preventDefault(); }, { passive: false });
+  // A press that must wait 400 ms on touch, and goes at once with a pointer.
+  function pressDrag(e, { move, up, cancel }) {
+    const touch = e.pointerType === 'touch';
+    const st = { armed: !touch, live: false, x0: e.clientX, y0: e.clientY };
+    if (touch) st.timer = setTimeout(() => { st.armed = true; held = true; navigator.vibrate?.(8); }, 400);
+    const end = () => { clearTimeout(st.timer); held = false; removeEventListener('pointermove', mv); removeEventListener('pointerup', fin); removeEventListener('pointercancel', no); };
+    const mv = (ev) => {
+      const dist = Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0);
+      if (!st.armed) { if (dist > 8) { end(); cancel?.(); } return; }
+      if (!st.live && dist < 4) return;
+      st.live = true;
+      move(ev, ev.clientX - st.x0, ev.clientY - st.y0);
+    };
+    const fin = (ev) => { end(); up(ev, st.live, ev.clientX - st.x0, ev.clientY - st.y0); };
+    const no = () => { end(); cancel?.(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', fin); addEventListener('pointercancel', no);
+    return st;
+  }
+
+  // ================================================================ compare
+  // Picked records as columns, the fields `show` names as rows, the rows
+  // whose values differ marked. Under its need, one record at a time.
+  VIEW_FITS.add('compare'); VIEW_FITS.add('compare-one');
+  const NONE = '<span class="dp-cmp-none">–</span>';
+  function cmpColumns(ctx) {
+    const raw = ctx.col.getAttribute('picked');
+    if (raw !== null) {
+      const out = [];
+      for (const k of raw.split(/\s+/).filter(Boolean)) { const it = findByKey(ctx.col, k); if (it && !out.includes(it)) out.push(it); }
+      return out;
+    }
+    return ctx.shown.slice(0, Math.max(1, parseInt(ctx.A('limit'), 10) || 3));
+  }
+  // A cell: what it shows, and the plain value two cells are compared by.
+  function cmpCell(f, item) {
+    if (isWord(f.type)) { const fe = fieldEl(item, f.name); const t = fe ? text(fe) : ''; return { key: t, html: t ? esc(t) : NONE }; }
+    if (f.type === 'image') { const im = fieldEl(item, f.name); const src = im?.getAttribute('src') || ''; return { key: src, html: src ? `<img class="dp-cmp-img" src="${esc(src)}" alt="${esc(im.getAttribute('alt') || '')}">` : NONE }; }
+    if (MEDIA.has(f.type)) { const fe = fieldEl(item, f.name); const src = fe?.getAttribute('src') || fe?.getAttribute('href') || ''; return { key: src, html: src ? esc(text(fe) || src.split('/').pop()) : NONE }; }
+    let v = f.a?.calc !== undefined ? fieldValue(item, f) : f.type === 'toggle' ? item.hasAttribute(f.name) : item.getAttribute(f.name);
+    if (v && typeof v === 'object' && 'iso' in v) v = v.iso;
+    if (f.type === 'toggle') return { key: v ? '1' : '0', html: v ? `<span class="dp-cmp-yes" role="img" aria-label="Yes">${ICON.check}</span>` : '<span class="dp-cmp-none" role="img" aria-label="No">–</span>' };
+    if (v === null || v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return { key: '', html: NONE };
+    if (f.type === 'money') return { key: String(+v), html: `<span class="dp-num">${esc(formatValue(+v, 'money', f.currency))}</span>` };
+    if (['number', 'range'].includes(f.type) || typeof v === 'number') return { key: String(+v), html: `<span class="dp-num">${esc(formatValue(+v, 'number'))}</span>` };
+    if (f.a?.calc !== undefined) return { key: String(v), html: esc(f.type === 'date' || f.type === 'datetime' ? fmtDate(String(v).slice(0, 10)) : String(v)) };
+    if (f.type === 'ref' || f.type === 'refs') {
+      const c = refCol(f); const ks = String(v).split(/\s+/).filter(Boolean);
+      return { key: ks.join(' '), html: ks.map((k) => { const r = c && findByKey(c, k); return `<span class="dp-chip dp-ref">${esc(r ? labelOf(r) : k)}</span>`; }).join('') };
+    }
+    return { key: String(v), html: scalarHTML(f, String(v), item) || NONE };
+  }
+  function paintCompare(ctx) {
+    hideItems(ctx);
+    const col = ctx.col;
+    const cols = cmpColumns(ctx);
+    // The room it needs counts the columns it draws (vocab: 140 + 170 each).
+    const fit = fitFor('collection', 'view', 'compare', ctx.w, { picked: Math.max(1, cols.length) });
+    setA(col, 'data-dp-fit', fit);
+    const oneF = ctx.fields.find((f) => f.type === 'toggle' && f.a?.one !== undefined && f.a?.calc === undefined);
+    const rowFs = (ctx.show.length ? ctx.show.map((n) => ctx.byName.get(n)) : ctx.fields).filter((f) => f && f !== ctx.title && f !== oneF && f.type !== 'records');
+    const cells = rowFs.map((f) => cols.map((it) => cmpCell(f, it)));
+    const differs = rowFs.map((f, r) => cols.length > 1 && new Set(cells[r].map((c) => c.key)).size > 1);
+    const anyDiff = differs.some(Boolean);
+    const left = ctx.all.filter((i) => !cols.includes(i) && !i.hasAttribute('data-dp-derived'));
+    const addSel = left.length ? `<select class="dp-pick dp-cmp-add" data-add aria-label="Add to compare"><option value="">Add to compare</option>${left.map((i) => `<option value="${esc(keyOf(i))}">${esc(nameOf(i))}</option>`).join('')}</select>` : '';
+    const on = (it) => !!oneF && it.hasAttribute(oneF.name);
+    const head = (it) => {
+      const t = nameOf(it);
+      return `<div class="dp-cmp-h"><button type="button" class="dp-cmp-t" data-open="${esc(idOf(it))}">${esc(t)}</button><button type="button" class="dp-icon dp-cmp-x" data-out="${esc(keyOf(it))}" aria-label="Take ${esc(t)} out of the comparison">${ICON3.x}</button></div>`
+        + (oneF ? `<button type="button" class="${on(it) ? 'dp-add' : 'dp-btn'} dp-cmp-one" data-one="${esc(idOf(it))}" aria-pressed="${on(it)}">${on(it) ? ICON.check + esc(oneF.label) : 'Choose'}</button>` : '');
+    };
+    // With no records at all the collection's own empty words say it.
+    const empty = ctx.all.length ? '<p class="dp-empty">Nothing to compare yet.</p>' : '';
+    let h;
+    if (fit === 'compare') {
+      h = (addSel ? `<div class="dp-cmp-tools">${addSel}</div>` : '') + (!cols.length ? empty
+        : `<table class="dp-cmp"><colgroup><col class="dp-cmp-lc">${cols.map(() => '<col>').join('')}</colgroup>`
+        + `<thead><tr><td class="dp-cmp-key">${anyDiff ? '<span><i class="dp-cmp-dot"></i>Differs</span>' : ''}</td>${cols.map((it) => `<th scope="col"${on(it) ? ' class="dp-cmp-on"' : ''}>${head(it)}</th>`).join('')}</tr></thead>`
+        + `<tbody>${rowFs.map((f, r) => `<tr${differs[r] ? ' class="dp-diff"' : ''}><th scope="row">${differs[r] ? '<i class="dp-cmp-dot" aria-hidden="true"></i>' : ''}${esc(f.label)}${differs[r] ? '<span class="dp-vh">, differs</span>' : ''}</th>${cells[r].map((c, ci) => `<td${on(cols[ci]) ? ' class="dp-cmp-on"' : ''}>${c.html}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+    } else {
+      const at = cols.find((it) => keyOf(it) === col.__cmpAt) || cols.find(on) || cols[0] || null;
+      col.__cmpAt = at ? keyOf(at) : null;
+      const ai = cols.indexOf(at);
+      const labels = cols.map(nameOf);
+      const need = labels.reduce((t, l) => t + l.length * 7.6 + 30, 8);
+      const nav = cols.length < 2 ? '' : need <= ctx.w
+        ? `<div class="dp-seg dp-cmp-nav" role="group" aria-label="Showing">${cols.map((it, i) => `<button type="button" data-at="${esc(keyOf(it))}" aria-pressed="${it === at}">${esc(labels[i])}</button>`).join('')}</div>`
+        : `<select class="dp-pick dp-cmp-nav" data-at aria-label="Showing">${cols.map((it, i) => `<option value="${esc(keyOf(it))}"${it === at ? ' selected' : ''}>${esc(labels[i])}</option>`).join('')}</select>`;
+      h = (nav || addSel ? `<div class="dp-cmp-tools">${nav}${addSel}</div>` : '') + (!at ? empty
+        : `<div class="dp-cmp1${on(at) ? ' dp-cmp-on' : ''}" data-swipe>${head(at)}${anyDiff ? '<p class="dp-cmp-key"><i class="dp-cmp-dot"></i>Differs from the others</p>' : ''}`
+        + `<dl>${rowFs.map((f, r) => `<div${differs[r] ? ' class="dp-diff"' : ''}><dt>${differs[r] ? '<i class="dp-cmp-dot" aria-hidden="true"></i>' : ''}${esc(f.label)}${differs[r] ? '<span class="dp-vh">, differs</span>' : ''}</dt><dd>${cells[r][ai].html}</dd></div>`).join('')}</dl></div>`);
+    }
+    const v = vw(ctx, 'dp-vw-cmp');
+    html(v, h);
+    const keys = cols.map(keyOf);
+    const pick = (next) => setAttr(col, 'picked', next.join(' '), { look: true });
+    const step = (d) => { const i = keys.indexOf(col.__cmpAt); const n = keys[i + d]; if (n) { col.__cmpAt = n; schedule(); } };
+    v.onclick = (e) => {
+      const out = e.target.closest('[data-out]'); if (out) { pick(keys.filter((k) => k !== out.dataset.out)); return; }
+      const one = e.target.closest('[data-one]'); if (one && oneF) { const it = byId(one.dataset.one); if (it) commit(toggleOps(it, oneF)); return; }
+      const o = e.target.closest('[data-open]'); if (o) { openOrNothing(ctx, byId(o.dataset.open)); return; }
+      const at = e.target.closest('button[data-at]'); if (at) { col.__cmpAt = at.dataset.at; schedule(); }
+    };
+    v.onchange = (e) => {
+      const s = e.target;
+      if (s.matches('select[data-add]') && s.value) pick([...keys, s.value]);
+      else if (s.matches('select[data-at]')) { col.__cmpAt = s.value; schedule(); }
+    };
+    v.onkeydown = (e) => { if (fit === 'compare-one' && e.target.closest('[data-swipe]') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } };
+    // A finger swipes between records, as a phone pages.
+    v.onpointerdown = (e) => {
+      if (fit !== 'compare-one' || e.pointerType !== 'touch' || !e.target.closest('[data-swipe]')) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      const up = (ev) => { removeEventListener('pointerup', up); const dx = ev.clientX - x0, dy = ev.clientY - y0; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1); };
+      addEventListener('pointerup', up);
+    };
+  }
+  VIEWS.compare = paintCompare;
+  VIEWS['compare-one'] = paintCompare;
+
+  // ================================================================ graph
+  // Records as cards, links-by as curves between them: laid out in layers by
+  // their links (longest path from the roots), or where x-by and y-by put
+  // them. Drag from a card's dot onto another card to link them.
+  VIEW_FITS.add('graph'); VIEW_FITS.add('graph-list');
+  const linkField = (ctx) => { const f = ctx.byName.get(ctx.A('links-by') || ''); return f && (f.type === 'ref' || f.type === 'refs') ? f : null; };
+  const linksOf = (it, lf) => (it.getAttribute(lf.name) || '').split(/\s+/).filter(Boolean);
+  // A refs field keeps the whole list; a ref keeps the one it points at.
+  const linkOps = (it, lf, keys) => { const ks = [...new Set(keys)]; return [{ type: 'setAttr', id: idOf(it), name: lf.name, value: ks.length ? (lf.type === 'refs' ? ks.join(' ') : ks[ks.length - 1]) : null }]; };
+  function graphModel(ctx, lf) {
+    const nodes = ctx.shown;
+    const byKey = new Map();
+    for (const n of nodes) { byKey.set(keyOf(n), n); const mid = M()?.id?.(n); if (mid) byKey.set(mid, n); }
+    const edges = [];
+    for (const a of nodes) for (const k of linksOf(a, lf)) { const b = byKey.get(k); if (b && b !== a && !edges.some(([x, y]) => x === a && y === b)) edges.push([a, b, k]); }
+    return { nodes, byKey, edges };
+  }
+  function graphLayout(ctx, nodes, edges) {
+    const preds = new Map(nodes.map((n) => [n, []]));
+    for (const [a, b] of edges) preds.get(b).push(a);
+    // Longest path from the roots; a loop is cut where it closes.
+    const layer = new Map(); const state = new Map();
+    const depth = (n) => {
+      if (state.get(n) === 2) return layer.get(n);
+      if (state.get(n) === 1) return -1;
+      state.set(n, 1);
+      let d = 0;
+      for (const p of preds.get(n)) { const x = depth(p); if (x >= 0) d = Math.max(d, x + 1); }
+      state.set(n, 2); layer.set(n, d);
+      return d;
+    };
+    nodes.forEach(depth);
+    const L = nodes.length ? Math.max(...layer.values()) + 1 : 1;
+    const byLayer = Array.from({ length: L }, () => []);
+    for (const n of nodes) byLayer[layer.get(n)].push(n);
+    // One pass of barycentres: a card sits level with what leads to it.
+    const at = new Map();
+    byLayer.forEach((ns) => ns.forEach((n, j) => at.set(n, j)));
+    for (let l = 1; l < L; l++) {
+      const bc = new Map(byLayer[l].map((n) => { const ps = preds.get(n); return [n, ps.length ? ps.reduce((t, p) => t + at.get(p), 0) / ps.length : at.get(n)]; }));
+      byLayer[l].sort((a, b) => bc.get(a) - bc.get(b) || at.get(a) - at.get(b));
+      byLayer[l].forEach((n, j) => at.set(n, j));
+    }
+    const W = Math.max(280, ctx.w), NH = 58, PAD = 8;
+    const maxN = Math.max(1, ...byLayer.map((x) => x.length));
+    const pos = new Map();
+    let mode = 'lr', NW = Math.min(196, Math.floor((W - PAD * 2 - (L - 1) * 56) / L)), H;
+    if (NW >= 120) {
+      const gx = L > 1 ? Math.min(110, (W - PAD * 2 - L * NW) / (L - 1)) : 0; const gy = 18;
+      byLayer.forEach((ns, l) => ns.forEach((n, j) => pos.set(n, { x: PAD + l * (NW + gx), y: PAD + ((maxN - ns.length) * (NH + gy)) / 2 + j * (NH + gy) })));
+      H = PAD * 2 + maxN * (NH + gy) - gy;
+    } else {
+      // Too many layers across: they run down the page instead.
+      mode = 'tb';
+      const gx = 16, gy = 44;
+      NW = Math.max(96, Math.min(196, Math.floor((W - PAD * 2 - (maxN - 1) * gx) / maxN)));
+      byLayer.forEach((ns, l) => { const rowW = ns.length * NW + (ns.length - 1) * gx; ns.forEach((n, j) => pos.set(n, { x: PAD + Math.max(0, (W - PAD * 2 - rowW) / 2) + j * (NW + gx), y: PAD + l * (NH + gy) })); });
+      H = PAD * 2 + L * (NH + gy) - gy;
+    }
+    // Placed by the file: x-by and y-by, in points; a record with no place yet
+    // keeps the place the layers give it until it is dragged.
+    const fx = ctx.byName.get(ctx.A('x-by') || ''), fy = ctx.byName.get(ctx.A('y-by') || '');
+    let scale = 1;
+    if (fx && fy) {
+      const has = (n) => n.getAttribute(fx.name) !== null && n.getAttribute(fx.name) !== '' && n.getAttribute(fy.name) !== null && n.getAttribute(fy.name) !== '';
+      let ext = 0;
+      for (const n of nodes) if (has(n)) ext = Math.max(ext, +n.getAttribute(fx.name) + NW);
+      scale = ext > W - PAD ? (W - PAD) / ext : 1;
+      for (const n of nodes) if (has(n)) pos.set(n, { x: Math.min(W - NW - 2, Math.max(0, +n.getAttribute(fx.name) * scale)), y: Math.max(0, +n.getAttribute(fy.name) * scale) });
+      for (const n of nodes) H = Math.max(H, pos.get(n).y + NH + PAD);
+    }
+    return { pos, NW, NH, W, H, mode, scale, fx: fx && fy ? fx : null, fy: fx && fy ? fy : null };
+  }
+  // A curve from one card's dot to the next card's edge. When the plain curve
+  // would run under another card (an edge that skips a layer), it bends round
+  // the side of the cards in its way.
+  const edgePath = (p, q, g, rects = null) => {
+    const tb = g.mode === 'tb';
+    const x1 = tb ? p.x + g.NW / 2 : p.x + g.NW, y1 = tb ? p.y + g.NH : p.y + g.NH / 2;
+    const x2 = tb ? q.x + g.NW / 2 : q.x - 3, y2 = tb ? q.y - 3 : q.y + g.NH / 2;
+    const c = Math.max(tb ? 24 : 30, (tb ? Math.abs(y2 - y1) : Math.abs(x2 - x1)) / 2);
+    const f = (n) => n.toFixed(1);
+    const c1 = tb ? [x1, y1 + c] : [x1 + c, y1], c2 = tb ? [x2, y2 - c] : [x2 - c, y2];
+    const plain = { d: `M${f(x1)},${f(y1)} C${f(c1[0])},${f(c1[1])} ${f(c2[0])},${f(c2[1])} ${f(x2)},${f(y2)}`, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 };
+    if (!rects) return plain;
+    const pt = (t) => { const u = 1 - t; return [u * u * u * x1 + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * x2, u * u * u * y1 + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * y2]; };
+    const hit = rects.filter((r) => { for (let t = 0.1; t < 0.95; t += 0.1) { const [x, y] = pt(t); if (x > r.x - 6 && x < r.x + g.NW + 6 && y > r.y - 6 && y < r.y + g.NH + 6) return true; } return false; });
+    if (!hit.length) return plain;
+    const bx0 = Math.min(...hit.map((r) => r.x)) - 16, bx1 = Math.max(...hit.map((r) => r.x + g.NW)) + 16;
+    const by0 = Math.min(...hit.map((r) => r.y)) - 16, by1 = Math.max(...hit.map((r) => r.y + g.NH)) + 16;
+    let wx, wy;
+    if (tb) { wy = (y1 + y2) / 2; const left = x1 <= (bx0 + bx1) / 2; wx = left ? bx0 : bx1; if (wx < 4 || wx > g.W - 4) wx = left ? bx1 : bx0; if (wx < 4 || wx > g.W - 4) return plain; }
+    else { wx = (x1 + x2) / 2; const up = y1 <= (by0 + by1) / 2; wy = up ? by0 : by1; if (wy < 4) wy = by1; }
+    const k = c * 0.8;
+    const d = tb ? `M${f(x1)},${f(y1)} C${f(x1)},${f(y1 + k)} ${f(wx)},${f(wy - k)} ${f(wx)},${f(wy)} S${f(x2)},${f(y2 - k)} ${f(x2)},${f(y2)}`
+      : `M${f(x1)},${f(y1)} C${f(x1 + k)},${f(y1)} ${f(wx - k)},${f(wy)} ${f(wx)},${f(wy)} S${f(x2 - k)},${f(y2)} ${f(x2)},${f(y2)}`;
+    return { d, mx: wx, my: wy };
+  };
+  const arrowDef = (id) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,.6 7.4,4 0,7.4Z"/></marker>`;
+  const edgeId = (a, k) => `${idOf(a)}|${k}`;
+  function linkPicker(n, lf, nodes, cls = '') {
+    const now = linksOf(n, lf);
+    const opts = nodes.filter((m) => m !== n && !now.includes(keyOf(m)) && !now.includes(M()?.id?.(m)));
+    return opts.length ? `<select class="dp-pick${cls}" data-link="${esc(idOf(n))}" aria-label="Add a link from ${esc(nameOf(n))}"><option value="">Add a link</option>${opts.map((m) => `<option value="${esc(keyOf(m))}">${esc(nameOf(m))}</option>`).join('')}</select>` : '';
+  }
+  function linkChips(n, lf, byKey) {
+    return linksOf(n, lf).map((k) => { const r = byKey.get(k); const t = r ? nameOf(r) : k; return `<span class="dp-chip dp-ref">${esc(t)}<button type="button" class="dp-unchip" data-unlink-k="${esc(k)}" data-from="${esc(idOf(n))}" aria-label="Remove the link to ${esc(t)}">${ICON3.x}</button></span>`; }).join('');
+  }
+  function unlink(from, lf, k) { if (from) commit(linkOps(from, lf, linksOf(from, lf).filter((x) => x !== k))); }
+  function addLink(from, lf, k) { if (from && k && !linksOf(from, lf).includes(k)) commit(linkOps(from, lf, [...linksOf(from, lf), k])); }
+  VIEWS.graph = (ctx) => {
+    hideItems(ctx);
+    const lf = linkField(ctx);
+    const v = vw(ctx, 'dp-vw-graph');
+    if (!lf) { html(v, ''); return; }
+    const col = ctx.col;
+    const { nodes, byKey, edges } = graphModel(ctx, lf);
+    if (!nodes.length) { html(v, ctx.A('empty') ? `<p class="dp-empty">${esc(ctx.A('empty'))}</p>` : ''); return; }
+    const g = graphLayout(ctx, nodes, edges);
+    let sel = col.__gsel || '';
+    const selNode = sel.startsWith('n:') ? nodes.find((n) => idOf(n) === sel.slice(2)) : null;
+    const selEdge = sel.startsWith('e:') ? edges.find(([a, , k]) => edgeId(a, k) === sel.slice(2)) : null;
+    if (!selNode && !selEdge) sel = col.__gsel = '';
+    const mk = `dpga-${col.dataset.dpKey}`;
+    const openId = ctx.od?.getAttribute('open');
+    const metaFs = ctx.show.map((n) => ctx.byName.get(n)).filter((f) => f && f !== ctx.title && f !== lf && f !== g.fx && f !== g.fy && !isWord(f.type));
+    let unlinkBtn = '';
+    const edgeHTML = edges.map(([a, b, k]) => {
+      const e = edgePath(g.pos.get(a), g.pos.get(b), g, nodes.filter((n) => n !== a && n !== b).map((n) => g.pos.get(n))); const id = edgeId(a, k); const on = sel === 'e:' + id;
+      if (on) unlinkBtn = `<button type="button" class="dp-btn dp-gx" data-unlink style="left:${e.mx.toFixed(1)}px;top:${e.my.toFixed(1)}px">Remove link</button>`;
+      return `<g class="dp-gedge${on ? ' dp-sel' : ''}" data-edge="${esc(id)}"><path class="dp-ghit" d="${e.d}"/><path class="dp-gline" d="${e.d}" marker-end="url(#${mk}${on ? 's' : ''})"/></g>`;
+    }).join('');
+    const nodeHTML = nodes.map((n) => {
+      const p = g.pos.get(n); const id = idOf(n); const t = nameOf(n);
+      const meta = metaFs.map((f) => scalarHTML(f, n.getAttribute(f.name), n)).filter(Boolean).join('');
+      const outs = linksOf(n, lf).map((k) => byKey.get(k)).filter(Boolean).map(nameOf);
+      return `<div class="dp-gnode${sel === 'n:' + id ? ' dp-sel' : ''}${openId && openId === id ? ' marble-open' : ''}" data-node="${esc(id)}" tabindex="0" role="button" aria-label="${esc(t)}${outs.length ? ', ' + esc(lf.label.toLowerCase()) + ' ' + esc(outs.join(', ')) : ''}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${g.NW}px;height:${g.NH}px"><span class="dp-gt">${esc(t)}</span>${meta ? `<span class="dp-meta">${meta}</span>` : ''}<span class="dp-gport" data-port aria-hidden="true"></span></div>`;
+    }).join('');
+    let tools;
+    if (selNode) tools = `<span class="dp-gtl"><strong>${esc(nameOf(selNode))}</strong> ${esc(lf.label.toLowerCase())}</span>${linkChips(selNode, lf, byKey)}${linkPicker(selNode, lf, nodes)}`;
+    else if (selEdge) tools = `<span class="dp-gtl">From <strong>${esc(nameOf(selEdge[0]))}</strong> to <strong>${esc(nameOf(selEdge[1]))}</strong></span>`;
+    else tools = `<span class="dp-gtl dp-ghint"><span class="dp-hint-ptr">Drag from the dot on a card onto another card to link them.</span><span class="dp-hint-touch">Hold the dot on a card, then drag onto another card to link them.</span></span>`;
+    html(v, `<div class="dp-gplane dp-g-${g.mode}${g.fx ? ' dp-g-placed' : ''}" style="height:${Math.ceil(g.H)}px" tabindex="-1" aria-label="${esc(ctx.A('label') || 'Graph')}"><svg class="dp-gedges" width="${g.W}" height="${Math.ceil(g.H)}" aria-hidden="true"><defs>${arrowDef(mk)}${arrowDef(mk + 's')}</defs>${edgeHTML}<path class="dp-gtemp" d=""/></svg>${nodeHTML}${unlinkBtn}</div><div class="dp-gtools">${tools}</div>`);
+    v.__g = { ...g, lf, edges, nodes };
+    const plane = v.querySelector('.dp-gplane');
+    const choose = (s) => { col.__gsel = s; schedule(); };
+    v.onclick = (e) => {
+      if (v.__dragged) return;
+      if (e.target.closest('[data-unlink]')) { if (selEdge) { col.__gsel = ''; unlink(selEdge[0], lf, selEdge[2]); } return; }
+      const u = e.target.closest('[data-unlink-k]'); if (u) { unlink(byId(u.dataset.from), lf, u.dataset.unlinkK); return; }
+      if (e.target.closest('select')) return;
+      const ge = e.target.closest('.dp-gedge'); if (ge) { choose('e:' + ge.dataset.edge); refocus(v, '.dp-gplane'); return; }
+      const n = e.target.closest('.dp-gnode');
+      if (n) { choose('n:' + n.dataset.node); openOrNothing(ctx, byId(n.dataset.node)); return; }
+      if (e.target.closest('.dp-gplane') && sel) choose('');
+    };
+    v.onchange = (e) => { const s = e.target.closest('select[data-link]'); if (s && s.value) addLink(byId(s.dataset.link), lf, s.value); };
+    v.onkeydown = (e) => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selEdge && !e.target.closest('select,input,textarea,[contenteditable]')) { e.preventDefault(); col.__gsel = ''; unlink(selEdge[0], lf, selEdge[2]); return; }
+      if (e.key === 'Escape' && sel) { choose(''); return; }
+      const n = e.target.closest?.('.dp-gnode');
+      if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choose('n:' + n.dataset.node); openOrNothing(ctx, byId(n.dataset.node)); refocus(v, `.dp-gnode[data-node="${CSS.escape(n.dataset.node)}"]`); }
+    };
+    v.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      const nodeEl = e.target.closest('.dp-gnode'); if (!nodeEl) return;
+      const port = e.target.closest('[data-port]');
+      const geo = v.__g;
+      if (!port && !geo.fx) return;
+      const from = byId(nodeEl.dataset.node); if (!from) return;
+      const p0 = geo.pos.get(from); if (!p0) return;
+      if (port) e.preventDefault();
+      const pr = plane.getBoundingClientRect();
+      const temp = plane.querySelector('.dp-gtemp');
+      let over = null;
+      v.__dragged = false;
+      // Edges that touch the dragged card follow it.
+      const touching = geo.edges.filter(([a, b]) => a === from || b === from).map(([a, b, k]) => [a, b, plane.querySelector(`.dp-gedge[data-edge="${CSS.escape(edgeId(a, k))}"]`)]);
+      pressDrag(e, {
+        move(ev, dx, dy) {
+          v.__dragged = true;
+          ev.preventDefault();
+          if (port) {
+            const sx = geo.mode === 'tb' ? p0.x + geo.NW / 2 : p0.x + geo.NW, sy = geo.mode === 'tb' ? p0.y + geo.NH : p0.y + geo.NH / 2;
+            temp.setAttribute('d', `M${sx},${sy} L${ev.clientX - pr.left},${ev.clientY - pr.top}`);
+            const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.dp-gnode');
+            const next = hit && hit !== nodeEl && plane.contains(hit) ? hit : null;
+            if (over !== next) { over?.classList.remove('dp-target'); next?.classList.add('dp-target'); over = next; }
+          } else {
+            nodeEl.style.transform = `translate(${dx}px, ${dy}px)`;
+            const moved = new Map(geo.pos); moved.set(from, { x: p0.x + dx, y: p0.y + dy });
+            for (const [a, b, gEl] of touching) if (gEl) { const d = edgePath(moved.get(a), moved.get(b), geo).d; for (const path of gEl.querySelectorAll('path')) path.setAttribute('d', d); }
+          }
+        },
+        up(ev, live, dx, dy) {
+          temp.setAttribute('d', ''); over?.classList.remove('dp-target');
+          setTimeout(() => { v.__dragged = false; }, 0);
+          if (!live) return;
+          if (port) { if (over) { const to = byId(over.dataset.node); if (to) addLink(from, lf, keyOf(to)); } return; }
+          nodeEl.style.transform = '';
+          const nx = Math.max(0, Math.round((p0.x + dx) / geo.scale)), ny = Math.max(0, Math.round((p0.y + dy) / geo.scale));
+          commit([{ type: 'setAttr', id: idOf(from), name: geo.fx.name, value: String(nx) }, { type: 'setAttr', id: idOf(from), name: geo.fy.name, value: String(ny) }]);
+        },
+        cancel() { temp.setAttribute('d', ''); over?.classList.remove('dp-target'); nodeEl.style.transform = ''; },
+      });
+    };
+  };
+  // Under 480 points: a list, each record with chips for what it leads to and
+  // a picker that adds a link, the twin of the drag.
+  VIEWS['graph-list'] = (ctx) => {
+    hideItems(ctx);
+    const lf = linkField(ctx);
+    const v = vw(ctx, 'dp-vw-glist');
+    if (!lf) { html(v, ''); return; }
+    const { nodes, byKey } = graphModel(ctx, lf);
+    const metaFs = ctx.show.map((n) => ctx.byName.get(n)).filter((f) => f && f !== ctx.title && f !== lf && !isWord(f.type) && f.name !== ctx.A('x-by') && f.name !== ctx.A('y-by'));
+    const openId = ctx.od?.getAttribute('open');
+    html(v, nodes.length ? `<div class="dp-glist">${nodes.map((n) => {
+      const meta = metaFs.map((f) => scalarHTML(f, n.getAttribute(f.name), n)).filter(Boolean).join('');
+      const chips = linkChips(n, lf, byKey);
+      return `<div class="dp-glrow${openId && openId === idOf(n) ? ' marble-open' : ''}" data-node="${esc(idOf(n))}"><button type="button" class="dp-glt" data-open>${esc(nameOf(n))}</button>${meta ? `<span class="dp-meta">${meta}</span>` : ''}<div class="dp-glinks">${chips ? `<span class="dp-flab">${esc(lf.label)}</span>${chips}` : ''}${linkPicker(n, lf, nodes, ' dp-glpick')}</div></div>`;
+    }).join('')}</div>` : ctx.A('empty') ? `<p class="dp-empty">${esc(ctx.A('empty'))}</p>` : '');
+    v.onclick = (e) => {
+      const u = e.target.closest('[data-unlink-k]'); if (u) { unlink(byId(u.dataset.from), lf, u.dataset.unlinkK); return; }
+      const o = e.target.closest('[data-open]'); if (o) openOrNothing(ctx, byId(o.closest('[data-node]').dataset.node));
+    };
+    v.onchange = (e) => { const s = e.target.closest('select[data-link]'); if (s && s.value) addLink(byId(s.dataset.link), lf, s.value); };
+  };
+
+  // ================================================================ timeline
+  // The 2.1 timeline, grown: an axis of days or of numbers (seconds, minutes,
+  // hours), dependencies drawn from a bar's end to the bar that waits on it,
+  // a right edge that drags to resize, and a context strip whose window
+  // (a look) is what the lanes show. Same classes and gestures as 2.1.
+  const DAY_MS = 864e5;
+  const dayNum = (v) => Math.floor(Date.parse(String(v).slice(0, 10) + 'T00:00:00Z') / DAY_MS);
+  const dayStr = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+  const UNIT_STEPS = { s: [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200], min: [1, 2, 5, 10, 15, 30, 60, 120, 240, 480], h: [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48] };
+  function fmtUnits(n, unit) {
+    const neg = n < 0; n = Math.abs(n);
+    let s;
+    if (unit === 's') { const t = Math.round(n); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; s = h ? `${h}:${p2(m)}:${p2(x)}` : `${m}:${p2(x)}`; }
+    else if (unit === 'min') { const t = Math.round(n); s = `${Math.floor(t / 60)}:${p2(t % 60)}`; }
+    else if (unit === 'h') s = `${formatValue(n, 'number')} h`;
+    else s = formatValue(n, 'number');
+    return (neg ? '-' : '') + s;
+  }
+  // Positions on the axis are numbers: days since 1970 for dates (a bar ends
+  // after its last day), the field's own numbers otherwise.
+  function tlAxis(ctx, sf, ef) {
+    if (sf.type === 'number' || sf.type === 'range') {
+      const unit = ctx.A('unit') || '';
+      const step = +(ef?.a?.step || sf.a?.step) || (unit === 'h' ? 0.25 : 1);
+      const put = (n) => String(+(Math.round(n / step) * step).toFixed(4));
+      return { num: true, unit, step, s: (v) => +v, e: (v) => +v, put, putEnd: put, fmt: (n) => fmtUnits(n, unit) };
+    }
+    const put = (n, like) => dayStr(n) + String(like || '').slice(10);
+    return { num: false, unit: 'day', step: 1, s: dayNum, e: (v) => dayNum(v) + 1, put, putEnd: (n, like) => put(n - 1, like), fmt: (n) => fmtDate(dayStr(n)) };
+  }
+  const niceStep = (ax, span, most) => {
+    const list = UNIT_STEPS[ax.unit] || [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+    for (const s of list) if (span / s <= most) return s;
+    const top = list[list.length - 1];
+    return top * Math.ceil(span / most / top);
+  };
+  const winOf = (ax, raw) => {
+    if (!raw) return null;
+    const [a, b] = String(raw).split(',').map((x) => x.trim());
+    if (!a || !b) return null;
+    const lo = ax.s(a), hi = ax.e(b);
+    return isFinite(lo) && isFinite(hi) && hi > lo ? [lo, hi] : null;
+  };
+  const winStr = (ax, lo, hi) => (ax.num ? `${ax.put(lo)},${ax.put(hi)}` : `${dayStr(lo)},${dayStr(hi - 1)}`);
+  function tlMoveOps(g, item, d) {
+    const ops = [];
+    const sv = item.getAttribute(g.sf.name);
+    ops.push({ type: 'setAttr', id: idOf(item), name: g.sf.name, value: g.ax.put(g.ax.s(sv) + d, sv) });
+    const ev = g.ef && item.getAttribute(g.ef.name);
+    if (ev) ops.push({ type: 'setAttr', id: idOf(item), name: g.ef.name, value: g.ax.num ? g.ax.put(+ev + d) : g.ax.put(dayNum(ev) + d, ev) });
+    return ops.filter((o) => o.value !== item.getAttribute(o.name));
+  }
+  function tlResizeOps(g, item, d) {
+    const sv = item.getAttribute(g.sf.name), ev = g.ef && item.getAttribute(g.ef.name);
+    if (!ev) return [];
+    const end = Math.max(g.ax.s(sv) + (g.ax.num ? g.ax.step : 1), g.ax.e(ev) + d);
+    const value = g.ax.putEnd(end, ev);
+    return value === ev ? [] : [{ type: 'setAttr', id: idOf(item), name: g.ef.name, value }];
+  }
+  // The window of a context strip: drag it to pan, its edges to resize, or
+  // press the strip to bring it there. Live while dragging, filed (a look)
+  // on release; the whole span is no window at all.
+  function dragWindow(e, col, o) {
+    const strip = e.target.closest('[data-ctx]');
+    const R = strip.getBoundingClientRect();
+    const span = o.hi - o.lo;
+    const snap = (n) => Math.round(n / o.q) * o.q;
+    const h = e.target.closest('[data-h]')?.dataset.h;
+    const inWin = !!e.target.closest('[data-win]');
+    let a0 = o.a, b0 = o.b;
+    if (!h && !inWin) { const w = b0 - a0; const c = o.lo + ((e.clientX - R.left) / R.width) * span; a0 = Math.max(o.lo, Math.min(o.hi - w, snap(c - w / 2))); b0 = a0 + w; }
+    e.preventDefault();
+    let cur = [a0, b0];
+    const live = () => { col.__winLive = o.str(cur[0], cur[1]); schedule(); };
+    if (!h && !inWin) live();
+    const x0 = e.clientX;
+    const move = (ev) => {
+      const d = snap(((ev.clientX - x0) / R.width) * span);
+      if (h === 'l') cur = [Math.max(o.lo, Math.min(b0 - o.q, a0 + d)), b0];
+      else if (h === 'r') cur = [a0, Math.min(o.hi, Math.max(a0 + o.q, b0 + d))];
+      else { const w = b0 - a0; const a = Math.max(o.lo, Math.min(o.hi - w, a0 + d)); cur = [a, a + w]; }
+      live();
+    };
+    const end = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      col.__winLive = undefined;
+      const val = cur[0] <= o.lo && cur[1] >= o.hi ? null : o.str(cur[0], cur[1]);
+      if ((col.getAttribute('window') ?? null) !== val) setAttr(col, 'window', val, { look: true }); else schedule();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  }
+  function keyWindow(e, col, o, root) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return false;
+    e.preventDefault();
+    const w = o.b - o.a; const d = Math.max(o.q, Math.round((w * 0.1) / o.q) * o.q) * (e.key === 'ArrowRight' ? 1 : -1);
+    let a = o.a, b = o.b;
+    if (e.shiftKey) b = Math.min(o.hi, Math.max(a + o.q, b + d)); else { a = Math.max(o.lo, Math.min(o.hi - w, a + d)); b = a + w; }
+    const val = a <= o.lo && b >= o.hi ? null : o.str(a, b);
+    if ((col.getAttribute('window') ?? null) !== val) setAttr(col, 'window', val, { look: true });
+    refocus(root, '[data-win]');
+    return true;
+  }
+  const ctxStrip = (inner, wl, wr, label, h = 0) => `<div class="dp-ctx" data-ctx${h ? ` style="height:${h}px"` : ''}>${inner}<div class="dp-ctxwin" data-win tabindex="0" role="group" aria-label="Shown: ${esc(label)}. Arrow keys move it; with Shift they move its end." style="left:${wl.toFixed(3)}%;width:${Math.max(wr - wl, 0.8).toFixed(3)}%"><span class="dp-ctxh" data-h="l"></span><span class="dp-ctxh" data-h="r"></span></div></div>`;
+
+  VIEWS.timeline = (ctx) => {
+    hideItems(ctx);
+    const col = ctx.col;
+    const sf = dateField(ctx, 'start-by'); if (!sf) return;
+    const ef = ctx.byName.get(ctx.A('end-by') || '');
+    const ax = tlAxis(ctx, sf, ef);
+    const lanes = ctx.groups || [{ value: null, label: '' }];
+    const has = (i, f) => { const x = i.getAttribute(f.name); return x !== null && x !== '' && (!ax.num || !isNaN(+x)); };
+    const recs = ctx.shown.filter((i) => has(i, sf));
+    if (!recs.length) { html(vw(ctx, 'dp-vw-tl'), !ctx.shown.length && ctx.A('empty') ? '' : `<p class="dp-empty">${ax.num ? 'Nothing placed yet.' : 'Nothing dated yet.'}</p>`); return; }
+    const S = (i) => ax.s(i.getAttribute(sf.name));
+    const E = (i) => (ef && has(i, ef) ? Math.max(ax.e(i.getAttribute(ef.name)), S(i)) : null);
+    const minS = Math.min(...recs.map(S));
+    const maxE = Math.max(...recs.map((i) => E(i) ?? S(i) + (ax.num ? 0 : 1)));
+    const trackW = Math.max(120, ctx.w - 150);
+    const most = Math.max(2, Math.floor(trackW / 64));
+    // The whole span: a day either side for dates, as 2.1 drew it; from zero
+    // to a whole tick for numbers.
+    let fullLo, fullHi;
+    if (ax.num) { const lo0 = Math.min(0, minS); const st = niceStep(ax, Math.max(maxE - lo0, ax.step), most); fullLo = Math.floor(lo0 / st) * st; fullHi = Math.max(fullLo + st, Math.ceil(maxE / st) * st); }
+    else {
+      fullLo = minS - 1; fullHi = maxE + 1;
+      // A milestone near the end keeps room for its words after it.
+      for (const i of recs) if (E(i) === null) { const k = Math.min(0.6, (nameOf(i).length * 7 + 30) / trackW); const hi = Math.ceil((S(i) - fullLo * k) / (1 - k)); if (hi > fullHi) fullHi = hi; }
+    }
+    const scale = ax.num ? 'all' : valueOf(col, 'collection', 'scale');
+    const win = winOf(ax, col.__winLive ?? col.getAttribute('window'));
+    let lo, hi;
+    if (win) [lo, hi] = win;
+    else if (scale !== 'all') {
+      const span = { day: 1, week: 7, month: 31 }[scale];
+      if (!col.__t0) col.__t0 = scale === 'day' ? nowIso().slice(0, 10) : dayStr(minS);
+      lo = dayNum(col.__t0); hi = lo + span;
+    } else { lo = fullLo; hi = fullHi; }
+    const total = Math.max(ax.num ? ax.step : 1, hi - lo);
+    const pct = (n) => (100 * (n - lo)) / total;
+    let ticks = '';
+    if (ax.num) { const st = niceStep(ax, total, most); for (let t = Math.ceil(lo / st) * st; t < hi - 1e-9; t += st) ticks += `<span class="dp-tick" style="left:${pct(t)}%">${esc(ax.fmt(t))}</span>`; }
+    else for (let k = 0; k < total; k++) {
+      const d = dayStr(lo + k); const wd = new Date((lo + k) * DAY_MS).getUTCDay();
+      if (total <= 31 ? (total <= 14 || wd === 1) : d.endsWith('-01')) ticks += `<span class="dp-tick" style="left:${(100 * k) / total}%">${total <= 31 ? +d.slice(8) : MONTHS[+d.slice(5, 7) - 1]}</span>`;
+    }
+    const today = ax.num ? null : dayNum(nowIso());
+    const todayLine = today !== null && today >= lo && today < hi ? `<span class="dp-now" style="left:${pct(today)}%"></span>` : '';
+    const bar = (i) => {
+      const id = idOf(i); const t = nameOf(i); const s = S(i), e = E(i);
+      if (e === null) {
+        const p = pct(s); if (p < 0 || p > 100) return '';
+        const left = p + ((t.length * 7 + 24) * 100) / trackW > 100;
+        return `<button type="button" class="dp-mile${left ? ' dp-mile-l' : ''}" data-rec="${esc(id)}" style="left:${p}%"><span class="dp-dia"></span><span class="dp-mlabel">${esc(t)}</span></button>`;
+      }
+      const l = pct(s), r = pct(e);
+      if (r <= 0 || l >= 100) return '';
+      const L = Math.max(0, l), R = Math.min(100, r);
+      return `<button type="button" class="dp-tbar${l < 0 ? ' dp-cut-s' : ''}${r > 100 ? ' dp-cut-e' : ''}" data-rec="${esc(id)}" style="left:${L}%;width:${Math.max(R - L, 1.2)}%"><span>${esc(t)}</span>${r <= 100 ? '<span class="dp-tend" data-end aria-hidden="true"></span>' : ''}</button>`;
+    };
+    const rows = lanes.map((lane) => `<div class="dp-lane"><div class="dp-lname">${esc(lane.label)}</div><div class="dp-ltrack">${todayLine}${recs.filter((i) => !ctx.groupBy || ctx.groupOf(i) === lane.value).map(bar).join('')}</div></div>`).join('');
+    const label = win || scale !== 'all' ? `${ax.fmt(lo)} to ${ax.num ? ax.fmt(hi) : ax.fmt(hi - 1)}` : ax.num ? `${ax.fmt(fullLo)} to ${ax.fmt(fullHi)}` : `${ax.fmt(lo + 1)} to ${ax.fmt(hi - 2)}`;
+    const paging = !win && scale !== 'all';
+    let strip = '';
+    if (ctx.A('context') !== null) {
+      const fspan = fullHi - fullLo; const fp = (n) => (100 * (n - fullLo)) / fspan;
+      const rowH = Math.max(2, Math.min(6, Math.floor(34 / lanes.length)));
+      const marks = recs.map((i) => {
+        const li = ctx.groupBy ? Math.max(0, lanes.findIndex((x) => x.value === ctx.groupOf(i))) : 0;
+        const s = S(i), e = E(i) ?? s; const l = fp(s);
+        return `<i style="left:${l.toFixed(3)}%;width:${Math.max(fp(e) - l, 0.5).toFixed(3)}%;top:${4 + li * (rowH + 2)}px;height:${rowH}px"></i>`;
+      }).join('');
+      const wl = Math.max(0, fp(lo)), wr = Math.min(100, fp(hi));
+      strip = `<div class="dp-lane dp-ctxlane"><div class="dp-lname"></div>${ctxStrip(`<span class="dp-ctxmarks" aria-hidden="true">${marks}</span>`, wl, wr, label, Math.max(28, 8 + lanes.length * (rowH + 2)))}</div>`;
+    }
+    const v = vw(ctx, 'dp-vw-tl');
+    html(v, `<div class="dp-calhead">${paging ? `<button type="button" class="dp-icon" data-step="-1" aria-label="Earlier">${ICON.back}</button>` : ''}<strong>${esc(label)}</strong>${paging ? `<button type="button" class="dp-icon dp-flip" data-step="1" aria-label="Later">${ICON.back}</button>` : ''}${win ? '<span class="dp-grow"></span><button type="button" class="dp-btn" data-all>Show all</button>' : ''}</div><div class="dp-tl"><div class="dp-lane dp-ticks"><div class="dp-lname"></div><div class="dp-ltrack">${ticks}</div></div>${rows}</div>${strip}`);
+    const lf = ctx.byName.get(ctx.A('links-by') || '');
+    drawDeps(v, ctx, recs, lf && (lf.type === 'ref' || lf.type === 'refs') ? lf : null);
+    const g = { ax, sf, ef, lo, hi, fullLo, fullHi };
+    const winO = () => ({ lo: fullLo, hi: fullHi, a: Math.max(fullLo, lo), b: Math.min(fullHi, hi), q: ax.step, str: (a, b) => winStr(ax, a, b) });
+    v.onclick = (e) => {
+      const st = e.target.closest('[data-step]');
+      if (st) { const span = { day: 1, week: 7, month: 31 }[scale] || 7; col.__t0 = dayStr(dayNum(col.__t0 || dayStr(lo)) + span * +st.dataset.step); schedule(); return; }
+      if (e.target.closest('[data-all]')) { setAttr(col, 'window', null, { look: true }); return; }
+      const b = e.target.closest('[data-rec]');
+      if (b && !v.__dragged) openOrNothing(ctx, byId(b.dataset.rec));
+    };
+    v.onkeydown = (e) => {
+      if (e.target.closest?.('[data-win]')) { keyWindow(e, col, winO(), v); return; }
+      const b = e.target.closest?.('.dp-tbar, .dp-mile');
+      if (!b || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();
+      const item = byId(b.dataset.rec); if (!item) return;
+      const d = (e.key === 'ArrowRight' ? 1 : -1) * ax.step;
+      const ops = e.shiftKey ? tlResizeOps(g, item, d) : tlMoveOps(g, item, d);
+      if (ops.length) { commit(ops); refocus(v, `[data-rec="${CSS.escape(b.dataset.rec)}"]`); }
+    };
+    // Drag a bar to move it, its right edge to resize it; whole days, or the
+    // field's step. A finger holds first.
+    v.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest('[data-ctx]')) { dragWindow(e, col, winO()); return; }
+      const b = e.target.closest('.dp-tbar, .dp-mile'); if (!b) return;
+      const item = byId(b.dataset.rec); if (!item) return;
+      const resize = !!e.target.closest('[data-end]') && !!ef;
+      const track = b.parentElement.getBoundingClientRect();
+      const w0 = b.getBoundingClientRect().width;
+      const css0 = b.getAttribute('style');
+      const per = (hi - lo) / track.width;
+      const snap = (u) => (ax.num ? Math.round(u / ax.step) * ax.step : Math.round(u));
+      let d = 0;
+      v.__dragged = false;
+      pressDrag(e, {
+        move(ev, dx) {
+          if (Math.abs(dx) > 4) v.__dragged = true;
+          d = snap(dx * per);
+          if (resize) b.style.width = Math.max(8, w0 + d / per) + 'px'; else b.style.transform = `translateX(${d / per}px)`;
+        },
+        up(ev, live) {
+          b.setAttribute('style', css0);
+          setTimeout(() => { v.__dragged = false; }, 0);
+          if (!live || !d) return;
+          const ops = resize ? tlResizeOps(g, item, d) : tlMoveOps(g, item, d);
+          if (ops.length) commit(ops);
+        },
+        cancel() { b.setAttribute('style', css0); },
+      });
+    };
+  };
+  // Dependencies: an arrow from the end of what a record waits on (links-by
+  // holds those keys) to the record's start. Measured after the lanes are
+  // laid out, so it follows the bars at any width.
+  function drawDeps(v, ctx, recs, lf) {
+    const tl = v.querySelector('.dp-tl'); if (!tl) return;
+    let svg = tl.querySelector(':scope > svg.dp-tdeps');
+    if (!lf) { svg?.remove(); return; }
+    const base = tl.getBoundingClientRect();
+    const at = (id) => {
+      const b = tl.querySelector(`[data-rec="${CSS.escape(id)}"]`); if (!b) return null;
+      const r = (b.querySelector('.dp-dia') || b).getBoundingClientRect();
+      return { l: r.left - base.left, r: r.right - base.left, y: r.top - base.top + r.height / 2 };
+    };
+    const mk = `dpta-${ctx.col.dataset.dpKey}`;
+    let paths = '';
+    for (const i of recs) for (const k of linksOf(i, lf)) {
+      const p = findByKey(ctx.col, k); if (!p || p === i) continue;
+      const A = at(idOf(p)), B = at(idOf(i)); if (!A || !B) continue;
+      const x1 = A.r, y1 = A.y, x2 = B.l - 1, y2 = B.y;
+      let d;
+      if (Math.abs(y2 - y1) < 2 && x2 > x1 + 2) d = `M${x1.toFixed(1)},${y1.toFixed(1)} H${x2.toFixed(1)}`;
+      else if (x2 - x1 >= 16) { const c = Math.max(8, (x2 - x1) / 2); d = `M${x1.toFixed(1)},${y1.toFixed(1)} C${(x1 + c).toFixed(1)},${y1.toFixed(1)} ${(x2 - c).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`; }
+      else { const mid = Math.abs(y2 - y1) < 2 ? y1 + 18 : (y1 + y2) / 2; d = `M${x1.toFixed(1)},${y1.toFixed(1)} h6 V${mid.toFixed(1)} H${(x2 - 9).toFixed(1)} V${y2.toFixed(1)} H${x2.toFixed(1)}`; }
+      paths += `<path data-dep="${esc(idOf(p))}>${esc(idOf(i))}" d="${d}" marker-end="url(#${mk})"/>`;
+    }
+    if (!paths) { svg?.remove(); return; }
+    if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'dp-tdeps'); svg.setAttribute('aria-hidden', 'true'); tl.appendChild(svg); }
+    svg.setAttribute('width', String(Math.round(base.width))); svg.setAttribute('height', String(Math.round(base.height)));
+    const inner = `<defs>${arrowDef(mk)}</defs>${paths}`;
+    if (svg.__h !== inner) { svg.innerHTML = inner; svg.__h = inner; }
+  }
+  // Under 480 points: a list by lane, each with its span, in the order of the
+  // axis (numbers in number order).
+  VIEWS.lanes = (ctx) => {
+    const sf = dateField(ctx, 'start-by'); if (!sf) return;
+    const ef = ctx.byName.get(ctx.A('end-by') || '');
+    const ax = tlAxis(ctx, sf, ef);
+    const show = (x) => (ax.num ? ax.fmt(+x) : fmtDate(String(x).slice(0, 10)));
+    for (const i of ctx.all) {
+      const meta = ensure(i, 'meta', 'span', 'dp-meta', null);
+      const s = i.getAttribute(sf.name); const e = ef && i.getAttribute(ef.name);
+      html(meta, s ? `<span class="dp-num">${esc(show(s))}${e ? ' to ' + esc(show(e)) : ''}</span>` : '');
+      setA(meta, 'hidden', s ? null : '');
+    }
+    const at = (i) => { const s = i.getAttribute(sf.name); return s === null || s === '' || isNaN(ax.s(s)) ? Infinity : ax.s(s); };
+    const order = [...ctx.all].sort((a, b) => at(a) - at(b));
+    ctx.rules.push(`${ctx.K} { display: flex; flex-direction: column }`, `${ctx.K} > .dp-bar { order: -1 }`);
+    (ctx.groups || [{ value: null }]).forEach((g, gi) => {
+      if (g.value === null) return;
+      const h = ensure(ctx.col, 'g-' + g.value, 'h3', 'dp-group', null);
+      h.dataset.dpG = g.value; html(h, esc(g.label));
+      ctx.rules.push(`${ctx.K} > .dp-group[data-dp-g="${CSS.escape(g.value)}"] { order: ${(gi + 1) * 10000 - 1} }`);
+    });
+    order.forEach((it, k) => { const gi = ctx.groups ? Math.max(0, ctx.groups.findIndex((g) => g.value === ctx.groupOf(it))) : 0; ctx.rules.push(`${itemSel(ctx.K, it)} { order: ${(gi + 1) * 10000 + k} }`); });
+  };
+
+  // ================================================================ chart context
+  // A chart with context: the overview strip under it holds every bucket, and
+  // the window (a look, the first and last bucket's keys) is what the chart
+  // above draws.
+  const coreChart = VIEWS.chart;
+  VIEWS.chart = (ctx) => {
+    const col = ctx.col;
+    const raw = col.__winLive ?? col.getAttribute('window');
+    if (ctx.A('context') === null && !raw) return coreChart(ctx);
+    hideItems(ctx);
+    const data = chartData(ctx.fields, ctx.shown.map((i) => record(i, ctx.fields)), ctx.A, PAGE);
+    const keys = data.rows.map((r) => r.key);
+    const n = keys.length;
+    const idx = (k, first) => {
+      let i = keys.indexOf(k); if (i >= 0) return i;
+      if (first) { i = keys.findIndex((x) => x >= k); return i < 0 ? n - 1 : i; }
+      for (let j = n - 1; j >= 0; j--) if (keys[j] <= k) return j;
+      return 0;
+    };
+    let i0 = 0, i1 = n - 1;
+    if (raw && n) { const [a, b] = String(raw).split(','); i0 = idx((a || '').trim(), true); i1 = Math.max(i0, idx((b || '').trim(), false)); }
+    const v = vw(ctx, 'dp-vw-chart');
+    const mark = valueOf(col, 'collection', 'mark');
+    const sub = { ...data, rows: data.rows.slice(i0, i1 + 1) };
+    const windowed = !!raw && n && (i0 > 0 || i1 < n - 1);
+    const label = n ? `${data.rows[i0].label} to ${data.rows[i1].label}` : '';
+    const max = Math.max(1, ...data.rows.map((r) => r.value));
+    const strip = ctx.A('context') !== null && n > 1 ? ctxStrip(`<svg class="dp-ctxbars" viewBox="0 0 ${n} 10" preserveAspectRatio="none" aria-hidden="true">${data.rows.map((r, i) => { const hgt = (9 * Math.max(0, r.value)) / max; return `<rect x="${i + 0.18}" width=".64" y="${(10 - hgt).toFixed(3)}" height="${hgt.toFixed(3)}"/>`; }).join('')}</svg>`, (100 * i0) / n, (100 * (i1 + 1)) / n, label) : '';
+    html(v, (windowed ? `<div class="dp-calhead"><strong>${esc(label)}</strong><span class="dp-grow"></span><button type="button" class="dp-btn" data-all>Show all</button></div>` : '') + chartHTML(sub, mark) + strip);
+    const winO = () => ({ lo: 0, hi: n, a: i0, b: i1 + 1, q: 1, str: (a, b) => `${keys[a]},${keys[b - 1]}` });
+    v.onclick = (e) => { if (e.target.closest('[data-all]')) setAttr(col, 'window', null, { look: true }); };
+    v.onpointerdown = (e) => { if (e.button === 0 && e.target.closest('[data-ctx]')) dragWindow(e, col, winO()); };
+    v.onkeydown = (e) => { if (e.target.closest?.('[data-win]')) keyWindow(e, col, winO(), v); };
+  };
+
+  // ================================================================ stories
+  // One at a time with advance: it moves on by itself, a segment per record
+  // along the top filling with time. A press (a hold, on touch) pauses; a tap
+  // on the left third goes back. With cover, the picture fills the frame.
+  const coreFocus = VIEWS.focus;
+  VIEWS.focus = (ctx) => {
+    // As with the composer: the bar stays last without being moved, so a
+    // button in it keeps the focus across a paint.
+    keepLast(ctx.col, ctx.col.querySelector(':scope > .dp-focusbar'));
+    coreFocus(ctx);
+    const col = ctx.col;
+    const sec = +(ctx.A('advance') || 0);
+    const story = sec > 0;
+    setA(col, 'data-dp-story', story ? '' : null);
+    setA(col, 'data-dp-coverfill', story && ctx.A('cover') ? '' : null);
+    const cur = col.__cur ? byId(col.__cur) : null;
+    for (const i of ctx.all) if (i !== cur || !story) i.querySelector(':scope > .dp-segs')?.remove();
+    const fbar = col.querySelector(':scope > .dp-focusbar');
+    if (!story) { fbar?.querySelector(':scope > .dp-story-pp')?.remove(); return; }
+    col.__advOrder = ctx.shown.map((i) => idOf(i));
+    setA(col, 'data-dp-paused', col.__advPaused ? '' : null);
+    if (!cur) return;
+    const at = ctx.shown.indexOf(cur);
+    const segs = ensure(cur, 'segs', 'div', 'dp-segs', cur.firstChild);
+    segs.setAttribute('aria-hidden', 'true');
+    html(segs, ctx.shown.map((r, k) => `<span><i style="width:${k < at ? 100 : 0}%"></i></span>`).join(''));
+    col.__advFill = at >= 0 ? segs.children[at]?.firstElementChild || null : null;
+    // A story is read, not typed into.
+    for (const fe of ownFields(cur)) setA(fe, 'contenteditable', null);
+    if (fbar) {
+      const pp = ensure(fbar, 'pp', 'button', 'dp-icon dp-story-pp', fbar.querySelector(':scope > .dp-grow'));
+      pp.type = 'button';
+      const paused = !!col.__advPaused;
+      pp.setAttribute('aria-pressed', String(paused));
+      pp.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+      html(pp, paused ? ICON3.play : ICON3.pause);
+      pp.onclick = (e) => { e.stopPropagation(); storyToggle(col); };
+    }
+    if (!cur.__story) {
+      cur.__story = true;
+      cur.addEventListener('pointerdown', (e) => {
+        if (!col.hasAttribute('data-dp-story') || e.button !== 0 || e.target.closest('button,a,select,input,.dp-act')) return;
+        const t0 = performance.now(), x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
+        if (touch) { col.__advHeld = true; schedule(); }
+        const up = (ev) => {
+          removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+          col.__advHeld = false;
+          const tap = ev.type === 'pointerup' && performance.now() - t0 < 300 && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10;
+          if (!tap) { schedule(); return; }
+          if (touch) { const r = cur.getBoundingClientRect(); storyStep(col, ev.clientX < r.left + r.width / 3 ? -1 : 1); }
+          else storyToggle(col);
+        };
+        addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      });
+    }
+    storyLoop(col);
+  };
+  function storyStep(col, dir) {
+    const order = col.__advOrder || []; const i = order.indexOf(col.__cur);
+    col.__hist = col.__hist || [];
+    if (dir > 0) {
+      if (i >= 0 && i < order.length - 1) { col.__hist.push(col.__cur); col.__cur = order[i + 1]; col.__pinned = true; }
+      else { col.__advPaused = true; col.__advEnded = true; col.__advEl = Infinity; }
+    } else {
+      const id = col.__hist.pop();
+      if (id) { col.__cur = id; col.__pinned = true; } else col.__advEl = 0;
+    }
+    schedule();
+  }
+  function storyToggle(col) {
+    if (col.__advEnded) {
+      // At the end, Play starts over.
+      const first = (col.__advOrder || [])[0];
+      if (first) { col.__hist = []; col.__cur = first; col.__pinned = true; }
+      col.__advEnded = false; col.__advEl = 0; col.__advPaused = false;
+    } else col.__advPaused = !col.__advPaused;
+    schedule();
+  }
+  function storyLoop(col) {
+    if (col.__advLoop) return;
+    col.__advLoop = true;
+    col.__advLast = performance.now();
+    const tick = (now) => {
+      if (!col.isConnected || !col.hasAttribute('data-dp-story') || col.dataset.dpFit !== 'focus') { col.__advLoop = false; return; }
+      if (col.__advCur !== col.__cur) { col.__advCur = col.__cur; if (col.__advEl !== Infinity || !col.__advEnded) col.__advEl = 0; col.__advEnded = false; }
+      const ms = (+(attrOf(col, 'advance') || 0) || 5) * 1000;
+      const stop = col.__advPaused || col.__advHeld || document.hidden;
+      if (!stop) col.__advEl = (col.__advEl || 0) + Math.min(100, now - col.__advLast);
+      col.__advLast = now;
+      const f = Math.min(1, (col.__advEl || 0) / ms);
+      if (col.__advFill) col.__advFill.style.width = (f * 100).toFixed(2) + '%';
+      if (f >= 1 && !stop) storyStep(col, 1);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // ================================================================ reactions
+  // agree:Ada Kim,Jun Lee|thanks:Ada Kim. The field's options are the
+  // reactions; a press adds the person's own or takes it back.
+  const parseReacts = (v) => {
+    const m = new Map();
+    for (const part of String(v || '').split('|')) {
+      const i = part.indexOf(':'); if (i < 1) continue;
+      const names = part.slice(i + 1).split(',').map((s) => s.trim()).filter(Boolean);
+      if (names.length) m.set(part.slice(0, i).trim(), names);
+    }
+    return m;
+  };
+  const writeReacts = (f, m) => {
+    const order = [...f.options.map((o) => o.value), ...[...m.keys()].filter((k) => !f.options.some((o) => o.value === k))];
+    return order.filter((k) => m.get(k)?.length).map((k) => `${k}:${m.get(k).join(',')}`).join('|') || null;
+  };
+  const reactsInner = (f, v, item, all = true) => {
+    const m = parseReacts(v); const me = meName(); const id = idOf(item);
+    return f.options.filter((o) => all || m.get(o.value)?.length).map((o) => {
+      const who = m.get(o.value) || []; const mine = !!me && who.includes(me);
+      return `<button type="button" class="dp-react" data-rec="${esc(id)}" data-f="${esc(f.name)}" data-v="${esc(o.value)}" data-n="${who.length}" aria-pressed="${mine}"${who.length ? ` title="${esc(who.join(', '))}"` : ''} aria-label="${esc(o.label)}, ${who.length}${who.length ? ': ' + esc(who.join(', ')) : ''}">${esc(o.label)}${who.length ? `<span class="dp-n">${who.length}</span>` : ''}</button>`;
+    }).join('');
+  };
+  FIELD_KINDS.reactions = {
+    html: (f, v, item) => `<span class="dp-reacts" role="group" aria-label="${esc(f.label)}">${reactsInner(f, v, item)}</span>`,
+    control: (f) => `<label>${esc(f.label)}</label><div class="dp-reacts dp-reactbox" role="group" aria-label="${esc(f.label)}" data-f="${esc(f.name)}"></div>`,
+    sync: (el, f, item) => { html(el, reactsInner(f, item.getAttribute(f.name), item)); },
+  };
+  // One listener for every reaction anywhere (rows, threads, details), ahead
+  // of the row's own press, so a reaction never opens the record.
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('.dp-react[data-rec][data-f]'); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    const { rec, f: fname, v } = b.dataset;
+    const me = await needMe(); if (!me) return;
+    const item = byId(rec); if (!item?.parentElement) return;
+    const f = schema(item.parentElement).find((x) => x.name === fname); if (!f) return;
+    const m = parseReacts(item.getAttribute(f.name));
+    const who = m.get(v) || [];
+    m.set(v, who.includes(me) ? who.filter((n) => n !== me) : [...who, me]);
+    item.parentElement.__reactOpen = null;
+    setAttr(item, f.name, writeReacts(f, m));
+  }, true);
+
+  // ================================================================ thread
+  // Replies nest under what they answer, a resolved thread folds to a line,
+  // comments anchor to a record or a block with a count beside it, and the
+  // composer can start an agent each time a message is sent.
+  const anchorEl = (id) => (id ? byId(id) : null);
+  const anchorWords = (of, key) => {
+    if (of.type === 'ref') { const c = refCol(of); const r = c && findByKey(c, key); return r ? labelOf(r) : key; }
+    const el = anchorEl(key);
+    return el ? text(el) || el.getAttribute('aria-label') || '' : 'a part no longer here';
+  };
+  if (!FIELD_KINDS.anchor) FIELD_KINDS.anchor = { html: (f, v) => (v ? `<span class="dp-chip dp-ref">${esc(snip(text(anchorEl(v) || document.createElement('i')) || 'A part no longer here', 32))}</span>` : undefined) };
+  const DOC_BLOCKS = 'h1,h2,h3,h4,p,li,blockquote';
+  const docBlockOf = (el) => {
+    const b = el?.closest?.(DOC_BLOCKS); const doc = b?.closest('dp-document');
+    return b && doc && !isTransient(b) && (b.parentElement === doc || b.parentElement.parentElement === doc) ? b : null;
+  };
+  let focusBlock = null;
+  const anchorThreads = () => [...document.querySelectorAll('dp-collection[on-by]')];
+  document.addEventListener('focusin', (e) => { const b = docBlockOf(e.target); if (b !== focusBlock) { focusBlock = b; if (anchorThreads().length) schedule(); } });
+  document.addEventListener('focusout', () => setTimeout(() => { const b = docBlockOf(document.activeElement); if (b !== focusBlock) { focusBlock = b; if (anchorThreads().length) schedule(); } }, 0));
+
+  function resolverField(fields, af) { return fields.find((f) => f.type === 'person' && f !== af && /resolv/i.test(f.name + ' ' + (f.label || ''))) || null; }
+  // Who resolved a thread: a person field for it, else the collection's log.
+  function resolverOf(col, it, zf, pf) {
+    if (pf && it.getAttribute(pf.name)) return it.getAttribute(pf.name);
+    const lc = document.getElementById((attrOf(col, 'log') || '').replace(/^#/, ''));
+    if (!lc || lc.localName !== 'dp-collection') return '';
+    const k = keyOf(it), mid = M()?.id?.(it);
+    const hits = items(lc).filter((h) => { const r = h.getAttribute('record'); const w = text(fieldEl(h, 'what') || document.createElement('i')); return (r === k || (mid && r === mid)) && w.toLowerCase().includes(zf.label.toLowerCase()); });
+    hits.sort((a, b) => String(b.getAttribute('at') || '').localeCompare(String(a.getAttribute('at') || '')));
+    return hits[0]?.getAttribute('who') || '';
+  }
+  async function threadSend(col, wordsIn) {
+    const form = col.querySelector(':scope > .dp-composer');
+    const ta = form?.querySelector('textarea');
+    const words = String(wordsIn ?? ta?.value ?? '').trim();
+    if (!words) return;
+    const fields = schema(col);
+    const A = (n) => attrOf(col, n);
+    const fld = (attr, types) => { const f = fields.find((x) => x.name === A(attr)); return f && types.includes(f.type) ? f : null; };
+    const af = fields.find((x) => x.name === A('author-by'));
+    const tf = fld('time-by', ['date', 'datetime']);
+    const rf = fld('reply-by', ['ref']);
+    const of = fld('on-by', ['ref', 'anchor']);
+    if (ta && wordsIn === undefined) ta.value = '';
+    const extra = {};
+    // A thread with no me takes the person's name, asked once.
+    if (af) { let who = A('me'); if (!who && af.type !== 'choice') who = meName() || (await needMe()); if (who) extra[af.name] = who; }
+    if (tf) extra[tf.name] = tf.type === 'date' ? nowIso().slice(0, 10) : nowIso();
+    if (rf && col.__replyTo) extra[rf.name] = col.__replyTo;
+    else if (of && col.__on) extra[of.name] = col.__on;
+    col.__replyTo = null;
+    addWithWords(col, fields, extra, words);
+    // run: the Send button carries the brief, and Marble starts an agent
+    // with it once the message is in the file.
+    const btn = form?.querySelector('button[type="submit"]');
+    if (A('run') && btn && window.marbleRun?.run) window.marbleRun.run(btn);
+    schedule();
+  }
+  // The core keeps its composer last by moving it there whenever something
+  // follows it (the collection's style does, every paint), and a moved
+  // composer loses the caret. Whatever follows it goes before it instead:
+  // a thread is ordered by CSS, so the DOM order shows nowhere.
+  const keepLast = (col, el) => { if (el) while (el.nextSibling) col.insertBefore(el.nextSibling, el); };
+  const coreThread = VIEWS.thread;
+  VIEWS.thread = (ctx) => { keepLast(ctx.col, ctx.col.querySelector(':scope > .dp-composer')); coreThread(ctx); threadMore(ctx); ctx.col.__v3t = true; };
+  function threadMore(ctx) {
+    const { col, A, byName } = ctx;
+    const pickF = (attr, types) => { const f = byName.get(A(attr) || ''); return f && types.includes(f.type) ? f : null; };
+    const af = byName.get(A('author-by') || '');
+    const tf = pickF('time-by', ['date', 'datetime']);
+    const rf = pickF('reply-by', ['ref']);
+    const zf = pickF('resolve-by', ['toggle']);
+    const of = pickF('on-by', ['ref', 'anchor']);
+    const canAdd = A('add') !== null;
+    const tname = ctx.title?.name;
+    // Mine, when the thread names no me: the person's own name.
+    if (!A('me') && af && af.type !== 'choice') { const me = meName(); for (const it of ctx.all) setA(it, 'data-dp-me', me && it.getAttribute(af.name) === me ? '' : null); }
+    setA(col, 'data-dp-threads', rf || zf || of ? '' : null);
+    const keyed = new Map();
+    for (const it of ctx.all) { keyed.set(keyOf(it), it); const mid = M()?.id?.(it); if (mid) keyed.set(mid, it); }
+    const parentOf = (it) => { if (!rf) return null; const k = it.getAttribute(rf.name); const p = k ? keyed.get(k) : null; return p && p !== it ? p : null; };
+    const time = (it) => (tf ? String(it.getAttribute(tf.name) || '') : '');
+    const byTime = (a, b) => time(a).localeCompare(time(b)) || ctx.all.indexOf(a) - ctx.all.indexOf(b);
+    const kidsOf = new Map(); const roots = [];
+    for (const it of ctx.all) { const p = parentOf(it); if (!p) roots.push(it); else { if (!kidsOf.has(p)) kidsOf.set(p, []); kidsOf.get(p).push(it); } }
+    const order = []; const depth = new Map(); const rootFor = new Map();
+    const walk = (list, d, root) => { for (const it of [...list].sort(byTime)) { if (depth.has(it)) continue; depth.set(it, d); rootFor.set(it, root || it); order.push(it); walk(kidsOf.get(it) || [], d + 1, root || it); } };
+    walk(roots, 0, null);
+    for (const it of [...ctx.all].sort(byTime)) if (!depth.has(it)) { depth.set(it, 0); rootFor.set(it, it); order.push(it); walk(kidsOf.get(it) || [], 1, it); }
+    const anchorOf = (it) => (of ? it.getAttribute(of.name) || rootFor.get(it).getAttribute(of.name) || '' : '');
+    const folded = (r) => !!zf && r.hasAttribute(zf.name);
+    const flt = of ? col.__on || null : null;
+    const pf = zf ? resolverField(ctx.fields, af) : null;
+    const reactFs = ctx.fields.filter((f) => f.type === 'reactions' && (!ctx.show.length || ctx.show.includes(f.name)));
+    const whoOf = (it) => { const w = af ? it.getAttribute(af.name) || '' : ''; return af?.options?.find((o) => o.value === w)?.label || w; };
+    const words = (it) => text(fieldEl(it, tname) || document.createElement('i'));
+    const descendants = (it) => (kidsOf.get(it) || []).reduce((t, k) => t + 1 + descendants(k), 0);
+    if (rf || zf || of || reactFs.length) order.forEach((it, k) => {
+      const r = rootFor.get(it);
+      const hide = (flt && anchorOf(it) !== flt) || (r !== it && folded(r));
+      ctx.rules.push(`${itemSel(ctx.K, it)} { order: ${k + 1}${hide ? '; display: none !important' : ''} }`);
+      setA(it, 'data-dp-reply', depth.get(it) ? String(Math.min(depth.get(it), 3)) : null);
+      const isRoot = r === it;
+      setA(it, 'data-dp-folded', isRoot && folded(it) ? '' : null);
+      // A resolved thread: one line, who resolved it, and Reopen.
+      if (isRoot && folded(it)) {
+        const n = descendants(it); const who = resolverOf(col, it, zf, pf);
+        const fold = ensure(it, 'fold', 'div', 'dp-fold', null);
+        html(fold, `<span class="dp-fold-w">${who ? 'Resolved by ' + esc(who) : 'Resolved'}</span><span class="dp-fold-t">${esc(snip(words(it), 90))}</span>${n ? `<span class="dp-n">${n} ${n === 1 ? 'reply' : 'replies'}</span>` : ''}<button type="button" class="dp-btn" data-reopen>Reopen</button>`);
+        fold.onclick = (e) => { if (!e.target.closest('[data-reopen]')) return; e.stopPropagation(); const ops = [{ type: 'setAttr', id: idOf(it), name: zf.name, value: null }]; if (pf && it.getAttribute(pf.name)) ops.push({ type: 'setAttr', id: idOf(it), name: pf.name, value: null }); commit(ops); };
+      } else it.querySelector(':scope > .dp-fold')?.remove();
+      // What a comment is about, when the thread shows them all.
+      const an = of && isRoot ? it.getAttribute(of.name) : null;
+      if (an && !flt && !folded(it)) {
+        const q = ensure(it, 'onq', 'button', 'dp-onq', fieldEl(it, tname) || null);
+        q.type = 'button';
+        html(q, `On “${esc(snip(anchorWords(of, an), 56))}”`);
+        q.onclick = (e) => { e.stopPropagation(); col.__on = an; col.__replyTo = null; schedule(); (of.type === 'anchor' ? anchorEl(an) : findByKey(refCol(of) || col, an))?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+      } else it.querySelector(':scope > .dp-onq')?.remove();
+      // Reactions given, under the words; React, Reply and Resolve in a
+      // small bar that floats over the message under a pointer, and sits
+      // under it on touch.
+      const open = col.__reactOpen === idOf(it) && !folded(r);
+      const reacts = folded(r) ? '' : reactFs.map((f) => { const inner = reactsInner(f, it.getAttribute(f.name), it, open); return inner ? `<span class="dp-reacts${open ? ' dp-open' : ''}" role="group" aria-label="${esc(f.label)}">${inner}</span>` : ''; }).join('');
+      const row = ensure(it, 'tacts', 'div', 'dp-tacts', null);
+      html(row, reacts);
+      setA(row, 'hidden', reacts ? null : '');
+      const acts = [];
+      if (reactFs.length && !folded(r)) acts.push(`<button type="button" class="dp-tact" data-react aria-expanded="${open}">${ICON3.react}React</button>`);
+      if (rf && canAdd && !folded(r)) acts.push(`<button type="button" class="dp-tact" data-reply>${ICON3.reply}Reply</button>`);
+      if (zf && isRoot && !folded(it)) acts.push(`<button type="button" class="dp-tact" data-resolve>${ICON.check}Resolve</button>`);
+      if (acts.length) {
+        const bar = ensure(it, 'tbtns', 'span', 'dp-tbtns', null);
+        html(bar, acts.join(''));
+        bar.onclick = async (e) => {
+          e.stopPropagation();
+          if (e.target.closest('[data-react]')) { col.__reactOpen = open ? null : idOf(it); schedule(); return; }
+          if (e.target.closest('[data-reply]')) { col.__replyTo = keyOf(it); schedule(); col.querySelector(':scope > .dp-composer textarea')?.focus(); return; }
+          if (e.target.closest('[data-resolve]')) {
+            const ops = [{ type: 'setAttr', id: idOf(it), name: zf.name, value: '' }];
+            if (pf) { const me = await needMe(); if (me) ops.push({ type: 'setAttr', id: idOf(it), name: pf.name, value: me }); }
+            commit(ops);
+          }
+        };
+      } else it.querySelector(':scope > .dp-tbtns')?.remove();
+    });
+    // The composer: it knows what a message answers or is about, and it can
+    // carry an agent's brief.
+    const form = col.querySelector(':scope > .dp-composer');
+    if (form) {
+      const ta = form.querySelector('textarea'); const btn = form.querySelector('button[type="submit"]');
+      if (!form.__v3) {
+        form.__v3 = true;
+        form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target === ta) { e.preventDefault(); e.stopPropagation(); threadSend(col); } }, true);
+        form.onsubmit = (e) => { e.preventDefault(); threadSend(col); };
+      }
+      if (btn) setA(btn, 'data-marble-run', A('run') || null);
+      const replyTo = rf && col.__replyTo ? keyed.get(col.__replyTo) : null;
+      if (col.__replyTo && !replyTo) col.__replyTo = null;
+      const ph = replyTo ? `Reply to ${whoOf(replyTo) || 'this'}` : A('add') || '';
+      if (ta && ta.placeholder !== ph) { ta.placeholder = ph; ta.setAttribute('aria-label', ph); }
+      let line = '';
+      if (replyTo) line = `Replying to ${whoOf(replyTo) ? whoOf(replyTo) + ': ' : ''}“${snip(words(replyTo), 60)}”`;
+      else if (flt && canAdd) line = `On “${snip(anchorWords(of, flt), 60)}”`;
+      const rl = ensure(col, 'replyline', 'div', 'dp-replyline', form);
+      if (line) {
+        html(rl, `<span>${esc(line)}</span><button type="button" class="dp-icon" data-cancel aria-label="${replyTo ? 'Stop replying' : 'Show all comments'}">${ICON3.x}</button>`);
+        rl.onclick = (e) => { if (!e.target.closest('[data-cancel]')) return; if (col.__replyTo) col.__replyTo = null; else col.__on = null; schedule(); };
+      } else rl.remove();
+    }
+    // Anchored comments: the filter's line, and a count beside each anchor.
+    if (of) {
+      const ob = [...col.children].find((c) => c.dataset?.dpK === 'onbar');
+      if (flt) {
+        const n = order.filter((it) => anchorOf(it) === flt).length;
+        const box = ensure(col, 'onbar', 'div', 'dp-onbar', ctx.bar.nextSibling);
+        html(box, `<span>${n ? `${n} ${n === 1 ? 'comment' : 'comments'} on` : 'No comments yet on'} “${esc(snip(anchorWords(of, flt), 60))}”</span><button type="button" class="dp-btn" data-all>Show all</button>`);
+        box.onclick = (e) => { if (e.target.closest('[data-all]')) { col.__on = null; schedule(); } };
+      } else ob?.remove();
+      const counts = new Map();
+      for (const it of order) { const a = anchorOf(it); if (a) counts.set(a, (counts.get(a) || 0) + 1); }
+      paintMarks(col, of, counts, flt, canAdd);
+    }
+  }
+  // A count mark beside each anchored record or block; pressing it shows only
+  // those comments. In a document, the focused block offers Comment.
+  function paintMarks(col, of, counts, flt, canAdd) {
+    const key = 'cm-' + col.dataset.dpKey + '-';
+    const kept = new Set();
+    const markHTML = (n) => `${ICON3.bubble}<span>${n}</span>`;
+    const wire = (m, id, n) => {
+      m.type = 'button';
+      m.setAttribute('aria-label', `${n} ${n === 1 ? 'comment' : 'comments'}`);
+      m.setAttribute('aria-pressed', String(flt === id));
+      html(m, markHTML(n));
+      m.onmousedown = (e) => e.preventDefault();
+      m.onclick = (e) => { e.stopPropagation(); e.preventDefault(); col.__on = col.__on === id ? null : id; col.__replyTo = null; schedule(); if (col.__on) col.scrollIntoView({ block: 'nearest' }); };
+      kept.add(m);
+    };
+    const layers = new Map();
+    const layerFor = (doc) => {
+      if (!layers.has(doc)) { const lay = ensure(doc, 'cml-' + col.dataset.dpKey, 'div', 'dp-cmarks', null); layers.set(doc, { lay, base: doc.getBoundingClientRect(), used: new Set() }); kept.add(lay); }
+      return layers.get(doc);
+    };
+    const place = (doc, block, k, cls) => {
+      const L = layerFor(doc);
+      const m = ensure(L.lay, k, 'button', cls, null);
+      L.used.add(m);
+      const top = block.getBoundingClientRect().top - L.base.top;
+      return [m, top];
+    };
+    if (of.type === 'ref') {
+      const target = refCol(of);
+      if (target) for (const r of items(target)) {
+        const id = counts.has(keyOf(r)) ? keyOf(r) : M()?.id?.(r);
+        const n = counts.get(id) || 0;
+        if (n) wire(ensure(r, key, 'button', 'dp-cmark', null), id, n);
+      }
+    } else {
+      for (const [id, n] of counts) {
+        const el = anchorEl(id); if (!el || isTransient(el)) continue;
+        const doc = el.closest('dp-document');
+        if (doc) { const [m, top] = place(doc, el, 'm-' + id, 'dp-cmark'); m.style.top = top + 'px'; wire(m, id, n); }
+        else if (el.localName === 'dp-item') wire(ensure(el, key, 'button', 'dp-cmark', null), id, n);
+        else if (el.parentElement) wire(ensure(el.parentElement, key + id, 'button', 'dp-cmark dp-cmark-after', el.nextSibling), id, n);
+      }
+      // Comment on the block the caret is in.
+      const b = canAdd && focusBlock && focusBlock.isConnected ? focusBlock : null;
+      if (b) {
+        const doc = b.closest('dp-document'); const id = idOf(b);
+        const [m, top] = place(doc, b, 'comment', 'dp-icon dp-cbtn');
+        m.type = 'button';
+        m.style.top = top + (counts.get(id) ? 34 : 0) + 'px';
+        m.setAttribute('aria-label', 'Comment on this');
+        m.title = 'Comment';
+        html(m, ICON3.bubblePlus);
+        m.onmousedown = (e) => e.preventDefault();
+        m.onclick = (e) => { e.preventDefault(); e.stopPropagation(); col.__on = id; col.__replyTo = null; schedule(); requestAnimationFrame(() => { const ta = col.querySelector(':scope > .dp-composer textarea'); ta?.focus({ preventScroll: false }); }); };
+        kept.add(m);
+      }
+    }
+    for (const L of layers.values()) for (const c of [...L.lay.children]) if (!L.used.has(c)) c.remove();
+    for (const m of document.querySelectorAll(`[data-dp-k^="${key}"], [data-dp-k="cml-${col.dataset.dpKey}"]`)) if (!kept.has(m)) m.remove();
+  }
+
+  // A collection that stops being a thread or a story takes their chrome
+  // away with it.
+  COLLECTION_HOOKS.push((ctx) => {
+    const col = ctx.col;
+    if (ctx.fit !== 'thread' && col.__v3t) {
+      col.__v3t = false;
+      for (const it of ctx.all) {
+        for (const c of [...it.children]) if (['tacts', 'tbtns', 'fold', 'onq'].includes(c.dataset?.dpK)) c.remove();
+        setA(it, 'data-dp-reply', null); setA(it, 'data-dp-folded', null);
+      }
+      for (const c of [...col.children]) if (['replyline', 'onbar'].includes(c.dataset?.dpK)) c.remove();
+      for (const m of document.querySelectorAll(`[data-dp-k^="cm-${col.dataset.dpKey}-"], [data-dp-k="cml-${col.dataset.dpKey}"]`)) m.remove();
+      setA(col, 'data-dp-threads', null);
+    }
+    if (ctx.fit !== 'focus' && col.hasAttribute('data-dp-story')) {
+      for (const it of ctx.all) it.querySelector(':scope > .dp-segs')?.remove();
+      setA(col, 'data-dp-story', null); setA(col, 'data-dp-coverfill', null); setA(col, 'data-dp-paused', null);
+    }
+  });
+
+  // ================================================================ suggestions
+  // <dp-suggest for="#thread">: chips under the composer that fill it, or
+  // with send, send at once.
+  PAINTERS.push({ sel: 'dp-suggest', paint(el) {
+    const col = document.getElementById((el.getAttribute('for') || '').replace(/^#/, ''));
+    if (!col || col.localName !== 'dp-collection') return;
+    const k = 'sg-' + idOf(el);
+    const off = el.hasAttribute('data-dp-off') || el.closest('[data-dp-off]') || attrOf(col, 'add') === null || (!el.hasAttribute('send') && !col.querySelector(':scope > .dp-composer'));
+    if (off) { [...col.children].find((c) => c.dataset?.dpK === k)?.remove(); return; }
+    const opts = kids(el, 'option');
+    const box = ensure(col, k, 'div', 'dp-suggests', null);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', el.getAttribute('label') || 'Suggestions');
+    html(box, opts.map((o, i) => `<button type="button" class="dp-sug" data-i="${i}">${esc(o.textContent.trim() || o.getAttribute('value') || '')}</button>`).join(''));
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-i]'); if (!b) return;
+      const o = opts[+b.dataset.i]; if (!o) return;
+      const words = o.getAttribute('value') ?? o.textContent.trim();
+      if (el.hasAttribute('send')) { threadSend(col, words); return; }
+      const ta = col.querySelector(':scope > .dp-composer textarea');
+      if (ta) { ta.value = words; ta.focus(); ta.setSelectionRange(words.length, words.length); }
+    };
+  } });
 })();
 
 
