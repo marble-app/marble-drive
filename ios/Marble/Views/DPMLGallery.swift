@@ -1,4 +1,7 @@
+import OSLog
 import SwiftUI
+
+private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "dpml")
 
 /// DPML 2 documents drawn natively, from the made-up apps in Fixtures/DPML
 /// (dpml2/swift/export-tree.mjs), for CI's pictures:
@@ -16,6 +19,11 @@ import SwiftUI
 /// habit), `drag` (move a placed record, a timeline bar or an event), `send`
 /// (a message in the open conversation), `nested` (a record in the open
 /// record's first nested collection).
+/// 2.2 on the phone: `search=<words>` (typed in the first search box),
+/// `bar=<value>` (the first chart's bar with that value pressed), `dupe` (a
+/// record added with the values of one a `unique` collection already has:
+/// refused, and said), `rich` (words added to the first field with markup),
+/// `swipe` / `swipe=start` (the first swipeable row slid open).
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -42,9 +50,15 @@ struct DPMLGallery: View {
             guard let url = Bundle.main.url(forResource: spec.name, withExtension: "json", subdirectory: "Fixtures/DPML"),
                   let data = try? Data(contentsOf: url),
                   let doc = try? DPDocument(json: data, sink: sink) else { return }
+            // A fixture's pictures resolve against its own folder, as a page's against its base.
+            if doc.base == nil { doc.base = url.deletingLastPathComponent() }
             document = doc
+            galleryLog.notice("gallery \(screen, privacy: .public) opened")
             try? await Task.sleep(for: .milliseconds(700))
             for g in spec.gestures { Self.perform(g, on: doc); try? await Task.sleep(for: .milliseconds(400)) }
+            // What a picture of this screen can be checked against: a blank
+            // picture after this line is a drawing that never came, not a launch.
+            galleryLog.notice("gallery \(screen, privacy: .public) ready")
         }
     }
 
@@ -134,6 +148,40 @@ struct DPMLGallery: View {
                 doc.perform(ops)
             } else if let c = collections.first(where: { $0.attrs["view"] == "calendar" }), let df = c.attrs["date-by"], let it = c.items.first {
                 doc.setAttr(it.id, df, DPExpr.isoOf(DPExpr.dayOf(it.attrs[df] ?? "") + 1))
+            }
+        case "search":
+            if kv.count > 1, let c = collections.first(where: { $0.attrs["search"] != nil }) { doc.searches[c.id] = kv[1] }
+        case "bar":
+            // The first chart: a collection drawn as one, or a dp-view of one.
+            guard kv.count > 1 else { return }
+            if let c = collections.first(where: { $0.attrs["view"] == "chart" && $0.attrs["x"] != nil }), let x = c.attrs["x"] {
+                doc.toggleFilter(c, x, kv[1])
+            } else if let v = doc.allNodes("view").first(where: { $0.attrs["view"] == "chart" && $0.attrs["x"] != nil }), let c = doc.collection((v.attrs["of"] ?? "").split(separator: ".").first.map(String.init)), let x = v.attrs["x"] {
+                doc.toggleFilter(c, x, kv[1])
+            }
+        case "dupe":
+            for c in collections {
+                guard let u = c.attrs["unique"] else { continue }
+                let names = DPField.list(u)
+                guard let it = c.items.first(where: { doc.uniqueKey($0, names) != nil }) else { continue }
+                doc.addItem(to: c, attrs: names.compactMap { n in it.attrs[n].map { (n, $0) } })
+                return
+            }
+        case "swipe":
+            // The first row of a list that has swipe actions, slid open at
+            // its end (`swipe`) or its start (`swipe=start`).
+            for c in collections where (c.attrs["removable"] != nil || c.actions.contains { $0.attrs["for"] == "item" }) && ["list", "task-list", nil].contains(c.attrs["view"]) {
+                guard let it = c.items.first else { continue }
+                doc.swiped = it.id + (kv.count > 1 && kv[1] == "start" ? ">" : "<")
+                return
+            }
+        case "rich":
+            for c in collections {
+                for it in c.items {
+                    guard let f = c.fields.first(where: { it.markup($0.name) != nil }) else { continue }
+                    doc.setWords(it, f, it.words(f.name) + " Ask before moving it.")
+                    return
+                }
             }
         case "send", "nested":
             guard let od = doc.allNodes("overview-detail").first, let c = od.children.first(where: { $0.kind == "collection" }),

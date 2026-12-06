@@ -73,6 +73,8 @@ struct DPOverviewDetailView: View {
                                 ScrollView { DPDetailForm(collection: c, item: it, fields: detailFields).padding(16) }
                                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() } } }
                             }
+                            // The page under the sheet cannot show an alert while it is up.
+                            .dpRefusals(doc)
                             .presentationDetents(drawn == "sheet" ? [.medium, .large] : [.large])
                         }
                 }
@@ -497,6 +499,7 @@ struct DPScalarField: View {
             .onAppear { draft = value ?? "" }
             .onChange(of: value) { _, now in if !mine { draft = now ?? "" } }
             .onChange(of: mine) { _, now in if !now { commit() } }
+            .onChange(of: doc.refusals) { _, _ in if !mine { draft = value ?? "" } }
             .onSubmit(commit)
     }
 

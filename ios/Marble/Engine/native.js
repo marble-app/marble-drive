@@ -1882,6 +1882,7 @@
     const el = op.id ? dpByID(op.id) : null;
     if (op.type === 'setAttr') { if (op.value === null || op.value === undefined) el?.removeAttribute(op.name); else el?.setAttribute(op.name, op.value); }
     else if (op.type === 'setText') { if (el) el.textContent = op.text; }
+    else if (op.type === 'setInner') { if (el) el.innerHTML = op.html; }
     else if (op.type === 'remove') el?.remove();
     else if (op.type === 'move') { const p = dpByID(op.parentId); if (p && el) p.insertBefore(el, op.beforeId ? dpByID(op.beforeId) : null); }
     else if (op.type === 'insert') {
