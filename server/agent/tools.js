@@ -24,6 +24,7 @@ import { collectSlices, guardOps, idsOfOps, OP, repairOps, validateOps } from '.
 import { IDS_MAX, MODELS, SHARDS_MAX, SHARDS_MIN, runFanOut } from '../change/fanout.js';
 import { anchorsOf, MARKS_MAX, marksOf, mergeMarks, PLACES, SHAPES, STATES } from '../change/marks.js';
 import { partsOf, parseStep } from '../change/parts.js';
+import { dpmlFindings } from '../dpml.js';
 import { markFor } from '../favicon.js';
 import { parsePath, splitPath } from '../paths.js';
 import { inverseSteps } from './inverse.js';
@@ -164,7 +165,9 @@ export const TOOL_SCHEMAS = [
   },
   {
     name: 'create_document',
-    description: 'Create a new document from a starter (doc, sheet, slides, board, canvas). It becomes editable in this turn.',
+    description:
+      'Create a new document from a starter (doc, sheet, slides, board, canvas, or dpml: an app written in DPML, ' +
+      'a task board with records, a stat and an add, whose kit Marble serves). It becomes editable in this turn.',
     inputSchema: {
       type: 'object',
       required: ['path'],
@@ -180,7 +183,8 @@ export const TOOL_SCHEMAS = [
     name: 'check_document',
     description:
       'Check a document against the format\'s own invariants — the ids and structure Marble needs to address it, ' +
-      'affordance markers no script wires, and scripts that change the page without saving it. ' +
+      'affordance markers no script wires, and scripts that change the page without saving it — and, for a ' +
+      'document written in DPML, against the DPML validator of the version it declares. ' +
       'Call this after rewriting a document with your own tools. No findings means it is well formed.',
     inputSchema: {
       type: 'object',
@@ -806,7 +810,12 @@ export function createTools({ store, writeOps, createDocument, buildStarter, com
       // The same question `app.js` asks of a document arriving from outside,
       // asked on demand — a full agent rewriting a file is a document arriving
       // from outside, it just happens to be one we started.
-      return { path: docPath, findings: examine(`${splitPath(docPath).name}.mrbl`, source) ?? [] };
+      const found = examine(`${splitPath(docPath).name}.mrbl`, source) ?? [];
+      // A document written in DPML is also read the way its kit reads it, and
+      // what DPML's validator says comes back in the same shape, by line
+      // (server/dpml.js). Asked only here: a write is never refused for it.
+      const dpml = await dpmlFindings(source);
+      return { path: docPath, findings: dpml.length ? [...found, ...dpml].sort((a, b) => (a.line ?? 0) - (b.line ?? 0)) : found };
     },
 
     // A document written from scratch has markers and nothing reading them,

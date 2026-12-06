@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-marble="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="marble:capabilities" content="storage; net=none">
+<meta name="dpml" content="2.3">
+<title>__TITLE__</title>
+__ICON__
+<style>
+  /* ------------------------------------------------------------------ DPML
+
+     An app written in DPML 2.3: the pattern elements below say what each
+     part of the screen is, the records in them are the app's state, and a
+     kit draws them. Marble serves the kit for the version the meta above
+     declares, so this file carries none of it; a copy goes in when the file
+     is downloaded, because a file opened from a disk has nobody to ask.
+     The contract is SPEC.md in DPML's folder, and check_document runs its
+     validator on this file. */
+
+  /* ---------------------------------------------------------------- tokens
+
+     The drive's, as every new app starts with: each colour written once as
+     a light-dark() pair, so the app follows the machine into the dark. The
+     kit draws in these. */
+  :root {
+    color-scheme: light dark;
+    --ink: light-dark(#111111, #e8e6e1);
+    --muted: light-dark(#5a5a5a, #a3a7ab);
+    --faint: light-dark(#8a8a8a, #71767a);
+    --placeholder: light-dark(#767676, #8d9296);
+    --line: light-dark(#e6e2d8, #272c30);
+    --paper: light-dark(#fafaf7, #16181a);
+    --paper-2: light-dark(#f3f1ea, #1e2124);
+    --paper-3: light-dark(#eceae1, #262a2e);
+    --well: light-dark(#efece3, #101214);
+    --card: light-dark(#ffffff, #1c1f22);
+    --accent: light-dark(#9bb6cf, #7fa8c9);
+    --accent-soft: light-dark(#f1f5f8, #1d2932);
+    --accent-ink: light-dark(#738698, #9dc0dc);
+    --danger: light-dark(#b4533e, #e08a74);
+    --caution: light-dark(#a07a2c, #d9b25e);
+    /* Warm shadows on paper, black ones after dark. */
+    --shadow-rest: 0 1px 2px light-dark(rgba(74,66,52,.06), rgba(0,0,0,.40)), 0 6px 16px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.28));
+    --shadow-lift: 0 2px 6px light-dark(rgba(74,66,52,.07), rgba(0,0,0,.32)), 0 8px 18px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.26));
+    --r: 12px;
+    --r-sm: 8px;
+    --r-text: 4px;
+    --pill: 999px;
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+    --ease: cubic-bezier(.22, .61, .36, 1);
+    --snap: cubic-bezier(.4, 0, .2, 1);
+    --t-fast: 110ms;
+    --t: 200ms;
+    --t-slow: 340ms;
+    /* One sans at 14/1.5 for everything an app is made of. No webfont is
+       named: the first face is whatever the machine calls its own. */
+    --ui: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  /* An app sits on paper, in the interface sans, as DPML's own maker sets
+     one. The kit's selectors are low, so a rule written here wins a tie. */
+  html { background: var(--paper); }
+  body {
+    margin: 0 auto; max-width: 72rem; box-sizing: border-box;
+    padding: 1.25rem 1.25rem calc(5rem + env(safe-area-inset-bottom));
+    background: var(--paper); color: var(--ink); font: 14px/1.5 var(--ui);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; }
+  h1 { font-size: 1.15rem; font-weight: 500; letter-spacing: -.015em; margin: 0 0 1rem; }
+  @media (pointer: coarse) { body { font-size: 15px; padding-inline: .9rem; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body data-marble-id="__ID__">
+<h1 data-marble-id="__ID__">__TITLE__</h1>
+
+<!-- Two numbers worked out from the tasks every time they change; nothing
+     here is stored. -->
+<dp-dashboard data-marble-id="__ID__" arrangement="grid">
+  <dp-stat data-marble-id="__ID__" label="Still open" of="#tasks" measure="count" where="status!=done"></dp-stat>
+  <dp-stat data-marble-id="__ID__" label="Done" of="#tasks" measure="share" where="status=done" format="percent"></dp-stat>
+</dp-dashboard>
+
+<!-- The tasks, with the open one beside them. Each dp-item is a record: its
+     status and due date are attributes, its words are elements. How they
+     are shown is the view attribute, and the person may switch it. -->
+<dp-overview-detail data-marble-id="__ID__" open-in="side-by-side">
+  <dp-collection data-marble-id="__ID__" id="tasks" view="kanban-board" group-by="status" show="due"
+                 add="New task" removable empty="No tasks yet."
+                 choose="view:kanban-board,data-table,task-list">
+    <dp-field data-marble-id="__ID__" name="title" type="text" label="Task"></dp-field>
+    <dp-field data-marble-id="__ID__" name="notes" type="long-text" label="Notes"></dp-field>
+    <dp-field data-marble-id="__ID__" name="status" type="choice" label="Status">
+      <option data-marble-id="__ID__" value="todo">To do</option>
+      <option data-marble-id="__ID__" value="doing">Doing</option>
+      <option data-marble-id="__ID__" value="done">Done</option>
+    </dp-field>
+    <dp-field data-marble-id="__ID__" name="due" type="date" label="Due"></dp-field>
+
+    <dp-item data-marble-id="__ID__" status="todo">
+      <h3 data-marble-id="__ID__" field="title">Something to do</h3>
+    </dp-item>
+    <dp-item data-marble-id="__ID__" status="doing">
+      <h3 data-marble-id="__ID__" field="title">Something in flight</h3>
+      <p data-marble-id="__ID__" field="notes">Waiting on a reply.</p>
+    </dp-item>
+    <dp-item data-marble-id="__ID__" status="done">
+      <h3 data-marble-id="__ID__" field="title">Something finished</h3>
+    </dp-item>
+  </dp-collection>
+  <dp-detail data-marble-id="__ID__" fields="title status due notes"></dp-detail>
+</dp-overview-detail>
+</body>
+</html>
