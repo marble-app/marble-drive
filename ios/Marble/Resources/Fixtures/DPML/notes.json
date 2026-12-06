@@ -1,0 +1,83 @@
+{
+ "dpml": "2.2",
+ "title": "Notes on DPML 2.1",
+ "root": {
+  "k": "doc",
+  "id": "ad000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ad000001",
+    "text": "Notes on DPML 2.1"
+   },
+   {
+    "k": "contents",
+    "id": "ad000002",
+    "a": {
+     "for": "#doc",
+     "data-marble-id": "ad000002"
+    },
+    "c": []
+   },
+   {
+    "k": "document",
+    "id": "ad000003",
+    "a": {
+     "id": "doc",
+     "data-marble-id": "ad000003"
+    },
+    "c": [
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "ad000004",
+      "text": "What the probe found"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "ad000005",
+      "text": "Round one said 40 percent of what 24 apps need. The holes were nested records, views, filters and times."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "ad000006",
+      "text": "What changed"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "ad000007",
+      "text": "Records can hold records, fields can refer to other records, and a value can be worked out per record."
+     },
+     {
+      "k": "html",
+      "tag": "h3",
+      "id": "ad000008",
+      "text": "Views"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "ad000009",
+      "text": "Calendar, timeline, chart, tree, thread, one at a time, a grid by days, and a plan."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "ad00000a",
+      "text": "Next"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "ad00000b",
+      "text": "Run round two with the same briefs and the 2.1 primer."
+     }
+    ]
+   }
+  ]
+ }
+}

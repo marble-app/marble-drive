@@ -1,0 +1,223 @@
+{
+ "dpml": "2.2",
+ "title": "Project plan",
+ "root": {
+  "k": "doc",
+  "id": "be000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "be000001",
+    "text": "Project plan"
+   },
+   {
+    "k": "overview-detail",
+    "id": "be000002",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "be000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "be000003",
+      "a": {
+       "id": "tasks",
+       "view": "timeline",
+       "start-by": "start",
+       "end-by": "end",
+       "group-by": "phase",
+       "scale": "all",
+       "choose": "scale view:timeline,data-table",
+       "show": "start end depends",
+       "add": "New task",
+       "data-marble-id": "be000003"
+      },
+      "fields": [
+       {
+        "id": "be000004",
+        "name": "title",
+        "type": "text",
+        "label": "Task",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Task",
+         "data-marble-id": "be000004"
+        }
+       },
+       {
+        "id": "be000005",
+        "name": "start",
+        "type": "date",
+        "label": "Starts",
+        "a": {
+         "name": "start",
+         "type": "date",
+         "label": "Starts",
+         "required": "",
+         "data-marble-id": "be000005"
+        }
+       },
+       {
+        "id": "be000006",
+        "name": "end",
+        "type": "date",
+        "label": "Ends",
+        "a": {
+         "name": "end",
+         "type": "date",
+         "label": "Ends",
+         "data-marble-id": "be000006"
+        }
+       },
+       {
+        "id": "be000007",
+        "name": "phase",
+        "type": "choice",
+        "label": "Phase",
+        "a": {
+         "name": "phase",
+         "type": "choice",
+         "label": "Phase",
+         "data-marble-id": "be000007"
+        },
+        "options": [
+         {
+          "id": "be000008",
+          "value": "study",
+          "label": "Study"
+         },
+         {
+          "id": "be000009",
+          "value": "build",
+          "label": "Build"
+         },
+         {
+          "id": "be00000a",
+          "value": "write",
+          "label": "Write"
+         }
+        ]
+       },
+       {
+        "id": "be00000b",
+        "name": "depends",
+        "type": "refs",
+        "label": "After",
+        "a": {
+         "name": "depends",
+         "type": "refs",
+         "label": "After",
+         "of": "#tasks",
+         "data-marble-id": "be00000b"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "be00000c",
+        "a": {
+         "phase": "study",
+         "start": "2026-12-01",
+         "end": "2026-12-12"
+        },
+        "t": {
+         "title": {
+          "id": "be00000d",
+          "text": "Recruit participants",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "recruit"
+       },
+       {
+        "id": "be00000e",
+        "a": {
+         "phase": "study",
+         "start": "2026-12-14",
+         "end": "2027-01-08",
+         "depends": "recruit"
+        },
+        "t": {
+         "title": {
+          "id": "be00000f",
+          "text": "Run sessions",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "sessions"
+       },
+       {
+        "id": "be00000g",
+        "a": {
+         "phase": "build",
+         "start": "2026-12-03",
+         "end": "2026-12-20"
+        },
+        "t": {
+         "title": {
+          "id": "be00000h",
+          "text": "Pattern kit 2.1",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "kit"
+       },
+       {
+        "id": "be00000i",
+        "a": {
+         "phase": "build",
+         "start": "2026-12-21",
+         "depends": "kit"
+        },
+        "t": {
+         "title": {
+          "id": "be00000j",
+          "text": "Code freeze",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "freeze"
+       },
+       {
+        "id": "be00000k",
+        "a": {
+         "phase": "write",
+         "start": "2027-01-04",
+         "end": "2027-01-22",
+         "depends": "sessions"
+        },
+        "t": {
+         "title": {
+          "id": "be00000l",
+          "text": "Paper draft",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "draft"
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "be00000m",
+      "a": {
+       "fields": "title phase start end depends",
+       "data-marble-id": "be00000m"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

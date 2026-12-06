@@ -1,0 +1,226 @@
+{
+ "dpml": "2.2",
+ "title": "Invoice 2041",
+ "root": {
+  "k": "doc",
+  "id": "ba000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ba000001",
+    "text": "Invoice 2041"
+   },
+   {
+    "k": "form",
+    "id": "ba000002",
+    "a": {
+     "labels": "left",
+     "data-marble-id": "ba000002"
+    },
+    "c": [
+     {
+      "id": "ba000003",
+      "name": "client",
+      "type": "text",
+      "label": "Client",
+      "a": {
+       "name": "client",
+       "type": "text",
+       "label": "Client",
+       "value": "Harbor Café",
+       "required": "",
+       "data-marble-id": "ba000003"
+      },
+      "k": "field"
+     },
+     {
+      "id": "ba000004",
+      "name": "issued",
+      "type": "date",
+      "label": "Issued",
+      "a": {
+       "name": "issued",
+       "type": "date",
+       "label": "Issued",
+       "value": "2026-12-05",
+       "data-marble-id": "ba000004"
+      },
+      "k": "field"
+     },
+     {
+      "id": "ba000005",
+      "name": "rate",
+      "type": "number",
+      "label": "Tax rate (%)",
+      "a": {
+       "name": "rate",
+       "type": "number",
+       "label": "Tax rate (%)",
+       "value": "8.5",
+       "min": "0",
+       "max": "20",
+       "data-marble-id": "ba000005"
+      },
+      "k": "field"
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "ba000006",
+    "a": {
+     "id": "lines",
+     "view": "data-table",
+     "show": "qty unit amount",
+     "add": "Add a line",
+     "removable": "",
+     "data-marble-id": "ba000006"
+    },
+    "fields": [
+     {
+      "id": "ba000007",
+      "name": "title",
+      "type": "text",
+      "label": "Description",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Description",
+       "data-marble-id": "ba000007"
+      }
+     },
+     {
+      "id": "ba000008",
+      "name": "qty",
+      "type": "number",
+      "label": "Qty",
+      "a": {
+       "name": "qty",
+       "type": "number",
+       "label": "Qty",
+       "min": "0",
+       "data-marble-id": "ba000008"
+      }
+     },
+     {
+      "id": "ba000009",
+      "name": "unit",
+      "type": "money",
+      "label": "Unit price",
+      "a": {
+       "name": "unit",
+       "type": "money",
+       "label": "Unit price",
+       "data-marble-id": "ba000009"
+      }
+     },
+     {
+      "id": "ba00000a",
+      "name": "amount",
+      "type": "money",
+      "label": "Amount",
+      "a": {
+       "name": "amount",
+       "type": "money",
+       "label": "Amount",
+       "calc": "qty * unit",
+       "data-marble-id": "ba00000a"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ba00000b",
+      "a": {
+       "qty": "12",
+       "unit": "4.5"
+      },
+      "t": {
+       "title": {
+        "id": "ba00000c",
+        "text": "Espresso beans, 1 kg",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "ba00000d",
+      "a": {
+       "qty": "3",
+       "unit": "38"
+      },
+      "t": {
+       "title": {
+        "id": "ba00000e",
+        "text": "Milk frother repair",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "ba00000f",
+      "a": {
+       "qty": "1",
+       "unit": "120"
+      },
+      "t": {
+       "title": {
+        "id": "ba00000g",
+        "text": "Quarterly service",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "dashboard",
+    "id": "ba00000h",
+    "a": {
+     "data-marble-id": "ba00000h"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "ba00000i",
+      "a": {
+       "label": "Subtotal",
+       "calc": "sum(#lines.amount)",
+       "format": "money",
+       "data-marble-id": "ba00000i"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "ba00000j",
+      "a": {
+       "label": "Tax",
+       "calc": "round(sum(#lines.amount) * #rate / 100, 2)",
+       "format": "money",
+       "data-marble-id": "ba00000j"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "ba00000k",
+      "a": {
+       "label": "Total",
+       "calc": "round(sum(#lines.amount) * (1 + #rate / 100), 2)",
+       "format": "money",
+       "data-marble-id": "ba00000k"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

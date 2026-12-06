@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-marble-id="sb-html"><head data-marble-id="sb-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sprint 14</title>
+<!-- A page with a DPML region inside it, made up for the app's pictures: the
+     app draws the region with PatternKit from the records it declares, not
+     from what a page kit drew. No kit runs here, so the Page view shows the
+     bare records; on a drive the DPML kit draws them. -->
+<style>
+:root{--paper:#fafaf7;--card:#fff;--ink:#111;--muted:#5a5a5a;--line:#e6e2d8}
+@media (prefers-color-scheme: dark){:root{--paper:#16181a;--card:#1c1f22;--ink:#e8e6e1;--muted:#a3a7ab;--line:#272c30}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:24px 18px}
+h1{font-size:2rem;margin:0 0 4px}.meta{color:var(--muted);font-size:.85rem;margin:0 0 18px}
+dp-field{display:none}dp-item{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+dp-item h3{font-size:1rem;margin:0}dp-item p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+dp-stat{display:block}dp-stat::before{content:attr(label)}
+</style></head>
+<body data-marble-id="sb-body">
+<h1 data-marble-id="sb-h1">Sprint 14</h1>
+<p class="meta" data-marble-id="sb-meta">Ends Friday · three people</p>
+<p data-marble-id="sb-intro">What is left before the release. Drag a task to another column, or open one to change its owner.</p>
+<div class="board" data-marble-id="sb-board">
+<dp-dashboard data-marble-id="sb-dash" arrangement="grid">
+  <dp-stat data-marble-id="sb-st1" label="Still open" of="#tasks" measure="count" where="status!=done"></dp-stat>
+  <dp-stat data-marble-id="sb-st2" label="Done" of="#tasks" measure="share" where="status=done" format="percent"></dp-stat>
+  <dp-stat data-marble-id="sb-st3" label="Points left" of="#tasks" measure="sum:points" where="status!=done"></dp-stat>
+</dp-dashboard>
+<dp-overview-detail data-marble-id="sb-od" open-in="side-by-side">
+  <dp-collection data-marble-id="sb-tasks" id="tasks" view="kanban-board" group-by="status" show="owner due points" add="New task" removable choose="view:kanban-board,data-table,task-list density">
+    <dp-field data-marble-id="sb-f1" name="title" type="text" label="Task"></dp-field>
+    <dp-field data-marble-id="sb-f2" name="notes" type="long-text" label="Notes"></dp-field>
+    <dp-field data-marble-id="sb-f3" name="status" type="choice" label="Status">
+      <option data-marble-id="sb-o1" value="todo">To do</option>
+      <option data-marble-id="sb-o2" value="doing">Doing</option>
+      <option data-marble-id="sb-o3" value="done">Done</option>
+    </dp-field>
+    <dp-field data-marble-id="sb-f4" name="owner" type="person" label="Owner"></dp-field>
+    <dp-field data-marble-id="sb-f5" name="due" type="date" label="Due"></dp-field>
+    <dp-field data-marble-id="sb-f6" name="points" type="number" label="Points"></dp-field>
+    <dp-field data-marble-id="sb-f7" name="shipped" type="toggle" label="Shipped"></dp-field>
+    <dp-item data-marble-id="sb-i1" status="doing" owner="Ada Kim" due="2026-12-09" points="3">
+      <h3 data-marble-id="sb-i1t" field="title">Fix the sign-in redirect</h3>
+      <p data-marble-id="sb-i1n" field="notes">It loops after a password reset.</p>
+    </dp-item>
+    <dp-item data-marble-id="sb-i2" status="todo" owner="Jun Lee" points="5">
+      <h3 data-marble-id="sb-i2t" field="title">Export a board as CSV</h3>
+    </dp-item>
+    <dp-item data-marble-id="sb-i3" status="todo" owner="Grace Wu" due="2026-12-11" points="2">
+      <h3 data-marble-id="sb-i3t" field="title">Keyboard moves between columns</h3>
+    </dp-item>
+    <dp-item data-marble-id="sb-i4" status="done" owner="Grace Wu" points="2" shipped>
+      <h3 data-marble-id="sb-i4t" field="title">Drag between columns</h3>
+      <p data-marble-id="sb-i4n" field="notes">Holding a card lifts it.</p>
+    </dp-item>
+  </dp-collection>
+  <dp-detail data-marble-id="sb-detail" fields="title status owner due points notes"></dp-detail>
+</dp-overview-detail>
+</div>
+<p data-marble-id="sb-after">Anything not done by Friday moves to the next sprint.</p>
+</body></html>

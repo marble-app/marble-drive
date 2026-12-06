@@ -1,0 +1,298 @@
+{
+ "dpml": "2.2",
+ "title": "Inbox",
+ "root": {
+  "k": "doc",
+  "id": "aa000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "aa000001",
+    "text": "Inbox"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "aa000002",
+    "text": "unread",
+    "runs": [
+     {
+      "value": {
+       "id": "aa000003",
+       "a": {
+        "of": "#mail",
+        "measure": "count",
+        "where": "unread !archived",
+        "data-marble-id": "aa000003"
+       }
+      }
+     },
+     {
+      "text": " unread"
+     }
+    ]
+   },
+   {
+    "k": "overview-detail",
+    "id": "aa000004",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "aa000004"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "aa000005",
+      "a": {
+       "id": "mail",
+       "view": "list",
+       "where": "!archived",
+       "group-by": "received",
+       "sort-by": "received:desc",
+       "show": "from received starred",
+       "search": "title from body",
+       "highlight": "unread",
+       "choose": "sort-by:received,from",
+       "data-marble-id": "aa000005"
+      },
+      "fields": [
+       {
+        "id": "aa000006",
+        "name": "title",
+        "type": "text",
+        "label": "Subject",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Subject",
+         "data-marble-id": "aa000006"
+        }
+       },
+       {
+        "id": "aa000007",
+        "name": "from",
+        "type": "person",
+        "label": "From",
+        "a": {
+         "name": "from",
+         "type": "person",
+         "label": "From",
+         "data-marble-id": "aa000007"
+        }
+       },
+       {
+        "id": "aa000008",
+        "name": "body",
+        "type": "long-text",
+        "label": "Message",
+        "a": {
+         "name": "body",
+         "type": "long-text",
+         "label": "Message",
+         "data-marble-id": "aa000008"
+        }
+       },
+       {
+        "id": "aa000009",
+        "name": "received",
+        "type": "datetime",
+        "label": "Received",
+        "a": {
+         "name": "received",
+         "type": "datetime",
+         "label": "Received",
+         "format": "ago",
+         "data-marble-id": "aa000009"
+        }
+       },
+       {
+        "id": "aa00000a",
+        "name": "unread",
+        "type": "toggle",
+        "label": "Unread",
+        "a": {
+         "name": "unread",
+         "type": "toggle",
+         "label": "Unread",
+         "data-marble-id": "aa00000a"
+        }
+       },
+       {
+        "id": "aa00000b",
+        "name": "starred",
+        "type": "toggle",
+        "label": "Starred",
+        "a": {
+         "name": "starred",
+         "type": "toggle",
+         "label": "Starred",
+         "data-marble-id": "aa00000b"
+        }
+       },
+       {
+        "id": "aa00000c",
+        "name": "archived",
+        "type": "toggle",
+        "label": "Archived",
+        "a": {
+         "name": "archived",
+         "type": "toggle",
+         "label": "Archived",
+         "data-marble-id": "aa00000c"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "aa00000f",
+        "a": {
+         "from": "Grace Wu",
+         "received": "2026-12-05T09:12",
+         "unread": ""
+        },
+        "t": {
+         "title": {
+          "id": "aa00000g",
+          "text": "Draft of the related work",
+          "tag": "h3"
+         },
+         "body": {
+          "id": "aa00000h",
+          "text": "I moved the three CHI papers into one paragraph. Can you look before Monday?",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "aa00000i",
+        "a": {
+         "from": "Jun Lee",
+         "received": "2026-12-05T08:03",
+         "starred": ""
+        },
+        "t": {
+         "title": {
+          "id": "aa00000j",
+          "text": "Simulator build is green",
+          "tag": "h3"
+         },
+         "body": {
+          "id": "aa00000k",
+          "text": "PatternKit compiles on the iOS runner now.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "aa00000l",
+        "a": {
+         "from": "Ada Kim",
+         "received": "2026-12-04T17:40",
+         "unread": ""
+        },
+        "t": {
+         "title": {
+          "id": "aa00000m",
+          "text": "Studio seats for January",
+          "tag": "h3"
+         },
+         "body": {
+          "id": "aa00000n",
+          "text": "We need two more seats from the first week.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "aa00000o",
+        "a": {
+         "from": "Calendar",
+         "received": "2026-12-03T07:00",
+         "archived": ""
+        },
+        "t": {
+         "title": {
+          "id": "aa00000p",
+          "text": "Weekly digest",
+          "tag": "h3"
+         },
+         "body": {
+          "id": "aa00000q",
+          "text": "Five events this week.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [
+       {
+        "k": "action",
+        "id": "aa00000d",
+        "a": {
+         "label": "Archive",
+         "for": "item",
+         "set": "archived !unread",
+         "key": "e",
+         "data-marble-id": "aa00000d"
+        },
+        "c": []
+       },
+       {
+        "k": "action",
+        "id": "aa00000e",
+        "a": {
+         "label": "Mark read",
+         "for": "item",
+         "set": "!unread",
+         "where": "unread",
+         "data-marble-id": "aa00000e"
+        },
+        "c": []
+       }
+      ],
+      "actions": [
+       {
+        "k": "action",
+        "id": "aa00000d",
+        "a": {
+         "label": "Archive",
+         "for": "item",
+         "set": "archived !unread",
+         "key": "e",
+         "data-marble-id": "aa00000d"
+        },
+        "c": []
+       },
+       {
+        "k": "action",
+        "id": "aa00000e",
+        "a": {
+         "label": "Mark read",
+         "for": "item",
+         "set": "!unread",
+         "where": "unread",
+         "data-marble-id": "aa00000e"
+        },
+        "c": []
+       }
+      ]
+     },
+     {
+      "k": "detail",
+      "id": "aa00000r",
+      "a": {
+       "fields": "title from received body starred",
+       "data-marble-id": "aa00000r"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

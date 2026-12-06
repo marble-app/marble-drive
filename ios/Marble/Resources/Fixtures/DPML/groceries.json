@@ -1,0 +1,231 @@
+{
+ "dpml": "2.2",
+ "title": "Pizza night",
+ "root": {
+  "k": "doc",
+  "id": "fd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "fd000001",
+    "text": "Pizza night"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "fd000002",
+    "text": "Everything for Saturday. things still to get.",
+    "runs": [
+     {
+      "text": "Everything for Saturday. "
+     },
+     {
+      "value": {
+       "id": "fd000003",
+       "a": {
+        "of": "#buy",
+        "measure": "count",
+        "where": "!got",
+        "data-marble-id": "fd000003"
+       }
+      }
+     },
+     {
+      "text": " things still to get."
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "fd000004",
+    "a": {
+     "id": "buy",
+     "view": "task-list",
+     "group-by": "aisle",
+     "show": "qty",
+     "add": "Add an item",
+     "removable": "",
+     "empty": "Nothing to buy yet.",
+     "data-marble-id": "fd000004"
+    },
+    "fields": [
+     {
+      "id": "fd000005",
+      "name": "title",
+      "type": "text",
+      "label": "Item",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Item",
+       "data-marble-id": "fd000005"
+      }
+     },
+     {
+      "id": "fd000006",
+      "name": "got",
+      "type": "toggle",
+      "label": "In the cart",
+      "a": {
+       "name": "got",
+       "type": "toggle",
+       "label": "In the cart",
+       "data-marble-id": "fd000006"
+      }
+     },
+     {
+      "id": "fd000007",
+      "name": "aisle",
+      "type": "choice",
+      "label": "Aisle",
+      "a": {
+       "name": "aisle",
+       "type": "choice",
+       "label": "Aisle",
+       "data-marble-id": "fd000007"
+      },
+      "options": [
+       {
+        "id": "fd000008",
+        "value": "produce",
+        "label": "Produce"
+       },
+       {
+        "id": "fd000009",
+        "value": "dairy",
+        "label": "Dairy"
+       },
+       {
+        "id": "fd00000a",
+        "value": "pantry",
+        "label": "Pantry"
+       }
+      ]
+     },
+     {
+      "id": "fd00000b",
+      "name": "qty",
+      "type": "text",
+      "label": "How much",
+      "a": {
+       "name": "qty",
+       "type": "text",
+       "label": "How much",
+       "data-marble-id": "fd00000b"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "fd00000c",
+      "a": {
+       "aisle": "produce",
+       "got": ""
+      },
+      "t": {
+       "title": {
+        "id": "fd00000d",
+        "text": "Basil",
+        "tag": "span"
+       },
+       "qty": {
+        "id": "fd00000e",
+        "text": "1 bunch",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "fd00000f",
+      "a": {
+       "aisle": "produce"
+      },
+      "t": {
+       "title": {
+        "id": "fd00000g",
+        "text": "San Marzano tomatoes",
+        "tag": "span"
+       },
+       "qty": {
+        "id": "fd00000h",
+        "text": "2 cans",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "fd00000i",
+      "a": {
+       "aisle": "dairy"
+      },
+      "t": {
+       "title": {
+        "id": "fd00000j",
+        "text": "Fresh mozzarella",
+        "tag": "span"
+       },
+       "qty": {
+        "id": "fd00000k",
+        "text": "500 g",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "fd00000l",
+      "a": {
+       "aisle": "pantry",
+       "got": ""
+      },
+      "t": {
+       "title": {
+        "id": "fd00000m",
+        "text": "00 flour",
+        "tag": "span"
+       },
+       "qty": {
+        "id": "fd00000n",
+        "text": "1 kg",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "fd00000o",
+      "a": {
+       "aisle": "pantry"
+      },
+      "t": {
+       "title": {
+        "id": "fd00000p",
+        "text": "Semolina",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "stat",
+    "id": "fd00000q",
+    "a": {
+     "label": "In the cart",
+     "of": "#buy",
+     "measure": "share",
+     "where": "got",
+     "format": "percent",
+     "data-marble-id": "fd00000q"
+    },
+    "c": []
+   }
+  ]
+ }
+}

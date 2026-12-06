@@ -1,0 +1,257 @@
+{
+ "dpml": "2.2",
+ "title": "Files",
+ "root": {
+  "k": "doc",
+  "id": "af000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "af000001",
+    "text": "Files"
+   },
+   {
+    "k": "overview-detail",
+    "id": "af000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "af000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "af000003",
+      "a": {
+       "id": "files",
+       "view": "tree",
+       "parent-by": "parent",
+       "show": "size modified",
+       "add": "New folder",
+       "data-marble-id": "af000003"
+      },
+      "fields": [
+       {
+        "id": "af000004",
+        "name": "title",
+        "type": "text",
+        "label": "Name",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Name",
+         "data-marble-id": "af000004"
+        }
+       },
+       {
+        "id": "af000005",
+        "name": "parent",
+        "type": "ref",
+        "label": "In",
+        "a": {
+         "name": "parent",
+         "type": "ref",
+         "label": "In",
+         "of": "#files",
+         "data-marble-id": "af000005"
+        }
+       },
+       {
+        "id": "af000006",
+        "name": "kind",
+        "type": "choice",
+        "label": "Kind",
+        "a": {
+         "name": "kind",
+         "type": "choice",
+         "label": "Kind",
+         "data-marble-id": "af000006"
+        },
+        "options": [
+         {
+          "id": "af000007",
+          "value": "folder",
+          "label": "Folder"
+         },
+         {
+          "id": "af000008",
+          "value": "file",
+          "label": "File"
+         }
+        ]
+       },
+       {
+        "id": "af000009",
+        "name": "size",
+        "type": "number",
+        "label": "Size (KB)",
+        "a": {
+         "name": "size",
+         "type": "number",
+         "label": "Size (KB)",
+         "data-marble-id": "af000009"
+        }
+       },
+       {
+        "id": "af00000a",
+        "name": "modified",
+        "type": "date",
+        "label": "Modified",
+        "a": {
+         "name": "modified",
+         "type": "date",
+         "label": "Modified",
+         "data-marble-id": "af00000a"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "af00000b",
+        "a": {
+         "kind": "folder"
+        },
+        "t": {
+         "title": {
+          "id": "af00000c",
+          "text": "Research",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "research"
+       },
+       {
+        "id": "af00000d",
+        "a": {
+         "parent": "research",
+         "kind": "folder"
+        },
+        "t": {
+         "title": {
+          "id": "af00000e",
+          "text": "Design Pattern Markup Language",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "dpml"
+       },
+       {
+        "id": "af00000f",
+        "a": {
+         "parent": "dpml",
+         "kind": "file",
+         "size": "181",
+         "modified": "2026-12-05"
+        },
+        "t": {
+         "title": {
+          "id": "af00000g",
+          "text": "DPML 2.mrbl",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "af00000h",
+        "a": {
+         "parent": "dpml",
+         "kind": "file",
+         "size": "12",
+         "modified": "2026-12-05"
+        },
+        "t": {
+         "title": {
+          "id": "af00000i",
+          "text": "SPEC.md",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "af00000j",
+        "a": {
+         "parent": "research",
+         "kind": "folder"
+        },
+        "t": {
+         "title": {
+          "id": "af00000k",
+          "text": "Notes",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "notes"
+       },
+       {
+        "id": "af00000l",
+        "a": {
+         "parent": "notes",
+         "kind": "file",
+         "size": "4",
+         "modified": "2026-11-30"
+        },
+        "t": {
+         "title": {
+          "id": "af00000m",
+          "text": "reading list.txt",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "af00000n",
+        "a": {
+         "kind": "folder"
+        },
+        "t": {
+         "title": {
+          "id": "af00000o",
+          "text": "Life",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "life"
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "af00000p",
+      "a": {
+       "fields": "title kind size modified parent",
+       "data-marble-id": "af00000p"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "af00000q",
+    "text": "In the open folder"
+   },
+   {
+    "k": "view",
+    "id": "af00000r",
+    "a": {
+     "of": "#files",
+     "view": "list",
+     "show": "size modified",
+     "where": "parent = #files.open.key",
+     "data-marble-id": "af00000r"
+    },
+    "c": []
+   }
+  ]
+ }
+}

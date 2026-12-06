@@ -1,0 +1,425 @@
+{
+ "dpml": "2.2",
+ "title": "Recipe box",
+ "root": {
+  "k": "doc",
+  "id": "bb000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "bb000001",
+    "text": "Recipe box"
+   },
+   {
+    "k": "overview-detail",
+    "id": "bb000002",
+    "a": {
+     "open-in": "push",
+     "data-marble-id": "bb000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "bb000003",
+      "a": {
+       "id": "recipes",
+       "view": "cards",
+       "cover": "photo",
+       "show": "tags time",
+       "filter": "tags",
+       "add": "New recipe",
+       "data-marble-id": "bb000003"
+      },
+      "fields": [
+       {
+        "id": "bb000004",
+        "name": "title",
+        "type": "text",
+        "label": "Recipe",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Recipe",
+         "data-marble-id": "bb000004"
+        }
+       },
+       {
+        "id": "bb000005",
+        "name": "photo",
+        "type": "image",
+        "label": "Photo",
+        "a": {
+         "name": "photo",
+         "type": "image",
+         "label": "Photo",
+         "data-marble-id": "bb000005"
+        }
+       },
+       {
+        "id": "bb000006",
+        "name": "tags",
+        "type": "tags",
+        "label": "Tags",
+        "a": {
+         "name": "tags",
+         "type": "tags",
+         "label": "Tags",
+         "data-marble-id": "bb000006"
+        },
+        "options": [
+         {
+          "id": "bb000007",
+          "value": "quick",
+          "label": "Quick"
+         },
+         {
+          "id": "bb000008",
+          "value": "veg",
+          "label": "Vegetarian"
+         },
+         {
+          "id": "bb000009",
+          "value": "bake",
+          "label": "Baking"
+         }
+        ]
+       },
+       {
+        "id": "bb00000a",
+        "name": "time",
+        "type": "number",
+        "label": "Minutes",
+        "a": {
+         "name": "time",
+         "type": "number",
+         "label": "Minutes",
+         "data-marble-id": "bb00000a"
+        }
+       },
+       {
+        "id": "bb00000b",
+        "name": "base",
+        "type": "number",
+        "label": "Makes (servings)",
+        "a": {
+         "name": "base",
+         "type": "number",
+         "label": "Makes (servings)",
+         "data-marble-id": "bb00000b"
+        }
+       },
+       {
+        "id": "bb00000c",
+        "name": "servings",
+        "type": "range",
+        "label": "Servings",
+        "a": {
+         "name": "servings",
+         "type": "range",
+         "label": "Servings",
+         "min": "1",
+         "max": "12",
+         "step": "1",
+         "data-marble-id": "bb00000c"
+        }
+       },
+       {
+        "id": "bb00000d",
+        "name": "ingredients",
+        "type": "records",
+        "label": "Ingredients",
+        "a": {
+         "name": "ingredients",
+         "type": "records",
+         "label": "Ingredients",
+         "view": "list",
+         "show": "scaled unit",
+         "add": "Add an ingredient",
+         "data-marble-id": "bb00000d"
+        },
+        "fields": [
+         {
+          "id": "bb00000e",
+          "name": "title",
+          "type": "text",
+          "label": "Ingredient",
+          "a": {
+           "name": "title",
+           "type": "text",
+           "label": "Ingredient",
+           "data-marble-id": "bb00000e"
+          }
+         },
+         {
+          "id": "bb00000f",
+          "name": "amount",
+          "type": "number",
+          "label": "Amount",
+          "a": {
+           "name": "amount",
+           "type": "number",
+           "label": "Amount",
+           "data-marble-id": "bb00000f"
+          }
+         },
+         {
+          "id": "bb00000g",
+          "name": "unit",
+          "type": "text",
+          "label": "Unit",
+          "a": {
+           "name": "unit",
+           "type": "text",
+           "label": "Unit",
+           "data-marble-id": "bb00000g"
+          }
+         },
+         {
+          "id": "bb00000h",
+          "name": "scaled",
+          "type": "number",
+          "label": "For your servings",
+          "a": {
+           "name": "scaled",
+           "type": "number",
+           "label": "For your servings",
+           "calc": "round(amount * parent.servings / parent.base, 1)",
+           "data-marble-id": "bb00000h"
+          }
+         }
+        ]
+       },
+       {
+        "id": "bb00000i",
+        "name": "steps",
+        "type": "records",
+        "label": "Steps",
+        "a": {
+         "name": "steps",
+         "type": "records",
+         "label": "Steps",
+         "view": "list",
+         "numbered": "",
+         "add": "Add a step",
+         "data-marble-id": "bb00000i"
+        },
+        "fields": [
+         {
+          "id": "bb00000j",
+          "name": "title",
+          "type": "long-text",
+          "label": "Step",
+          "a": {
+           "name": "title",
+           "type": "long-text",
+           "label": "Step",
+           "data-marble-id": "bb00000j"
+          }
+         }
+        ]
+       }
+      ],
+      "items": [
+       {
+        "id": "bb00000k",
+        "a": {
+         "tags": "veg quick",
+         "time": "25",
+         "base": "2",
+         "servings": "4"
+        },
+        "t": {
+         "title": {
+          "id": "bb00000l",
+          "text": "Tomato and basil pasta",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "ingredients": {
+          "id": "bb00000m",
+          "a": {
+           "field": "ingredients",
+           "data-marble-id": "bb00000m"
+          },
+          "items": [
+           {
+            "id": "bb00000n",
+            "a": {
+             "amount": "200"
+            },
+            "t": {
+             "unit": {
+              "id": "bb00000o",
+              "text": "g",
+              "tag": "span"
+             },
+             "title": {
+              "id": "bb00000p",
+              "text": "Spaghetti",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "bb00000q",
+            "a": {
+             "amount": "3"
+            },
+            "t": {
+             "unit": {
+              "id": "bb00000r",
+              "text": "tbsp",
+              "tag": "span"
+             },
+             "title": {
+              "id": "bb00000s",
+              "text": "Olive oil",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "bb00000t",
+            "a": {
+             "amount": "1"
+            },
+            "t": {
+             "unit": {
+              "id": "bb00000u",
+              "text": "bunch",
+              "tag": "span"
+             },
+             "title": {
+              "id": "bb00000v",
+              "text": "Basil",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         },
+         "steps": {
+          "id": "bb00000w",
+          "a": {
+           "field": "steps",
+           "data-marble-id": "bb00000w"
+          },
+          "items": [
+           {
+            "id": "bb00000x",
+            "a": {},
+            "t": {
+             "title": {
+              "id": "bb00000y",
+              "text": "Boil the pasta in salted water.",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "bb00000z",
+            "a": {},
+            "t": {
+             "title": {
+              "id": "bb000010",
+              "text": "Warm the oil with garlic, add tomatoes, then basil.",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "bb000011",
+        "a": {
+         "tags": "bake",
+         "time": "90",
+         "base": "8",
+         "servings": "8"
+        },
+        "t": {
+         "title": {
+          "id": "bb000012",
+          "text": "Olive oil cake",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "ingredients": {
+          "id": "bb000013",
+          "a": {
+           "field": "ingredients",
+           "data-marble-id": "bb000013"
+          },
+          "items": [
+           {
+            "id": "bb000014",
+            "a": {
+             "amount": "250"
+            },
+            "t": {
+             "unit": {
+              "id": "bb000015",
+              "text": "g",
+              "tag": "span"
+             },
+             "title": {
+              "id": "bb000016",
+              "text": "Flour",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "bb000017",
+            "a": {
+             "amount": "200"
+            },
+            "t": {
+             "unit": {
+              "id": "bb000018",
+              "text": "ml",
+              "tag": "span"
+             },
+             "title": {
+              "id": "bb000019",
+              "text": "Olive oil",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "bb00001a",
+      "a": {
+       "fields": "title tags time servings ingredients steps",
+       "data-marble-id": "bb00001a"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

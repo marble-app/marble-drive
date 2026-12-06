@@ -28,6 +28,8 @@ targets:
           - "PrivacyInfo.xcprivacy"
       - path: Marble/Engine/native.js
         buildPhase: resources
+      - path: Marble/Engine/dpml-read.js
+        buildPhase: resources
       # Says why the app reads UserDefaults; App Store Connect refuses an
       # upload without it. The widgets use none of the APIs it covers.
       - path: Marble/PrivacyInfo.xcprivacy

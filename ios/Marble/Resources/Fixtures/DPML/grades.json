@@ -1,0 +1,299 @@
+{
+ "dpml": "2.2",
+ "title": "Gradebook",
+ "root": {
+  "k": "doc",
+  "id": "cd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "cd000001",
+    "text": "Gradebook: design studio"
+   },
+   {
+    "k": "collection",
+    "id": "cd000002",
+    "a": {
+     "id": "scores",
+     "view": "pivot",
+     "rows-by": "student",
+     "cols-by": "work",
+     "value": "score",
+     "summary": "avg",
+     "unique": "student work",
+     "add": "Add a score",
+     "data-marble-id": "cd000002"
+    },
+    "fields": [
+     {
+      "id": "cd000003",
+      "name": "title",
+      "type": "text",
+      "label": "Note",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Note",
+       "data-marble-id": "cd000003"
+      }
+     },
+     {
+      "id": "cd000004",
+      "name": "student",
+      "type": "ref",
+      "label": "Student",
+      "a": {
+       "name": "student",
+       "type": "ref",
+       "label": "Student",
+       "of": "#students",
+       "data-marble-id": "cd000004"
+      }
+     },
+     {
+      "id": "cd000005",
+      "name": "work",
+      "type": "ref",
+      "label": "Assignment",
+      "a": {
+       "name": "work",
+       "type": "ref",
+       "label": "Assignment",
+       "of": "#works",
+       "data-marble-id": "cd000005"
+      }
+     },
+     {
+      "id": "cd000006",
+      "name": "score",
+      "type": "number",
+      "label": "Score",
+      "a": {
+       "name": "score",
+       "type": "number",
+       "label": "Score",
+       "min": "0",
+       "max": "100",
+       "data-marble-id": "cd000006"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "cd000007",
+      "a": {
+       "student": "ada",
+       "work": "a1",
+       "score": "92"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "cd000008",
+      "a": {
+       "student": "ada",
+       "work": "a2",
+       "score": "88"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "cd000009",
+      "a": {
+       "student": "jun",
+       "work": "a1",
+       "score": "79"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "cd00000a",
+      "a": {
+       "student": "jun",
+       "work": "a2",
+       "score": "85"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "cd00000b",
+      "a": {
+       "student": "grace",
+       "work": "a1",
+       "score": "95"
+      },
+      "t": {},
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "cd00000c",
+    "text": "Students"
+   },
+   {
+    "k": "collection",
+    "id": "cd00000d",
+    "a": {
+     "id": "students",
+     "view": "list",
+     "show": "average",
+     "add": "Add a student",
+     "data-marble-id": "cd00000d"
+    },
+    "fields": [
+     {
+      "id": "cd00000e",
+      "name": "title",
+      "type": "text",
+      "label": "Student",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Student",
+       "data-marble-id": "cd00000e"
+      }
+     },
+     {
+      "id": "cd00000f",
+      "name": "average",
+      "type": "number",
+      "label": "Average",
+      "a": {
+       "name": "average",
+       "type": "number",
+       "label": "Average",
+       "calc": "round(avg(#scores.score where student = parent.key), 1)",
+       "data-marble-id": "cd00000f"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "cd00000g",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000h",
+        "text": "Ada Kim",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "ada"
+     },
+     {
+      "id": "cd00000i",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000j",
+        "text": "Jun Lee",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "jun"
+     },
+     {
+      "id": "cd00000k",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000l",
+        "text": "Grace Wu",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "grace"
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "cd00000m",
+    "text": "Assignments"
+   },
+   {
+    "k": "collection",
+    "id": "cd00000n",
+    "a": {
+     "id": "works",
+     "view": "list",
+     "add": "Add an assignment",
+     "data-marble-id": "cd00000n"
+    },
+    "fields": [
+     {
+      "id": "cd00000o",
+      "name": "title",
+      "type": "text",
+      "label": "Assignment",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Assignment",
+       "data-marble-id": "cd00000o"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "cd00000p",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000q",
+        "text": "Sketch study",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "a1"
+     },
+     {
+      "id": "cd00000r",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000s",
+        "text": "Prototype",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "a2"
+     },
+     {
+      "id": "cd00000t",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "cd00000u",
+        "text": "Critique",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "a3"
+     }
+    ],
+    "c": [],
+    "actions": []
+   }
+  ]
+ }
+}

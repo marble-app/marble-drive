@@ -1,0 +1,191 @@
+{
+ "dpml": "2.2",
+ "title": "Workspace settings",
+ "root": {
+  "k": "doc",
+  "id": "ef000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ef000001",
+    "text": "Workspace settings"
+   },
+   {
+    "k": "form",
+    "id": "ef000002",
+    "a": {
+     "labels": "left",
+     "search": "",
+     "data-marble-id": "ef000002"
+    },
+    "c": [
+     {
+      "k": "fieldset",
+      "id": "ef000003",
+      "label": "Notifications",
+      "a": {
+       "data-marble-id": "ef000003"
+      },
+      "c": [
+       {
+        "id": "ef000005",
+        "name": "digest",
+        "type": "choice",
+        "label": "Digest",
+        "a": {
+         "name": "digest",
+         "type": "choice",
+         "label": "Digest",
+         "value": "weekly",
+         "data-marble-id": "ef000005"
+        },
+        "options": [
+         {
+          "id": "ef000006",
+          "value": "off",
+          "label": "Off"
+         },
+         {
+          "id": "ef000007",
+          "value": "daily",
+          "label": "Daily"
+         },
+         {
+          "id": "ef000008",
+          "value": "weekly",
+          "label": "Weekly"
+         }
+        ],
+        "k": "field"
+       },
+       {
+        "id": "ef000009",
+        "name": "weekday",
+        "type": "choice",
+        "label": "Send it on",
+        "a": {
+         "name": "weekday",
+         "type": "choice",
+         "label": "Send it on",
+         "value": "mon",
+         "when": "digest = weekly",
+         "data-marble-id": "ef000009"
+        },
+        "options": [
+         {
+          "id": "ef00000a",
+          "value": "mon",
+          "label": "Monday"
+         },
+         {
+          "id": "ef00000b",
+          "value": "fri",
+          "label": "Friday"
+         },
+         {
+          "id": "ef00000c",
+          "value": "sun",
+          "label": "Sunday"
+         }
+        ],
+        "k": "field"
+       },
+       {
+        "id": "ef00000d",
+        "name": "mentions",
+        "type": "toggle",
+        "label": "Email me when I am mentioned",
+        "a": {
+         "name": "mentions",
+         "type": "toggle",
+         "label": "Email me when I am mentioned",
+         "value": "",
+         "data-marble-id": "ef00000d"
+        },
+        "k": "field"
+       }
+      ]
+     },
+     {
+      "k": "fieldset",
+      "id": "ef00000e",
+      "label": "Workspace",
+      "a": {
+       "data-marble-id": "ef00000e"
+      },
+      "c": [
+       {
+        "id": "ef00000g",
+        "name": "name",
+        "type": "text",
+        "label": "Name",
+        "a": {
+         "name": "name",
+         "type": "text",
+         "label": "Name",
+         "value": "North Studio",
+         "required": "",
+         "data-marble-id": "ef00000g"
+        },
+        "k": "field"
+       },
+       {
+        "id": "ef00000h",
+        "name": "accent",
+        "type": "color",
+        "label": "Accent",
+        "a": {
+         "name": "accent",
+         "type": "color",
+         "label": "Accent",
+         "value": "#7fa8c9",
+         "data-marble-id": "ef00000h"
+        },
+        "k": "field"
+       },
+       {
+        "id": "ef00000i",
+        "name": "seats",
+        "type": "range",
+        "label": "Seats",
+        "a": {
+         "name": "seats",
+         "type": "range",
+         "label": "Seats",
+         "value": "12",
+         "min": "1",
+         "max": "50",
+         "step": "1",
+         "data-marble-id": "ef00000i"
+        },
+        "k": "field"
+       }
+      ]
+     },
+     {
+      "k": "fieldset",
+      "id": "ef00000j",
+      "label": "Danger zone",
+      "a": {
+       "data-marble-id": "ef00000j"
+      },
+      "c": [
+       {
+        "k": "action",
+        "id": "ef00000l",
+        "a": {
+         "label": "Delete workspace",
+         "confirm": "Delete North Studio and everything in it? This cannot be undone.",
+         "data-marble-run": "Delete this workspace's documents after the owner confirmed.",
+         "data-marble-id": "ef00000l"
+        },
+        "c": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

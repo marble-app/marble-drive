@@ -1,0 +1,210 @@
+{
+ "dpml": "2.2",
+ "title": "Calendar",
+ "root": {
+  "k": "doc",
+  "id": "ef000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ef000001",
+    "text": "December"
+   },
+   {
+    "k": "overview-detail",
+    "id": "ef000002",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "ef000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ef000003",
+      "a": {
+       "id": "events",
+       "view": "calendar",
+       "date-by": "date",
+       "color-by": "calendar",
+       "span": "month",
+       "choose": "span",
+       "add": "New event",
+       "removable": "",
+       "data-marble-id": "ef000003"
+      },
+      "fields": [
+       {
+        "id": "ef000004",
+        "name": "title",
+        "type": "text",
+        "label": "Event",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Event",
+         "data-marble-id": "ef000004"
+        }
+       },
+       {
+        "id": "ef000005",
+        "name": "date",
+        "type": "date",
+        "label": "Day",
+        "a": {
+         "name": "date",
+         "type": "date",
+         "label": "Day",
+         "required": "",
+         "data-marble-id": "ef000005"
+        }
+       },
+       {
+        "id": "ef000006",
+        "name": "starts",
+        "type": "time",
+        "label": "Starts",
+        "a": {
+         "name": "starts",
+         "type": "time",
+         "label": "Starts",
+         "data-marble-id": "ef000006"
+        }
+       },
+       {
+        "id": "ef000007",
+        "name": "ends",
+        "type": "time",
+        "label": "Ends",
+        "a": {
+         "name": "ends",
+         "type": "time",
+         "label": "Ends",
+         "data-marble-id": "ef000007"
+        }
+       },
+       {
+        "id": "ef000008",
+        "name": "calendar",
+        "type": "choice",
+        "label": "Calendar",
+        "a": {
+         "name": "calendar",
+         "type": "choice",
+         "label": "Calendar",
+         "data-marble-id": "ef000008"
+        },
+        "options": [
+         {
+          "id": "ef000009",
+          "value": "work",
+          "label": "Work"
+         },
+         {
+          "id": "ef00000a",
+          "value": "home",
+          "label": "Personal"
+         }
+        ]
+       }
+      ],
+      "items": [
+       {
+        "id": "ef00000b",
+        "a": {
+         "date": "2026-12-07",
+         "starts": "09:00",
+         "ends": "09:15",
+         "calendar": "work"
+        },
+        "t": {
+         "title": {
+          "id": "ef00000c",
+          "text": "Standup",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ef00000d",
+        "a": {
+         "date": "2026-12-08",
+         "starts": "11:00",
+         "ends": "12:00",
+         "calendar": "work"
+        },
+        "t": {
+         "title": {
+          "id": "ef00000e",
+          "text": "Design review",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ef00000f",
+        "a": {
+         "date": "2026-12-10",
+         "starts": "12:30",
+         "ends": "13:30",
+         "calendar": "home"
+        },
+        "t": {
+         "title": {
+          "id": "ef00000g",
+          "text": "Lunch with Jun",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ef00000h",
+        "a": {
+         "date": "2026-12-18",
+         "calendar": "work"
+        },
+        "t": {
+         "title": {
+          "id": "ef00000i",
+          "text": "Internship ends",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ef00000j",
+        "a": {
+         "date": "2026-12-24",
+         "calendar": "home"
+        },
+        "t": {
+         "title": {
+          "id": "ef00000k",
+          "text": "Flight to Seoul",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "ef00000l",
+      "a": {
+       "fields": "title date starts ends calendar",
+       "data-marble-id": "ef00000l"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

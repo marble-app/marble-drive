@@ -1,0 +1,299 @@
+{
+ "dpml": "2.2",
+ "title": "Sales",
+ "root": {
+  "k": "doc",
+  "id": "db000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "db000001",
+    "text": "Sales"
+   },
+   {
+    "k": "dashboard",
+    "id": "db000002",
+    "a": {
+     "data-marble-id": "db000002"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "db000003",
+      "a": {
+       "label": "Revenue",
+       "of": "#sales",
+       "measure": "sum:amount",
+       "format": "money",
+       "data-marble-id": "db000003"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "db000004",
+      "a": {
+       "label": "Orders",
+       "of": "#sales",
+       "measure": "count",
+       "data-marble-id": "db000004"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "db000005",
+      "a": {
+       "label": "Average order",
+       "of": "#sales",
+       "measure": "avg:amount",
+       "format": "money",
+       "data-marble-id": "db000005"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "db000006",
+    "a": {
+     "id": "sales",
+     "view": "chart",
+     "x": "month",
+     "bucket": "month",
+     "y": "sum:amount",
+     "mark": "bar",
+     "filter": "region",
+     "choose": "mark:bar,line view:chart,data-table",
+     "show": "region customer amount",
+     "data-marble-id": "db000006"
+    },
+    "fields": [
+     {
+      "id": "db000007",
+      "name": "title",
+      "type": "text",
+      "label": "Order",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Order",
+       "data-marble-id": "db000007"
+      }
+     },
+     {
+      "id": "db000008",
+      "name": "month",
+      "type": "date",
+      "label": "Month",
+      "a": {
+       "name": "month",
+       "type": "date",
+       "label": "Month",
+       "data-marble-id": "db000008"
+      }
+     },
+     {
+      "id": "db000009",
+      "name": "region",
+      "type": "choice",
+      "label": "Region",
+      "a": {
+       "name": "region",
+       "type": "choice",
+       "label": "Region",
+       "data-marble-id": "db000009"
+      },
+      "options": [
+       {
+        "id": "db00000a",
+        "value": "west",
+        "label": "West"
+       },
+       {
+        "id": "db00000b",
+        "value": "east",
+        "label": "East"
+       }
+      ]
+     },
+     {
+      "id": "db00000c",
+      "name": "customer",
+      "type": "text",
+      "label": "Customer",
+      "a": {
+       "name": "customer",
+       "type": "text",
+       "label": "Customer",
+       "data-marble-id": "db00000c"
+      }
+     },
+     {
+      "id": "db00000d",
+      "name": "amount",
+      "type": "money",
+      "label": "Amount",
+      "a": {
+       "name": "amount",
+       "type": "money",
+       "label": "Amount",
+       "data-marble-id": "db00000d"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "db00000e",
+      "a": {
+       "month": "2026-09-01",
+       "region": "west",
+       "amount": "1240"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000f",
+        "text": "Harbor Café",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000g",
+        "text": "INV-2031",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "db00000h",
+      "a": {
+       "month": "2026-09-01",
+       "region": "east",
+       "amount": "860"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000i",
+        "text": "Fern Books",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000j",
+        "text": "INV-2032",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "db00000k",
+      "a": {
+       "month": "2026-10-01",
+       "region": "west",
+       "amount": "1510"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000l",
+        "text": "Harbor Café",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000m",
+        "text": "INV-2036",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "db00000n",
+      "a": {
+       "month": "2026-10-01",
+       "region": "east",
+       "amount": "2315"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000o",
+        "text": "Mill Street Bakery",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000p",
+        "text": "INV-2037",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "db00000q",
+      "a": {
+       "month": "2026-11-01",
+       "region": "west",
+       "amount": "490"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000r",
+        "text": "Oak and Iron",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000s",
+        "text": "INV-2040",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "db00000t",
+      "a": {
+       "month": "2026-11-01",
+       "region": "east",
+       "amount": "1180"
+      },
+      "t": {
+       "customer": {
+        "id": "db00000u",
+        "text": "Fern Books",
+        "tag": "span"
+       },
+       "title": {
+        "id": "db00000v",
+        "text": "INV-2041",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "db00000w",
+    "text": "Top customers"
+   },
+   {
+    "k": "view",
+    "id": "db00000x",
+    "a": {
+     "of": "#sales",
+     "view": "chart",
+     "x": "customer",
+     "y": "sum:amount",
+     "mark": "table",
+     "data-marble-id": "db00000x"
+    },
+    "c": []
+   }
+  ]
+ }
+}

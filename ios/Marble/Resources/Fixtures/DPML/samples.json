@@ -1,0 +1,275 @@
+{
+ "dpml": "2.2",
+ "title": "Freezer boxes",
+ "root": {
+  "k": "doc",
+  "id": "cd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "cd000001",
+    "text": "Freezer boxes"
+   },
+   {
+    "k": "overview-detail",
+    "id": "cd000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "cd000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "cd000003",
+      "a": {
+       "id": "boxes",
+       "view": "list",
+       "show": "count",
+       "data-marble-id": "cd000003"
+      },
+      "fields": [
+       {
+        "id": "cd000004",
+        "name": "title",
+        "type": "text",
+        "label": "Box",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Box",
+         "data-marble-id": "cd000004"
+        }
+       },
+       {
+        "id": "cd000005",
+        "name": "count",
+        "type": "number",
+        "label": "Samples",
+        "a": {
+         "name": "count",
+         "type": "number",
+         "label": "Samples",
+         "calc": "count(#samples where box = parent.key)",
+         "data-marble-id": "cd000005"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "cd000006",
+        "a": {},
+        "t": {
+         "title": {
+          "id": "cd000007",
+          "text": "Box A1, rack 2",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "bx1"
+       },
+       {
+        "id": "cd000008",
+        "a": {},
+        "t": {
+         "title": {
+          "id": "cd000009",
+          "text": "Box A2, rack 2",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "bx2"
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "cd00000a",
+      "a": {
+       "fields": "title count",
+       "data-marble-id": "cd00000a"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "cd00000b",
+    "text": "The open box"
+   },
+   {
+    "k": "collection",
+    "id": "cd00000c",
+    "a": {
+     "id": "samples",
+     "view": "pivot",
+     "rows-by": "row",
+     "cols-by": "col",
+     "value": "title",
+     "where": "box = #boxes.open.key",
+     "unique": "box row col",
+     "search": "title",
+     "add": "Add a sample",
+     "data-marble-id": "cd00000c"
+    },
+    "fields": [
+     {
+      "id": "cd00000d",
+      "name": "title",
+      "type": "text",
+      "label": "Sample",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Sample",
+       "data-marble-id": "cd00000d"
+      }
+     },
+     {
+      "id": "cd00000e",
+      "name": "box",
+      "type": "ref",
+      "label": "Box",
+      "a": {
+       "name": "box",
+       "type": "ref",
+       "label": "Box",
+       "of": "#boxes",
+       "data-marble-id": "cd00000e"
+      }
+     },
+     {
+      "id": "cd00000f",
+      "name": "row",
+      "type": "number",
+      "label": "Row",
+      "a": {
+       "name": "row",
+       "type": "number",
+       "label": "Row",
+       "min": "1",
+       "max": "9",
+       "data-marble-id": "cd00000f"
+      }
+     },
+     {
+      "id": "cd00000g",
+      "name": "col",
+      "type": "number",
+      "label": "Column",
+      "a": {
+       "name": "col",
+       "type": "number",
+       "label": "Column",
+       "min": "1",
+       "max": "9",
+       "data-marble-id": "cd00000g"
+      }
+     },
+     {
+      "id": "cd00000h",
+      "name": "status",
+      "type": "choice",
+      "label": "Status",
+      "a": {
+       "name": "status",
+       "type": "choice",
+       "label": "Status",
+       "data-marble-id": "cd00000h"
+      },
+      "options": [
+       {
+        "id": "cd00000i",
+        "value": "frozen",
+        "label": "Frozen"
+       },
+       {
+        "id": "cd00000j",
+        "value": "out",
+        "label": "Checked out"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "cd00000k",
+      "a": {
+       "box": "bx1",
+       "row": "1",
+       "col": "1",
+       "status": "frozen"
+      },
+      "t": {
+       "title": {
+        "id": "cd00000l",
+        "text": "S-0141",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "cd00000m",
+      "a": {
+       "box": "bx1",
+       "row": "1",
+       "col": "2",
+       "status": "out"
+      },
+      "t": {
+       "title": {
+        "id": "cd00000n",
+        "text": "S-0142",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "cd00000o",
+      "a": {
+       "box": "bx1",
+       "row": "3",
+       "col": "5",
+       "status": "frozen"
+      },
+      "t": {
+       "title": {
+        "id": "cd00000p",
+        "text": "S-0177",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "cd00000q",
+      "a": {
+       "box": "bx2",
+       "row": "2",
+       "col": "2",
+       "status": "frozen"
+      },
+      "t": {
+       "title": {
+        "id": "cd00000r",
+        "text": "S-0210",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   }
+  ]
+ }
+}
