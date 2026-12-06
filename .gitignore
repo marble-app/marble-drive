@@ -6,7 +6,10 @@
 # commit.
 
 # ---- dependencies and secrets ----------------------------------------------
-node_modules/
+# No trailing slash: a worktree's node_modules is often a symlink to another
+# checkout's, and `node_modules/` matches only a directory, so the link got
+# committed once (pointing at a path on the PC) and broke every other machine.
+node_modules
 .env
 .env.local
 # API keys the Agents settings panel writes. Never under the drive — backups
