@@ -1,4 +1,7 @@
+import OSLog
 import SwiftUI
+
+private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "dpml")
 
 /// DPML 2 documents drawn natively, from the made-up apps in Fixtures/DPML
 /// (dpml2/swift/export-tree.mjs), for CI's pictures:
@@ -49,8 +52,12 @@ struct DPMLGallery: View {
             // A fixture's pictures resolve against its own folder, as a page's against its base.
             if doc.base == nil { doc.base = url.deletingLastPathComponent() }
             document = doc
+            galleryLog.notice("gallery \(screen, privacy: .public) opened")
             try? await Task.sleep(for: .milliseconds(700))
             for g in spec.gestures { Self.perform(g, on: doc); try? await Task.sleep(for: .milliseconds(400)) }
+            // What a picture of this screen can be checked against: a blank
+            // picture after this line is a drawing that never came, not a launch.
+            galleryLog.notice("gallery \(screen, privacy: .public) ready")
         }
     }
 

@@ -637,6 +637,11 @@ struct DPRowAsk: Identifiable {
 /// Rows in a list sized to its rows, so each can carry swipe actions inside
 /// a page that scrolls: the list itself does not scroll, and takes the height
 /// its rows need. Each row keeps its menu (hold) as well.
+///
+/// The height is the sum of the rows' own heights, which depend only on the
+/// width, never the list's content size: a tab bar or a split view may adopt
+/// a list as its scroll view and move its insets, and a size read back from
+/// the list could then chase itself.
 struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: View {
     let items: [DPItem]
     /// Where the hairline between two rows starts.
@@ -645,7 +650,12 @@ struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: V
     @ViewBuilder let leading: (DPItem) -> Leading
     @ViewBuilder let trailing: (DPItem) -> Trailing
     @ViewBuilder let menu: (DPItem) -> MenuItems
-    @State private var height: CGFloat?
+    @State private var heights: [String: CGFloat] = [:]
+    /// Until a row has measured itself, a guess with room to spare, so every
+    /// row is laid out and measured on the first pass.
+    private static var guess: CGFloat { 72 }
+
+    private var height: CGFloat { items.reduce(0) { $0 + (heights[$1.id] ?? Self.guess) } }
 
     var body: some View {
         List {
@@ -653,6 +663,9 @@ struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: V
                 VStack(spacing: 0) {
                     if i > 0 { Divider().padding(.leading, divider) }
                     row(i, it)
+                }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in
+                    if Swift.abs((heights[it.id] ?? -1) - h) > 0.5 { heights[it.id] = h }
                 }
                 .labelStyle(.titleAndIcon)
                 .contextMenu { menu(it) }
@@ -668,10 +681,7 @@ struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: V
         .scrollDisabled(true)
         .environment(\.defaultMinListRowHeight, 1)
         .contentMargins(.vertical, 0, for: .scrollContent)
-        // Until the rows have measured themselves, a guess with room to spare,
-        // so every row is laid out and measured on the first pass.
-        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, h in if h > 0 { height = h } }
-        .frame(height: height ?? CGFloat(max(items.count, 1)) * 72)
+        .frame(height: max(height, 1))
     }
 }
 
