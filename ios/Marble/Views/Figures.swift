@@ -137,6 +137,14 @@ struct LanesBlock: View {
     private func openOnNow() {
         guard !placed, width > 0 else { return }
         placed = true
+        // The sample drive can open a row by itself (`-MarbleOpenLane name`),
+        // which is how CI photographs a row's sheet.
+        if let name = UserDefaults.standard.string(forKey: "MarbleOpenLane"), let row = rows.first(where: { $0.t == name }) {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                openedID = row.id
+            }
+        }
         let at = node.now ?? node.view?.a
         guard let at, length > viewport else { return }
         position.scrollTo(x: max(0, CGFloat(at) * length - viewport * 0.3))
@@ -480,7 +488,7 @@ struct LaneMark: View {
             }
             .onTapGesture { open() }
             .gesture(carry(width: w), including: carries ? .all : .subviews)
-            .offset(x: mark.k == "ms" || mark.k == "pt" ? x0 - w / 2 : x0)
+            .offset(x: mark.k == "ms" ? x0 - 8 : mark.k == "pt" ? x0 - 7 : x0)
             .sensoryFeedback(.selection, trigger: shift)
             .sensoryFeedback(.impact(weight: .light), trigger: lifted)
             .accessibilityElement()

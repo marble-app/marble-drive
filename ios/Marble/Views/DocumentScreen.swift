@@ -211,7 +211,7 @@ struct DocumentScreen: View {
                 try? await Task.sleep(for: .milliseconds(900))
                 let parts = spec.split(separator: "|").map(String.init)
                 guard parts.count >= 2, let steps = Double(parts[1]) else { return }
-                func find() -> (PageNode, LaneRow)? {
+                func find(_ top: [PageNode]) -> (PageNode, LaneRow)? {
                     var found: (PageNode, LaneRow)?
                     func look(_ nodes: [PageNode]) {
                         for node in nodes where found == nil {
@@ -222,10 +222,10 @@ struct DocumentScreen: View {
                             for part in node.parts ?? [] { look(part.embed ?? []) }
                         }
                     }
-                    look(engine.tree?.nodes ?? [])
+                    look(top)
                     return found
                 }
-                guard let found = find(), let mark = found.1.marks?.first(where: \.isPlaced), let snap = found.0.snap else {
+                guard let found = find(engine.tree?.nodes ?? []), let mark = found.1.marks?.first(where: \.isPlaced), let snap = found.0.snap else {
                     log.notice("demo drag: no such row \(parts[0], privacy: .public)")
                     return
                 }
@@ -233,7 +233,7 @@ struct DocumentScreen: View {
                 let value: [String: Any] = ["d": steps * snap, "edge": parts.count > 2 ? parts[2] : "move", "axis": "x"]
                 await engine.act(mark.key, "drag", value)
                 try? await Task.sleep(for: .milliseconds(900))
-                if let moved = find()?.1, let after = moved.marks?.first(where: \.isPlaced) {
+                if let moved = find(engine.tree?.nodes ?? [])?.1, let after = moved.marks?.first(where: \.isPlaced) {
                     log.notice("demo drag after: \(after.a) \(after.b) \(after.tip ?? "", privacy: .public)")
                 }
             }

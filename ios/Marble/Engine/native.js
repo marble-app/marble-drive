@@ -632,7 +632,9 @@
       if (line.island) {
         const n = walk(line.el);
         const nodes = n ? (Array.isArray(n) ? n : [n]) : [];
-        if (nodes.length) parts.push({ key: keyOf(line.el), embed: nodes });
+        // A panel in a note is tidied as a page is: a label set beside its
+        // field once, controls in a row as a form.
+        if (nodes.length) parts.push({ key: keyOf(line.el), embed: tidy(nodes) });
         counts.length = 0;
         continue;
       }
