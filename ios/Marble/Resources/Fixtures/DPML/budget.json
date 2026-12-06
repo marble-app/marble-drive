@@ -1,0 +1,298 @@
+{
+ "dpml": "2.3",
+ "title": "Household budget",
+ "root": {
+  "k": "doc",
+  "id": "ea000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ea000001",
+    "text": "Household budget"
+   },
+   {
+    "k": "banner",
+    "id": "ea000002",
+    "a": {
+     "tone": "warn",
+     "when": "#budget.D8 < 0",
+     "dismiss": "",
+     "data-marble-id": "ea000002"
+    },
+    "text": "Spending is over this month's budget.",
+    "c": [
+     {
+      "k": "action",
+      "id": "ea000003",
+      "a": {
+       "label": "Suggest where to cut",
+       "data-marble-run": "Read the December sheet in this budget and suggest two or three places to spend less next month, with amounts.",
+       "data-marble-id": "ea000003"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "banner",
+    "id": "ea000004",
+    "a": {
+     "tone": "good",
+     "when": "#budget.D8 >= 0",
+     "dismiss": "",
+     "data-marble-id": "ea000004"
+    },
+    "text": "Spending is inside this month's budget.",
+    "c": []
+   },
+   {
+    "k": "dashboard",
+    "id": "ea000005",
+    "a": {
+     "data-marble-id": "ea000005"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "ea000006",
+      "a": {
+       "label": "Budget spent",
+       "calc": "#budget.C8 / #budget.B8 * 100",
+       "format": "percent",
+       "as": "bar",
+       "data-marble-id": "ea000006"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "ea000007",
+      "a": {
+       "label": "Left after spending",
+       "calc": "#budget.B11",
+       "format": "money",
+       "data-marble-id": "ea000007"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "ea000008",
+    "text": "December"
+   },
+   {
+    "k": "sheet",
+    "id": "ea000009",
+    "a": {
+     "id": "budget",
+     "cols": "4",
+     "rows": "11",
+     "head": "row col",
+     "widths": "10 7 7 7",
+     "help": "Type in a cell to change it. Start with = for a formula, like =sum(B2:B7).",
+     "data-marble-id": "ea000009"
+    },
+    "cells": [
+     {
+      "id": "ea00000a",
+      "at": "A1",
+      "text": "Item"
+     },
+     {
+      "id": "ea00000b",
+      "at": "B1",
+      "text": "Budget"
+     },
+     {
+      "id": "ea00000c",
+      "at": "C1",
+      "text": "Spent"
+     },
+     {
+      "id": "ea00000d",
+      "at": "D1",
+      "text": "Left"
+     },
+     {
+      "id": "ea00000e",
+      "at": "A2",
+      "text": "Rent"
+     },
+     {
+      "id": "ea00000f",
+      "at": "B2",
+      "text": "1650"
+     },
+     {
+      "id": "ea00000g",
+      "at": "C2",
+      "text": "1650"
+     },
+     {
+      "id": "ea00000h",
+      "at": "D2",
+      "text": "",
+      "calc": "B2 - C2"
+     },
+     {
+      "id": "ea00000i",
+      "at": "A3",
+      "text": "Groceries"
+     },
+     {
+      "id": "ea00000j",
+      "at": "B3",
+      "text": "520"
+     },
+     {
+      "id": "ea00000k",
+      "at": "C3",
+      "text": "486.40"
+     },
+     {
+      "id": "ea00000l",
+      "at": "D3",
+      "text": "",
+      "calc": "B3 - C3"
+     },
+     {
+      "id": "ea00000m",
+      "at": "A4",
+      "text": "Transport"
+     },
+     {
+      "id": "ea00000n",
+      "at": "B4",
+      "text": "140"
+     },
+     {
+      "id": "ea00000o",
+      "at": "C4",
+      "text": "172"
+     },
+     {
+      "id": "ea00000p",
+      "at": "D4",
+      "text": "",
+      "calc": "B4 - C4"
+     },
+     {
+      "id": "ea00000q",
+      "at": "A5",
+      "text": "Utilities"
+     },
+     {
+      "id": "ea00000r",
+      "at": "B5",
+      "text": "180"
+     },
+     {
+      "id": "ea00000s",
+      "at": "C5",
+      "text": "164.25"
+     },
+     {
+      "id": "ea00000t",
+      "at": "D5",
+      "text": "",
+      "calc": "B5 - C5"
+     },
+     {
+      "id": "ea00000u",
+      "at": "A6",
+      "text": "Eating out"
+     },
+     {
+      "id": "ea00000v",
+      "at": "B6",
+      "text": "160"
+     },
+     {
+      "id": "ea00000w",
+      "at": "C6",
+      "text": "214"
+     },
+     {
+      "id": "ea00000x",
+      "at": "D6",
+      "text": "",
+      "calc": "B6 - C6"
+     },
+     {
+      "id": "ea00000y",
+      "at": "A7",
+      "text": "Savings"
+     },
+     {
+      "id": "ea00000z",
+      "at": "B7",
+      "text": "400"
+     },
+     {
+      "id": "ea000010",
+      "at": "C7",
+      "text": "400"
+     },
+     {
+      "id": "ea000011",
+      "at": "D7",
+      "text": "",
+      "calc": "B7 - C7"
+     },
+     {
+      "id": "ea000012",
+      "at": "A8",
+      "text": "Total"
+     },
+     {
+      "id": "ea000013",
+      "at": "B8",
+      "text": "",
+      "calc": "sum(B2:B7)"
+     },
+     {
+      "id": "ea000014",
+      "at": "C8",
+      "text": "",
+      "calc": "sum(C2:C7)"
+     },
+     {
+      "id": "ea000015",
+      "at": "D8",
+      "text": "",
+      "calc": "B8 - C8"
+     },
+     {
+      "id": "ea000016",
+      "at": "A10",
+      "text": "Income"
+     },
+     {
+      "id": "ea000017",
+      "at": "B10",
+      "text": "4200"
+     },
+     {
+      "id": "ea000018",
+      "at": "A11",
+      "text": "After spending"
+     },
+     {
+      "id": "ea000019",
+      "at": "B11",
+      "text": "",
+      "calc": "B10 - C8"
+     }
+    ],
+    "stray": []
+   }
+  ]
+ },
+ "ids": [
+  "budget"
+ ]
+}

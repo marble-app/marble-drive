@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Invoice 2041",
  "root": {
   "k": "doc",
@@ -177,7 +177,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "dashboard",
@@ -222,5 +223,8 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "lines"
+ ]
 }

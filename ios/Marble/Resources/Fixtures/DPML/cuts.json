@@ -1,0 +1,297 @@
+{
+ "dpml": "2.3",
+ "title": "Episode 41 edit",
+ "root": {
+  "k": "doc",
+  "id": "fb000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "fb000001",
+    "text": "Episode 41: cutting the interview"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "fb000002",
+    "text": "Times are in seconds from the start of the episode."
+   },
+   {
+    "k": "overview-detail",
+    "id": "fb000003",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "fb000003"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "fb000004",
+      "a": {
+       "id": "clips",
+       "view": "timeline",
+       "start-by": "start",
+       "end-by": "end",
+       "unit": "s",
+       "group-by": "track",
+       "context": "",
+       "window": "0,360",
+       "show": "start end",
+       "add": "New clip",
+       "removable": "",
+       "data-marble-id": "fb000004"
+      },
+      "fields": [
+       {
+        "id": "fb000005",
+        "name": "title",
+        "type": "text",
+        "label": "Clip",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Clip",
+         "data-marble-id": "fb000005"
+        }
+       },
+       {
+        "id": "fb000006",
+        "name": "start",
+        "type": "number",
+        "label": "Starts at",
+        "a": {
+         "name": "start",
+         "type": "number",
+         "label": "Starts at",
+         "min": "0",
+         "data-marble-id": "fb000006"
+        }
+       },
+       {
+        "id": "fb000007",
+        "name": "end",
+        "type": "number",
+        "label": "Ends at",
+        "a": {
+         "name": "end",
+         "type": "number",
+         "label": "Ends at",
+         "min": "0",
+         "data-marble-id": "fb000007"
+        }
+       },
+       {
+        "id": "fb000008",
+        "name": "track",
+        "type": "choice",
+        "label": "Track",
+        "a": {
+         "name": "track",
+         "type": "choice",
+         "label": "Track",
+         "data-marble-id": "fb000008"
+        },
+        "options": [
+         {
+          "id": "fb000009",
+          "value": "voice",
+          "label": "Voices"
+         },
+         {
+          "id": "fb00000a",
+          "value": "music",
+          "label": "Music"
+         },
+         {
+          "id": "fb00000b",
+          "value": "sound",
+          "label": "Sound"
+         }
+        ]
+       },
+       {
+        "id": "fb00000c",
+        "name": "notes",
+        "type": "long-text",
+        "label": "Notes",
+        "a": {
+         "name": "notes",
+         "type": "long-text",
+         "label": "Notes",
+         "data-marble-id": "fb00000c"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "fb00000d",
+        "a": {
+         "track": "music",
+         "start": "0",
+         "end": "14"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000e",
+          "text": "Theme in",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000f",
+        "a": {
+         "track": "voice",
+         "start": "9",
+         "end": "72"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000g",
+          "text": "Hello and who's here",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000h",
+        "a": {
+         "track": "voice",
+         "start": "72",
+         "end": "318"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000i",
+          "text": "How the lab started",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "fb00000j",
+          "text": "Cut the bit about the parking lot, 2:40 to 3:05.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000k",
+        "a": {
+         "track": "sound",
+         "start": "316",
+         "end": "320"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000l",
+          "text": "Page turn",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000m",
+        "a": {
+         "track": "voice",
+         "start": "320",
+         "end": "365"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000n",
+          "text": "Sponsor read",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000o",
+        "a": {
+         "track": "music",
+         "start": "318",
+         "end": "368"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000p",
+          "text": "Bed under the read",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000q",
+        "a": {
+         "track": "voice",
+         "start": "365",
+         "end": "612"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000r",
+          "text": "The failed experiment",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000s",
+        "a": {
+         "track": "voice",
+         "start": "612",
+         "end": "660"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000t",
+          "text": "Thanks and goodbye",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "fb00000u",
+        "a": {
+         "track": "music",
+         "start": "650",
+         "end": "690"
+        },
+        "t": {
+         "title": {
+          "id": "fb00000v",
+          "text": "Theme out",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "fb00000w",
+      "a": {
+       "fields": "title track start end notes",
+       "data-marble-id": "fb00000w"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "clips"
+ ]
+}

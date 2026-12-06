@@ -1,0 +1,247 @@
+{
+ "dpml": "2.3",
+ "title": "Roadmap",
+ "root": {
+  "k": "doc",
+  "id": "ac000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ac000001",
+    "text": "Mobile app roadmap, winter"
+   },
+   {
+    "k": "overview-detail",
+    "id": "ac000002",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "ac000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ac000003",
+      "a": {
+       "id": "work",
+       "view": "timeline",
+       "start-by": "start",
+       "end-by": "end",
+       "group-by": "team",
+       "links-by": "after",
+       "scale": "all",
+       "context": "",
+       "choose": "view:timeline,data-table",
+       "show": "start end after",
+       "add": "New piece of work",
+       "data-marble-id": "ac000003"
+      },
+      "fields": [
+       {
+        "id": "ac000004",
+        "name": "title",
+        "type": "text",
+        "label": "Work",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Work",
+         "data-marble-id": "ac000004"
+        }
+       },
+       {
+        "id": "ac000005",
+        "name": "start",
+        "type": "date",
+        "label": "Starts",
+        "a": {
+         "name": "start",
+         "type": "date",
+         "label": "Starts",
+         "required": "",
+         "data-marble-id": "ac000005"
+        }
+       },
+       {
+        "id": "ac000006",
+        "name": "end",
+        "type": "date",
+        "label": "Ends",
+        "a": {
+         "name": "end",
+         "type": "date",
+         "label": "Ends",
+         "data-marble-id": "ac000006"
+        }
+       },
+       {
+        "id": "ac000007",
+        "name": "team",
+        "type": "choice",
+        "label": "Team",
+        "a": {
+         "name": "team",
+         "type": "choice",
+         "label": "Team",
+         "data-marble-id": "ac000007"
+        },
+        "options": [
+         {
+          "id": "ac000008",
+          "value": "design",
+          "label": "Design"
+         },
+         {
+          "id": "ac000009",
+          "value": "app",
+          "label": "App"
+         },
+         {
+          "id": "ac00000a",
+          "value": "server",
+          "label": "Server"
+         }
+        ]
+       },
+       {
+        "id": "ac00000b",
+        "name": "after",
+        "type": "refs",
+        "label": "Starts after",
+        "a": {
+         "name": "after",
+         "type": "refs",
+         "label": "Starts after",
+         "of": "#work",
+         "data-marble-id": "ac00000b"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "ac00000c",
+        "a": {
+         "team": "design",
+         "start": "2026-12-01",
+         "end": "2026-12-12"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000d",
+          "text": "Interview ten riders",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "research"
+       },
+       {
+        "id": "ac00000e",
+        "a": {
+         "team": "design",
+         "start": "2026-12-14",
+         "end": "2027-01-08",
+         "after": "research"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000f",
+          "text": "Booking flows",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "flows"
+       },
+       {
+        "id": "ac00000g",
+        "a": {
+         "team": "server",
+         "start": "2026-12-07",
+         "end": "2027-01-15"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000h",
+          "text": "Bookings API",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "api"
+       },
+       {
+        "id": "ac00000i",
+        "a": {
+         "team": "server",
+         "start": "2027-01-18",
+         "end": "2027-02-05",
+         "after": "api"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000j",
+          "text": "Payments",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "payments"
+       },
+       {
+        "id": "ac00000k",
+        "a": {
+         "team": "app",
+         "start": "2027-01-11",
+         "end": "2027-02-12",
+         "after": "flows api"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000l",
+          "text": "Booking screens",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "screens"
+       },
+       {
+        "id": "ac00000m",
+        "a": {
+         "team": "app",
+         "start": "2027-02-19",
+         "after": "screens payments"
+        },
+        "t": {
+         "title": {
+          "id": "ac00000n",
+          "text": "Beta to 200 riders",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "beta"
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "ac00000o",
+      "a": {
+       "fields": "title team start end after",
+       "data-marble-id": "ac00000o"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "work"
+ ]
+}

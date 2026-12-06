@@ -14,6 +14,9 @@ struct DPXRecord {
     var id: String?
     var types: [String: String]
     var sub: [String: DPXCollection]
+    /// 2.3: where each ref field points (`#col` without the #), so
+    /// `payer.title` reads the record a ref names.
+    var refOf: [String: String] = [:]
 }
 
 /// A collection as an expression reads it.
@@ -35,24 +38,89 @@ final class DPXCollection {
     /// modelOf() in tree.mjs: every record knows its types and nested records.
     static func of(fields: [DPField], items: [DPItem], nested: Bool = false) -> DPXCollection {
         var types: [String: String] = [:]
-        for f in fields { types[f.name] = f.type }
+        var refOf: [String: String] = [:]
+        for f in fields {
+            types[f.name] = f.type
+            if f.type == "ref" || f.type == "refs" { refOf[f.name] = (f.attrs["of"] ?? "").hasPrefix("#") ? String((f.attrs["of"] ?? "").dropFirst()) : (f.attrs["of"] ?? "") }
+        }
         let recs = fields.filter { $0.type == "records" }
         let rows = items.map { it -> DPXRecord in
             var sub: [String: DPXCollection] = [:]
             for f in recs { sub[f.name] = .of(fields: f.fields, items: it.sub[f.name]?.items ?? [], nested: true) }
+            // A group's records (derive="group(…)") answer to `records`.
+            if let g = it.groupRecords { sub["records"] = .of(fields: g.fields, items: g.items) }
             var texts: [String: String] = [:]
             for (k, t) in it.texts { texts[k] = t.text }
-            return DPXRecord(attrs: it.attrs, texts: texts, key: it.key, id: it.id, types: types, sub: sub)
+            return DPXRecord(attrs: it.attrs, texts: texts, key: it.key, id: it.id, types: types, sub: sub, refOf: refOf)
         }
         return DPXCollection(fields: fields, items: rows, nested: nested)
     }
 }
 
-/// What `#id` names on the page: a collection, or a form field's value.
+/// What `#id` names on the page: a collection, a form field's value, or a sheet.
 enum DPXPageTarget {
     /// A collection, and the id of the record open in its overview-detail.
     case collection(DPXCollection, open: String?)
     case value(String?, type: String)
+    /// 2.3: a dp-sheet, whose cells read as `#budget.B9`.
+    case sheet(DPXSheet)
+}
+
+/// 2.3: a dp-sheet's cells by A1, worked out as sheetOf() in tree.mjs: words
+/// (a number when they read as one) or a calc over cells and ranges. A cell
+/// that reads itself, by any path, is null, not a loop.
+final class DPXSheet {
+    struct Cell { let at: String; let text: String; let calc: String? }
+    private var byAt: [String: Cell] = [:]
+    private var memo: [String: DPXValue] = [:]
+    private var busy: Set<String> = []
+    let page: (String) -> DPXPageTarget?
+
+    init(cells: [Cell], page: @escaping (String) -> DPXPageTarget?) {
+        for c in cells where byAt[c.at] == nil { byAt[c.at] = c }
+        self.page = page
+    }
+
+    func cell(_ at: String) -> DPXValue {
+        if let m = memo[at] { return m }
+        var v: DPXValue = .null
+        if let c = byAt[at] {
+            if let calc = c.calc {
+                if busy.contains(at) { return .null }
+                busy.insert(at)
+                if let r = try? DPExpr.evaluate(calc, DPXScope(rec: nil, page: page, sheet: self)) {
+                    if case .date(_, let iso) = r { v = .str(iso) } else if case .literal(let w) = r { v = .str(w) } else { v = r }
+                }
+                busy.remove(at)
+            } else if !c.text.isEmpty {
+                let bare = c.text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
+                if c.text.contains(where: { $0.isNumber }), let n = DPExpr.jsPlus(bare) { v = .num(n) } else { v = .str(c.text) }
+            }
+        }
+        memo[at] = v
+        return v
+    }
+
+    func range(_ r: String) -> [DPXValue] {
+        let ends = r.split(separator: ":").map(String.init)
+        guard let p = Self.splitA1(ends.first ?? ""), let q = Self.splitA1(ends.count > 1 ? ends[1] : ends[0]) else { return [] }
+        var out: [DPXValue] = []
+        for col in min(p.0, q.0)...max(p.0, q.0) { for row in min(p.1, q.1)...max(p.1, q.1) { out.append(cell(Self.colName(col) + String(row))) } }
+        return out
+    }
+
+    static func colNum(_ s: String) -> Int { s.unicodeScalars.reduce(0) { $0 * 26 + Int($1.value) - 64 } }
+    static func colName(_ n: Int) -> String {
+        var s = "", n = n
+        while n > 0 { let r = (n - 1) % 26; s = String(UnicodeScalar(UInt8(65 + r))) + s; n = (n - 1) / 26 }
+        return s
+    }
+    static func splitA1(_ a1: String) -> (Int, Int)? {
+        guard a1.range(of: #"^[A-Z]{1,3}\d+$"#, options: .regularExpression) != nil else { return nil }
+        let letters = a1.prefix { $0.isLetter }, digits = a1.drop { $0.isLetter }
+        guard let row = Int(digits) else { return nil }
+        return (colNum(String(letters)), row)
+    }
 }
 
 final class DPXScope {
@@ -60,17 +128,20 @@ final class DPXScope {
     let parent: DPXScope?
     let page: (String) -> DPXPageTarget?
     let calcs: [String: DPXNode]?
+    /// In a dp-sheet, B2 is a cell's value and B2:B9 a range.
+    let sheet: DPXSheet?
 
-    init(rec: DPXRecord?, parent: DPXScope? = nil, page: @escaping (String) -> DPXPageTarget? = { _ in nil }, calcs: [String: DPXNode]? = nil) {
+    init(rec: DPXRecord?, parent: DPXScope? = nil, page: @escaping (String) -> DPXPageTarget? = { _ in nil }, calcs: [String: DPXNode]? = nil, sheet: DPXSheet? = nil) {
         self.rec = rec
         self.parent = parent
         self.page = page
         self.calcs = calcs
+        self.sheet = sheet
     }
 }
 
 indirect enum DPXNode {
-    case num(Double), str(String), bool(Bool), today
+    case num(Double), str(String), bool(Bool), today, now, me
     case name(String)
     case neg(DPXNode), not(DPXNode)
     case and(DPXNode, DPXNode), or(DPXNode, DPXNode)
@@ -99,9 +170,12 @@ struct DPExprError: Error, CustomStringConvertible {
 enum DPExpr {
     /// Pinned by tests to the day the JavaScript answers were written.
     static var todayOverride: Int?
+    /// 2.3: pinned by tests to the time the answers were written (`YYYY-MM-DDTHH:MM`).
+    static var nowOverride: String?
 
     static func todayDay() -> Int {
         if let t = todayOverride { return t }
+        if let n = nowOverride { return dayOf(n) }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .current
         let c = cal.dateComponents([.year, .month, .day], from: Date())
@@ -109,6 +183,35 @@ enum DPExpr {
         utc.timeZone = TimeZone(identifier: "UTC")!
         let d = utc.date(from: DateComponents(year: c.year, month: c.month, day: c.day))!
         return Int((d.timeIntervalSince1970 / 86400).rounded(.down))
+    }
+
+    /// `now` as the file writes a datetime, read as written with no zone.
+    static func nowIso() -> String {
+        if let n = nowOverride { return n }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f.string(from: Date())
+    }
+
+    /// 2.3: a datetime's minute, minutes since 1970-01-01T00:00 read as
+    /// written; nil for a date alone.
+    static func minOf(_ s: String) -> Int? {
+        guard s.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"#, options: .regularExpression) != nil else { return nil }
+        let c = Array(s)
+        guard let h = Int(String(c[11..<13])), let m = Int(String(c[14..<16])) else { return nil }
+        return dayOf(s) * 1440 + h * 60 + m
+    }
+
+    /// `+s` in JavaScript: a number, or nil for NaN ("" and spaces are 0).
+    static func jsPlus(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return 0 }
+        if t.hasPrefix("0x") || t.hasPrefix("0X") { return Int(t.dropFirst(2), radix: 16).map(Double.init) }
+        if t == "Infinity" || t == "+Infinity" { return .infinity }
+        if t == "-Infinity" { return -.infinity }
+        if t.lowercased().contains("inf") || t.lowercased().contains("nan") { return nil }
+        return Double(t)
     }
 
     static func isDate(_ s: String) -> Bool {
@@ -161,6 +264,14 @@ enum DPExpr {
             if let m = r.range(of: #"^\d{4}-\d{2}-\d{2}(T[\d:]+)?"#, options: .regularExpression) {
                 out.append(.str(String(r[m]))); i += r.distance(from: r.startIndex, to: m.upperBound); continue
             }
+            // A range of cells (B2:B9) is one word.
+            if let m = r.range(of: #"^[A-Za-z]{1,3}\d+:[A-Za-z]{1,3}\d+"#, options: .regularExpression) {
+                out.append(.word(String(r[m]).uppercased())); i += r.distance(from: r.startIndex, to: m.upperBound); continue
+            }
+            // A cell before a minus is a cell, not the start of a hyphenated word: B2-C2.
+            if let m = r.range(of: #"^[A-Z]{1,3}\d+(?=-)"#, options: .regularExpression) {
+                out.append(.word(String(r[m]))); i += r.distance(from: r.startIndex, to: m.upperBound); continue
+            }
             if let m = r.range(of: #"^\d+(\.\d+)?"#, options: .regularExpression) {
                 out.append(.num(Double(r[m]) ?? 0)); i += r.distance(from: r.startIndex, to: m.upperBound); continue
             }
@@ -173,7 +284,8 @@ enum DPExpr {
     }
 
     private static let aggs: Set<String> = ["sum", "count", "avg", "min", "max", "share"]
-    private static let fns: Set<String> = ["round", "abs", "if", "streak", "len", "days", "floor", "ceil", "has", "month"]
+    private static let fns: Set<String> = ["round", "abs", "if", "streak", "len", "days", "floor", "ceil", "has", "month",
+                                           "overlap", "contains", "distance", "minutes", "initials", "upper", "lower"]
 
     static func parse(_ src: String) throws -> DPXNode {
         let toks = try lex(src)
@@ -225,7 +337,10 @@ enum DPExpr {
             case .op("("): let e = try or(); try expect(")"); return e
             case .word(let w):
                 if w == "today" { return .today }
+                if w == "now" { return .now }
+                if w == "me" { return .me }
                 if w == "true" || w == "false" { return .bool(w == "true") }
+                if isOp("("), !aggs.contains(w), !fns.contains(w) { throw DPExprError(message: "there is no function called \(w)") }
                 if isOp("("), aggs.contains(w) || fns.contains(w) {
                     _ = take()
                     if aggs.contains(w) {
@@ -297,6 +412,8 @@ enum DPExpr {
 
     /// lookup() in expr.mjs.
     static func lookup(_ scope: DPXScope, _ name: String) -> DPXValue {
+        // In a dp-sheet, B2 is a cell's value.
+        if let sheet = scope.sheet, name.range(of: #"^[A-Za-z]{1,3}\d+$"#, options: .regularExpression) != nil { return sheet.cell(name.uppercased()) }
         if name.hasPrefix("#") {
             let parts = name.dropFirst().split(separator: ".", omittingEmptySubsequences: false).map(String.init)
             guard let target = scope.page(parts[0]) else { return .null }
@@ -304,6 +421,10 @@ enum DPExpr {
             case .value(let v, let type):
                 if parts.count == 1 { return asVal(v, present: v != nil, type: type) }
                 return .coll(DPXCollection(fields: [], items: [], nested: false), path: Array(parts.dropFirst()), scope: nil)
+            case .sheet(let sheet):
+                // #budget.B9 is a cell of the sheet with that id.
+                if parts.count > 1, parts[1].range(of: #"^[A-Z]{1,3}\d+$"#, options: .regularExpression) != nil { return sheet.cell(parts[1]) }
+                return .null
             case .collection(let c, let open):
                 // #files.open is the record open in that collection's detail;
                 // its fields read as #files.open.key, #files.open.title.
@@ -322,6 +443,13 @@ enum DPExpr {
         // parent.x reads the parent record; a field may itself be called parent.
         while parts.first == "parent", parts.count > 1, s != nil { s = s?.parent; parts.removeFirst() }
         guard let sc = s, let rec = sc.rec, let f = parts.first else { return .literal(name) }
+        // 2.3: a ref reads the record it names: payer.title, book.author.
+        if parts.count > 1, let of = rec.refOf[f], let raw = rec.attrs[f], !raw.isEmpty {
+            guard case .collection(let target, _)? = sc.page(of) else { return .null }
+            let k = raw.trimmingCharacters(in: .whitespaces).split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
+            guard let r2 = target.items.first(where: { $0.key == k || $0.id == k }) else { return .null }
+            return lookup(DPXScope(rec: r2, page: sc.page, calcs: target.calcs), parts.dropFirst().joined(separator: "."))
+        }
         if f == "key", parts.count == 1, rec.types["key"] == nil {
             if let k = rec.key ?? rec.id { return .str(k) }
             return .null
@@ -344,6 +472,10 @@ enum DPExpr {
         case .bool(let b): return .bool(b)
         case .str(let s): return isDate(s) ? .date(day: dayOf(s), iso: s) : .str(s)
         case .today: let d = todayDay(); return .date(day: d, iso: isoOf(d))
+        case .now: let n = nowIso(); return .date(day: dayOf(n), iso: n)
+        case .me:
+            if case .value(let v?, _)? = scope.page("@me"), !v.isEmpty { return .str(v) }
+            return .null
         case .name(let n):
             let v = lookup(scope, n)
             if case .literal(let w) = v { return .str(w) }
@@ -354,13 +486,22 @@ enum DPExpr {
         case .or(let l, let r): return .bool(truthy(value(scope, l)) || truthy(value(scope, r)))
         case .bin(let op, let l, let r):
             let L = value(scope, l), R = value(scope, r)
-            if case .date(let ld, _) = L {
+            if case .date(let ld, let liso) = L {
                 if case .date(let rd, _) = R { if op == "-" { return .num(Double(ld - rd)) } }
                 else if op == "+" || op == "-" {
-                    let n = num(R) ?? 0
-                    let d = Int((Double(ld) + (op == "+" ? n : -n)).rounded(.down))
+                    let n = (op == "+" ? 1 : -1) * (num(R) ?? 0)
+                    let d = Int((Double(ld) + n).rounded(.down))
+                    // A datetime keeps its time of day; whole days only move the date.
+                    if minOf(liso) != nil, n == n.rounded() { return .date(day: d, iso: isoOf(d) + String(liso.dropFirst(10))) }
                     return .date(day: d, iso: isoOf(d))
                 }
+            }
+            // 2.3: + joins words when either side is words.
+            if op == "+", isWords(L) || isWords(R) {
+                func w(_ x: DPXValue) -> String {
+                    switch x { case .null: return ""; case .date(_, let iso): return iso; default: return jsString(x) }
+                }
+                return .str(w(L) + w(R))
             }
             guard let a = num(L), let b = num(R) else { return .null }
             switch op {
@@ -373,10 +514,15 @@ enum DPExpr {
             }
         case .cmp(let op, let l, let r):
             let L = value(scope, l), R = value(scope, r)
+            // 2.3: while nobody has said who they are, nothing is theirs.
+            if case .me = l, case .null = L { return .bool(op == "!=") }
+            if case .me = r, case .null = R { return .bool(op == "!=") }
             enum K { case n(Double?), s(String), b(Bool) }
             let a: K, b: K
-            let ld: Int? = { if case .date(let d, _) = L { return d }; return nil }()
-            let rd: Int? = { if case .date(let d, _) = R { return d }; return nil }()
+            var ld: Int? = { if case .date(let d, _) = L { return d }; return nil }()
+            var rd: Int? = { if case .date(let d, _) = R { return d }; return nil }()
+            // Two datetimes compare to the minute.
+            if case .date(_, let li) = L, case .date(_, let ri) = R, let lt = minOf(li), let rt = minOf(ri) { ld = lt; rd = rt }
             func isNum(_ v: DPXValue) -> Bool { if case .num = v { return true }; return false }
             func isBool(_ v: DPXValue) -> Bool { if case .bool = v { return true }; return false }
             if ld != nil || rd != nil {
@@ -408,6 +554,20 @@ enum DPExpr {
             default: return .bool(false)
             }
         case .agg(let fn, let path, let whereNode):
+            // In a dp-sheet, an aggregate takes a cell or a range.
+            if let sheet = scope.sheet, path.range(of: #"^[A-Za-z]{1,3}\d+(:[A-Za-z]{1,3}\d+)?$"#, options: .regularExpression) != nil {
+                let vals = sheet.range(path.uppercased())
+                let nums = vals.compactMap(num)
+                if fn == "count" { return .num(Double(vals.filter { if case .null = $0 { return false }; if case .str(let s) = $0 { return !s.isEmpty }; return true }.count)) }
+                if fn == "sum" { return .num(nums.reduce(0, +)) }
+                guard !nums.isEmpty else { return .null }
+                switch fn {
+                case "avg": return .num(nums.reduce(0, +) / Double(nums.count))
+                case "min": return .num(nums.min()!)
+                case "max": return .num(nums.max()!)
+                default: return .null
+                }
+            }
             let target = lookup(scope, path)
             guard case .coll(let col, let rest, let tscope) = target else { return (fn == "count" || fn == "sum") ? .num(0) : .null }
             let field = rest.first
@@ -456,7 +616,45 @@ enum DPExpr {
                 let m = String(iso.prefix(7))
                 return m.isEmpty ? .null : .str(m)
             }
+            if fn == "overlap" {
+                func list(_ i: Int) -> [String] {
+                    var v = arg(i)
+                    if i < argNodes.count, case .name(let n) = argNodes[i], !n.hasPrefix("#"), let raw = scope.rec?.attrs[n] { v = .str(raw) }
+                    let s: String
+                    if case .date(_, let iso) = v { s = iso } else if case .null = v { s = "" } else { s = jsString(v) }
+                    return s.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+                }
+                let b = Set(list(1))
+                var seen: Set<String> = [], n = 0
+                for x in list(0) where !seen.contains(x) { seen.insert(x); if b.contains(x) { n += 1 } }
+                return .num(Double(n))
+            }
+            func words(_ v: DPXValue) -> String { if case .null = v { return "" }; return jsString(v) }
             switch fn {
+            case "contains": return .bool(words(arg(0)).lowercased().contains(words(arg(1)).lowercased()))
+            case "distance":
+                func pt(_ v: DPXValue) -> (Double, Double)? {
+                    let m = words(v).split(separator: ",", omittingEmptySubsequences: false).map { jsPlus(String($0)) }
+                    guard m.count == 2, let a = m[0], let b = m[1] else { return nil }
+                    return (a, b)
+                }
+                guard let a = pt(arg(0)), let b = pt(arg(1)) else { return .null }
+                let r = Double.pi / 180
+                let h = pow(sin((b.0 - a.0) * r / 2), 2) + cos(a.0 * r) * cos(b.0 * r) * pow(sin((b.1 - a.1) * r / 2), 2)
+                let km = 2 * 6371 * asin(Swift.min(1, h.squareRoot()))
+                return .num((km * 1000 + 0.5).rounded(.down) / 1000)
+            case "minutes":
+                let v = arg(0)
+                if case .date(_, let iso) = v, let t = minOf(iso) { return .num(Double(t)) }
+                let s: String
+                if case .date(_, let iso) = v { s = iso } else { s = words(v) }
+                let c = Array(s)
+                guard c.count >= 5, c[2] == ":", let h = Int(String(c[0..<2])), let m = Int(String(c[3..<5])), c[0].isNumber, c[1].isNumber, c[3].isNumber, c[4].isNumber else { return .null }
+                return .num(Double(h * 60 + m))
+            case "initials":
+                return .str(words(arg(0)).split(whereSeparator: { $0.isWhitespace }).prefix(2).compactMap { $0.first.map(String.init) }.joined())
+            case "upper": return .str(words(arg(0)).uppercased())
+            case "lower": return .str(words(arg(0)).lowercased())
             case "if": return truthy(arg(0)) ? arg(1) : arg(2)
             case "round":
                 guard let x = num(arg(0)) else { return .null }
@@ -474,6 +672,14 @@ enum DPExpr {
                 return .null
             default: return .null
             }
+        }
+    }
+
+    /// A value JavaScript's `+` treats as words: a string that is not a number.
+    static func isWords(_ v: DPXValue) -> Bool {
+        switch v {
+        case .str(let s), .literal(let s): return !s.isEmpty && jsPlus(s) == nil
+        default: return false
         }
     }
 

@@ -1,0 +1,274 @@
+{
+ "dpml": "2.3",
+ "title": "How the public library came to be",
+ "root": {
+  "k": "doc",
+  "id": "bf000000",
+  "c": [
+   {
+    "k": "contents",
+    "id": "bf000001",
+    "a": {
+     "for": "#essay",
+     "data-marble-id": "bf000001"
+    },
+    "c": []
+   },
+   {
+    "k": "document",
+    "id": "bf000002",
+    "a": {
+     "id": "essay",
+     "read": "",
+     "choose": "size measure",
+     "data-marble-id": "bf000002"
+    },
+    "c": [
+     {
+      "k": "html",
+      "tag": "h1",
+      "id": "bf000003",
+      "text": "How the public library came to be"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000004",
+      "text": "Most towns have a building where anyone can walk in, sit down, read for as long as they like and take a book home without paying. It is so ordinary that it is easy to forget how odd the idea once seemed. For most of history, books were expensive, and a collection of them belonged to a monastery, a university, a church or a wealthy household. The public library, open to everyone and paid for by everyone, is less than two hundred years old. This essay follows how it grew, from private reading clubs to the busy, many-purposed buildings of today."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf000005",
+      "text": "Before the public library"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000006",
+      "text": "In the eighteenth century, people who wanted more books than they could buy had two choices. The first was the subscription library. A group of readers paid a fee to join, pooled the money, and bought books that every member could borrow. Benjamin Franklin and his friends started one of the best known, the Library Company of Philadelphia, in 1731. Its members were mostly tradesmen and clerks, not the rich, and the arrangement let them share a shelf none of them could have filled alone."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000007",
+      "text": "The second choice was the circulating library, a business rather than a club. A bookseller lent books for a small fee per volume or per season. Circulating libraries were popular in British cities and resort towns, and they did a brisk trade in novels, which some critics of the time thought a dangerous habit for young readers. The complaint sounds familiar. Nearly every new kind of reading, from the novel to the comic book, has been blamed for something."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000008",
+      "text": "Both kinds of library depended on money. A subscription could cost more than a laborer earned in a week, and a circulating library charged for every borrowing. Churches, schools and a few charitable societies kept small collections, but there was no place where a person with no money at all could count on finding a book. That gap is what the public library set out to close."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf000009",
+      "text": "A town votes to buy books"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000a",
+      "text": "The idea that a town should spend its own money on books for anyone to read took hold in the middle of the nineteenth century, on both sides of the Atlantic. In 1833 the town of Peterborough, New Hampshire, decided at its town meeting to use public funds to buy books and lend them free to residents. It is often called the first tax-supported free public library in the United States. The collection was small and kept in a store that also housed the post office, but the principle was new: the books belonged to the town."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000b",
+      "text": "Larger cities followed. Boston was given the power to found a library in 1848, and the Boston Public Library opened its doors in 1854. Its trustees argued that a free library was the natural partner of the free public school. A child taught to read in school, they said, needed something to read once school was over, and a democracy needed citizens who kept reading all their lives."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000c",
+      "text": "In Britain, Parliament passed the Public Libraries Act in 1850. It allowed larger towns to raise a small local tax for a library, though at first only if the ratepayers agreed. Manchester opened one of the first free libraries under the act in 1852, and the novelist Charles Dickens spoke at its opening. The early acts were cautious. Many towns refused the tax, and those that accepted it often had money for a building and little left for books."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000d",
+      "text": "Still, the argument had been made in public and won in a few places. A library could be a civic service like a road or a school, not a private pleasure for those who could pay."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000e",
+      "text": "Carnegie's buildings"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000f",
+      "text": "The largest single push came from a steel manufacturer. Andrew Carnegie, who had grown up poor in Scotland and in Pennsylvania, credited a local man who opened his private collection to working boys with much of his own education. Late in his life he gave away most of his fortune, and libraries were among his favorite causes. Between the 1880s and the end of the First World War, his money paid for more than 2,500 library buildings, most of them in the United States and many others in Britain, Canada and elsewhere in the English-speaking world."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000g",
+      "text": "Carnegie's buildings came with conditions. A town had to provide the land, and it had to promise to spend a sum each year on running the library, usually a tenth of the gift. The condition was meant to make sure that a handsome building did not stand empty for lack of books or staff. It also meant that the library became a line in the town's own budget, which is where most public libraries remain."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000h",
+      "text": "Many Carnegie libraries looked alike. Visitors climbed a short flight of steps to a front door, often under a classical porch, and found a central desk with reading rooms on either side, so that a single librarian could see the whole floor. Some towns resented the conditions, and some critics thought the money would have been better spent on wages. But for a great many small towns the Carnegie building was the first library they had ever had, and in many of them it is still in use."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000i",
+      "text": "Open shelves and the card catalogue"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000j",
+      "text": "Early public libraries did not let readers wander among the books. Many kept their collections in closed stacks. A reader looked up a title in a printed list, wrote its number on a slip, and handed the slip to an attendant, who fetched the book. It was a careful system, designed to keep books from being lost or damaged, and it made browsing almost impossible."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000k",
+      "text": "Toward the end of the nineteenth century and into the twentieth, more and more libraries opened their shelves. Librarians argued that people found the books they wanted by seeing them, and that a book nobody could find was no safer than a book that had been stolen. Opening the shelves meant arranging the books so that a stranger could make sense of them."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000l",
+      "text": "One answer was the classification that Melvil Dewey published in 1876. It divided knowledge into ten main classes, each split by tens again, and gave every book a number that placed it beside others on the same subject. Its categories reflect the assumptions of its time, and libraries have revised them many times. But it let a reader walk to the shelf for gardening or for the history of France and find what the library had, all in one place."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000m",
+      "text": "The card catalogue came with it: wooden drawers of index cards, one for each author, title and subject, filed in order. For most of the twentieth century, learning to use the card catalogue was a lesson every schoolchild was taught. The drawers are mostly gone now, replaced by screens, but the habit they built remains. A reader expects to be able to find a book alone, without asking anyone's permission."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000n",
+      "text": "Rooms for children"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000o",
+      "text": "For many years children were not welcome in libraries. Some set a minimum age for borrowing, often twelve or fourteen, and younger readers were expected to stay out of the way. Around the turn of the twentieth century this began to change. Librarians who worked with children argued that the habit of reading starts early, and that a child turned away at the door might never come back."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000p",
+      "text": "Children's rooms appeared, with low tables and chairs, shelves within reach, and picture books on display rather than shut away. Story hours brought groups of young children together to hear a book read aloud. Librarians began to review and recommend books written for children, which helped to build a whole branch of publishing. Summer reading programs, in which children keep track of the books they read during the school holidays, became a fixture in many towns."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000q",
+      "text": "The change also altered how libraries sound. A room full of small children is not silent, and over the following decades many libraries gave up the strict hush that once defined them. A modern branch often has a quiet floor and a lively one, and the lively one is usually where the children are."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000r",
+      "text": "The people behind the desk"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000s",
+      "text": "The first librarians of public libraries were often scholars or clerks hired to look after a collection, and their main duty was to keep it safe. As libraries opened their shelves and their doors, the job changed. Librarians became teachers of a kind, showing people how to find what they needed, and they began to train for the work in schools set up for the purpose. Dewey himself started one of the first, at Columbia College in 1887."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000t",
+      "text": "The reference desk, where a librarian answers questions, grew from this teaching role. A reader could ask for the population of a city, the date of a battle or the address of a company, and a librarian would find the answer in reference books kept for the purpose. Many libraries also answered questions by telephone. With search engines the questions have changed, but not the need. People now ask how to tell a reliable website from a doubtful one, how to find a court record, or where to start when they want to trace their family."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000u",
+      "text": "Librarianship was also one of the first professions open to large numbers of women, and by the early twentieth century women made up most of the staff of public libraries. Many of the changes described here, from children's rooms to book wagons, were led by women who saw the library as a public service and argued for it at town meetings and in print."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000v",
+      "text": "Books on the road"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000w",
+      "text": "A library building helps only the people who can reach it. In rural areas, where farms were miles from the nearest town, librarians looked for ways to take the books to the readers. In 1905 the Washington County Free Library in Hagerstown, Maryland, sent out a horse-drawn wagon fitted with shelves, stopping at farms and crossroads stores along the way. The idea was widely copied, and the horse soon gave way to the motor truck."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000x",
+      "text": "The bookmobile, as it came to be called, became a familiar sight across rural North America and in parts of Europe. It carried a few thousand books, parked at the same spot on the same day every week or two, and let people borrow and return as they would at a branch. Some libraries sent books by boat to island communities, and others used pack animals in mountain country. Deposit collections, small boxes of books left at a school, a store or a factory and changed every few months, did the same work on a smaller scale."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf00000y",
+      "text": "The aim behind all of these was the one behind the first free libraries. If the public pays for the library, the public should be able to use it, wherever they live."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf00000z",
+      "text": "More than books"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000010",
+      "text": "A library from a century ago would be easy to recognize today, but it would also seem oddly narrow. Over the twentieth century, libraries began to lend whatever their communities needed to borrow. Music recordings came first in many places, then films, then software. Some libraries now lend tools, musical instruments, cake pans or telescopes. A few keep seed collections from which gardeners take seeds in spring and, ideally, return some at harvest."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000011",
+      "text": "The biggest change came with computers. In the 1990s many public libraries began to offer free use of the internet, and for a large number of people the library was the only place where they could get online. That role has not gone away. People come to the library to apply for jobs, fill in government forms, print a boarding pass, scan a document or take a class in using a phone. Librarians spend a good part of their day helping with tasks that have nothing to do with books."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000012",
+      "text": "Libraries have also become meeting places. They host language classes, tax help, book clubs, chess clubs and local history talks. In hot summers and cold winters, some act as places where anyone can come in to stay cool or warm. These uses can sit uneasily together, and staff in busy city branches work hard to make room for the student who needs quiet, the family at story time and the person who has nowhere else to spend the afternoon."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "bf000013",
+      "text": "What stays the same"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000014",
+      "text": "For all these changes, the public library still rests on the bargain struck in the nineteenth century. A town or city pays for it out of shared money, and anyone may use it without paying again at the door. No one has to prove they deserve a book, explain why they want it, or buy anything to stay. That is unusual. There are few other indoor places left where a person is welcome to spend hours without being a customer."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000015",
+      "text": "The arguments about libraries have also stayed remarkably steady. People still debate what a library should hold, who should decide, and how much it should cost the public. Each generation has wondered whether the library has outlived its purpose, first because of cheap paperbacks, then television, then the internet. Each time, the building has filled up again with new uses alongside the old ones."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "bf000016",
+      "text": "Perhaps the simplest way to understand the public library is to watch one for an hour. A retired teacher reads the newspaper. A teenager does homework at a long table. A man asks for help printing a form. A child pulls a parent toward the picture books. None of them is paying, and none of them is asked to. The library is there because, a long time ago, enough people decided that reading should not depend on money, and their towns agreed to pay for it."
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "essay"
+ ]
+}

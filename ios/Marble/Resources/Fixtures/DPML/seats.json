@@ -1,0 +1,1086 @@
+{
+ "dpml": "2.3",
+ "title": "Seats for Friday",
+ "root": {
+  "k": "doc",
+  "id": "df000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "df000001",
+    "text": "Seats for Friday"
+   },
+   {
+    "k": "dashboard",
+    "id": "df000002",
+    "a": {
+     "data-marble-id": "df000002"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "df000003",
+      "a": {
+       "label": "Seats left",
+       "of": "#seats",
+       "measure": "count",
+       "where": "!taken-by",
+       "data-marble-id": "df000003"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "df000004",
+      "a": {
+       "label": "Yours",
+       "of": "#seats",
+       "measure": "count",
+       "where": "taken-by and taken-by = me",
+       "data-marble-id": "df000004"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "df000005",
+    "text": "The stage is at the top of the plan. Press a seat to book it."
+   },
+   {
+    "k": "overview-detail",
+    "id": "df000006",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "df000006"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "df000007",
+      "a": {
+       "id": "seats",
+       "view": "canvas",
+       "x-by": "x",
+       "y-by": "y",
+       "width": "20",
+       "height": "14",
+       "reorder": "none",
+       "show": "section taken-by",
+       "data-marble-id": "df000007"
+      },
+      "fields": [
+       {
+        "id": "df000008",
+        "name": "title",
+        "type": "text",
+        "label": "Seat",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Seat",
+         "data-marble-id": "df000008"
+        }
+       },
+       {
+        "id": "df000009",
+        "name": "row",
+        "type": "choice",
+        "label": "Row",
+        "a": {
+         "name": "row",
+         "type": "choice",
+         "label": "Row",
+         "data-marble-id": "df000009"
+        },
+        "options": [
+         {
+          "id": "df00000a",
+          "value": "A",
+          "label": "A"
+         },
+         {
+          "id": "df00000b",
+          "value": "B",
+          "label": "B"
+         },
+         {
+          "id": "df00000c",
+          "value": "C",
+          "label": "C"
+         },
+         {
+          "id": "df00000d",
+          "value": "D",
+          "label": "D"
+         },
+         {
+          "id": "df00000e",
+          "value": "E",
+          "label": "E"
+         }
+        ]
+       },
+       {
+        "id": "df00000f",
+        "name": "number",
+        "type": "number",
+        "label": "Number",
+        "a": {
+         "name": "number",
+         "type": "number",
+         "label": "Number",
+         "data-marble-id": "df00000f"
+        }
+       },
+       {
+        "id": "df00000g",
+        "name": "section",
+        "type": "choice",
+        "label": "Section",
+        "a": {
+         "name": "section",
+         "type": "choice",
+         "label": "Section",
+         "data-marble-id": "df00000g"
+        },
+        "options": [
+         {
+          "id": "df00000h",
+          "value": "stalls",
+          "label": "Stalls"
+         },
+         {
+          "id": "df00000i",
+          "value": "balcony",
+          "label": "Balcony"
+         }
+        ]
+       },
+       {
+        "id": "df00000j",
+        "name": "x",
+        "type": "number",
+        "label": "From the left",
+        "a": {
+         "name": "x",
+         "type": "number",
+         "label": "From the left",
+         "data-marble-id": "df00000j"
+        }
+       },
+       {
+        "id": "df00000k",
+        "name": "y",
+        "type": "number",
+        "label": "From the stage",
+        "a": {
+         "name": "y",
+         "type": "number",
+         "label": "From the stage",
+         "data-marble-id": "df00000k"
+        }
+       },
+       {
+        "id": "df00000l",
+        "name": "taken-by",
+        "type": "person",
+        "label": "Booked by",
+        "a": {
+         "name": "taken-by",
+         "type": "person",
+         "label": "Booked by",
+         "data-marble-id": "df00000l"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "df00000w",
+        "a": {
+         "row": "A",
+         "number": "1",
+         "section": "stalls",
+         "x": "1.5",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df00000x",
+          "text": "A1",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00000y",
+        "a": {
+         "row": "A",
+         "number": "2",
+         "section": "stalls",
+         "x": "3.5",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df00000z",
+          "text": "A2",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000010",
+        "a": {
+         "row": "A",
+         "number": "3",
+         "section": "stalls",
+         "x": "5.5",
+         "y": "3",
+         "taken-by": "Ada Kim"
+        },
+        "t": {
+         "title": {
+          "id": "df000011",
+          "text": "A3",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000012",
+        "a": {
+         "row": "A",
+         "number": "4",
+         "section": "stalls",
+         "x": "7.5",
+         "y": "3",
+         "taken-by": "Ada Kim"
+        },
+        "t": {
+         "title": {
+          "id": "df000013",
+          "text": "A4",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000014",
+        "a": {
+         "row": "A",
+         "number": "5",
+         "section": "stalls",
+         "x": "11",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df000015",
+          "text": "A5",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000016",
+        "a": {
+         "row": "A",
+         "number": "6",
+         "section": "stalls",
+         "x": "13",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df000017",
+          "text": "A6",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000018",
+        "a": {
+         "row": "A",
+         "number": "7",
+         "section": "stalls",
+         "x": "15",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df000019",
+          "text": "A7",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001a",
+        "a": {
+         "row": "A",
+         "number": "8",
+         "section": "stalls",
+         "x": "17",
+         "y": "3"
+        },
+        "t": {
+         "title": {
+          "id": "df00001b",
+          "text": "A8",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001c",
+        "a": {
+         "row": "B",
+         "number": "1",
+         "section": "stalls",
+         "x": "1.5",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001d",
+          "text": "B1",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001e",
+        "a": {
+         "row": "B",
+         "number": "2",
+         "section": "stalls",
+         "x": "3.5",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001f",
+          "text": "B2",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001g",
+        "a": {
+         "row": "B",
+         "number": "3",
+         "section": "stalls",
+         "x": "5.5",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001h",
+          "text": "B3",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001i",
+        "a": {
+         "row": "B",
+         "number": "4",
+         "section": "stalls",
+         "x": "7.5",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001j",
+          "text": "B4",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001k",
+        "a": {
+         "row": "B",
+         "number": "5",
+         "section": "stalls",
+         "x": "11",
+         "y": "5",
+         "taken-by": "Jun Lee"
+        },
+        "t": {
+         "title": {
+          "id": "df00001l",
+          "text": "B5",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001m",
+        "a": {
+         "row": "B",
+         "number": "6",
+         "section": "stalls",
+         "x": "13",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001n",
+          "text": "B6",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001o",
+        "a": {
+         "row": "B",
+         "number": "7",
+         "section": "stalls",
+         "x": "15",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001p",
+          "text": "B7",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001q",
+        "a": {
+         "row": "B",
+         "number": "8",
+         "section": "stalls",
+         "x": "17",
+         "y": "5"
+        },
+        "t": {
+         "title": {
+          "id": "df00001r",
+          "text": "B8",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001s",
+        "a": {
+         "row": "C",
+         "number": "1",
+         "section": "stalls",
+         "x": "1.5",
+         "y": "7",
+         "taken-by": "Grace Wu"
+        },
+        "t": {
+         "title": {
+          "id": "df00001t",
+          "text": "C1",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001u",
+        "a": {
+         "row": "C",
+         "number": "2",
+         "section": "stalls",
+         "x": "3.5",
+         "y": "7",
+         "taken-by": "Grace Wu"
+        },
+        "t": {
+         "title": {
+          "id": "df00001v",
+          "text": "C2",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001w",
+        "a": {
+         "row": "C",
+         "number": "3",
+         "section": "stalls",
+         "x": "5.5",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df00001x",
+          "text": "C3",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00001y",
+        "a": {
+         "row": "C",
+         "number": "4",
+         "section": "stalls",
+         "x": "7.5",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df00001z",
+          "text": "C4",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000020",
+        "a": {
+         "row": "C",
+         "number": "5",
+         "section": "stalls",
+         "x": "11",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df000021",
+          "text": "C5",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000022",
+        "a": {
+         "row": "C",
+         "number": "6",
+         "section": "stalls",
+         "x": "13",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df000023",
+          "text": "C6",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000024",
+        "a": {
+         "row": "C",
+         "number": "7",
+         "section": "stalls",
+         "x": "15",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df000025",
+          "text": "C7",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000026",
+        "a": {
+         "row": "C",
+         "number": "8",
+         "section": "stalls",
+         "x": "17",
+         "y": "7"
+        },
+        "t": {
+         "title": {
+          "id": "df000027",
+          "text": "C8",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000028",
+        "a": {
+         "row": "D",
+         "number": "1",
+         "section": "balcony",
+         "x": "1.5",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df000029",
+          "text": "D1",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002a",
+        "a": {
+         "row": "D",
+         "number": "2",
+         "section": "balcony",
+         "x": "3.5",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002b",
+          "text": "D2",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002c",
+        "a": {
+         "row": "D",
+         "number": "3",
+         "section": "balcony",
+         "x": "5.5",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002d",
+          "text": "D3",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002e",
+        "a": {
+         "row": "D",
+         "number": "4",
+         "section": "balcony",
+         "x": "7.5",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002f",
+          "text": "D4",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002g",
+        "a": {
+         "row": "D",
+         "number": "5",
+         "section": "balcony",
+         "x": "11",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002h",
+          "text": "D5",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002i",
+        "a": {
+         "row": "D",
+         "number": "6",
+         "section": "balcony",
+         "x": "13",
+         "y": "10",
+         "taken-by": "Theo Grant"
+        },
+        "t": {
+         "title": {
+          "id": "df00002j",
+          "text": "D6",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002k",
+        "a": {
+         "row": "D",
+         "number": "7",
+         "section": "balcony",
+         "x": "15",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002l",
+          "text": "D7",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002m",
+        "a": {
+         "row": "D",
+         "number": "8",
+         "section": "balcony",
+         "x": "17",
+         "y": "10"
+        },
+        "t": {
+         "title": {
+          "id": "df00002n",
+          "text": "D8",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002o",
+        "a": {
+         "row": "E",
+         "number": "1",
+         "section": "balcony",
+         "x": "1.5",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df00002p",
+          "text": "E1",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002q",
+        "a": {
+         "row": "E",
+         "number": "2",
+         "section": "balcony",
+         "x": "3.5",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df00002r",
+          "text": "E2",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002s",
+        "a": {
+         "row": "E",
+         "number": "3",
+         "section": "balcony",
+         "x": "5.5",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df00002t",
+          "text": "E3",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002u",
+        "a": {
+         "row": "E",
+         "number": "4",
+         "section": "balcony",
+         "x": "7.5",
+         "y": "12",
+         "taken-by": "Ines Duarte"
+        },
+        "t": {
+         "title": {
+          "id": "df00002v",
+          "text": "E4",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002w",
+        "a": {
+         "row": "E",
+         "number": "5",
+         "section": "balcony",
+         "x": "11",
+         "y": "12",
+         "taken-by": "Ines Duarte"
+        },
+        "t": {
+         "title": {
+          "id": "df00002x",
+          "text": "E5",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df00002y",
+        "a": {
+         "row": "E",
+         "number": "6",
+         "section": "balcony",
+         "x": "13",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df00002z",
+          "text": "E6",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000030",
+        "a": {
+         "row": "E",
+         "number": "7",
+         "section": "balcony",
+         "x": "15",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df000031",
+          "text": "E7",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "df000032",
+        "a": {
+         "row": "E",
+         "number": "8",
+         "section": "balcony",
+         "x": "17",
+         "y": "12"
+        },
+        "t": {
+         "title": {
+          "id": "df000033",
+          "text": "E8",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [
+       {
+        "k": "action",
+        "id": "df00000m",
+        "a": {
+         "label": "Book",
+         "for": "item",
+         "where": "!taken-by",
+         "set": "taken-by=(me)",
+         "data-marble-id": "df00000m"
+        },
+        "c": []
+       },
+       {
+        "k": "action",
+        "id": "df00000n",
+        "a": {
+         "label": "Give back",
+         "for": "item",
+         "where": "taken-by and taken-by = me",
+         "set": "!taken-by",
+         "data-marble-id": "df00000n"
+        },
+        "c": []
+       }
+      ],
+      "picture": {
+       "id": "df00000o",
+       "a": {
+        "data-marble-id": "df00000o"
+       },
+       "svg": {
+        "tag": "svg",
+        "a": {
+         "viewBox": "0 0 10 10"
+        },
+        "c": [
+         {
+          "tag": "rect",
+          "a": {
+           "when": "!taken-by",
+           "x": "1",
+           "y": "1",
+           "width": "8",
+           "height": "7.5",
+           "rx": "2",
+           "fill": "var(--paper)",
+           "stroke": "var(--muted)",
+           "stroke-width": "0.45"
+          }
+         },
+         {
+          "tag": "rect",
+          "a": {
+           "when": "taken-by and taken-by != me",
+           "x": "1",
+           "y": "1",
+           "width": "8",
+           "height": "7.5",
+           "rx": "2",
+           "fill": "var(--line)"
+          }
+         },
+         {
+          "tag": "rect",
+          "a": {
+           "when": "taken-by and taken-by = me",
+           "x": "1",
+           "y": "1",
+           "width": "8",
+           "height": "7.5",
+           "rx": "2",
+           "fill": "var(--accent)"
+          }
+         },
+         {
+          "tag": "text",
+          "a": {
+           "when": "!taken-by",
+           "x": "5",
+           "y": "6.1",
+           "text-anchor": "middle",
+           "font-size": "3",
+           "fill": "var(--ink)"
+          },
+          "text": "{title}"
+         },
+         {
+          "tag": "path",
+          "a": {
+           "when": "taken-by and taken-by = me",
+           "d": "M3.2 4.9 4.6 6.3 7 3.5",
+           "fill": "none",
+           "stroke": "var(--paper)",
+           "stroke-width": "0.8",
+           "stroke-linecap": "round",
+           "stroke-linejoin": "round"
+          }
+         },
+         {
+          "tag": "path",
+          "a": {
+           "when": "taken-by and taken-by != me",
+           "d": "M3.6 4.75 H6.4",
+           "stroke": "var(--muted)",
+           "stroke-width": "0.6",
+           "stroke-linecap": "round"
+          }
+         }
+        ]
+       }
+      },
+      "actions": [
+       {
+        "k": "action",
+        "id": "df00000m",
+        "a": {
+         "label": "Book",
+         "for": "item",
+         "where": "!taken-by",
+         "set": "taken-by=(me)",
+         "data-marble-id": "df00000m"
+        },
+        "c": []
+       },
+       {
+        "k": "action",
+        "id": "df00000n",
+        "a": {
+         "label": "Give back",
+         "for": "item",
+         "where": "taken-by and taken-by = me",
+         "set": "!taken-by",
+         "data-marble-id": "df00000n"
+        },
+        "c": []
+       }
+      ],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "df000034",
+      "a": {
+       "fields": "section row number taken-by",
+       "data-marble-id": "df000034"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "seats"
+ ]
+}

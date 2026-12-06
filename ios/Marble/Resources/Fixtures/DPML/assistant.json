@@ -1,0 +1,367 @@
+{
+ "dpml": "2.3",
+ "title": "Pricing hero",
+ "root": {
+  "k": "doc",
+  "id": "ab000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ab000001",
+    "text": "Pricing page hero"
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "ab000002",
+    "text": "Variations"
+   },
+   {
+    "k": "collection",
+    "id": "ab000003",
+    "a": {
+     "id": "variations",
+     "view": "compare",
+     "show": "headline layout accent tone",
+     "empty": "No variations yet. Ask for some below.",
+     "data-marble-id": "ab000003"
+    },
+    "fields": [
+     {
+      "id": "ab000004",
+      "name": "title",
+      "type": "text",
+      "label": "Variation",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Variation",
+       "data-marble-id": "ab000004"
+      }
+     },
+     {
+      "id": "ab000005",
+      "name": "headline",
+      "type": "text",
+      "label": "Headline",
+      "a": {
+       "name": "headline",
+       "type": "text",
+       "label": "Headline",
+       "data-marble-id": "ab000005"
+      }
+     },
+     {
+      "id": "ab000006",
+      "name": "layout",
+      "type": "choice",
+      "label": "Layout",
+      "a": {
+       "name": "layout",
+       "type": "choice",
+       "label": "Layout",
+       "data-marble-id": "ab000006"
+      },
+      "options": [
+       {
+        "id": "ab000007",
+        "value": "centered",
+        "label": "Centered"
+       },
+       {
+        "id": "ab000008",
+        "value": "split",
+        "label": "Text and picture"
+       },
+       {
+        "id": "ab000009",
+        "value": "stacked",
+        "label": "Stacked"
+       }
+      ]
+     },
+     {
+      "id": "ab00000a",
+      "name": "accent",
+      "type": "color",
+      "label": "Accent",
+      "a": {
+       "name": "accent",
+       "type": "color",
+       "label": "Accent",
+       "data-marble-id": "ab00000a"
+      }
+     },
+     {
+      "id": "ab00000b",
+      "name": "tone",
+      "type": "choice",
+      "label": "Tone",
+      "a": {
+       "name": "tone",
+       "type": "choice",
+       "label": "Tone",
+       "data-marble-id": "ab00000b"
+      },
+      "options": [
+       {
+        "id": "ab00000c",
+        "value": "plain",
+        "label": "Plain"
+       },
+       {
+        "id": "ab00000d",
+        "value": "warm",
+        "label": "Warm"
+       }
+      ]
+     },
+     {
+      "id": "ab00000e",
+      "name": "chosen",
+      "type": "toggle",
+      "label": "Picked",
+      "a": {
+       "name": "chosen",
+       "type": "toggle",
+       "label": "Picked",
+       "one": "",
+       "data-marble-id": "ab00000e"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ab00000g",
+      "a": {
+       "layout": "centered",
+       "accent": "#9bb6cf",
+       "tone": "plain"
+      },
+      "t": {
+       "headline": {
+        "id": "ab00000h",
+        "text": "Pay for the seats you use",
+        "tag": "span"
+       },
+       "title": {
+        "id": "ab00000i",
+        "text": "Plain",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "v1"
+     },
+     {
+      "id": "ab00000j",
+      "a": {
+       "layout": "split",
+       "accent": "#738698",
+       "tone": "plain",
+       "chosen": ""
+      },
+      "t": {
+       "headline": {
+        "id": "ab00000k",
+        "text": "From $8 a person, a month",
+        "tag": "span"
+       },
+       "title": {
+        "id": "ab00000l",
+        "text": "Price first",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "v2"
+     },
+     {
+      "id": "ab00000m",
+      "a": {
+       "layout": "stacked",
+       "accent": "#c98f7a",
+       "tone": "warm"
+      },
+      "t": {
+       "headline": {
+        "id": "ab00000n",
+        "text": "Pick a plan now, change it any time",
+        "tag": "span"
+       },
+       "title": {
+        "id": "ab00000o",
+        "text": "Warm",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "v3"
+     }
+    ],
+    "c": [
+     {
+      "k": "action",
+      "id": "ab00000f",
+      "a": {
+       "label": "Make three more",
+       "data-marble-run": "Add three new records to Variations, each a different take on the pricing page hero that the newest messages in Conversation ask for. Fill every field. Then say what you added in Conversation as the assistant, in one sentence.",
+       "data-marble-id": "ab00000f"
+      },
+      "c": []
+     }
+    ],
+    "actions": [
+     {
+      "k": "action",
+      "id": "ab00000f",
+      "a": {
+       "label": "Make three more",
+       "data-marble-run": "Add three new records to Variations, each a different take on the pricing page hero that the newest messages in Conversation ask for. Fill every field. Then say what you added in Conversation as the assistant, in one sentence.",
+       "data-marble-id": "ab00000f"
+      },
+      "c": []
+     }
+    ],
+    "rules": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "ab00000p",
+    "text": "Conversation"
+   },
+   {
+    "k": "collection",
+    "id": "ab00000q",
+    "a": {
+     "id": "chat",
+     "view": "thread",
+     "author-by": "who",
+     "time-by": "at",
+     "me": "me",
+     "add": "Ask for a change",
+     "run": "Read the newest message in Conversation and do what it asks to the records in Variations: change the ones it names, or add new ones with every field filled. Then reply in Conversation as the assistant, in one or two sentences, saying what changed.",
+     "data-marble-id": "ab00000q"
+    },
+    "fields": [
+     {
+      "id": "ab00000r",
+      "name": "title",
+      "type": "long-text",
+      "label": "Message",
+      "a": {
+       "name": "title",
+       "type": "long-text",
+       "label": "Message",
+       "data-marble-id": "ab00000r"
+      }
+     },
+     {
+      "id": "ab00000s",
+      "name": "who",
+      "type": "choice",
+      "label": "From",
+      "a": {
+       "name": "who",
+       "type": "choice",
+       "label": "From",
+       "data-marble-id": "ab00000s"
+      },
+      "options": [
+       {
+        "id": "ab00000t",
+        "value": "me",
+        "label": "You"
+       },
+       {
+        "id": "ab00000u",
+        "value": "agent",
+        "label": "Assistant"
+       }
+      ]
+     },
+     {
+      "id": "ab00000v",
+      "name": "at",
+      "type": "datetime",
+      "label": "Sent",
+      "a": {
+       "name": "at",
+       "type": "datetime",
+       "label": "Sent",
+       "format": "ago",
+       "data-marble-id": "ab00000v"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ab00000w",
+      "a": {
+       "who": "me",
+       "at": "2026-12-06T09:02"
+      },
+      "t": {
+       "title": {
+        "id": "ab00000x",
+        "text": "Three takes on the pricing hero, please. Keep the price easy to find.",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "ab00000y",
+      "a": {
+       "who": "agent",
+       "at": "2026-12-06T09:03"
+      },
+      "t": {
+       "title": {
+        "id": "ab00000z",
+        "text": "Here are three. Price first leads with the number; Warm says you can change plans later.",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   },
+   {
+    "k": "suggest",
+    "id": "ab000010",
+    "a": {
+     "for": "#chat",
+     "send": "",
+     "data-marble-id": "ab000010"
+    },
+    "options": [
+     {
+      "id": "ab000011",
+      "value": "Make the headlines shorter",
+      "label": ""
+     },
+     {
+      "id": "ab000012",
+      "value": "Try a darker accent",
+      "label": ""
+     },
+     {
+      "id": "ab000013",
+      "value": "Add the yearly price",
+      "label": ""
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "variations",
+  "chat"
+ ]
+}

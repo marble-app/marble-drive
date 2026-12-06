@@ -1,0 +1,325 @@
+{
+ "dpml": "2.3",
+ "title": "Build a bike",
+ "root": {
+  "k": "doc",
+  "id": "ce000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ce000001",
+    "text": "Build your bike"
+   },
+   {
+    "k": "form",
+    "id": "ce000002",
+    "a": {
+     "id": "bike",
+     "labels": "left",
+     "data-marble-id": "ce000002"
+    },
+    "c": [
+     {
+      "k": "picture",
+      "id": "ce000003",
+      "a": {
+       "data-marble-id": "ce000003"
+      },
+      "svg": {
+       "tag": "svg",
+       "a": {
+        "viewBox": "0 0 240 140"
+       },
+       "c": [
+        {
+         "tag": "circle",
+         "a": {
+          "cx": "55",
+          "cy": "100",
+          "r": "32",
+          "fill": "none",
+          "stroke": "var(--ink)",
+          "stroke-width": "4"
+         }
+        },
+        {
+         "tag": "circle",
+         "a": {
+          "cx": "185",
+          "cy": "100",
+          "r": "32",
+          "fill": "none",
+          "stroke": "var(--ink)",
+          "stroke-width": "4"
+         }
+        },
+        {
+         "tag": "path",
+         "a": {
+          "when": "frame = road",
+          "d": "M55 100 L105 100 L150 50 L95 50 Z M150 50 L185 100",
+          "fill": "none",
+          "stroke": "{colour}",
+          "stroke-width": "6",
+          "stroke-linejoin": "round"
+         }
+        },
+        {
+         "tag": "path",
+         "a": {
+          "when": "frame = city",
+          "d": "M55 100 L110 100 L145 50 M110 100 L95 52 M145 50 L185 100",
+          "fill": "none",
+          "stroke": "{colour}",
+          "stroke-width": "6",
+          "stroke-linecap": "round"
+         }
+        },
+        {
+         "tag": "path",
+         "a": {
+          "when": "frame = cargo",
+          "d": "M55 100 L125 100 L150 50 L185 100 M125 100 L95 52",
+          "fill": "none",
+          "stroke": "{colour}",
+          "stroke-width": "6",
+          "stroke-linecap": "round"
+         }
+        },
+        {
+         "tag": "rect",
+         "a": {
+          "when": "frame = cargo",
+          "x": "150",
+          "y": "66",
+          "width": "52",
+          "height": "22",
+          "rx": "3",
+          "fill": "none",
+          "stroke": "{colour}",
+          "stroke-width": "4"
+         }
+        },
+        {
+         "tag": "path",
+         "a": {
+          "d": "M95 52 L90 36 M80 36 L100 36 M145 50 L152 32 L166 32",
+          "fill": "none",
+          "stroke": "var(--ink)",
+          "stroke-width": "4",
+          "stroke-linecap": "round"
+         }
+        },
+        {
+         "tag": "circle",
+         "a": {
+          "when": "motor = mid",
+          "cx": "110",
+          "cy": "100",
+          "r": "10",
+          "fill": "var(--ink)"
+         }
+        },
+        {
+         "tag": "circle",
+         "a": {
+          "when": "motor = hub",
+          "cx": "55",
+          "cy": "100",
+          "r": "11",
+          "fill": "var(--ink)"
+         }
+        },
+        {
+         "tag": "rect",
+         "a": {
+          "when": "battery != none",
+          "x": "108",
+          "y": "68",
+          "width": "24",
+          "height": "12",
+          "rx": "3",
+          "fill": "var(--muted)"
+         }
+        },
+        {
+         "tag": "path",
+         "a": {
+          "when": "rack",
+          "d": "M160 40 L196 40 L196 50",
+          "fill": "none",
+          "stroke": "var(--ink)",
+          "stroke-width": "4",
+          "stroke-linecap": "round"
+         }
+        }
+       ]
+      },
+      "__inForm": true
+     },
+     {
+      "id": "ce00000g",
+      "name": "frame",
+      "type": "choice",
+      "label": "Frame",
+      "a": {
+       "name": "frame",
+       "type": "choice",
+       "label": "Frame",
+       "value": "city",
+       "data-marble-id": "ce00000g"
+      },
+      "options": [
+       {
+        "id": "ce00000h",
+        "value": "city",
+        "label": "City"
+       },
+       {
+        "id": "ce00000i",
+        "value": "cargo",
+        "label": "Cargo"
+       },
+       {
+        "id": "ce00000j",
+        "value": "road",
+        "label": "Road"
+       }
+      ],
+      "k": "field"
+     },
+     {
+      "id": "ce00000k",
+      "name": "motor",
+      "type": "choice",
+      "label": "Motor",
+      "a": {
+       "name": "motor",
+       "type": "choice",
+       "label": "Motor",
+       "value": "none",
+       "hint": "Road frames do not take a motor.",
+       "data-marble-id": "ce00000k"
+      },
+      "options": [
+       {
+        "id": "ce00000l",
+        "value": "none",
+        "label": "No motor"
+       },
+       {
+        "id": "ce00000m",
+        "value": "mid",
+        "label": "Mid-drive",
+        "when": "frame != road"
+       },
+       {
+        "id": "ce00000n",
+        "value": "hub",
+        "label": "Hub motor",
+        "when": "frame != road"
+       }
+      ],
+      "k": "field"
+     },
+     {
+      "id": "ce00000o",
+      "name": "battery",
+      "type": "choice",
+      "label": "Battery",
+      "a": {
+       "name": "battery",
+       "type": "choice",
+       "label": "Battery",
+       "value": "none",
+       "data-marble-id": "ce00000o"
+      },
+      "options": [
+       {
+        "id": "ce00000p",
+        "value": "none",
+        "label": "None"
+       },
+       {
+        "id": "ce00000q",
+        "value": "400",
+        "label": "400 Wh",
+        "when": "motor != none"
+       },
+       {
+        "id": "ce00000r",
+        "value": "625",
+        "label": "625 Wh",
+        "when": "motor != none"
+       }
+      ],
+      "k": "field"
+     },
+     {
+      "id": "ce00000s",
+      "name": "rack",
+      "type": "toggle",
+      "label": "Front rack",
+      "a": {
+       "name": "rack",
+       "type": "toggle",
+       "label": "Front rack",
+       "data-marble-id": "ce00000s"
+      },
+      "k": "field"
+     },
+     {
+      "id": "ce00000t",
+      "name": "colour",
+      "type": "color",
+      "label": "Colour",
+      "a": {
+       "name": "colour",
+       "type": "color",
+       "label": "Colour",
+       "value": "#2f6f5e",
+       "data-marble-id": "ce00000t"
+      },
+      "k": "field"
+     },
+     {
+      "k": "rule",
+      "id": "ce00000u",
+      "a": {
+       "test": "frame != cargo or motor != none",
+       "says": "A cargo frame needs a motor to carry a load up hills.",
+       "data-marble-id": "ce00000u"
+      },
+      "text": "",
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "ce00000v",
+    "text": "Price:",
+    "runs": [
+     {
+      "text": "Price: "
+     },
+     {
+      "value": {
+       "id": "ce00000w",
+       "a": {
+        "calc": "if(#frame = road, 1400, if(#frame = cargo, 2600, 900)) + if(#motor = mid, 1100, if(#motor = hub, 700, 0)) + if(#battery = 625, 450, if(#battery = 400, 300, 0)) + if(#rack, 80, 0)",
+        "format": "money",
+        "data-marble-id": "ce00000w"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "bike"
+ ]
+}

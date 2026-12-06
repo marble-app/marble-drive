@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Library loans",
  "root": {
   "k": "doc",
@@ -199,7 +199,8 @@
         },
         "c": []
        }
-      ]
+      ],
+      "rules": []
      },
      {
       "k": "detail",
@@ -286,7 +287,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "html",
@@ -359,8 +361,14 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    }
   ]
- }
+ },
+ "ids": [
+  "loans",
+  "members",
+  "books"
+ ]
 }

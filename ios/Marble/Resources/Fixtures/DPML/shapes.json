@@ -1,0 +1,294 @@
+{
+ "dpml": "2.3",
+ "title": "Poster sketch",
+ "root": {
+  "k": "doc",
+  "id": "dd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "dd000001",
+    "text": "Poster sketch"
+   },
+   {
+    "k": "action",
+    "id": "dd000002",
+    "a": {
+     "label": "Add a rectangle",
+     "add": "#shapes",
+     "with": "kind=rect color=#3a7be0 x=8 y=8 w=24 h=16",
+     "data-marble-id": "dd000002"
+    },
+    "c": []
+   },
+   {
+    "k": "action",
+    "id": "dd000003",
+    "a": {
+     "label": "Add an ellipse",
+     "add": "#shapes",
+     "with": "kind=ellipse color=#e5a13b x=40 y=8 w=20 h=20",
+     "data-marble-id": "dd000003"
+    },
+    "c": []
+   },
+   {
+    "k": "overview-detail",
+    "id": "dd000004",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "dd000004"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "dd000005",
+      "a": {
+       "id": "shapes",
+       "view": "canvas",
+       "x-by": "x",
+       "y-by": "y",
+       "w-by": "w",
+       "h-by": "h",
+       "width": "120",
+       "height": "80",
+       "removable": "",
+       "choose": "view:canvas,data-table",
+       "show": "kind w h",
+       "data-marble-id": "dd000005"
+      },
+      "fields": [
+       {
+        "id": "dd000006",
+        "name": "title",
+        "type": "text",
+        "label": "Name",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Name",
+         "data-marble-id": "dd000006"
+        }
+       },
+       {
+        "id": "dd000007",
+        "name": "kind",
+        "type": "choice",
+        "label": "Shape",
+        "a": {
+         "name": "kind",
+         "type": "choice",
+         "label": "Shape",
+         "data-marble-id": "dd000007"
+        },
+        "options": [
+         {
+          "id": "dd000008",
+          "value": "rect",
+          "label": "Rectangle"
+         },
+         {
+          "id": "dd000009",
+          "value": "ellipse",
+          "label": "Ellipse"
+         }
+        ]
+       },
+       {
+        "id": "dd00000a",
+        "name": "color",
+        "type": "color",
+        "label": "Colour",
+        "a": {
+         "name": "color",
+         "type": "color",
+         "label": "Colour",
+         "data-marble-id": "dd00000a"
+        }
+       },
+       {
+        "id": "dd00000b",
+        "name": "x",
+        "type": "number",
+        "label": "Left",
+        "a": {
+         "name": "x",
+         "type": "number",
+         "label": "Left",
+         "data-marble-id": "dd00000b"
+        }
+       },
+       {
+        "id": "dd00000c",
+        "name": "y",
+        "type": "number",
+        "label": "Top",
+        "a": {
+         "name": "y",
+         "type": "number",
+         "label": "Top",
+         "data-marble-id": "dd00000c"
+        }
+       },
+       {
+        "id": "dd00000d",
+        "name": "w",
+        "type": "number",
+        "label": "Width",
+        "a": {
+         "name": "w",
+         "type": "number",
+         "label": "Width",
+         "min": "1",
+         "data-marble-id": "dd00000d"
+        }
+       },
+       {
+        "id": "dd00000e",
+        "name": "h",
+        "type": "number",
+        "label": "Height",
+        "a": {
+         "name": "h",
+         "type": "number",
+         "label": "Height",
+         "min": "1",
+         "data-marble-id": "dd00000e"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "dd00000j",
+        "a": {
+         "kind": "rect",
+         "color": "#2b2f36",
+         "x": "0",
+         "y": "0",
+         "w": "120",
+         "h": "18"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000k",
+          "text": "Header band",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dd00000l",
+        "a": {
+         "kind": "ellipse",
+         "color": "#e5a13b",
+         "x": "78",
+         "y": "26",
+         "w": "30",
+         "h": "30"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000m",
+          "text": "Sun",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dd00000n",
+        "a": {
+         "kind": "rect",
+         "color": "#3a7be0",
+         "x": "10",
+         "y": "30",
+         "w": "52",
+         "h": "36"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000o",
+          "text": "Photo",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dd00000p",
+        "a": {
+         "kind": "rect",
+         "color": "#8fb3a1",
+         "x": "10",
+         "y": "70",
+         "w": "98",
+         "h": "6"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000q",
+          "text": "Footer line",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "picture": {
+       "id": "dd00000f",
+       "a": {
+        "data-marble-id": "dd00000f"
+       },
+       "svg": {
+        "tag": "svg",
+        "a": {
+         "viewBox": "0 0 {w} {h}"
+        },
+        "c": [
+         {
+          "tag": "rect",
+          "a": {
+           "when": "kind = rect",
+           "width": "{w}",
+           "height": "{h}",
+           "rx": "1.5",
+           "fill": "{color}"
+          }
+         },
+         {
+          "tag": "ellipse",
+          "a": {
+           "when": "kind = ellipse",
+           "cx": "{w / 2}",
+           "cy": "{h / 2}",
+           "rx": "{w / 2}",
+           "ry": "{h / 2}",
+           "fill": "{color}"
+          }
+         }
+        ]
+       }
+      },
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "dd00000r",
+      "a": {
+       "fields": "title kind color x y w h",
+       "data-marble-id": "dd00000r"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "shapes"
+ ]
+}

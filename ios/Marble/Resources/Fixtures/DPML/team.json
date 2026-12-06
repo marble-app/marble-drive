@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Studio",
  "root": {
   "k": "doc",
@@ -169,7 +169,8 @@
          }
         ],
         "c": [],
-        "actions": []
+        "actions": [],
+        "rules": []
        }
       ]
      },
@@ -304,7 +305,8 @@
          }
         ],
         "c": [],
-        "actions": []
+        "actions": [],
+        "rules": []
        }
       ]
      },
@@ -431,5 +433,9 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "people",
+  "costs"
+ ]
 }

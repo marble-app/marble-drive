@@ -57,12 +57,15 @@ struct DPExprCases: Decodable {
     }
 
     let today: Int
+    /// 2.3: the time `now` was pinned to when the answers were written.
+    let now: String?
     let cases: [Case]
 
     /// What went wrong, one line each; empty when every case agrees.
     func run(_ docs: [String: DPDocument]) -> [String] {
         DPExpr.todayOverride = today
-        defer { DPExpr.todayOverride = nil }
+        DPExpr.nowOverride = now
+        defer { DPExpr.todayOverride = nil; DPExpr.nowOverride = nil }
         var wrong: [String] = []
         for c in cases {
             guard let doc = docs[c.fixture] else { wrong.append("\(c.fixture): no document"); continue }

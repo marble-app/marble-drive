@@ -4,13 +4,13 @@
 import Foundation
 
 /// The room a drawn form needs: a fixed width, or one that depends on what is drawn.
-enum DPNeed: Equatable { case points(Double), groups, columns, labels, overview, days, cells }
+enum DPNeed: Equatable { case points(Double), groups, columns, labels, overview, days, cells, compare }
 struct DPFit { let drawnAs: String; let needs: DPNeed }
 struct DPDimension { let values: [String]; let defaultValue: String; let names: [String: String]; let fits: [String: [DPFit]] }
 struct DPPatternVocab { let atlas: String?; let tag: String; let dims: [String: DPDimension]; let attrs: [String] }
 
 enum DPVocab {
-    static let version = "2.2"
+    static let version = "2.3"
     /// A pattern is compact under this many points of its own width.
     static let compactBelow: Double = 600
     static let boardColumn: Double = 236
@@ -22,7 +22,9 @@ enum DPVocab {
     static let matrixDay: Double = 30
     static let pivotRow: Double = 140
     static let pivotCell: Double = 64
-    static let fieldTypes: [String] = ["text", "long-text", "choice", "toggle", "person", "date", "number", "money", "url", "image", "datetime", "time", "email", "tags", "color", "range", "rating", "dates", "ref", "refs", "records", "month", "referrers"]
+    static let compareRow: Double = 140
+    static let compareCol: Double = 170
+    static let fieldTypes: [String] = ["text", "long-text", "choice", "toggle", "person", "date", "number", "money", "url", "image", "datetime", "time", "email", "tags", "color", "range", "rating", "dates", "ref", "refs", "records", "month", "referrers", "place", "code", "file", "audio", "video", "reactions", "anchor"]
     static let measures: [String] = ["count", "sum", "avg", "min", "max", "share"]
     static let formats: [String] = ["number", "money", "percent", "date", "ago", "days"]
     static let patterns: [String: DPPatternVocab] = [
@@ -60,7 +62,7 @@ enum DPVocab {
                     "instant": [DPFit(drawnAs: "instant", needs: .points(0))]]),
         ], attrs: []),
         "collection": DPPatternVocab(atlas: "browse-collections", tag: "dp-collection", dims: [
-            "view": DPDimension(values: ["list", "task-list", "cards", "kanban-board", "data-table", "calendar", "timeline", "chart", "tree", "thread", "focus", "matrix", "canvas", "pivot"], defaultValue: "list", names: ["list": "List", "task-list": "Checklist", "cards": "Cards", "kanban-board": "Board", "data-table": "Table", "calendar": "Calendar", "timeline": "Timeline", "chart": "Chart", "tree": "Tree", "thread": "Thread", "focus": "One at a time", "matrix": "Grid", "canvas": "Plan", "pivot": "Grid by two"], fits: [
+            "view": DPDimension(values: ["list", "task-list", "cards", "kanban-board", "data-table", "calendar", "timeline", "chart", "tree", "thread", "focus", "matrix", "canvas", "pivot", "compare", "graph", "slots", "map", "player"], defaultValue: "list", names: ["list": "List", "task-list": "Checklist", "cards": "Cards", "kanban-board": "Board", "data-table": "Table", "calendar": "Calendar", "timeline": "Timeline", "chart": "Chart", "tree": "Tree", "thread": "Thread", "focus": "One at a time", "matrix": "Grid", "canvas": "Plan", "pivot": "Grid by two", "compare": "Compare", "graph": "Graph", "slots": "Times", "map": "Map", "player": "Player"], fits: [
                     "list": [DPFit(drawnAs: "list", needs: .points(0))],
                     "task-list": [DPFit(drawnAs: "task-list", needs: .points(0))],
                     "cards": [DPFit(drawnAs: "cards", needs: .points(0))],
@@ -74,7 +76,12 @@ enum DPVocab {
                     "focus": [DPFit(drawnAs: "focus", needs: .points(0))],
                     "matrix": [DPFit(drawnAs: "matrix", needs: .days), DPFit(drawnAs: "matrix-week", needs: .points(0))],
                     "canvas": [DPFit(drawnAs: "canvas", needs: .points(420)), DPFit(drawnAs: "placed-list", needs: .points(0))],
-                    "pivot": [DPFit(drawnAs: "pivot", needs: .cells), DPFit(drawnAs: "pivot-list", needs: .points(0))]]),
+                    "pivot": [DPFit(drawnAs: "pivot", needs: .cells), DPFit(drawnAs: "pivot-list", needs: .points(0))],
+                    "compare": [DPFit(drawnAs: "compare", needs: .compare), DPFit(drawnAs: "compare-one", needs: .points(0))],
+                    "graph": [DPFit(drawnAs: "graph", needs: .points(480)), DPFit(drawnAs: "graph-list", needs: .points(0))],
+                    "slots": [DPFit(drawnAs: "slots", needs: .points(512)), DPFit(drawnAs: "slots-agenda", needs: .points(0))],
+                    "map": [DPFit(drawnAs: "map", needs: .points(300)), DPFit(drawnAs: "map-list", needs: .points(0))],
+                    "player": [DPFit(drawnAs: "player-wide", needs: .points(720)), DPFit(drawnAs: "player", needs: .points(0))]]),
             "span": DPDimension(values: ["month", "week", "agenda"], defaultValue: "month", names: ["month": "Month", "week": "Week", "agenda": "Agenda"], fits: [
                     "month": [DPFit(drawnAs: "month", needs: .points(448)), DPFit(drawnAs: "agenda", needs: .points(0))],
                     "week": [DPFit(drawnAs: "week", needs: .points(600)), DPFit(drawnAs: "agenda", needs: .points(0))],
@@ -95,10 +102,13 @@ enum DPVocab {
             "reorder": DPDimension(values: ["manual", "none"], defaultValue: "manual", names: ["manual": "By hand", "none": "Fixed"], fits: [
                     "manual": [DPFit(drawnAs: "manual", needs: .points(0))],
                     "none": [DPFit(drawnAs: "none", needs: .points(0))]]),
-        ], attrs: ["group-by", "sort-by", "show", "add", "removable", "empty", "field", "where", "filter", "filtered", "search", "highlight", "cover", "numbered", "date-by", "end-by", "color-by", "start-by", "x", "y", "bucket", "parent-by", "author-by", "time-by", "me", "by", "days", "x-by", "y-by", "w-by", "h-by", "unit", "width", "height", "background", "rows-by", "cols-by", "value", "summary", "unique"]),
+        ], attrs: ["group-by", "sort-by", "show", "add", "removable", "empty", "field", "where", "filter", "filtered", "search", "highlight", "cover", "numbered", "date-by", "end-by", "color-by", "start-by", "x", "y", "bucket", "parent-by", "author-by", "time-by", "me", "by", "days", "x-by", "y-by", "w-by", "h-by", "unit", "width", "height", "background", "rows-by", "cols-by", "value", "summary", "unique", "derive", "log", "limit", "page-size", "page", "picked", "links-by", "context", "window", "advance", "reply-by", "resolve-by", "on-by", "run", "at-by", "tiles", "credit", "center", "zoom", "src-by", "now-by"]),
         "stat": DPPatternVocab(atlas: "stat-tile", tag: "dp-stat", dims: [
-            :
-        ], attrs: ["of", "measure", "where", "format", "label"]),
+            "as": DPDimension(values: ["tile", "bar", "ring"], defaultValue: "tile", names: ["tile": "Number", "bar": "Bar", "ring": "Ring"], fits: [
+                    "tile": [DPFit(drawnAs: "tile", needs: .points(0))],
+                    "bar": [DPFit(drawnAs: "bar", needs: .points(0))],
+                    "ring": [DPFit(drawnAs: "ring", needs: .points(0))]]),
+        ], attrs: ["of", "measure", "where", "format", "label", "max"]),
         "value": DPPatternVocab(atlas: "stat-tile", tag: "dp-value", dims: [
             :
         ], attrs: ["of", "measure", "where", "format"]),
@@ -110,18 +120,53 @@ enum DPVocab {
         ], attrs: ["of"]),
         "action": DPPatternVocab(atlas: "bulk-actions", tag: "dp-action", dims: [
             :
-        ], attrs: ["label", "set", "remove", "confirm", "key", "for", "where", "run", "of"]),
+        ], attrs: ["label", "set", "remove", "confirm", "key", "for", "where", "run", "of", "add", "with", "says"]),
         "steps": DPPatternVocab(atlas: "wizard", tag: "dp-steps", dims: [
             "style": DPDimension(values: ["numbered", "bar"], defaultValue: "numbered", names: ["numbered": "Numbered", "bar": "Bar"], fits: [
                     "numbered": [DPFit(drawnAs: "numbered", needs: .points(480)), DPFit(drawnAs: "bar", needs: .points(0))],
                     "bar": [DPFit(drawnAs: "bar", needs: .points(0))]]),
         ], attrs: []),
         "document": DPPatternVocab(atlas: "document-editor", tag: "dp-document", dims: [
-            :
-        ], attrs: []),
+            "size": DPDimension(values: ["small", "standard", "large"], defaultValue: "standard", names: ["small": "Small", "standard": "Standard", "large": "Large"], fits: [
+                    "small": [DPFit(drawnAs: "small", needs: .points(0))],
+                    "standard": [DPFit(drawnAs: "standard", needs: .points(0))],
+                    "large": [DPFit(drawnAs: "large", needs: .points(0))]]),
+            "measure": DPDimension(values: ["narrow", "standard", "wide"], defaultValue: "standard", names: ["narrow": "Narrow", "standard": "Standard", "wide": "Wide"], fits: [
+                    "narrow": [DPFit(drawnAs: "narrow", needs: .points(0))],
+                    "standard": [DPFit(drawnAs: "standard", needs: .points(0))],
+                    "wide": [DPFit(drawnAs: "wide", needs: .points(640)), DPFit(drawnAs: "standard", needs: .points(0))]]),
+        ], attrs: ["read", "at"]),
         "contents": DPPatternVocab(atlas: "contextual-help", tag: "dp-contents", dims: [
             :
         ], attrs: ["for"]),
+        "picture": DPPatternVocab(atlas: "card", tag: "dp-picture", dims: [
+            :
+        ], attrs: []),
+        "sheet": DPPatternVocab(atlas: "spreadsheet", tag: "dp-sheet", dims: [
+            :
+        ], attrs: ["cols", "rows", "head", "widths"]),
+        "cell": DPPatternVocab(atlas: "spreadsheet", tag: "dp-cell", dims: [
+            :
+        ], attrs: ["at", "calc"]),
+        "banner": DPPatternVocab(atlas: "banner", tag: "dp-banner", dims: [
+            "tone": DPDimension(values: ["note", "good", "warn", "bad"], defaultValue: "note", names: ["note": "Note", "good": "Good", "warn": "Warning", "bad": "Problem"], fits: [
+                    "note": [DPFit(drawnAs: "note", needs: .points(0))],
+                    "good": [DPFit(drawnAs: "good", needs: .points(0))],
+                    "warn": [DPFit(drawnAs: "warn", needs: .points(0))],
+                    "bad": [DPFit(drawnAs: "bad", needs: .points(0))]]),
+        ], attrs: ["dismiss", "dismissed"]),
+        "tour": DPPatternVocab(atlas: "onboarding-tour", tag: "dp-tour", dims: [
+            :
+        ], attrs: ["seen"]),
+        "tip": DPPatternVocab(atlas: "onboarding-tour", tag: "dp-tip", dims: [
+            :
+        ], attrs: ["for", "label"]),
+        "suggest": DPPatternVocab(atlas: "suggestion-chips", tag: "dp-suggest", dims: [
+            :
+        ], attrs: ["for", "send"]),
+        "rule": DPPatternVocab(atlas: "form", tag: "dp-rule", dims: [
+            :
+        ], attrs: ["test", "says", "for", "refuse"]),
     ]
 
     static func defaultValue(_ pattern: String, _ dim: String) -> String {
@@ -134,15 +179,15 @@ enum DPVocab {
 
     /// Which drawn form `value` takes in `width` points: the first fit whose need is met,
     /// else the last. The same walk as fitFor() in vocab.mjs.
-    static func fitFor(_ pattern: String, _ dim: String, _ value: String, width: Double, groups: Int = 1, columns: Int = 0, labels: Double = 0, overview: Double = 0, days: Int = 0, cols: Int = 0) -> String {
+    static func fitFor(_ pattern: String, _ dim: String, _ value: String, width: Double, groups: Int = 1, columns: Int = 0, labels: Double = 0, overview: Double = 0, days: Int = 0, cols: Int = 0, picked: Int = 0) -> String {
         guard let fits = patterns[pattern]?.dims[dim]?.fits[value], let last = fits.last else { return value }
         for fit in fits {
-            if width >= need(fit.needs, groups: groups, columns: columns, labels: labels, overview: overview, days: days, cols: cols) { return fit.drawnAs }
+            if width >= need(fit.needs, groups: groups, columns: columns, labels: labels, overview: overview, days: days, cols: cols, picked: picked) { return fit.drawnAs }
         }
         return last.drawnAs
     }
 
-    static func need(_ n: DPNeed, groups: Int = 1, columns: Int = 0, labels: Double = 0, overview: Double = 0, days: Int = 0, cols: Int = 0) -> Double {
+    static func need(_ n: DPNeed, groups: Int = 1, columns: Int = 0, labels: Double = 0, overview: Double = 0, days: Int = 0, cols: Int = 0, picked: Int = 0) -> Double {
         switch n {
         case .points(let p): return p
         case .groups: return Double(max(groups, 1)) * (boardColumn + boardGap)
@@ -151,13 +196,14 @@ enum DPVocab {
         case .overview: return max(720, overview + 376)
         case .days: return matrixName + Double(days > 0 ? days : 14) * matrixDay
         case .cells: return pivotRow + Double(cols > 0 ? cols : 1) * pivotCell
+        case .compare: return compareRow + Double(picked > 0 ? picked : 3) * compareCol
         }
     }
 
     /// What a value needs in its first, widest form: an overview-detail asks
     /// this of its collection before it puts a detail beside it.
-    static func firstNeed(_ pattern: String, _ dim: String, _ value: String, groups: Int = 1, columns: Int = 0, labels: Double = 0, days: Int = 0, cols: Int = 0) -> Double {
+    static func firstNeed(_ pattern: String, _ dim: String, _ value: String, groups: Int = 1, columns: Int = 0, labels: Double = 0, days: Int = 0, cols: Int = 0, picked: Int = 0) -> Double {
         guard let first = patterns[pattern]?.dims[dim]?.fits[value]?.first else { return 0 }
-        return need(first.needs, groups: groups, columns: columns, labels: labels, days: days, cols: cols)
+        return need(first.needs, groups: groups, columns: columns, labels: labels, days: days, cols: cols, picked: picked)
     }
 }

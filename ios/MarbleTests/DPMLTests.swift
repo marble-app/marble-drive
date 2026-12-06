@@ -17,6 +17,19 @@ final class DPMLTests: XCTestCase {
         return try DPDocument(json: Data(contentsOf: url(name)), sink: sink)
     }
 
+    /// today and now as the JavaScript answers pinned them, before any
+    /// document opens: a derived collection of free times is worked out then.
+    override func setUpWithError() throws {
+        let pins = try JSONDecoder().decode(DPExprCases.self, from: Data(contentsOf: url("exprs")))
+        DPExpr.todayOverride = pins.today
+        DPExpr.nowOverride = pins.now
+    }
+
+    override func tearDown() {
+        DPExpr.todayOverride = nil
+        DPExpr.nowOverride = nil
+    }
+
     func testEveryFixtureDecodes() throws {
         let names = try JSONDecoder().decode([String].self, from: Data(contentsOf: url("index")))
         XCTAssertTrue(Set(names).isSuperset(of: ["groceries", "reading", "sprint", "team", "pizza21", "usecases", "inbox", "calendar", "plan", "invoice", "checkout", "review", "habits", "files", "chat", "analytics", "notes", "settings21", "wishlist", "recipes", "hiring"]), "\(names)")
@@ -35,23 +48,40 @@ final class DPMLTests: XCTestCase {
             let got = DPVocab.fitFor(c["pattern"] as! String, c["dim"] as! String, c["value"] as! String, width: (c["width"] as! NSNumber).doubleValue,
                                      groups: (ctx["groups"] as? NSNumber)?.intValue ?? 1, columns: (ctx["columns"] as? NSNumber)?.intValue ?? 0,
                                      labels: (ctx["labels"] as? NSNumber)?.doubleValue ?? 0, overview: (ctx["overview"] as? NSNumber)?.doubleValue ?? 0,
-                                     days: (ctx["days"] as? NSNumber)?.intValue ?? 0, cols: (ctx["cols"] as? NSNumber)?.intValue ?? 0)
+                                     days: (ctx["days"] as? NSNumber)?.intValue ?? 0, cols: (ctx["cols"] as? NSNumber)?.intValue ?? 0, picked: (ctx["picked"] as? NSNumber)?.intValue ?? 0)
             if got != c["expect"] as? String { wrong += 1 }
         }
         XCTAssertEqual(wrong, 0, "fit cases that differ from vocab.mjs")
     }
 
     func testTheSameNumbersAsTheWeb() throws {
-        // A calc may read today (a habit's streak): pin it to the day the
-        // JavaScript answers were written, as the expression test does.
-        DPExpr.todayOverride = try JSONDecoder().decode(DPExprCases.self, from: Data(contentsOf: url("exprs"))).today
-        defer { DPExpr.todayOverride = nil }
         let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url("derive"))) as? [[String: Any]])
         var docs: [String: DPDocument] = [:]
         for c in cases {
             let name = c["fixture"] as! String
             if docs[name] == nil { docs[name] = try document(name) }
             let d = docs[name]!
+            // 2.3: a derived collection's records, and a sheet's cells.
+            if c["kind"] as? String == "derived" {
+                let got = d.collection(c["collection"] as? String)?.items ?? []
+                let want = c["items"] as! [[String: Any]]
+                XCTAssertEqual(got.map { $0.key ?? "" }, want.map { $0["key"] as? String ?? "" }, "\(name) #\(c["collection"]!)")
+                XCTAssertEqual(got.map(\.attrs), want.map { $0["a"] as? [String: String] ?? [:] }, "\(name) #\(c["collection"]!)")
+                continue
+            }
+            if c["kind"] as? String == "sheet" {
+                let node = try XCTUnwrap(d.node(c["sheet"] as! String))
+                let sheet = DPXSheet(cells: node.cells.map { .init(at: $0.at, text: $0.text, calc: $0.calc) }, page: { d.pageTarget($0) })
+                for (at, w) in c["cells"] as! [String: Any] {
+                    switch sheet.cell(at) {
+                    case .null: XCTAssertTrue(w is NSNull, "\(name) \(at)")
+                    case .num(let n): XCTAssertEqual((w as? NSNumber)?.doubleValue ?? .nan, n, accuracy: 1e-9, "\(name) \(at)")
+                    case .str(let s): XCTAssertEqual(w as? String, s, "\(name) \(at)")
+                    case let v: XCTFail("\(name) \(at): \(v)")
+                    }
+                }
+                continue
+            }
             let got = DPDerive.derive(d.collection(c["collection"] as? String), measure: c["measure"] as! String, whereClause: c["where"] as? String, page: { d.pageTarget($0) })
             let want = (c["expect"] as? NSNumber)?.doubleValue
             if let want { XCTAssertEqual(got ?? .nan, want, accuracy: 1e-9, "\(c)") } else { XCTAssertNil(got, "\(c)") }
@@ -195,7 +225,7 @@ final class DPMLTests: XCTestCase {
         XCTAssertNil(gr.addItem(to: scores, attrs: [("student", "ada"), ("work", "a1")]))
         XCTAssertEqual(scores.items.count, 5)
         XCTAssertEqual(sink.filed.count, filed, "nothing filed")
-        XCTAssertEqual(gr.refusal, "Another record already has student “Ada Kim” and assignment “Sketch study”.")
+        XCTAssertEqual(gr.refusal, "Another record already has this student and assignment.")
         XCTAssertFalse(gr.canUndo)
         gr.refusal = nil
         // An empty cell of the grid still adds the record that belongs there.
@@ -209,7 +239,7 @@ final class DPMLTests: XCTestCase {
         // Moving a record onto another's values is refused, and it keeps its own.
         gr.setAttr(added.id, "work", "a1")
         XCTAssertEqual(added.attrs["work"], "a2")
-        XCTAssertEqual(gr.refusal, "Another record already has student “Grace Wu” and assignment “Sketch study”.")
+        XCTAssertEqual(gr.refusal, "Another record already has this student and assignment.")
         gr.refusal = nil
         gr.setAttr(added.id, "score", "77")
         XCTAssertEqual(added.attrs["score"], "77", "a field unique does not name is free")
@@ -226,7 +256,7 @@ final class DPMLTests: XCTestCase {
         let s1 = try XCTUnwrap(sm.addItem(to: samples, attrs: [("row", "2"), ("col", "4")]))
         XCTAssertEqual(s1.attrs["box"], boxes.items[0].refKey)
         XCTAssertNil(sm.addItem(to: samples, attrs: [("row", "1"), ("col", "1")]))
-        XCTAssertEqual(sm.refusal, "“S-0141” already has box “Box A1, rack 2”, row 1 and column 1.")
+        XCTAssertEqual(sm.refusal, "S-0141 already has this box and row and column.")
     }
 
     /// A chart's bar pressed files the look the filter menu files (`filtered`
@@ -311,5 +341,57 @@ final class DPMLTests: XCTestCase {
         XCTAssertEqual(doc.resolve("plans/floor plan.png")?.absoluteString, "https://drive.example/a/Work/plans/floor%20plan.png")
         XCTAssertEqual(doc.resolve("/a/Home/plan.png")?.absoluteString, "https://drive.example/a/Home/plan.png")
         XCTAssertEqual(doc.resolve("https://example.org/p.png")?.absoluteString, "https://example.org/p.png")
+    }
+
+    // MARK: 2.3
+
+    /// Every dp-picture in the examples, filled for its first records (and
+    /// forms) as the web kit's fillPicture() fills it (pictures.json).
+    func testTheSamePicturesAsTheWeb() throws {
+        func same(_ n: DPSVGNode?, _ j: Any?) -> Bool {
+            guard let n, let d = j as? [String: Any] else { return n == nil && (j == nil || j is NSNull) }
+            guard n.tag == d["tag"] as? String, n.attrs == (d["a"] as? [String: String] ?? [:]), n.text == d["text"] as? String else { return false }
+            let kids = d["c"] as? [Any] ?? []
+            return n.children.count == kids.count && zip(n.children, kids).allSatisfy { same($0, $1) }
+        }
+        let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url("pictures"))) as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 10)
+        var docs: [String: DPDocument] = [:]
+        for c in cases {
+            let name = c["fixture"] as! String
+            if docs[name] == nil { docs[name] = try document(name) }
+            let doc = docs[name]!
+            var got: DPSVGNode? = nil
+            if let f = c["form"] as? String, let pid = c["picture"] as? String, let form = doc.node(f), let pic = doc.node(pid)?.picture {
+                got = doc.filled(pic, scope: doc.scope(ofForm: form))
+            } else if let id = c["item"] as? String, let it = doc.item(id), let col = doc.collection(of: it), let pic = doc.picture(of: col) {
+                got = doc.filled(pic, scope: doc.scope(of: it))
+            }
+            XCTAssertTrue(same(got, c["svg"]), "\(name) \(c["item"] ?? c["form"] ?? "")")
+        }
+    }
+
+    /// me, a ref reading the record it names, a sheet's cell from the page,
+    /// and records worked out from records, drawn but never edited.
+    func testTwoThree() throws {
+        let trip = try document("trip23")
+        if case .null = trip.value("me", in: trip.pageScope) {} else { XCTFail("nobody has said who they are yet") }
+        XCTAssertTrue(DPExpr.truthy(trip.value("me != \"Ada Kim\"", in: trip.pageScope)), "while me is empty, nothing is theirs")
+        trip.root.attrs["me"] = "Ada Kim"
+        if case .str(let me) = trip.value("me", in: trip.pageScope) { XCTAssertEqual(me, "Ada Kim") } else { XCTFail("me is the body's me") }
+        let settle = try XCTUnwrap(trip.allNodes("collection").first { $0.attrs["derive"]?.hasPrefix("settle") == true })
+        XCTAssertFalse(settle.items.isEmpty)
+        XCTAssertTrue(settle.items.allSatisfy(\.isDerived))
+        XCTAssertEqual(trip.collection(of: settle.items[0])?.id, settle.id, "a derived record belongs to its derived collection")
+        // A ref reads the record it names.
+        if let costs = trip.allNodes("collection").first(where: { $0.field(named: "payer")?.type == "ref" }), let c0 = costs.items.first {
+            let v = trip.value("payer.title", in: try XCTUnwrap(trip.scope(of: c0)))
+            XCTAssertNotNil(DPExpr.display(v), "payer.title reads the payer's title")
+        }
+        let budget = try document("budget")
+        let sheet = try XCTUnwrap(budget.allNodes("sheet").first)
+        let id = try XCTUnwrap(sheet.attrs["id"])
+        let cell = try XCTUnwrap(sheet.cells.first { $0.calc != nil })
+        XCTAssertNotNil(DPExpr.num(budget.value("#\(id).\(cell.at)", in: budget.pageScope)), "#\(id).\(cell.at) reads the sheet")
     }
 }

@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Sprint 14",
  "root": {
   "k": "doc",
@@ -245,7 +245,8 @@
        }
       ],
       "c": [],
-      "actions": []
+      "actions": [],
+      "rules": []
      },
      {
       "k": "detail",
@@ -259,5 +260,8 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "tasks"
+ ]
 }

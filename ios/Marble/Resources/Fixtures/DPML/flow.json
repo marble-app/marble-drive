@@ -1,0 +1,290 @@
+{
+ "dpml": "2.3",
+ "title": "Onboarding flow",
+ "root": {
+  "k": "doc",
+  "id": "df000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "df000001",
+    "text": "Onboarding flow"
+   },
+   {
+    "k": "overview-detail",
+    "id": "df000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "df000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "df000003",
+      "a": {
+       "id": "steps",
+       "view": "graph",
+       "links-by": "next",
+       "x-by": "x",
+       "y-by": "y",
+       "show": "kind owner",
+       "add": "New step",
+       "removable": "",
+       "data-marble-id": "df000003"
+      },
+      "fields": [
+       {
+        "id": "df000004",
+        "name": "title",
+        "type": "text",
+        "label": "Step",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Step",
+         "data-marble-id": "df000004"
+        }
+       },
+       {
+        "id": "df000005",
+        "name": "kind",
+        "type": "choice",
+        "label": "Kind",
+        "a": {
+         "name": "kind",
+         "type": "choice",
+         "label": "Kind",
+         "data-marble-id": "df000005"
+        },
+        "options": [
+         {
+          "id": "df000006",
+          "value": "screen",
+          "label": "Screen"
+         },
+         {
+          "id": "df000007",
+          "value": "email",
+          "label": "Email"
+         },
+         {
+          "id": "df000008",
+          "value": "check",
+          "label": "Check"
+         }
+        ]
+       },
+       {
+        "id": "df000009",
+        "name": "owner",
+        "type": "person",
+        "label": "Owner",
+        "a": {
+         "name": "owner",
+         "type": "person",
+         "label": "Owner",
+         "data-marble-id": "df000009"
+        }
+       },
+       {
+        "id": "df00000a",
+        "name": "next",
+        "type": "refs",
+        "label": "Leads to",
+        "a": {
+         "name": "next",
+         "type": "refs",
+         "label": "Leads to",
+         "of": "#steps",
+         "data-marble-id": "df00000a"
+        }
+       },
+       {
+        "id": "df00000b",
+        "name": "x",
+        "type": "number",
+        "label": "Across",
+        "a": {
+         "name": "x",
+         "type": "number",
+         "label": "Across",
+         "data-marble-id": "df00000b"
+        }
+       },
+       {
+        "id": "df00000c",
+        "name": "y",
+        "type": "number",
+        "label": "Down",
+        "a": {
+         "name": "y",
+         "type": "number",
+         "label": "Down",
+         "data-marble-id": "df00000c"
+        }
+       },
+       {
+        "id": "df00000d",
+        "name": "notes",
+        "type": "long-text",
+        "label": "Notes",
+        "a": {
+         "name": "notes",
+         "type": "long-text",
+         "label": "Notes",
+         "data-marble-id": "df00000d"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "df00000e",
+        "a": {
+         "kind": "screen",
+         "owner": "Ada Kim",
+         "next": "verify"
+        },
+        "t": {
+         "title": {
+          "id": "df00000f",
+          "text": "Sign-up form",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "df00000g",
+          "text": "Email and password only; the name comes later.",
+          "tag": "p"
+         }
+        },
+        "img": {},
+        "key": "signup"
+       },
+       {
+        "id": "df00000h",
+        "a": {
+         "kind": "email",
+         "owner": "Jun Lee",
+         "next": "invited"
+        },
+        "t": {
+         "title": {
+          "id": "df00000i",
+          "text": "Verify email",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "verify"
+       },
+       {
+        "id": "df00000j",
+        "a": {
+         "kind": "check",
+         "owner": "Jun Lee",
+         "next": "join profile"
+        },
+        "t": {
+         "title": {
+          "id": "df00000k",
+          "text": "Invited by a team?",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "df00000l",
+          "text": "An invite link carries the team; skip the team step.",
+          "tag": "p"
+         }
+        },
+        "img": {},
+        "key": "invited"
+       },
+       {
+        "id": "df00000m",
+        "a": {
+         "kind": "screen",
+         "owner": "Ada Kim",
+         "next": "tour"
+        },
+        "t": {
+         "title": {
+          "id": "df00000n",
+          "text": "Join the team",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "join"
+       },
+       {
+        "id": "df00000o",
+        "a": {
+         "kind": "screen",
+         "owner": "Grace Wu",
+         "next": "team"
+        },
+        "t": {
+         "title": {
+          "id": "df00000p",
+          "text": "Your profile",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "profile"
+       },
+       {
+        "id": "df00000q",
+        "a": {
+         "kind": "screen",
+         "owner": "Grace Wu",
+         "next": "tour"
+        },
+        "t": {
+         "title": {
+          "id": "df00000r",
+          "text": "Make a team",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "team"
+       },
+       {
+        "id": "df00000s",
+        "a": {
+         "kind": "screen",
+         "owner": "Ada Kim"
+        },
+        "t": {
+         "title": {
+          "id": "df00000t",
+          "text": "First project tour",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "key": "tour"
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "df00000u",
+      "a": {
+       "fields": "title kind owner next notes",
+       "data-marble-id": "df00000u"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "steps"
+ ]
+}
