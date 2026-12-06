@@ -54,5 +54,6 @@ dp-stat{display:block}dp-stat::before{content:attr(label)}
   <dp-detail data-marble-id="sb-detail" fields="title status owner due points notes"></dp-detail>
 </dp-overview-detail>
 </div>
+<p data-marble-id="sb-line" when="count(#tasks) > 0"><dp-value data-marble-id="sb-v1" of="#tasks" measure="count" where="status=done"></dp-value> of <dp-value data-marble-id="sb-v2" of="#tasks" measure="count"></dp-value> tasks are done.</p>
 <p data-marble-id="sb-after">Anything not done by Friday moves to the next sprint.</p>
 </body></html>
