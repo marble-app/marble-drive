@@ -236,7 +236,8 @@ struct DPSheetView: View {
                         GridRow {
                             ForEach(1...cols, id: \.self) { c in
                                 let at = DPXSheet.colName(c) + String(r)
-                                let (s, isNum) = shown(at, sheet)
+                                let cellShown = shown(at, sheet)
+                                let s = cellShown.0, isNum = cellShown.1
                                 let label = (r == 1 && head.contains("row")) || (c == 1 && head.contains("col"))
                                 Button {
                                     let cell = node.cells.first { $0.at == at }
