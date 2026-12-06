@@ -29,7 +29,7 @@ struct PageTokens: Decodable, Equatable {
 final class PageNode: Decodable, Identifiable {
     /// text, section, group, list, cards, board, choose, button, check,
     /// toggle, field, menu, slider, img, island, table, details, bar, rule,
-    /// flow, tools, dpml
+    /// flow, tools, lanes, matrix, meter, plane, dpml
     let k: String
     let key: String
     var id: String { key }
@@ -119,7 +119,205 @@ final class PageNode: Decodable, Identifiable {
     /// reads from it, as JSON, which PatternKit draws natively.
     let dpml: String?
 
+    // a figure: lanes (k "lanes"), a grid of cells (k "matrix"), a fill in
+    // a track (k "meter") or marks on two axes (k "plane"). See
+    // Figures.swift for what each field means on screen.
+    /// Lanes: "x" for rows across a shared axis, "y" for day columns down
+    /// an hour scale.
+    let axis: String?
+    /// Lanes: how long the page drew the axis, in its pixels.
+    let len: Double?
+    /// Lanes: the step a carried mark snaps to, as a share of the axis.
+    let snap: Double?
+    /// Lanes: where now is on the axis.
+    let now: Double?
+    /// Lanes: the window of the axis the page had scrolled to.
+    let view: FigureSpan?
+    let ticks: [FigureTick]?
+    let back: [FigureBack]?
+    let lanes: [LaneRow]?
+    /// Lanes: what the column of names is headed.
+    let ht: String?
+    /// Lanes: one track on its own, with no names.
+    let strip: Bool?
+    /// Matrix: its rows of cells, its column headings, how many columns,
+    /// and how big the page drew a cell.
+    let grid: [MatrixRow]?
+    let cols: [String]?
+    let n: Int?
+    let cell: Double?
+    /// Meter: its value as a share of the track, where the fill starts
+    /// when it is set off from a middle line, and its colours.
+    let v: Double?
+    let a: Double?
+    let tint: String?
+    let track: String?
+    /// Plane: its marks, the words at its edges, its regions.
+    let marks: [PlaneMark]?
+    let labels: [PlaneLabel]?
+    let regions: [PlaneRegion]?
+
     var isHeading: Bool { (h ?? 0) > 0 }
+}
+
+// MARK: - Figures
+
+struct FigureSpan: Decodable, Equatable {
+    let a: Double
+    let b: Double
+}
+
+/// A division of a figure's axis: its words, and whether it is a coarse
+/// one (a week, lv 0) or a fine one (a day, lv 1).
+struct FigureTick: Decodable, Identifiable {
+    let a: Double
+    let b: Double
+    let t: String
+    let s: String?
+    let lv: Int?
+    let on: Bool?
+    var id: String { "\(lv ?? 0):\(a):\(t)" }
+}
+
+/// A line or a band drawn the whole height of a figure: now, a deadline,
+/// the start of each week, a weekend, days off.
+struct FigureBack: Decodable, Identifiable {
+    let k: String
+    let a: Double
+    let b: Double
+    let c: String?
+    let dash: Bool?
+    let hatch: Bool?
+    let now: Bool?
+    let grid: Bool?
+    let t: String?
+    var id: String { "\(k):\(a):\(b):\(c ?? "")" }
+}
+
+/// A mark placed along an axis: a bar from a to b, a milestone (ms) or a
+/// point (pt) at a, a band behind a row, a line.
+struct FigureMark: Decodable, Identifiable {
+    let key: String
+    let k: String
+    let a: Double
+    let b: Double
+    let c: String?
+    let hatch: Bool?
+    let dash: Bool?
+    let slim: Bool?
+    /// Its name, and what is said after it (a time, a count).
+    let t: String?
+    let s: String?
+    let tip: String?
+    /// A line that marks now.
+    let now: Bool?
+    /// How far along it is, and what colour that is drawn in.
+    let p: Double?
+    let pc: String?
+    let press: Bool?
+    /// The page lets a hand carry it, and pull its ends.
+    let move: Bool?
+    let ends: Bool?
+    var id: String { key }
+}
+
+struct FigureAct: Decodable, Identifiable {
+    let key: String
+    let t: String
+    let menu: Bool?
+    let hid: Bool?
+    var id: String { key }
+}
+
+struct FigureCheck: Decodable {
+    let key: String
+    let on: Bool?
+    let mixed: Bool?
+}
+
+struct FigureFold: Decodable {
+    let key: String
+    let open: Bool?
+}
+
+/// One row of lanes: its name and the words after it, its tick, its fold,
+/// the button its name sits in, its buttons, how deep it sits, and what it
+/// places on the axis. A row that heads others (a week) is `g`.
+struct LaneRow: Decodable, Identifiable {
+    let key: String
+    let id_: String?
+    let t: String?
+    let s: String?
+    let check: FigureCheck?
+    let fold: FigureFold?
+    let open: String?
+    let acts: [FigureAct]?
+    let depth: Int?
+    let marks: [FigureMark]?
+    let rules: [FigureMark]?
+    let g: Bool?
+    let done: Bool?
+    /// Where now is along this row alone (today's column of a week).
+    let now: Double?
+    /// The page's own name for the row where it has one, so a row keeps its
+    /// place on screen while the page redraws it.
+    var id: String { id_ ?? key }
+
+    enum CodingKeys: String, CodingKey {
+        case key, t, s, check, fold, open, acts, depth, marks, rules, g, done, now
+        case id_ = "id"
+    }
+}
+
+struct MatrixRow: Decodable, Identifiable {
+    let t: String?
+    let cells: [MatrixCell]
+    var id: String { (t ?? "") + ":" + (cells.first?.key ?? "") }
+}
+
+struct MatrixCell: Decodable, Identifiable {
+    /// The column it sits in.
+    let i: Int
+    let key: String
+    let c: String?
+    let t: String?
+    let tip: String?
+    let on: Bool?
+    let press: Bool?
+    let round: Bool?
+    var id: String { key }
+}
+
+/// A mark on two axes, its centre and its size as shares of the plane.
+struct PlaneMark: Decodable, Identifiable {
+    let key: String
+    let x: Double
+    let y: Double
+    let w: Double
+    let h: Double
+    let c: String?
+    let t: String?
+    let tip: String?
+    let round: Bool?
+    let press: Bool?
+    var id: String { key }
+}
+
+struct PlaneLabel: Decodable, Identifiable {
+    let t: String
+    let x: Double
+    let y: Double
+    var id: String { "\(t):\(x):\(y)" }
+}
+
+struct PlaneRegion: Decodable, Identifiable {
+    let x: Double
+    let y: Double
+    let w: Double
+    let h: Double
+    let c: String?
+    let t: String?
+    var id: String { "\(x):\(y):\(w):\(h)" }
 }
 
 /// A note in a notes app: its name (its first line), the words after it,

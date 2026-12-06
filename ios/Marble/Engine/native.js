@@ -108,29 +108,86 @@
     return 'sans';
   };
   const muted = (cs) => cs.color !== inkColour && (alphaOf(cs.color) < 0.9 || lumaGap(cs.color, inkColour) > 0.18);
-  const alphaOf = (c) => {
-    const m = /rgba?\(([^)]+)\)/.exec(c);
-    if (!m) return 1;
-    const parts = m[1].split(/[ ,/]+/).filter(Boolean);
-    return parts.length > 3 ? Number(parts[3]) : 1;
+
+  // A computed colour in any form a browser hands back, as [r, g, b, a] with
+  // the channels 0–255: rgb(), the color(srgb …) a color-mix() resolves to,
+  // oklch() and oklab(), lab() and lch(). A page that mixes its tokens was
+  // unreadable here before, so its tints and its paper went missing.
+  const toByte = (v) => 255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+  const fromOklab = (L, a, b) => {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(toByte);
   };
+  const fromLab = (L, a, b) => {
+    const fy = (L + 16) / 116;
+    const f = (t) => (t ** 3 > 0.008856 ? t ** 3 : (116 * t - 16) / 903.3);
+    const [x, y, z] = [0.96422 * f(fy + a / 500), f(fy), 0.82521 * f(fy - b / 200)];
+    return [3.1338561 * x - 1.6168667 * y - 0.4906146 * z, -0.9787684 * x + 1.9161415 * y + 0.033454 * z, 0.0719453 * x - 0.2289914 * y + 1.4052427 * z].map(toByte);
+  };
+  const rgbaOf = (c) => {
+    if (!c) return null;
+    c = String(c).trim();
+    const hx = /^#([0-9a-f]{3,8})$/i.exec(c);
+    if (hx) {
+      let h = hx[1];
+      if (h.length <= 4) h = [...h].map((x) => x + x).join('');
+      const n = parseInt(h.slice(0, 6), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255, h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1];
+    }
+    const m = /^(rgba?|color|oklch|oklab|lab|lch)\(([^)]*)\)/i.exec(c);
+    if (!m) return null;
+    const fn = m[1].toLowerCase();
+    let body = m[2].trim();
+    let space = null;
+    if (fn === 'color') [space, body] = [body.split(/\s+/)[0], body.slice(body.split(/\s+/)[0].length)];
+    const [main, alpha] = body.split('/');
+    const num = (v, scale = 1) => (v === undefined || v === 'none' ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * scale : parseFloat(v));
+    const p = main.trim().split(/[\s,]+/).filter(Boolean);
+    let a = alpha !== undefined ? num(alpha.trim(), 1) : p.length > 3 ? num(p[3], 1) : 1;
+    let rgb;
+    if (fn === 'rgb' || fn === 'rgba') rgb = p.slice(0, 3).map((v) => num(v, 255));
+    else if (fn === 'color') {
+      const v = p.slice(0, 3).map((x) => num(x, 1));
+      rgb = /linear/.test(space) ? v.map(toByte) : v.map((x) => 255 * Math.max(0, Math.min(1, x)));
+    } else if (fn === 'oklab') rgb = fromOklab(num(p[0], 1), num(p[1], 0.4), num(p[2], 0.4));
+    else if (fn === 'oklch') {
+      const [L, C, H] = [num(p[0], 1), num(p[1], 0.4), (num(p[2]) * Math.PI) / 180];
+      rgb = fromOklab(L, C * Math.cos(H), C * Math.sin(H));
+    } else if (fn === 'lab') rgb = fromLab(num(p[0], 100), num(p[1], 125), num(p[2], 125));
+    else if (fn === 'lch') {
+      const [L, C, H] = [num(p[0], 100), num(p[1], 150), (num(p[2]) * Math.PI) / 180];
+      rgb = fromLab(L, C * Math.cos(H), C * Math.sin(H));
+    }
+    if (!rgb || rgb.some((v) => !Number.isFinite(v))) return null;
+    if (!Number.isFinite(a)) a = 1;
+    return [...rgb.map((v) => Math.max(0, Math.min(255, v))), Math.max(0, Math.min(1, a))];
+  };
+  const alphaOf = (c) => rgbaOf(c)?.[3] ?? 1;
   const lumaOf = (c) => {
-    const m = /rgba?\(([^)]+)\)/.exec(c);
-    if (!m) return 0;
-    const [r, g, b] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const v = rgbaOf(c);
+    return v ? (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255 : 0;
   };
   const lumaGap = (a, b) => Math.abs(lumaOf(a) - lumaOf(b));
 
   const hex = (c) => {
-    if (!c) return null;
-    c = c.trim();
-    if (/^#[0-9a-f]{3,8}$/i.test(c)) return c;
-    const m = /rgba?\(([^)]+)\)/.exec(c);
-    if (!m) return null;
-    const [r, g, b, a] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-    if (a === 0) return null;
-    return `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    const v = rgbaOf(c);
+    if (!v || v[3] === 0) return null;
+    return `#${v.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  };
+  /** A colour with its alpha kept, as #rrggbbaa when it is see-through. */
+  const hexa = (c) => {
+    const v = rgbaOf(c);
+    if (!v || v[3] < 0.02) return null;
+    const out = `#${v.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+    return v[3] >= 0.99 ? out : out + Math.round(v[3] * 255).toString(16).padStart(2, '0');
+  };
+  /** How far a colour is from grey: 0 for a grey, toward 1 for a vivid one. */
+  const chromaOf = (c) => {
+    const v = rgbaOf(c);
+    if (!v) return 0;
+    return (Math.max(v[0], v[1], v[2]) - Math.min(v[0], v[1], v[2])) / 255;
   };
 
   // ------------------------------------------------------------------ text
@@ -339,6 +396,26 @@
       opts = [...el.querySelectorAll('[data-marble-value]')].map((o) => ({ key: keyOf(o), t: labelOf(o), on: o.getAttribute('data-marble-value') === current }));
     } else if (el.getAttribute('role') === 'tablist') {
       opts = [...el.querySelectorAll('[role="tab"]')].map((o) => ({ key: keyOf(o), t: labelOf(o), on: o.getAttribute('aria-selected') === 'true' }));
+    }
+    else if (/^(group|radiogroup)$/.test(el.getAttribute('role') || '') || /(^|[-_\s])seg/.test(el.className)) {
+      // A segmented control: two to four short buttons side by side, one of
+      // them set apart (pressed, or filled while the rest are not).
+      const kids = [...el.children].filter((c) => !SKIP.has(c.tagName) && shown(c, getComputedStyle(c)));
+      const buttons = kids.length >= 2 && kids.length <= 4 && kids.every((c) => (c.tagName === 'BUTTON' || /^(button|radio)$/.test(c.getAttribute('role') || '')) && plain(c) && plain(c).length <= 18 && !c.hasAttribute('aria-haspopup'));
+      if (buttons) {
+        const said = kids.filter((c) => c.getAttribute('aria-pressed') === 'true' || c.getAttribute('aria-checked') === 'true' || c.getAttribute('aria-current') === 'true');
+        let on = said.length === 1 ? said[0] : null;
+        if (!on && !kids.some((c) => c.hasAttribute('aria-pressed') || c.hasAttribute('aria-checked'))) {
+          const score = (c) => {
+            const s = getComputedStyle(c);
+            return alphaOf(s.backgroundColor) + (s.boxShadow && s.boxShadow !== 'none' ? 1 : 0) + (weightOf(s) >= 600 ? 0.5 : 0);
+          };
+          const scores = kids.map(score);
+          const top = Math.max(...scores);
+          if (scores.filter((s) => s === top).length === 1 && top > Math.min(...scores) + 0.2) on = kids[scores.indexOf(top)];
+        }
+        if (on) opts = kids.map((o) => ({ key: keyOf(o), t: labelOf(o), on: o === on }));
+      }
     }
     if (!opts || opts.length < 2 || opts.some((o) => !o.t)) return null;
     return { k: 'choose', key: keyOf(el), opts, look: el.getAttribute('data-marble-look') !== 'off' };
@@ -555,7 +632,9 @@
       if (line.island) {
         const n = walk(line.el);
         const nodes = n ? (Array.isArray(n) ? n : [n]) : [];
-        if (nodes.length) parts.push({ key: keyOf(line.el), embed: nodes });
+        // A panel in a note is tidied as a page is: a label set beside its
+        // field once, controls in a row as a form.
+        if (nodes.length) parts.push({ key: keyOf(line.el), embed: tidy(nodes) });
         counts.length = 0;
         continue;
       }
@@ -849,9 +928,937 @@
     return true;
   };
 
+  // ------------------------------------------------------------------ figures
+  //
+  // Some parts of a page say what they mean by where things sit. A Gantt
+  // chart's bar starts on Tuesday because its left edge is over Tuesday; a
+  // calendar's event is at ten because its top is level with ten; a heatmap's
+  // cell is busy because it is dark; a meter is half full because its fill is
+  // half as wide as its track. Read in reading order these are soup (a run of
+  // day letters, then names, then nothing at all), so they are read by their
+  // geometry instead: what the axis is, where each thing sits along it, what
+  // it is painted in and what it is called. The app draws the same figure on
+  // the same axis, natively, and a hand on a mark goes back to the page's own
+  // mark, as the press or the drag a mouse would have made there.
+  //
+  // Five shapes cover what the drive's pages draw this way:
+  //   lanes   rows, each placing marks along one shared axis (a Gantt chart,
+  //           a timeline, a video editor's tracks, a project's lanes, a
+  //           schedule); placed absolutely, or by grid columns
+  //   lanes with axis "y"   the same turned upright: day columns placing
+  //           events down an hour scale (a day or a week calendar)
+  //   matrix  a grid of small cells, each a colour or a mark (a heatmap, a
+  //           habit tracker, a month, a well plate, an hour strip)
+  //   meter   a fill in a track (progress, a share, a stat, a budget)
+  //   plane   marks placed on two axes at once (a scatter, a 2×2 map)
+  //
+  // Nothing here knows any page's class names. What it reads is boxes: who
+  // is positioned inside whom, which boxes line up, which are painted.
+
+  const r4 = (v) => Math.round(v * 10000) / 10000;
+
+  // A figure keeps its place on screen while the page redraws it: a chart a
+  // script draws again after every edit has new elements each time, so its
+  // key comes from the nearest part with an id of its own and the path down
+  // from there. The app's scroll and pinch on it then survive the edit.
+  const figureKey = (el, kind) => {
+    if (el.hasAttribute('data-marble-id')) return keyOf(el);
+    const path = [];
+    let n = el;
+    while (n.parentElement && !n.hasAttribute('data-marble-id') && n !== document.body) {
+      path.unshift([...n.parentElement.children].indexOf(n));
+      n = n.parentElement;
+    }
+    return n.hasAttribute('data-marble-id') ? `${keyOf(n)}:${kind}:${path.join('.')}` : keyOf(el);
+  };
+  const styleOf = (el) => {
+    const cs = getComputedStyle(el);
+    return cs.display === 'none' || cs.visibility === 'hidden' ? null : cs;
+  };
+
+  /** What a mark is painted in: its own fill, else its border, else what its
+   * ::before or ::after draws (a bracket, a hatching), else its first child. */
+  const paintOf = (el, cs = getComputedStyle(el)) => {
+    const fill = hexa(cs.backgroundColor);
+    if (fill) return { c: fill, by: 'fill', hatch: /gradient/.test(cs.backgroundImage) || undefined };
+    if (/gradient/.test(cs.backgroundImage)) {
+      const stop = /(rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|#[0-9a-f]{3,8})/i.exec(cs.backgroundImage);
+      return { c: hexa(stop?.[1]) || hexa(cs.color), by: 'fill', hatch: /repeating/.test(cs.backgroundImage) || undefined };
+    }
+    const lw = parseFloat(cs.borderLeftWidth) || 0;
+    const tw = parseFloat(cs.borderTopWidth) || 0;
+    if (lw >= 1 || tw >= 1) {
+      const line = hexa(lw >= tw ? cs.borderLeftColor : cs.borderTopColor);
+      if (line) return { c: line, by: 'line', dash: /dash|dot/.test(lw >= tw ? cs.borderLeftStyle : cs.borderTopStyle) || undefined };
+    }
+    for (const pseudo of ['::before', '::after']) {
+      const ps = getComputedStyle(el, pseudo);
+      if (!ps.content || ps.content === 'none' || ps.content === 'normal') continue;
+      const masked = (ps.maskImage && ps.maskImage !== 'none') || (ps.webkitMaskImage && ps.webkitMaskImage !== 'none');
+      const p = hexa(ps.backgroundColor) || ((parseFloat(ps.borderTopWidth) || 0) >= 1 ? hexa(ps.borderTopColor) : null) || ((parseFloat(ps.borderLeftWidth) || 0) >= 1 ? hexa(ps.borderLeftColor) : null);
+      if (p) return { c: p, by: 'pseudo', hatch: masked || /repeating/.test(ps.backgroundImage) || undefined };
+    }
+    const first = el.firstElementChild;
+    if (first && !SKIP.has(first.tagName)) {
+      const fcs = getComputedStyle(first);
+      const f = hexa(fcs.backgroundColor);
+      if (f && first.offsetWidth >= el.offsetWidth * 0.8) return { c: f, by: 'child' };
+    }
+    return null;
+  };
+
+  const absKids = (el) => {
+    const out = [];
+    for (const c of el.children) {
+      if (SKIP.has(c.tagName) || hostChrome(c)) continue;
+      const cs = getComputedStyle(c);
+      if ((cs.position === 'absolute' || cs.position === 'fixed') && cs.display !== 'none' && cs.visibility !== 'hidden') out.push(c);
+    }
+    return out;
+  };
+
+  /** Where a box sits inside a track, before any rotation: a milestone's
+   * diamond is a turned square, and its turned box is wider than its day. */
+  const boxIn = (m, track) => {
+    if (m.offsetParent === track) return { x: m.offsetLeft, y: m.offsetTop, w: m.offsetWidth, h: m.offsetHeight };
+    const r = m.getBoundingClientRect();
+    const t = track.getBoundingClientRect();
+    return { x: r.left - t.left - track.clientLeft, y: r.top - t.top - track.clientTop, w: r.width, h: r.height };
+  };
+  const sizeOf = (track) => ({ W: track.clientWidth || track.getBoundingClientRect().width, H: track.clientHeight || track.getBoundingClientRect().height });
+
+  // Words a mark says out loud, without what a keyboard user is told to do
+  // ("Arrow keys move it").
+  const sayOf = (el) => {
+    const said = (el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-tip') || '').replace(/\s+/g, ' ').trim();
+    return said.split(/(?<=[.!?])\s+(?=(?:Arrow|Press|Drag|Use|Shift|Alt|Hold|Double|Tab|Enter|Space)\w*\b)/)[0].slice(0, 200);
+  };
+  const wordsIn = (el) => (el.innerText || '').replace(/\s+/g, ' ').trim();
+
+  /** A row's track: the part whose children are placed by position, or a
+   * grid whose columns place them. Breadth first, a few levels down; of two
+   * candidates the one placing more, then the wider, wins. */
+  const trackOf = (row) => {
+    let best = null;
+    let score = 0;
+    const queue = [[row, 0]];
+    let seen = 0;
+    while (queue.length && seen < 90) {
+      const [n, d] = queue.shift();
+      seen += 1;
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none') continue;
+      if (cs.position !== 'static') {
+        // The track runs the length of the axis; a mark with handles of its
+        // own placed inside it is narrower, so the longest box wins.
+        const k = absKids(n).length;
+        const s = k ? Math.max(n.clientWidth, n.clientHeight) * 1000 + k : 0;
+        if (s > score) { best = { el: n, kind: 'abs' }; score = s; }
+      }
+      if (d < 4) for (const c of n.children) if (!SKIP.has(c.tagName) && !hostChrome(c)) queue.push([c, d + 1]);
+    }
+    return best;
+  };
+
+  // A grid row that places bars by column: a wide first column for the name
+  // and many narrow ones after it, with items spanning runs of them.
+  const gridTrackOf = (row) => {
+    for (const n of [row, ...row.children].slice(0, 6)) {
+      const cs = getComputedStyle(n);
+      if (!cs.display.includes('grid')) continue;
+      const cols = cs.gridTemplateColumns.split(' ').map(parseFloat).filter((v) => v > 0);
+      if (cols.length < 6) continue;
+      const rest = cols.slice(1);
+      const med = [...rest].sort((a, b) => a - b)[Math.floor(rest.length / 2)];
+      if (rest.some((c) => Math.abs(c - med) > med * 0.35)) continue;
+      const lead = cols[0] >= med * 1.8 ? 1 : 0;
+      const r = n.getBoundingClientRect();
+      const pad = parseFloat(cs.paddingLeft) || 0;
+      const gap = parseFloat(cs.columnGap) || 0;
+      const x0 = pad + (lead ? cols[0] + gap : 0);
+      const W = cols.slice(lead).reduce((s, c) => s + c, 0) + gap * (cols.length - lead - 1);
+      return { el: n, kind: 'grid', lead, x0, W, cols, left: r.left + x0 };
+    }
+    return null;
+  };
+
+  const marksOfGrid = (track) => {
+    const out = [];
+    const base = track.el.getBoundingClientRect().left + track.x0;
+    for (const c of track.el.children) {
+      if (SKIP.has(c.tagName) || hostChrome(c)) continue;
+      const cs = styleOf(c);
+      if (!cs) continue;
+      const r = c.getBoundingClientRect();
+      if (r.right <= base + 1) continue; // the name's column
+      out.push({ el: c, cs, box: { x: r.left - base, y: 0, w: r.width, h: r.height } });
+    }
+    return out;
+  };
+  // A handle that stretches its neighbour (a resize cursor, a slider of its
+  // own) is a grip on a mark, not a mark.
+  const gripOnly = (el, cs) => /(ew|col|e|w|n|s|ns|row)-resize/.test(cs.cursor) || /^(slider|separator)$/.test(el.getAttribute('role') || '');
+  const marksOfAbs = (track) => absKids(track.el).map((el) => ({ el, cs: getComputedStyle(el), box: boxIn(el, track.el) })).filter((m) => !gripOnly(m.el, m.cs));
+
+  const rotatedOf = (cs) => (cs.rotate && cs.rotate !== 'none' && !/^0(deg)?$/.test(cs.rotate)) || (cs.transform && cs.transform !== 'none' && !/^matrix\(1, 0, 0, 1/.test(cs.transform));
+
+  /** One placed mark, in fractions of its axis. */
+  const markOf = ({ el, cs, box }, size, axis, crossSize) => {
+    const [pos, len, along] = axis === 'x' ? [box.x, box.w, size.W] : [box.y, box.h, size.H];
+    const cross = axis === 'x' ? box.h : box.w;
+    const paint = paintOf(el, cs);
+    const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+    const square = Math.abs(box.w - box.h) <= 2 && box.w <= 26;
+    let k = 'bar';
+    if (square && rotatedOf(cs)) k = 'ms';
+    else if (square && radius >= box.w / 2 - 1) k = 'pt';
+    else if (len <= 3 && cross >= crossSize * 0.6) k = 'rule';
+    const node = { key: keyOf(el), k, a: r4(pos / along), b: r4((pos + len) / along) };
+    if (k === 'ms' || k === 'pt') node.a = node.b = r4((pos + len / 2) / along);
+    if (k === 'rule' && /today|\bnow\b|current/i.test(`${el.className} ${[...el.attributes].map((x) => x.name).join(' ')}`)) node.now = true;
+    if (paint) {
+      node.c = paint.c;
+      if (paint.hatch) node.hatch = true;
+      if (paint.dash) node.dash = true;
+      if (paint.by === 'pseudo' || paint.by === 'line' || cross <= 8) node.slim = true;
+      if (k === 'bar' && alphaOf(paint.c) < 0.3 && cross >= crossSize * 0.6) node.k = 'band';
+    }
+    // Its name is its first line of words; the rest (a time, a count) is
+    // said after it.
+    const words = wordsIn(el);
+    if (words) {
+      const lines = [...el.querySelectorAll('*')].filter((x) => textLeaf(x) && plain(x) && styleOf(x) && !x.querySelector('*')).map(plain);
+      if (lines.length > 1 && words.startsWith(lines[0])) {
+        node.t = lines[0].slice(0, 80);
+        node.s = lines.slice(1).join(' · ').slice(0, 80);
+      } else node.t = words.slice(0, 80);
+    }
+    const said = sayOf(el);
+    if (said && said !== words) node.tip = said;
+    // A fill inside it: how far along it is.
+    for (const c of el.children) {
+      if (SKIP.has(c.tagName)) continue;
+      const ccs = styleOf(c);
+      if (!ccs) continue;
+      const f = hexa(ccs.backgroundColor);
+      const cl = axis === 'x' ? c.offsetWidth : c.offsetHeight;
+      if (f && cl > 0 && cl < len - 1 && !/resize/.test(ccs.cursor)) {
+        node.p = r4(cl / len);
+        node.pc = f;
+        break;
+      }
+    }
+    if (interactive(el) || el.tabIndex >= 0) node.press = true;
+    if (/grab|move/.test(cs.cursor)) node.move = true;
+    if ([...el.children].some((c) => /(ew|col|e|w)-resize/.test(getComputedStyle(c).cursor)) || /(ew|col)-resize/.test(cs.cursor)) node.ends = true;
+    return node;
+  };
+
+  /** The words that name a row, its tick and its fold, and its buttons, kept
+   * apart from its track. Buttons a row hides until it is hovered are its
+   * own too: a phone has no hover, so they go in the row's menu. */
+  const rowWords = (row, trackEl) => {
+    const out = { acts: [], texts: [] };
+    const visit = (n, hidden) => {
+      if (!hidden && n !== row) {
+        const loose = [...n.childNodes].filter((x) => x.nodeType === 3 && x.data.trim()).map((x) => x.data.trim()).join(' ');
+        if (loose) {
+          const cs = getComputedStyle(n);
+          out.texts.push({ el: n, cs, t: loose.replace(/\s+/g, ' '), x: n.getBoundingClientRect().left, size: parseFloat(cs.fontSize) * (weightOf(cs) / 400) });
+        }
+      }
+      for (const c of n.children) {
+        if (c === trackEl || SKIP.has(c.tagName) || hostChrome(c)) continue;
+        if (c.contains(trackEl)) { visit(c, hidden); continue; }
+        const cs = getComputedStyle(c);
+        const gone = hidden || cs.display === 'none' || cs.visibility === 'hidden';
+        const role = c.getAttribute('role');
+        if (role === 'checkbox' || (c.tagName === 'INPUT' && c.type === 'checkbox') || c.hasAttribute('data-marble-toggle')) {
+          if (!gone && !out.check) out.check = { key: keyOf(c), on: c.tagName === 'INPUT' ? c.checked : c.hasAttribute('data-marble-toggle') ? toggleState(c) : c.getAttribute('aria-checked') === 'true', mixed: c.getAttribute('aria-checked') === 'mixed' || undefined };
+          continue;
+        }
+        // A button that holds the row's own words (a name you press to fold
+        // or open the row) gives the row its name and its press.
+        const holdsName = interactive(c) && !gone && c.children.length >= 1 && plain(c).length > 2 && !textLeaf(c);
+        if (interactive(c) && c.hasAttribute('aria-expanded') && !c.hasAttribute('aria-haspopup')) {
+          if (!gone) out.fold = { key: keyOf(c), open: c.getAttribute('aria-expanded') === 'true' };
+          if (holdsName) visit(c, false);
+          continue;
+        }
+        if (holdsName && c.tagName !== 'A' && cardLike(c)) {
+          out.open = keyOf(c);
+          visit(c, false);
+          continue;
+        }
+        if (interactive(c) && c.tagName !== 'A' && !(c.tabIndex >= 0 && c.tagName === 'SPAN' && textLeaf(c))) {
+          const t = (c.getAttribute('aria-label') || c.getAttribute('title') || plain(c)).trim();
+          if (t) out.acts.push({ key: keyOf(c), t: t.slice(0, 80), menu: c.hasAttribute('aria-haspopup') || undefined, hid: gone || undefined });
+          continue;
+        }
+        if (gone) { visit(c, true); continue; }
+        if (textLeaf(c) && plain(c)) {
+          const r = c.getBoundingClientRect();
+          out.texts.push({ el: c, cs, t: plain(c), x: r.left, size: parseFloat(cs.fontSize) * (weightOf(cs) / 400) });
+          continue;
+        }
+        if (c.getAttribute('role') === 'separator') continue;
+        visit(c, false);
+      }
+    };
+    visit(row, false);
+    // A menu button that only opens what the hidden buttons already offer.
+    if (out.acts.some((a) => a.hid)) out.acts = out.acts.filter((a) => !a.menu);
+    const name = out.texts.reduce((best, t) => (!best || t.size > best.size * 1.08 ? t : best), null);
+    return { ...out, name, rest: out.texts.filter((t) => t !== name).map((t) => t.t) };
+  };
+
+  /** A track whose marks are words and no paint: the axis's scale. */
+  const scaleOf = (marks, size, axis) => {
+    if (marks.length < 3) return null;
+    const worded = marks.filter((m) => wordsIn(m.el) && (!hexa(m.cs.backgroundColor) || (axis === 'x' ? m.box.w : m.box.h) <= 3));
+    if (worded.length < marks.length * 0.7) return null;
+    const lens = worded.map((m) => (axis === 'x' ? m.box.w : m.box.h)).filter((v) => v > 0).sort((a, b) => a - b);
+    const small = lens[0] ?? 0;
+    const ticks = worded.map((m) => {
+      const [pos, len, along] = axis === 'x' ? [m.box.x, m.box.w, size.W] : [m.box.y, m.box.h, size.H];
+      const parts = [...m.el.children].filter((c) => styleOf(c) && plain(c)).map(plain);
+      const tick = { a: r4(pos / along), b: r4((pos + len) / along), t: parts[0] ?? wordsIn(m.el) };
+      if (parts.length > 1) tick.s = parts.slice(1).join(' ');
+      if (len > small * 1.6) tick.lv = 0;
+      else tick.lv = 1;
+      if (m.el.hasAttribute('data-off') || m.el.hasAttribute('data-now') || m.el.getAttribute('aria-current')) tick.on = true;
+      return tick;
+    });
+    if (ticks.every((t) => t.lv === 1)) for (const t of ticks) t.lv = 0;
+    return ticks.sort((p, q) => p.a - q.a);
+  };
+
+  /** Marks that run the full height of the chart: lines (today, a deadline,
+   * the start of each week) and bands (weekends, days off). */
+  const backOf = (marks, size, axis, crossSize) => {
+    const out = [];
+    for (const m of marks) {
+      const cross = axis === 'x' ? m.box.h : m.box.w;
+      if (cross < crossSize * 0.5) continue;
+      const len = axis === 'x' ? m.box.w : m.box.h;
+      const along = axis === 'x' ? size.W : size.H;
+      const pos = axis === 'x' ? m.box.x : m.box.y;
+      const paint = paintOf(m.el, m.cs);
+      if (!paint) continue;
+      const named = `${m.el.className} ${[...m.el.attributes].map((a) => a.name).join(' ')}`;
+      const item = { k: len <= 3 ? 'rule' : 'band', a: r4(pos / along), b: r4((pos + len) / along), c: paint.c };
+      if (paint.dash) item.dash = true;
+      if (paint.hatch) item.hatch = true;
+      if (item.k === 'rule' && /today|\bnow\b|current/i.test(named)) item.now = true;
+      else if (item.k === 'rule' && !paint.dash && chromaOf(paint.c) < 0.12) item.grid = true;
+      const said = sayOf(m.el) || wordsIn(m.el);
+      if (said) item.t = said.slice(0, 120);
+      out.push(item);
+    }
+    // One vivid solid line among quiet ones is where now is.
+    if (!out.some((b) => b.now)) {
+      const vivid = out.filter((b) => b.k === 'rule' && !b.dash && !b.grid && chromaOf(b.c) >= 0.25);
+      if (vivid.length === 1) vivid[0].now = true;
+    }
+    return out;
+  };
+
+  /** The window of the axis the page shows now, when the chart scrolls. */
+  const viewOf = (el, trackEl, axis) => {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      const scrolls = axis === 'x' ? /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 4 : /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 4;
+      if (!scrolls) continue;
+      const nr = n.getBoundingClientRect();
+      const tr = trackEl.getBoundingClientRect();
+      const size = sizeOf(trackEl);
+      return axis === 'x'
+        ? { a: r4(Math.max(0, (nr.left - tr.left) / size.W)), b: r4(Math.min(1, (nr.right - tr.left) / size.W)) }
+        : { a: r4(Math.max(0, (nr.top - tr.top) / size.H)), b: r4(Math.min(1, (nr.bottom - tr.top) / size.H)) };
+    }
+    return undefined;
+  };
+
+  const sameish = (a, b, tol = 3) => Math.abs(a - b) <= tol;
+
+  /** Rows that place marks along one shared axis. `rows` are the children
+   * of el that look alike; returns a lanes node or null. */
+  const lanesOf = (el, rows) => {
+    if (rows.length < 3) return null;
+    const rects = rows.map((r) => r.getBoundingClientRect());
+    // Rows stacked down the page share a horizontal axis; rows set side by
+    // side (a week's days) share an upright one.
+    let down = 0;
+    let across = 0;
+    for (let i = 1; i < rects.length; i++) {
+      if (rects[i].top >= rects[i - 1].bottom - 2) down += 1;
+      else if (rects[i].left >= rects[i - 1].right - 2 && sameish(rects[i].top, rects[i - 1].top, 6)) across += 1;
+    }
+    const axis = across > down ? 'y' : 'x';
+    const found = rows.map((row) => {
+      const abs = trackOf(row);
+      if (abs && absKids(abs.el).length) return abs;
+      return axis === 'x' ? gridTrackOf(row) : null;
+    });
+    const placed = found.filter(Boolean);
+    if (placed.length < 3) return null;
+    // The tracks have to line up: the same start and the same length.
+    const geo = (t) => {
+      if (t.kind === 'grid') return [Math.round(t.left), Math.round(t.W)];
+      const r = t.el.getBoundingClientRect();
+      return axis === 'x' ? [Math.round(r.left + t.el.clientLeft), Math.round(t.el.clientWidth || r.width)] : [Math.round(r.top + t.el.clientTop), Math.round(t.el.clientHeight || r.height)];
+    };
+    const groups = [];
+    for (const t of placed) {
+      const [s, l] = geo(t);
+      const g = groups.find((x) => sameish(x.s, s) && sameish(x.l, l));
+      if (g) g.n += 1;
+      else groups.push({ s, l, n: 1 });
+    }
+    groups.sort((p, q) => q.n - p.n);
+    const lead = groups[0];
+    if (!lead || lead.n < 3 || lead.n < placed.length * 0.5 || lead.l < 60) return null;
+    // A track is long and thin along its axis. A box nearly as tall as it
+    // is wide placing things all over (a slide's thumbnail) is a picture.
+    const thin = placed.filter((t) => {
+      if (t.kind === 'grid') return true;
+      const w = t.el.clientWidth || 1;
+      const h = t.el.clientHeight || 1;
+      return axis === 'x' ? w >= h * 2.5 : h >= w * 2.5;
+    }).length;
+    if (thin < placed.length * 0.6) return null;
+    const aligned = (t) => t && sameish(geo(t)[0], lead.s) && sameish(geo(t)[1], lead.l);
+
+    const crossOf = (r) => (axis === 'x' ? r.height : r.width);
+    const elRect = el.getBoundingClientRect();
+    const crossAll = axis === 'x' ? elRect.height : elRect.width;
+    const out = { k: 'lanes', key: figureKey(el, 'lanes'), axis, len: lead.l, lanes: [], back: [] };
+    let scale = null;
+    const rowSigs = new Set(rows.filter((row, i) => aligned(found[i])).map(signature));
+    const outsideBefore = [];
+    const outsideAfter = [];
+    const allStarts = new Set();
+    let marksSeen = 0;
+    let wideMarks = 0;
+    rows.forEach((row, i) => {
+      const t = found[i];
+      const rr = rects[i];
+      if (t && aligned(t)) {
+        const size = t.kind === 'grid' ? { W: t.W, H: rr.height } : sizeOf(t.el);
+        if (axis === 'x' && t.kind === 'grid') size.W = lead.l;
+        const raw = t.kind === 'grid' ? marksOfGrid(t) : marksOfAbs(t);
+        if (!scale && i <= 1) {
+          const ticks = scaleOf(raw, size, axis);
+          if (ticks) {
+            scale = ticks;
+            out.ht = rowWords(row, t.el).name?.t;
+            out.trackEl = t.el;
+            return;
+          }
+        }
+        // A layer with no words of its own, laid over every row: its marks
+        // are the chart's lines and bands.
+        const words = rowWords(row, t.el);
+        if (!words.name && !words.check && crossOf(rr) >= crossAll * 0.5) {
+          out.back.push(...backOf(raw, size, axis, crossOf(t.el.getBoundingClientRect())));
+          return;
+        }
+        if (!out.trackEl) out.trackEl = t.el;
+        const crossSize = crossOf(t.kind === 'grid' ? rr : t.el.getBoundingClientRect());
+        const marks = raw.map((m) => markOf(m, size, axis, crossSize)).filter((m) => m.b >= -0.01 && m.a <= 1.01);
+        for (const m of marks) {
+          if (m.k === 'bar' || m.k === 'ms' || m.k === 'pt') {
+            allStarts.add(Math.round(m.a * 200));
+            marksSeen += 1;
+            if (m.b - m.a > 0.6) wideMarks += 1;
+          }
+        }
+        out.lanes.push(laneRow(row, words, marks.filter((m) => m.k !== 'rule'), marks.filter((m) => m.k === 'rule')));
+        return;
+      }
+      // A row with no track (a note between them, a row still empty) keeps
+      // its place, by its words, when it is one of the rows; anything else
+      // beside them (a toolbar, a caption) is read on its own.
+      if (!rowSigs.has(signature(row))) {
+        (out.lanes.length ? outsideAfter : outsideBefore).push(row);
+        return;
+      }
+      const words = rowWords(row, null);
+      if (words.name) out.lanes.push(laneRow(row, words, [], []));
+    });
+    // Marks that all sit in one place are a badge on each card, not a chart.
+    if (marksSeen < 2 || allStarts.size < 3 || wideMarks > marksSeen * 0.5) return null;
+    if (out.lanes.filter((r) => r.marks?.length).length < 2) return null;
+    if (!meaningful(out.lanes.flatMap((r) => r.marks ?? []), Boolean(scale), placed.some((t) => t.kind === 'abs' && t.el.querySelector(':scope > [role="slider"]')))) return null;
+
+    // Layers beside the rows rather than among them: lines and bands drawn
+    // over the whole chart, and a scale set above it.
+    const crossSpan = axis === 'x' ? elRect.height : elRect.width;
+    const extra = [...el.children].filter((c) => (!rows.includes(c) || outsideBefore.includes(c) || outsideAfter.includes(c)) && !SKIP.has(c.tagName) && !hostChrome(c));
+    for (const c of extra) {
+      const t = trackOf(c);
+      const host = t?.el ?? (absKids(c).length ? c : null);
+      if (!host) continue;
+      const r = host.getBoundingClientRect();
+      const [s, l] = axis === 'x' ? [r.left + host.clientLeft, host.clientWidth || r.width] : [r.top + host.clientTop, host.clientHeight || r.height];
+      if (!sameish(s, lead.s, 4) || !sameish(l, lead.l, 4)) continue;
+      const size = sizeOf(host);
+      const raw = marksOfAbs({ el: host });
+      const ticks = !scale && scaleOf(raw, size, axis);
+      const back = ticks ? [] : backOf(raw, size, axis, Math.max(crossSpan * 0.5, axis === 'x' ? r.height : r.width));
+      if (ticks) scale = ticks;
+      out.back.push(...back);
+      if (ticks || back.length) for (const list of [outsideBefore, outsideAfter]) if (list.includes(c)) list.splice(list.indexOf(c), 1);
+    }
+    if (!scale) {
+      // A scale set just outside the chart: the sibling before it.
+      for (const sib of [el.previousElementSibling, el.parentElement?.previousElementSibling]) {
+        if (!sib || scale) continue;
+        const t = trackOf(sib);
+        if (!t) continue;
+        const r = t.el.getBoundingClientRect();
+        const [s, l] = axis === 'x' ? [r.left + t.el.clientLeft, t.el.clientWidth] : [r.top + t.el.clientTop, t.el.clientHeight];
+        if (sameish(s, lead.s, 4) && sameish(l, lead.l, 4)) scale = scaleOf(marksOfAbs(t), sizeOf(t.el), axis);
+      }
+    }
+    if (scale) out.ticks = scale;
+    // The step a hand snaps to: the scale's finest division.
+    const fine = (scale ?? []).filter((t) => t.lv === 1);
+    const steps = (fine.length >= 3 ? fine : scale ?? []).map((t) => t.b - t.a).filter((v) => v > 0).sort((a, b) => a - b);
+    if (steps.length >= 3) out.snap = r4(steps[Math.floor(steps.length / 2)]);
+    // Depth by how far in a row's name starts, where the page says nothing.
+    const xs = [...new Set(out.lanes.filter((r) => !r.g && r._x !== undefined && r.depth === undefined).map((r) => Math.round(r._x)))].sort((a, b) => a - b);
+    const levels = [];
+    for (const x of xs) if (!levels.length || x - levels[levels.length - 1] > 4) levels.push(x);
+    for (const r of out.lanes) {
+      if (r.depth === undefined && r._x !== undefined && !r.g && levels.length > 1) {
+        const d = levels.findIndex((x, i) => r._x < (levels[i + 1] ?? Infinity) - 2);
+        if (d > 0) r.depth = Math.min(d, 6);
+      }
+      delete r._x;
+    }
+    // A row with no id of its own is known by its name (and which of that
+    // name it is), so it keeps its place while the page redraws the chart.
+    const named = new Map();
+    for (const r of out.lanes) {
+      if (r.id || !r.t) continue;
+      const n = (named.get(r.t) ?? 0) + 1;
+      named.set(r.t, n);
+      r.id = `@${r.t}${n > 1 ? `#${n}` : ''}`;
+    }
+    const nowRule = out.back.find((b) => b.now);
+    if (nowRule) out.now = nowRule.a;
+    else if (axis === 'x') {
+      const rowNow = out.lanes.find((r) => r.now !== undefined);
+      if (rowNow) out.now = rowNow.now;
+    }
+    if (out.trackEl) {
+      const view = viewOf(el, out.trackEl, axis);
+      if (view) out.view = view;
+    }
+    delete out.trackEl;
+    if (!out.back.length) delete out.back;
+    return { node: out, before: outsideBefore, after: outsideAfter };
+  };
+
+  /** Marks that tell something: a scale to read them against, words of
+   * their own, or colours that differ. A row of grips over a plain band is
+   * a range control, read as its controls. */
+  const meaningful = (marks, scaled, sliders) => {
+    const placed = marks.filter((m) => m.k === 'bar' || m.k === 'ms' || m.k === 'pt');
+    if (scaled) return true;
+    const said = placed.filter((m) => m.t || m.tip).length;
+    if (said >= placed.length * 0.3) return true;
+    if (sliders) return false;
+    return new Set(placed.map((m) => m.c ?? '')).size >= 2 || placed.length >= 6;
+  };
+
+  const laneRow = (row, words, marks, rules) => {
+    const r = { key: keyOf(row) };
+    const id = row.getAttribute('data-marble-id') || row.getAttribute('data-for') || row.getAttribute('data-id') || row.getAttribute('data-key');
+    if (id) r.id = id;
+    if (words.name) r.t = words.name.t.slice(0, 160);
+    if (words.rest.length) r.s = words.rest.join(' · ').slice(0, 120);
+    if (words.check) r.check = words.check;
+    if (words.fold) r.fold = words.fold;
+    if (words.open) r.open = words.open;
+    if (words.acts.length) r.acts = words.acts.slice(0, 8);
+    const level = Number(row.getAttribute('aria-level') || row.getAttribute('data-depth') || getComputedStyle(row).getPropertyValue('--depth')) || 0;
+    if (row.hasAttribute('aria-level') || row.hasAttribute('data-depth') || getComputedStyle(row).getPropertyValue('--depth').trim()) r.depth = Math.max(0, Math.min(6, level - (row.hasAttribute('aria-level') ? 1 : 0)));
+    const first = words.check?.key ? elementOf(words.check.key) : words.name?.el;
+    if (first) r._x = first.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    if (marks.length) r.marks = marks.slice(0, 60);
+    if (rules.length) r.rules = rules;
+    const now = rules.find((m) => m.now);
+    if (now) r.now = now.a;
+    // A row that places nothing but a faint span over its days, and is set
+    // apart (bold words, its own ground), heads the rows under it.
+    const placesNothing = !marks.some((m) => m.k === 'bar' || m.k === 'ms' || m.k === 'pt');
+    const cs = getComputedStyle(row);
+    const ground = hex(cs.backgroundColor) && cs.backgroundColor !== getComputedStyle(row.parentElement).backgroundColor;
+    if (placesNothing && words.name && (weightOf(words.name.cs) >= 600 || ground)) r.g = true;
+    if (words.check?.on) r.done = true;
+    return r;
+  };
+
+  // ---- one track on its own
+
+  /** A single track placing marks along its length (a strip of dots, a
+   * clip timeline, a range with zones), with its scale beside it when there
+   * is one: lanes of one row. */
+  const stripOf = (el, cs) => {
+    if (cs.position === 'static') return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 120 || r.width < r.height * 1.6) return null;
+    const raw = marksOfAbs({ el });
+    if (raw.length < 3) return null;
+    const size = sizeOf(el);
+    const starts = new Set(raw.map((m) => Math.round(m.box.x / 4)));
+    const tops = new Set(raw.map((m) => Math.round(m.box.y / 4)));
+    if (starts.size < 3 || tops.size > Math.max(3, raw.length * 0.6)) return null;
+    if (raw.some((m) => m.box.w * m.box.h > size.W * size.H * 0.5)) return null;
+    // Words on their own, laid out along it, are a scale rather than data.
+    if (scaleOf(raw, size, 'x')) return null;
+    const marks = raw.map((m) => markOf(m, size, 'x', size.H));
+    const data = marks.filter((m) => m.k !== 'rule');
+    if (data.length < 2) return null;
+    const scaleBeside = [el.previousElementSibling, el.nextElementSibling].some((s) => s && absKids(s).length >= 2 && scaleOf(marksOfAbs({ el: s }), sizeOf(s), 'x'));
+    if (!meaningful(data, scaleBeside, Boolean(el.querySelector(':scope > [role="slider"]')))) return null;
+    const node = { k: 'lanes', key: figureKey(el, 'strip'), axis: 'x', len: Math.round(size.W), strip: true, lanes: [{ key: `${figureKey(el, 'strip')}:r`, marks: data.slice(0, 120) }] };
+    const rules = marks.filter((m) => m.k === 'rule').map((m) => ({ k: 'rule', a: m.a, b: m.b, c: m.c, t: m.tip || m.t, dash: m.dash }));
+    if (rules.length) node.back = rules;
+    const label = sayOf(el);
+    if (label) node.t = label;
+    for (const sib of [el.previousElementSibling, el.nextElementSibling]) {
+      if (!sib || node.ticks || SKIP.has(sib.tagName)) continue;
+      const host = absKids(sib).length >= 2 ? sib : null;
+      if (!host) continue;
+      const sr = host.getBoundingClientRect();
+      if (!sameish(sr.left + host.clientLeft, r.left + el.clientLeft, 4) || !sameish(host.clientWidth, el.clientWidth, 4)) continue;
+      const ticks = scaleOf(marksOfAbs({ el: host }), sizeOf(host), 'x');
+      if (ticks) {
+        node.ticks = ticks;
+        taken.add(host);
+      }
+    }
+    budget -= data.length;
+    return node;
+  };
+
+  // ---- a Gantt chart laid out as one grid
+
+  /** One grid holding the whole chart: names down a wide first column, a
+   * row of headings across the narrow ones, and bars spanning runs of
+   * columns in the rows under them. */
+  const gridLanesOf = (el, cs, children) => {
+    if (!cs.display.includes('grid')) return null;
+    const cols = cs.gridTemplateColumns.split(' ').map(parseFloat).filter((v) => v > 0);
+    if (cols.length < 6) return null;
+    const rest = cols.slice(1);
+    const med = [...rest].sort((a, b) => a - b)[Math.floor(rest.length / 2)];
+    if (cols[0] < med * 1.8 || rest.some((c) => Math.abs(c - med) > med * 0.35)) return null;
+    const er = el.getBoundingClientRect();
+    const gap = parseFloat(cs.columnGap) || 0;
+    const x0 = er.left + el.clientLeft + (parseFloat(cs.paddingLeft) || 0) + cols[0] + gap;
+    const W = rest.reduce((s, c) => s + c, 0) + gap * (rest.length - 1);
+    const items = children.flatMap((c) => (getComputedStyle(c).display === 'contents' ? [...c.children] : [c])).filter((c) => !SKIP.has(c.tagName) && styleOf(c));
+    const flow = items.filter((c) => !/^(absolute|fixed)$/.test(getComputedStyle(c).position));
+    const lines = [];
+    for (const c of flow) {
+      const r = c.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const mid = r.top + r.height / 2;
+      let line = lines.find((l) => mid >= l.top - 2 && mid <= l.bottom + 2);
+      if (!line) lines.push((line = { top: r.top, bottom: r.bottom, items: [] }));
+      line.top = Math.min(line.top, r.top);
+      line.bottom = Math.max(line.bottom, r.bottom);
+      line.items.push({ el: c, r, cs: getComputedStyle(c) });
+    }
+    lines.sort((a, b) => a.top - b.top);
+    if (lines.length < 3) return null;
+    const inLabel = (it) => it.r.right <= x0 + 2;
+    const asMark = (it) => ({ el: it.el, cs: it.cs, box: { x: it.r.left - x0, y: 0, w: it.r.width, h: it.r.height } });
+    const size = { W, H: er.height };
+    const node = { k: 'lanes', key: figureKey(el, 'lanes'), axis: 'x', len: Math.round(W), lanes: [] };
+    let first = 0;
+    const head = lines[0].items.filter((it) => !inLabel(it));
+    if (head.length >= 3 && head.every((it) => plain(it.el) && !hexa(it.cs.backgroundColor))) {
+      node.ticks = scaleOf(head.map(asMark), size, 'x');
+      const name = lines[0].items.find(inLabel);
+      if (name) node.ht = plain(name.el);
+      first = 1;
+    }
+    let placed = 0;
+    for (const line of lines.slice(first)) {
+      const label = line.items.filter(inLabel);
+      const marks = line.items.filter((it) => !inLabel(it) && (paintOf(it.el, it.cs) || plain(it.el)));
+      const words = label.length ? rowWords(label[0].el.parentElement === el ? label[0].el : label[0].el, null) : null;
+      const nameEl = label[0]?.el;
+      const row = { key: nameEl ? keyOf(nameEl) : `${keyOf(el)}:${node.lanes.length}` };
+      if (nameEl) {
+        const leaf = textLeaf(nameEl) ? nameEl : [...nameEl.querySelectorAll('*')].find((x) => textLeaf(x) && plain(x) && styleOf(x));
+        const loose = [...nameEl.childNodes].filter((x) => x.nodeType === 3 && x.data.trim()).map((x) => x.data.trim()).join(' ');
+        row.t = (loose || (leaf ? plain(leaf) : plain(nameEl))).slice(0, 160);
+        const hiddenWords = [...nameEl.children].filter((x) => !styleOf(x)).map((x) => (x.textContent || '').trim()).filter(Boolean);
+        if (words?.rest?.length) row.s = words.rest.join(' · ').slice(0, 120);
+        else if (hiddenWords.length) row.s = hiddenWords.join(' · ').slice(0, 120);
+        if (words?.check) row.check = words.check;
+      }
+      const ms = marks.map((it) => markOf(asMark(it), size, 'x', line.bottom - line.top));
+      if (ms.length) row.marks = ms;
+      placed += ms.filter((m) => m.k !== 'band').length;
+      if (row.t || ms.length) node.lanes.push(row);
+      budget -= 1;
+    }
+    if (placed < 2 || node.lanes.length < 2) return null;
+    // Lines laid over the grid: now, a deadline.
+    const over = items.filter((c) => /^(absolute|fixed)$/.test(getComputedStyle(c).position)).map((c) => {
+      const r = c.getBoundingClientRect();
+      return { el: c, cs: getComputedStyle(c), box: { x: r.left - x0, y: r.top - er.top, w: r.width, h: r.height } };
+    });
+    const back = backOf(over, size, 'x', er.height);
+    if (back.length) {
+      node.back = back;
+      const now = back.find((b) => b.now);
+      if (now) node.now = now.a;
+    }
+    const steps = (node.ticks ?? []).map((tk) => tk.b - tk.a).filter((v) => v > 0).sort((a, b) => a - b);
+    if (steps.length >= 3) node.snap = r4(steps[Math.floor(steps.length / 2)]);
+    return node;
+  };
+
+  // ---- a grid of cells
+
+  /** Small boxes in rows and columns, each a colour, a tick or a few
+   * letters: a heatmap, a habit grid, a month, a well plate. */
+  const matrixOf = (el, children) => {
+    if (children.length < 12) return null;
+    const boxes = children.map((c) => ({ c, r: c.getBoundingClientRect(), t: plain(c) }));
+    let cells = boxes.filter((b) => b.r.width >= 4 && b.r.height >= 4 && b.r.width <= 72 && b.r.height <= 72 && b.t.length <= 3 && !b.c.querySelector('img, video, canvas, select, textarea'));
+    if (cells.length < 10 || cells.length < children.length * 0.6) return null;
+    const ws = cells.map((b) => b.r.width).sort((a, b) => a - b);
+    const med = ws[Math.floor(ws.length / 2)];
+    cells = cells.filter((b) => Math.abs(b.r.width - med) <= med * 0.4);
+    if (cells.length < 10) return null;
+    // A grid of cells means something only if they differ: in colour, in
+    // words, or in being pressed.
+    const paints = new Set(cells.map((b) => paintOf(b.c)?.c ?? '-'));
+    const texts = new Set(cells.map((b) => b.t));
+    if (paints.size < 2 && texts.size < 3) return null;
+    const rowsAt = [];
+    for (const b of cells) {
+      const y = b.r.top + b.r.height / 2;
+      let row = rowsAt.find((r) => Math.abs(r.y - y) <= Math.max(3, b.r.height * 0.3));
+      if (!row) rowsAt.push((row = { y, cells: [] }));
+      row.cells.push(b);
+    }
+    const colsAt = [];
+    for (const b of cells) {
+      const x = b.r.left + b.r.width / 2;
+      if (!colsAt.some((v) => Math.abs(v - x) <= Math.max(3, b.r.width * 0.3))) colsAt.push(x);
+    }
+    colsAt.sort((a, b) => a - b);
+    rowsAt.sort((a, b) => a.y - b.y);
+    // A first row with no paint over rows that have it is the columns'
+    // names (months over weeks), not cells.
+    const painted = (b) => Boolean(paintOf(b.c));
+    const headRows = [];
+    while (rowsAt.length > 1 && !rowsAt[0].cells.some(painted) && rowsAt.slice(1).some((r) => r.cells.some(painted))) {
+      headRows.push(rowsAt.shift());
+    }
+    for (const r of rowsAt) r.cells = r.cells.filter((b) => b.t || painted(b) || interactive(b.c));
+    cells = rowsAt.flatMap((r) => r.cells);
+    if (cells.length < 8) return null;
+    if (colsAt.length < 3 || (rowsAt.length < 2 && colsAt.length < 7)) return null;
+    const colOf = (x) => colsAt.reduce((best, v, i) => (Math.abs(v - x) < Math.abs(colsAt[best] - x) ? i : best), 0);
+    const top = Math.min(...cells.map((b) => b.r.top));
+    const left = Math.min(...cells.map((b) => b.r.left));
+    const labels = [...boxes.filter((b) => !cells.includes(b) && b.t && b.t.length <= 40 && !headRows.some((r) => r.cells.includes(b))), ...headRows.flatMap((r) => r.cells.filter((b) => b.t))];
+    const cols = colsAt.map(() => '');
+    const node = { k: 'matrix', key: figureKey(el, 'matrix'), cell: Math.round(med), grid: [] };
+    for (const l of labels) {
+      if (l.r.bottom <= top + 2) cols[colOf(l.r.left + Math.min(l.r.width, med) / 2)] ||= l.t;
+    }
+    for (const row of rowsAt) {
+      const label = labels.find((l) => l.r.right <= left + 2 && Math.abs(l.r.top + l.r.height / 2 - row.y) <= Math.max(6, med * 0.6));
+      const out = { cells: [] };
+      if (label) out.t = label.t;
+      for (const b of row.cells.sort((p, q) => p.r.left - q.r.left)) {
+        budget -= 1;
+        const cs = getComputedStyle(b.c);
+        const cell = { i: colOf(b.r.left + b.r.width / 2), key: keyOf(b.c) };
+        const paint = paintOf(b.c, cs);
+        if (paint) cell.c = paint.c;
+        if (b.t) cell.t = b.t;
+        const tip = sayOf(b.c);
+        if (tip && tip !== b.t) cell.tip = tip;
+        if (b.c.getAttribute('aria-pressed') === 'true' || b.c.getAttribute('aria-checked') === 'true' || b.c.getAttribute('aria-selected') === 'true' || (b.c.hasAttribute('data-marble-toggle') && toggleState(b.c))) cell.on = true;
+        if (interactive(b.c) || cs.cursor === 'pointer') cell.press = true;
+        if (parseFloat(cs.borderTopLeftRadius) >= b.r.width / 2 - 1) cell.round = true;
+        out.cells.push(cell);
+      }
+      node.grid.push(out);
+    }
+    if (cols.some(Boolean)) node.cols = cols;
+    node.n = colsAt.length;
+    return node;
+  };
+
+  // ---- a fill in a track
+
+  const meterOf = (el, cs) => {
+    const tag = el.tagName;
+    const label = () => labelFor(el) || el.getAttribute('aria-label') || el.getAttribute('title') || '';
+    if (tag === 'PROGRESS') return { k: 'meter', key: keyOf(el), v: el.max ? r4(el.value / el.max) : 0, t: label(), tint: hex(cs.accentColor) || undefined };
+    if (tag === 'METER') return { k: 'meter', key: keyOf(el), v: r4((el.value - el.min) / Math.max(1e-9, el.max - el.min)), t: label() };
+    const role = el.getAttribute('role');
+    if ((role === 'progressbar' || role === 'meter') && el.hasAttribute('aria-valuenow')) {
+      const now = Number(el.getAttribute('aria-valuenow'));
+      const min = Number(el.getAttribute('aria-valuemin') ?? 0);
+      const max = Number(el.getAttribute('aria-valuemax') ?? 100);
+      return { k: 'meter', key: keyOf(el), v: r4((now - min) / Math.max(1e-9, max - min)), t: label(), val: el.getAttribute('aria-valuetext') || undefined };
+    }
+    // A track holding one fill: the fill's share of the track is the value.
+    const r = el.getBoundingClientRect();
+    if (r.height < 2 || r.height > 28 || r.width < 36 || r.width < r.height * 3) return null;
+    if (plain(el) || interactive(el)) return null;
+    const kids = [...el.children].filter((c) => !SKIP.has(c.tagName) && styleOf(c));
+    if (kids.length < 1 || kids.length > 2) return null;
+    const track = paintOf(el, cs);
+    if (!track) return null;
+    const fill = kids.find((c) => hexa(getComputedStyle(c).backgroundColor) || paintOf(c));
+    if (!fill) return null;
+    const fr = fill.getBoundingClientRect();
+    const fp = paintOf(fill);
+    if (!fp || fp.c === track.c || fr.height < r.height * 0.4) return null;
+    if (fr.width >= fr.height * 0.8 && fr.width <= fr.height * 1.25 && parseFloat(getComputedStyle(fill).borderTopLeftRadius) >= fr.height / 2 - 1 && fr.width < r.width * 0.3) return null; // a switch's knob
+    const fromLeft = sameish(fr.left, r.left + el.clientLeft, 3);
+    const fromRight = sameish(fr.right, r.right - el.clientLeft, 3);
+    const node = { k: 'meter', key: keyOf(el), v: r4(Math.max(0, Math.min(1, fr.width / (el.clientWidth || r.width)))), tint: fp.c, track: track.c };
+    if (!fromLeft && !fromRight) {
+      // Set off from a middle line (a change up or down): where it starts too.
+      node.a = r4((fr.left - r.left) / r.width);
+    } else if (fromRight && !fromLeft) node.a = r4(1 - node.v);
+    const said = sayOf(el) || sayOf(fill);
+    if (said) node.t = said;
+    return node;
+  };
+
+  // ---- marks on two axes
+
+  /** Marks placed in both directions inside one box: a scatter, a 2×2. */
+  const planeOf = (el, cs) => {
+    if (cs.position === 'static') return null;
+    const kids = absKids(el);
+    if (kids.length < 4) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 160 || r.height < 120) return null;
+    const size = sizeOf(el);
+    // Where each part shows, after any translate that centres it.
+    const pr = el.getBoundingClientRect();
+    const boxes = kids.map((k) => {
+      const r = k.getBoundingClientRect();
+      return { el: k, cs: getComputedStyle(k), box: { x: r.left - pr.left - el.clientLeft, y: r.top - pr.top - el.clientTop, w: r.width, h: r.height } };
+    });
+    // Words placed at the edges are the axes' names; boxes as big as a
+    // quarter of the plane are its regions; the rest are its marks.
+    const marks = [];
+    const labels = [];
+    const regions = [];
+    for (const b of boxes) {
+      const { x, y, w, h } = b.box;
+      // A part holding a page of its own (a frame on a board, the board's
+      // world) makes this a canvas, not a figure.
+      if (b.el.getElementsByTagName('*').length > 14 || interactive(b.el) && b.el.children.length > 2) return null;
+      if (w >= size.W * 0.35 && h >= size.H * 0.35) { regions.push(b); continue; }
+      if (w * h > size.W * size.H * 0.08) return null; // cards on a board, not marks
+      const words = wordsIn(b.el);
+      const edge = x <= 14 || y <= 14 || x + w >= size.W - 14 || y + h >= size.H - 14;
+      if (words && edge && !paintOf(b.el, b.cs)) labels.push(b);
+      else marks.push(b);
+    }
+    if (marks.length < 4) return null;
+    const xs = new Set(marks.map((m) => Math.round(m.box.x / 6)));
+    const ys = new Set(marks.map((m) => Math.round(m.box.y / 6)));
+    if (xs.size < 3 || ys.size < 3) return null;
+    // A board of free cards or sticky notes is a canvas, not a figure.
+    const bigWords = marks.filter((m) => wordsIn(m.el).length > 60).length;
+    if (bigWords > marks.length * 0.3) return null;
+    const node = { k: 'plane', key: figureKey(el, 'plane'), ar: r4(size.W / Math.max(1, size.H)), marks: [], labels: [] };
+    for (const m of marks.slice(0, 300)) {
+      budget -= 1;
+      const { x, y, w, h } = m.box;
+      const p = paintOf(m.el, m.cs);
+      const mark = { key: keyOf(m.el), x: r4((x + w / 2) / size.W), y: r4((y + h / 2) / size.H), w: r4(w / size.W), h: r4(h / size.H) };
+      if (p) mark.c = p.c;
+      const words = wordsIn(m.el);
+      if (words) mark.t = words.slice(0, 60);
+      const tip = sayOf(m.el);
+      if (tip && tip !== words) mark.tip = tip;
+      if (parseFloat(m.cs.borderTopLeftRadius) >= Math.min(w, h) / 2 - 1) mark.round = true;
+      if (interactive(m.el) || m.cs.cursor === 'pointer') mark.press = true;
+      node.marks.push(mark);
+    }
+    for (const l of labels) {
+      const { x, y, w, h } = l.box;
+      node.labels.push({ t: wordsIn(l.el).slice(0, 60), x: r4((x + w / 2) / size.W), y: r4((y + h / 2) / size.H) });
+    }
+    for (const g of regions) {
+      const { x, y, w, h } = g.box;
+      const p = paintOf(g.el, g.cs);
+      (node.regions ??= []).push({ x: r4(x / size.W), y: r4(y / size.H), w: r4(w / size.W), h: r4(h / size.H), c: p?.c, t: wordsIn(g.el).slice(0, 60) || undefined });
+    }
+    if (!node.labels.length) delete node.labels;
+    return node;
+  };
+
+  // ---- a hand on a mark, from the app
+
+  /** A drag replayed on the page's own mark: pressed where a mouse would
+   * press it (its middle, or one end), carried by a share of its track, and
+   * let go. The page's own drag code moves it and files the change. */
+  const dragMark = (el, value) => {
+    const v = value || {};
+    const track = el.offsetParent || el.parentElement;
+    const tr = track.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const axis = v.axis === 'y' ? 'y' : 'x';
+    let grip = el;
+    let x = r.left + r.width / 2;
+    let y = r.top + r.height / 2;
+    if (v.edge === 'start' || v.edge === 'end') {
+      const handles = [...el.children].filter((c) => /resize/.test(getComputedStyle(c).cursor));
+      const pick = handles.sort((p, q) => p.getBoundingClientRect().left - q.getBoundingClientRect().left)[v.edge === 'start' ? 0 : handles.length - 1];
+      if (pick) {
+        grip = pick;
+        const hr = pick.getBoundingClientRect();
+        x = hr.left + hr.width / 2;
+        y = hr.top + hr.height / 2;
+      } else if (axis === 'x') x = v.edge === 'start' ? r.left + 2 : r.right - 2;
+      else y = v.edge === 'start' ? r.top + 2 : r.bottom - 2;
+    }
+    const dx = axis === 'x' ? (Number(v.d) || 0) * (track.clientWidth || tr.width) : 0;
+    const dy = axis === 'y' ? (Number(v.d) || 0) * (track.clientHeight || tr.height) : 0;
+    const at = (px, py, extra = {}) => ({ clientX: px, clientY: py, screenX: px, screenY: py, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
+    fire(grip, 'pointerdown', at(x, y));
+    fire(grip, 'mousedown', at(x, y));
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      const px = x + (dx * i) / steps;
+      const py = y + (dy * i) / steps;
+      fire(grip, 'pointermove', at(px, py));
+      fire(grip, 'mousemove', at(px, py));
+    }
+    fire(grip, 'pointerup', at(x + dx, y + dy, { buttons: 0 }));
+    fire(grip, 'mouseup', at(x + dx, y + dy, { buttons: 0 }));
+    return true;
+  };
+
   // ------------------------------------------------------------------ the walk
 
   let budget = 6000;
+  // Parts a figure has already read (a strip's scale set beside it).
+  let taken = new WeakSet();
 
   // ------------------------------------------------------------------ DPML
 
@@ -1064,6 +2071,28 @@
     return out;
   };
 
+  const meterRowOf = (item) => {
+    let found = null;
+    let count = 0;
+    const words = [];
+    const visit = (n, d) => {
+      for (const c of n.children) {
+        if (SKIP.has(c.tagName) || hostChrome(c)) continue;
+        const cs = styleOf(c);
+        if (!cs) continue;
+        const m = c.childElementCount <= 2 && !plain(c) ? meterOf(c, cs) : null;
+        if (m) { found = m; count += 1; continue; }
+        if (textLeaf(c) && plain(c)) { words.push(plain(c)); continue; }
+        if (d < 3) visit(c, d + 1);
+      }
+    };
+    visit(item, 0);
+    if (count !== 1 || words.length > 3) return null;
+    const reading = words.find((w) => /\d/.test(w) && w.length <= 16);
+    const name = words.find((w) => w !== reading);
+    return { ...found, key: keyOf(item), t: found.t || name || '', val: found.val || reading || undefined };
+  };
+
   const collection = (el, cs, children) => {
     const counts = new Map();
     for (const child of children) counts.set(signature(child), (counts.get(signature(child)) ?? 0) + 1);
@@ -1110,6 +2139,10 @@
       }).filter(Boolean);
       return [...before, ...controls, ...after];
     }
+    // Rows that are each a name, a fill in a track and a reading are a list
+    // of meters: a bar chart, read as bars.
+    const meters = items.map(meterRowOf);
+    if (meters.every(Boolean)) return [...before, { k: 'group', key: `${keyOf(el)}:meters`, c: meters }, ...after];
     const cards = items.map((item) => {
       budget -= 1;
       const card = { key: keyOf(item), ...summary(item) };
@@ -1131,9 +2164,32 @@
     return [...before, node, ...after];
   };
 
+  /** Rows read as lanes, when a few of them have a track that places marks:
+   * the lanes, with whatever sits beside them read as it always is. */
+  const figureRows = (el, rows) => {
+    if (rows.length < 3) return null;
+    let tracked = 0;
+    for (const row of rows.slice(0, 5)) {
+      const t = trackOf(row);
+      if ((t && absKids(t.el).length) || gridTrackOf(row)) tracked += 1;
+      if (tracked >= 2) break;
+    }
+    if (tracked < 2) return null;
+    const found = lanesOf(el, rows);
+    if (!found) return null;
+    budget -= found.node.lanes.length;
+    const side = (els) => els.flatMap((c) => {
+      const n = walk(c);
+      return n ? (Array.isArray(n) ? n : [n]) : [];
+    });
+    const before = side(found.before);
+    const after = side(found.after);
+    return before.length || after.length ? [...before, found.node, ...after] : found.node;
+  };
+
   function walk(el) {
     if (budget <= 0) return null;
-    if (SKIP.has(el.tagName) || hostChrome(el)) return null;
+    if (SKIP.has(el.tagName) || hostChrome(el) || taken.has(el)) return null;
     const cs = getComputedStyle(el);
     if (!shown(el, cs)) return null;
     budget -= 1;
@@ -1184,7 +2240,24 @@
       return { k: 'details', key: keyOf(el), t: summaryEl ? plain(summaryEl) : 'Details', open: el.open, toggle: summaryEl ? keyOf(summaryEl) : null, c: body };
     }
 
-    if (tag === 'TABLE') return table(el);
+    if (tag === 'TABLE') {
+      // A table can be a figure too: a Gantt chart in rows, or a plate of
+      // coloured wells.
+      const lanes = figureRows(el, [...el.rows].filter((r) => shown(r, getComputedStyle(r))));
+      if (lanes) return lanes;
+      const cells = [...el.querySelectorAll('td, th')];
+      if (cells.length >= 12 && new Set(cells.map((c) => paintOf(c)?.c ?? '-')).size >= 3) {
+        const m = matrixOf(el, cells);
+        if (m) return m;
+      }
+      return table(el);
+    }
+
+    // A fill in a track, a progress bar or a meter: its value, not nothing.
+    if (tag === 'PROGRESS' || tag === 'METER' || /^(progressbar|meter)$/.test(el.getAttribute('role') || '') || (el.childElementCount && el.childElementCount <= 2 && !el.textContent.trim())) {
+      const meter = meterOf(el, cs);
+      if (meter) return meter;
+    }
 
     if ((tag === 'UL' || tag === 'OL') && el.children.length) {
       const items = [...el.children].filter((li) => li.tagName === 'LI' && shown(li, getComputedStyle(li)));
@@ -1204,6 +2277,29 @@
     }
 
     const children = [...el.children].filter((c) => !SKIP.has(c.tagName) && !hostChrome(c) && shown(c, getComputedStyle(c)));
+
+    // Figures, read by where things sit: rows on a shared axis, marks on two
+    // axes, a grid of cells.
+    const figure = children.length >= 3 ? figureRows(el, children) : null;
+    if (figure) return figure;
+    if (children.length >= 6) {
+      const grid = gridLanesOf(el, cs, children);
+      if (grid) return grid;
+    }
+    if (cs.position !== 'static' && children.length >= 3) {
+      const strip = stripOf(el, cs);
+      if (strip) return strip;
+    }
+    if (cs.position !== 'static' && children.length >= 4) {
+      const plane = planeOf(el, cs);
+      if (plane) return plane;
+    }
+    if (children.length >= 12 || (children.length >= 2 && children.every((c) => c.childElementCount >= 5 && signature(c) === signature(children[0])))) {
+      const pool = children.length >= 12 ? children : children.flatMap((c) => [...c.children].filter((k) => !SKIP.has(k.tagName) && shown(k, getComputedStyle(k))));
+      const m = matrixOf(el, pool);
+      if (m) return m;
+    }
+
     const grouped = children.length >= 2 ? collection(el, cs, children) : null;
     if (grouped) return grouped;
 
@@ -1346,6 +2442,20 @@
       if (n.c) n.c = labelled(n.c);
       for (const item of n.items ?? []) if (item.c) item.c = labelled(item.c);
       const next = nodes[i + 1];
+      // Words the control already says as its own label, set beside it again.
+      if (next && LABELLED.has(next.k) && next.seen && shortLine(n, 40) && wordsOf_(n.t).replace(/:$/, '') === wordsOf_(next.t)) continue;
+      // A meter takes the short words before it as its name, and a number
+      // after it as its reading.
+      if (next && next.k === 'meter' && !next.t && shortLine(n, 40)) {
+        next.t = wordsOf_(n.t).replace(/:$/, '');
+        continue;
+      }
+      if (n.k === 'meter' && !n.val && next && shortLine(next, 16) && /\d/.test(wordsOf_(next.t))) {
+        n.val = wordsOf_(next.t);
+        out.push(n);
+        i += 1;
+        continue;
+      }
       if (next && LABELLED.has(next.k) && !next.seen && shortLine(n, 32)) {
         if (next.t && next.t !== wordsOf_(n.t)) next.name = next.t;
         next.t = wordsOf_(n.t).replace(/:$/, '');
@@ -1748,6 +2858,7 @@
     base = parseFloat(bcs.fontSize) || 16;
     inkColour = bcs.color;
     budget = 6000;
+    taken = new WeakSet();
     const start = performance.now();
     try {
       dpRegions = window.__dpmlRead ? new Set(window.__dpmlRead.regions(body)) : null;
@@ -2000,6 +3111,11 @@
       }
       case 'tick':
         tickLine(el);
+        break;
+      case 'drag':
+        // A mark of a figure carried along its axis, or one end pulled.
+        dragMark(el, value);
+        quietUntil = Date.now() + 200;
         break;
       case 'select': {
         // Where the person's caret or selection is in a writing surface, so a

@@ -44,6 +44,9 @@ final class DemoDriveClient: DriveClient {
             DriveItem(kind: .doc, path: "Work/Sprint Board", title: "Sprint 14", modified: now.addingTimeInterval(-60 * 60 * 7)),
             DriveItem(kind: .doc, path: "Reading/Notebook", title: "Notebook", modified: now.addingTimeInterval(-60 * 60 * 5)),
             DriveItem(kind: .doc, path: "Days/today", title: "Two drafts before the garden", modified: now.addingTimeInterval(-60 * 60 * 2)),
+            DriveItem(kind: .doc, path: "Plans/Launch Plan", title: "Spring launch", modified: now.addingTimeInterval(-60 * 60 * 4)),
+            DriveItem(kind: .doc, path: "Plans/Studio Week", title: "Studio week", modified: now.addingTimeInterval(-60 * 60 * 28)),
+            DriveItem(kind: .doc, path: "Home/Garden Log", title: "Garden log", modified: now.addingTimeInterval(-60 * 60 * 52)),
         ]
     }
 
