@@ -46,12 +46,26 @@ struct DPRawField: Decodable {
     let role: String?
     let a: [String: String]?
     let options: [DPRawOption]?
+    /// A records field's own fields: the shape of every record's nested collection.
+    let fields: [DPRawField]?
 }
 
 struct DPRawOption: Decodable {
     let id: String?
     let value: String
     let label: String
+    /// The most records this option may hold (a board column's limit).
+    let limit: Double?
+    /// The options a record may move to from this one.
+    let to: [String]?
+}
+
+/// A record's nested collection, as the file holds it: its own element's
+/// attributes and its records, with no fields of its own.
+struct DPRawNested: Decodable {
+    let id: String?
+    let a: [String: String]?
+    let items: [DPRawItem]
 }
 
 struct DPRawText: Decodable {
@@ -71,6 +85,8 @@ struct DPRawItem: Decodable {
     let a: [String: String]
     let t: [String: DPRawText]
     let img: [String: DPRawImage]?
+    let key: String?
+    let sub: [String: DPRawNested]?
 }
 
 struct DPRawRun: Decodable {
@@ -85,6 +101,8 @@ struct DPOption: Identifiable, Equatable {
     let id: String
     let value: String
     let label: String
+    var limit: Int? = nil
+    var to: [String]? = nil
 }
 
 struct DPField: Identifiable, Equatable {
@@ -95,8 +113,19 @@ struct DPField: Identifiable, Equatable {
     let role: String?
     let attrs: [String: String]
     let options: [DPOption]
+    /// A records field's own fields.
+    var fields: [DPField] = []
 
     var isWords: Bool { type == "text" || type == "long-text" }
+    /// Kept as an attribute on the record (not words, a picture or records).
+    var isScalar: Bool { !isWords && type != "image" && type != "records" }
+    /// Worked out from the record, never stored, never edited.
+    var isCalc: Bool { attrs["calc"] != nil }
+    /// A toggle at most one record in its collection has on.
+    var isOne: Bool { type == "toggle" && attrs["one"] != nil }
+    var isRequired: Bool { attrs["required"] != nil }
+    /// The values of a tags or refs field, in order.
+    static func list(_ s: String?) -> [String] { (s ?? "").split(whereSeparator: { $0.isWhitespace }).map(String.init) }
     var isTitle: Bool { role == "title" || (role == nil && name == "title") }
     func option(_ value: String?) -> DPOption? { options.first { $0.value == value } }
 }
@@ -131,14 +160,22 @@ final class DPItem: Identifiable {
     var images: [String: DPImage]
     /// The order its field elements sit in, so the record serializes as it was.
     var order: [String]
+    /// Its name for references, unique in its collection.
+    var key: String?
+    /// Its nested collections, one per records field, by field name.
+    var sub: [String: DPNode] = [:]
 
-    init(id: String, attrs: [String: String] = [:], texts: [String: DPText] = [:], images: [String: DPImage] = [:], order: [String] = []) {
+    init(id: String, attrs: [String: String] = [:], texts: [String: DPText] = [:], images: [String: DPImage] = [:], order: [String] = [], key: String? = nil) {
         self.id = id
         self.attrs = attrs
         self.texts = texts
         self.images = images
         self.order = order.isEmpty ? Array(texts.keys).sorted() + Array(images.keys).sorted() : order
+        self.key = key
     }
+
+    /// What a reference to this record holds: its key, else its id.
+    var refKey: String { key ?? id }
 
     func words(_ field: String) -> String { texts[field]?.text ?? "" }
     func has(_ field: String) -> Bool { attrs[field] != nil }
@@ -163,6 +200,13 @@ final class DPNode: Identifiable {
     /// A form's field (kind "field"): its definition; its value is attrs["value"].
     var field: DPField?
     @ObservationIgnored weak var parent: DPNode?
+    /// A nested collection: the records field it holds, the record that holds
+    /// it, whether its element is in the file yet, and that element's own
+    /// attributes (the rest come from the field).
+    var nestedField: String?
+    @ObservationIgnored weak var ownerItem: DPItem?
+    var inFile = true
+    var fileAttrs: [String: String] = [:]
 
     init(id: String, kind: String, attrs: [String: String] = [:]) {
         self.id = id
@@ -175,6 +219,8 @@ final class DPNode: Identifiable {
     }
 
     func attr(_ name: String) -> String? { attrs[name] }
+    /// A collection's actions (dp-action children).
+    var actions: [DPNode] { children.filter { $0.kind == "action" } }
     func field(named name: String) -> DPField? { fields.first { $0.name == name } }
     var titleField: DPField? { fields.first { $0.isTitle } ?? fields.first { $0.isWords } }
     /// The names in a space-separated attribute (`show`, `fields`).
@@ -190,24 +236,54 @@ enum DPDecode {
 
     static func id(_ raw: String?) -> String {
         if let raw, !raw.isEmpty { return raw }
+        return fresh()
+    }
+
+    /// An id shaped like Marble's, for a part not yet in the file.
+    static func fresh() -> String {
         anon += 1
-        return "dp-anon-\(anon)"
+        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        return "n" + String((0..<7).map { _ in chars.randomElement()! })
     }
 
     static func field(_ f: DPRawField) -> DPField {
         let name = f.name ?? ""
-        return DPField(id: id(f.id), name: name, type: f.type ?? "text", label: f.label ?? name, role: f.role,
-                       attrs: f.a ?? [:], options: (f.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label) })
+        var out = DPField(id: id(f.id), name: name, type: f.type ?? "text", label: f.label ?? name, role: f.role,
+                          attrs: f.a ?? [:], options: (f.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label, limit: $0.limit.map { Int($0) }, to: $0.to) })
+        out.fields = (f.fields ?? []).map(field)
+        return out
     }
 
-    static func item(_ r: DPRawItem) -> DPItem {
+    /// A records field's view attributes, which every record's nested collection takes.
+    static func nestedAttrs(_ f: DPField, file: [String: String]) -> [String: String] {
+        var a = f.attrs
+        for k in ["name", "type", "label", "role", "calc", "required", "one"] { a.removeValue(forKey: k) }
+        for (k, v) in file where k != "field" && k != "data-marble-id" { a[k] = v }
+        a["field"] = f.name
+        return a
+    }
+
+    static func item(_ r: DPRawItem, fields: [DPField] = []) -> DPItem {
         var texts: [String: DPText] = [:]
         for (k, t) in r.t { texts[k] = DPText(id: id(t.id), text: t.text, tag: t.tag ?? "span") }
         var images: [String: DPImage] = [:]
         for (k, i) in r.img ?? [:] { images[k] = DPImage(id: id(i.id), src: i.src ?? "", alt: i.alt ?? "") }
         var attrs = r.a
         attrs.removeValue(forKey: "data-marble-id")
-        return DPItem(id: id(r.id), attrs: attrs, texts: texts, images: images)
+        let it = DPItem(id: id(r.id), attrs: attrs, texts: texts, images: images, key: r.key)
+        for f in fields where f.type == "records" {
+            let raw = r.sub?[f.name]
+            let n = DPNode(id: id(raw?.id), kind: "collection", attrs: nestedAttrs(f, file: raw?.a ?? [:]))
+            n.fields = f.fields
+            n.items = (raw?.items ?? []).map { item($0, fields: f.fields) }
+            n.nestedField = f.name
+            n.ownerItem = it
+            n.inFile = raw != nil
+            n.fileAttrs = (raw?.a ?? [:]).filter { $0.key != "data-marble-id" }
+            if n.fileAttrs["field"] == nil { n.fileAttrs["field"] = f.name }
+            it.sub[f.name] = n
+        }
+        return it
     }
 
     static func node(_ r: DPRawNode, parent: DPNode?) -> DPNode {
@@ -227,9 +303,9 @@ enum DPDecode {
             return DPRun(id: i, text: run.text, valueID: run.value?.id, valueAttrs: va)
         }
         n.fields = (r.fields ?? []).map(field)
-        n.items = (r.items ?? []).map(item)
+        n.items = (r.items ?? []).map { item($0, fields: n.fields) }
         if r.k == "field" {
-            n.field = field(DPRawField(id: r.id, name: r.name, type: r.type, label: r.label, role: r.role, a: r.a, options: r.options))
+            n.field = field(DPRawField(id: r.id, name: r.name, type: r.type, label: r.label, role: r.role, a: r.a, options: r.options, fields: nil))
         }
         n.children = (r.c ?? []).map { node($0, parent: n) }
         return n

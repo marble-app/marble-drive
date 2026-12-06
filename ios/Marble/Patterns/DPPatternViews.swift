@@ -27,8 +27,8 @@ struct DPOverviewDetailView: View {
 
     private var drawn: String {
         guard let c = collection else { return "push" }
-        let r = DPCollectionReading(node: c, width: width)
-        let overview = DPVocab.firstNeed("collection", "view", c.attrs["view"] ?? "list", groups: r.groups.count, columns: r.showFields.count)
+        let r = DPCollectionReading(node: c, width: width, doc: doc)
+        let overview = DPVocab.firstNeed("collection", "view", c.attrs["view"] ?? "list", groups: r.groups.count, columns: r.showFields.count, days: Int(c.attrs["days"] ?? "") ?? 14)
         return DPVocab.fitFor("overview-detail", "open-in", openIn, width: Double(width), overview: overview)
     }
 
@@ -75,6 +75,7 @@ struct DPOverviewDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .dpMeasureWidth($width)
+        .environment(\.dpOpen, open)
     }
 
     @ViewBuilder private func pane(_ c: DPNode) -> some View {
@@ -92,23 +93,35 @@ struct DPOverviewDetailView: View {
     }
 }
 
-/// The open record's fields, each one an editor that files its own op.
+/// The open record's fields, each one an editor that files its own op. A
+/// field with `when` shows only while it holds for this record; a records
+/// field is the record's own nested collection; a calc is read, not edited.
 struct DPDetailForm: View {
     let collection: DPNode
     let item: DPItem
     let fields: [String]
+    @Environment(DPDocument.self) private var doc
+    @State private var confirming: DPNode?
 
     private var shown: [DPField] {
-        fields.isEmpty ? collection.fields : fields.compactMap { collection.field(named: $0) }
+        let all = fields.isEmpty ? collection.fields : fields.compactMap { collection.field(named: $0) }
+        return all.filter { doc.holds($0.attrs["when"], for: item) }
     }
+    private var actions: [DPNode] { collection.actions.filter { $0.attrs["for"] == "item" && doc.offers($0, on: item) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if collection.attrs["parent-by"] != nil { DPBreadcrumbs(collection: collection, item: item) }
             ForEach(shown) { f in
                 if f.isTitle {
                     DPWordField(item: item, field: f, placeholder: f.label, big: true)
-                } else if f.type == "toggle" {
+                } else if f.type == "toggle" && !f.isCalc {
                     DPRecordEditor(field: f, item: item)
+                } else if f.type == "records", let sub = item.sub[f.name] {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(f.label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted)
+                        DPCollectionView(node: sub)
+                    }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(f.label).font(.footnote).foregroundStyle(DPStyle.muted)
@@ -116,8 +129,23 @@ struct DPDetailForm: View {
                     }
                 }
             }
+            if !actions.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(actions) { a in
+                        Button(a.attrs["label"] ?? "", role: a.attrs["remove"] != nil ? .destructive : nil) {
+                            if a.attrs["confirm"] != nil { confirming = a } else { doc.run(a, on: item) }
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(DPStyle.ink)
+                        .modifier(DPKey(key: a.attrs["key"]))
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .confirmationDialog(confirming?.attrs["confirm"] ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
+            if let a = confirming { Button(a.attrs["label"] ?? "", role: .destructive) { doc.run(a, on: item); confirming = nil } }
+        }
     }
 }
 
@@ -127,22 +155,238 @@ struct DPRecordEditor: View {
     let item: DPItem
     @Environment(DPDocument.self) private var doc
 
+    private var reading: DPCollectionReading? { doc.collection(of: item).map { DPCollectionReading(node: $0, width: 0, doc: doc) } }
+    private func set(_ v: String?) { doc.setAttr(item.id, field.name, v) }
+
+    /// A choice offers what its current option may move to (`to`), and no
+    /// option already at its limit.
+    private var choiceField: DPField {
+        let cur = item.attrs[field.name]
+        guard let c = doc.collection(of: item) else { return field }
+        let allowed = field.option(cur)?.to
+        let opts = field.options.filter { o in
+            if o.value == cur { return true }
+            if let allowed, !allowed.isEmpty, !allowed.contains(o.value) { return false }
+            if let limit = o.limit, c.items.filter({ $0.attrs[field.name] == o.value }).count >= limit { return false }
+            return true
+        }
+        return DPField(id: field.id, name: field.name, type: field.type, label: field.label, role: field.role, attrs: field.attrs, options: opts)
+    }
+
     var body: some View {
-        switch field.type {
-        case "text", "long-text":
-            DPWordField(item: item, field: field, placeholder: field.label)
-                .padding(8)
-                .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        case "choice":
-            DPChoicePicker(field: field, value: item.attrs[field.name] ?? field.options.first?.value ?? "") { doc.setAttr(item.id, field.name, $0) }
-        case "toggle":
-            Toggle(field.label, isOn: Binding(get: { item.has(field.name) }, set: { doc.setAttr(item.id, field.name, $0 ? "" : nil) }))
-        case "date":
-            DPDateEditor(value: item.attrs[field.name]) { doc.setAttr(item.id, field.name, $0) }
-        case "image":
-            if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt) }
-        default:
-            DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label)
+        if field.isCalc {
+            DPFieldValue(field: field, item: item, plain: true).font(.body.weight(.medium))
+        } else {
+            switch field.type {
+            case "text", "long-text":
+                DPWordField(item: item, field: field, placeholder: field.label)
+                    .padding(8)
+                    .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            case "choice":
+                DPChoicePicker(field: choiceField, value: item.attrs[field.name] ?? field.options.first?.value ?? "") { set($0) }
+            case "toggle":
+                Toggle(field.label, isOn: Binding(get: { item.has(field.name) }, set: { doc.setToggle(item, field.name, on: $0) }))
+            case "date":
+                DPDateEditor(value: item.attrs[field.name]) { set($0) }
+            case "datetime", "time":
+                DPTimeEditor(value: item.attrs[field.name], withDate: field.type == "datetime") { set($0) }
+            case "color":
+                DPColorEditor(value: item.attrs[field.name]) { set($0) }
+            case "range":
+                DPRangeEditor(value: item.attrs[field.name], attrs: field.attrs) { set($0) }
+            case "rating":
+                DPRatingEditor(value: item.attrs[field.name], max: Int(field.attrs["max"] ?? "") ?? 5) { set($0) }
+            case "tags":
+                DPTagsEditor(field: field, value: item.attrs[field.name]) { v, on in doc.setListValue(item, field.name, v, on: on) }
+            case "ref":
+                if let r = reading, let t = r.target(of: field) {
+                    DPRefPicker(field: field, target: t, value: item.attrs[field.name]) { set($0) }
+                }
+            case "refs":
+                if let r = reading, let t = r.target(of: field) {
+                    DPRefsEditor(field: field, target: t, value: item.attrs[field.name], reading: r) { v, on in doc.setListValue(item, field.name, v, on: on) }
+                }
+            case "dates":
+                let today = DPExpr.isoOf(DPExpr.todayDay())
+                let has = DPField.list(item.attrs[field.name]).contains(today)
+                HStack {
+                    Text("\(DPField.list(item.attrs[field.name]).count) days").foregroundStyle(DPStyle.muted)
+                    Spacer()
+                    Button(has ? "Done today" : "Tick today") { doc.toggleDate(item, field.name, today) }.buttonStyle(.bordered).tint(DPStyle.ink)
+                }
+            case "image":
+                if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt) }
+            default:
+                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label)
+            }
+        }
+    }
+}
+
+/// A date and time (or a time alone) as the file writes it: YYYY-MM-DDTHH:MM, HH:MM.
+struct DPTimeEditor: View {
+    let value: String?
+    let withDate: Bool
+    let set: (String?) -> Void
+
+    private static func formatter(_ withDate: Bool) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = withDate ? "yyyy-MM-dd'T'HH:mm" : "HH:mm"
+        return f
+    }
+
+    var body: some View {
+        let f = Self.formatter(withDate)
+        if let value, let d = f.date(from: String(value.prefix(withDate ? 16 : 5))) {
+            DatePicker("", selection: Binding(get: { d }, set: { set(f.string(from: $0)) }), displayedComponents: withDate ? [.date, .hourAndMinute] : [.hourAndMinute])
+                .labelsHidden()
+                .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+        } else {
+            Button(withDate ? "Add a date and time" : "Add a time") { set(withDate ? DPDocument.nowValue("now") : "09:00") }
+        }
+    }
+}
+
+struct DPColorEditor: View {
+    let value: String?
+    let set: (String?) -> Void
+
+    private static func hex(_ c: Color) -> String {
+        #if canImport(UIKit)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        #else
+        let n = NSColor(c).usingColorSpace(.sRGB) ?? .black
+        let r = n.redComponent, g = n.greenComponent, b = n.blueComponent
+        #endif
+        func h(_ x: CGFloat) -> String { String(format: "%02x", Int((min(max(x, 0), 1) * 255).rounded())) }
+        return "#" + h(r) + h(g) + h(b)
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ColorPicker("", selection: Binding(get: { Color(dpHex: value ?? "#888888") }, set: { set(Self.hex($0)) }), supportsOpacity: false)
+                .labelsHidden()
+            Text(value ?? "").monospaced().foregroundStyle(DPStyle.muted)
+        }
+    }
+}
+
+/// A slider that files one setAttr when the finger lifts, not on every step.
+struct DPRangeEditor: View {
+    let value: String?
+    let attrs: [String: String]
+    let set: (String?) -> Void
+    @State private var draft: Double = 0
+
+    private var lo: Double { Double(attrs["min"] ?? "") ?? 0 }
+    private var hi: Double { Double(attrs["max"] ?? "") ?? 100 }
+    private var step: Double { Double(attrs["step"] ?? "") ?? 1 }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Slider(value: $draft, in: lo...max(hi, lo + step), step: step, onEditingChanged: { editing in
+                if !editing { set(DPExpr.jsNumber(draft)) }
+            })
+            Text(DPExpr.jsNumber(draft)).monospacedDigit().frame(minWidth: 32, alignment: .trailing)
+        }
+        .onAppear { draft = Double(value ?? "") ?? lo }
+        .onChange(of: value) { _, now in draft = Double(now ?? "") ?? lo }
+    }
+}
+
+struct DPRatingEditor: View {
+    let value: String?
+    let max: Int
+    let set: (String?) -> Void
+
+    var body: some View {
+        let v = Int(Double(value ?? "") ?? 0)
+        HStack(spacing: 2) {
+            ForEach(1...Swift.max(max, 1), id: \.self) { i in
+                Button { set(i == v ? nil : String(i)) } label: {
+                    Image(systemName: i <= v ? "star.fill" : "star").font(.title3).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(i <= v ? DPStyle.ink : DPStyle.faint)
+                .accessibilityLabel("\(i) of \(max)")
+            }
+        }
+    }
+}
+
+/// Tags: each option a chip that turns on or off. A field with no options
+/// takes words, as a field does.
+struct DPTagsEditor: View {
+    let field: DPField
+    let value: String?
+    let toggle: (String, Bool) -> Void
+
+    var body: some View {
+        let on = Set(DPField.list(value))
+        DPFlow(spacing: 6, lineSpacing: 6) {
+            ForEach(field.options) { o in
+                Button { toggle(o.value, !on.contains(o.value)) } label: {
+                    Text(o.label)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(on.contains(o.value) ? DPStyle.ink : DPStyle.paper2, in: Capsule())
+                        .foregroundStyle(on.contains(o.value) ? DPStyle.paper : DPStyle.ink)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on.contains(o.value) ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// A ref: one record of another collection, by its title.
+struct DPRefPicker: View {
+    let field: DPField
+    let target: DPNode
+    let value: String?
+    let set: (String?) -> Void
+
+    var body: some View {
+        Picker(field.label, selection: Binding(get: { value ?? "" }, set: { set($0.isEmpty ? nil : $0) })) {
+            Text("None").tag("")
+            ForEach(target.items) { it in Text(it.words(target.titleField?.name ?? "title")).tag(it.refKey) }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+    }
+}
+
+/// Refs: the records named, as chips, and a menu to add or take one away.
+struct DPRefsEditor: View {
+    let field: DPField
+    let target: DPNode
+    let value: String?
+    let reading: DPCollectionReading
+    let toggle: (String, Bool) -> Void
+
+    var body: some View {
+        let on = DPField.list(value)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            DPFlow(spacing: 6) {
+                ForEach(on, id: \.self) { k in
+                    Text(reading.refTitle(field, k)).padding(.horizontal, 8).padding(.vertical, 4).background(DPStyle.paper3, in: Capsule())
+                }
+            }
+            Spacer(minLength: 0)
+            Menu {
+                ForEach(target.items) { it in
+                    let has = on.contains(it.refKey)
+                    Button { toggle(it.refKey, !has) } label: {
+                        if has { Label(it.words(target.titleField?.name ?? "title"), systemImage: "checkmark") } else { Text(it.words(target.titleField?.name ?? "title")) }
+                    }
+                }
+            } label: {
+                Image(systemName: "plus.circle").font(.title3).frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Change \(field.label)")
         }
     }
 }
@@ -203,7 +447,7 @@ struct DPScalarField: View {
             .padding(8)
             .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             #if os(iOS)
-            .keyboardType(type == "number" || type == "money" ? .decimalPad : (type == "url" ? .URL : .default))
+            .keyboardType(["number", "money", "range", "rating"].contains(type) ? .decimalPad : (type == "url" ? .URL : (type == "email" ? .emailAddress : .default)))
             .textInputAutocapitalization(type == "person" ? .words : .never)
             #endif
             .onAppear { draft = value ?? "" }
@@ -473,7 +717,7 @@ struct DPFormFieldView: View {
     @Environment(\.dpLabelsLeft) private var labelsLeft
 
     var body: some View {
-        if let f = node.field {
+        if let f = node.field, doc.shows(node) {
             VStack(alignment: .leading, spacing: 4) {
                 if f.type == "toggle" {
                     Toggle(f.label, isOn: Binding(get: { node.attrs["value"] != nil }, set: { doc.setAttr(node.id, "value", $0 ? "" : nil) }))
@@ -502,6 +746,20 @@ struct DPFormFieldView: View {
             DPChoicePicker(field: f, value: node.attrs["value"] ?? f.options.first?.value ?? "") { doc.setAttr(node.id, "value", $0) }
         case "date":
             DPDateEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
+        case "datetime", "time":
+            DPTimeEditor(value: node.attrs["value"], withDate: f.type == "datetime") { doc.setAttr(node.id, "value", $0) }
+        case "color":
+            DPColorEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
+        case "range":
+            DPRangeEditor(value: node.attrs["value"], attrs: f.attrs) { doc.setAttr(node.id, "value", $0) }
+        case "rating":
+            DPRatingEditor(value: node.attrs["value"], max: Int(f.attrs["max"] ?? "") ?? 5) { doc.setAttr(node.id, "value", $0) }
+        case "tags":
+            DPTagsEditor(field: f, value: node.attrs["value"]) { v, on in
+                var list = DPField.list(node.attrs["value"])
+                if on { if !list.contains(v) { list.append(v) } } else { list.removeAll { $0 == v } }
+                doc.setAttr(node.id, "value", list.isEmpty ? nil : list.joined(separator: " "))
+            }
         default:
             DPScalarField(id: node.id, name: "value", value: node.attrs["value"], type: f.type, placeholder: f.label)
         }

@@ -18,7 +18,7 @@ final class DPMLTests: XCTestCase {
 
     func testEveryFixtureDecodes() throws {
         let names = try JSONDecoder().decode([String].self, from: Data(contentsOf: url("index")))
-        XCTAssertTrue(Set(names).isSuperset(of: ["groceries", "reading", "sprint", "team"]), "\(names)")
+        XCTAssertTrue(Set(names).isSuperset(of: ["groceries", "reading", "sprint", "team", "pizza21", "usecases", "inbox", "calendar", "plan", "invoice", "checkout", "review", "habits", "files", "chat", "analytics", "notes", "settings21", "wishlist", "recipes", "hiring"]), "\(names)")
         for name in names {
             let doc = try document(name)
             XCTAssertFalse(doc.root.children.isEmpty, name)
@@ -33,7 +33,8 @@ final class DPMLTests: XCTestCase {
             let ctx = c["ctx"] as? [String: Any] ?? [:]
             let got = DPVocab.fitFor(c["pattern"] as! String, c["dim"] as! String, c["value"] as! String, width: (c["width"] as! NSNumber).doubleValue,
                                      groups: (ctx["groups"] as? NSNumber)?.intValue ?? 1, columns: (ctx["columns"] as? NSNumber)?.intValue ?? 0,
-                                     labels: (ctx["labels"] as? NSNumber)?.doubleValue ?? 0, overview: (ctx["overview"] as? NSNumber)?.doubleValue ?? 0)
+                                     labels: (ctx["labels"] as? NSNumber)?.doubleValue ?? 0, overview: (ctx["overview"] as? NSNumber)?.doubleValue ?? 0,
+                                     days: (ctx["days"] as? NSNumber)?.intValue ?? 0)
             if got != c["expect"] as? String { wrong += 1 }
         }
         XCTAssertEqual(wrong, 0, "fit cases that differ from vocab.mjs")
@@ -45,7 +46,8 @@ final class DPMLTests: XCTestCase {
         for c in cases {
             let name = c["fixture"] as! String
             if docs[name] == nil { docs[name] = try document(name) }
-            let got = DPDerive.derive(docs[name]!.collection(c["collection"] as? String), measure: c["measure"] as! String, whereClause: c["where"] as? String)
+            let d = docs[name]!
+            let got = DPDerive.derive(d.collection(c["collection"] as? String), measure: c["measure"] as! String, whereClause: c["where"] as? String, page: { d.pageTarget($0) })
             let want = (c["expect"] as? NSNumber)?.doubleValue
             if let want { XCTAssertEqual(got ?? .nan, want, accuracy: 1e-9, "\(c)") } else { XCTAssertNil(got, "\(c)") }
         }
@@ -82,5 +84,48 @@ final class DPMLTests: XCTestCase {
         XCTAssertEqual(DPVocab.fitFor("overview-detail", "open-in", "side-by-side", width: 393, overview: board), "push")
         XCTAssertEqual(DPVocab.fitFor("collection", "view", "data-table", width: 393, columns: 3), "stacked")
         XCTAssertEqual(DPVocab.fitFor("app", "nav", "sidebar", width: 393), "tab-bar")
+    }
+
+    /// 2.1: every calc, when and where in the fixtures gives the JavaScript's answer.
+    func testTheSameExpressionsAsTheWeb() throws {
+        let cases = try JSONDecoder().decode(DPExprCases.self, from: Data(contentsOf: url("exprs")))
+        XCTAssertGreaterThan(cases.cases.count, 1000)
+        var docs: [String: DPDocument] = [:]
+        for c in cases.cases where docs[c.fixture] == nil { docs[c.fixture] = try document(c.fixture) }
+        let wrong = cases.run(docs)
+        XCTAssertEqual(wrong.count, 0, wrong.prefix(10).joined(separator: "\n"))
+    }
+
+    /// 2.1 gestures: a pick-one turns the other off in one step, nested
+    /// records take ops, an action sets and undoes, a step is kept.
+    func testTwoOneGestures() throws {
+        let pz = try document("pizza21")
+        let buy = try XCTUnwrap(pz.collection("#buy"))
+        let flour = try XCTUnwrap(buy.items.first { $0.words("title") == "00 flour" })
+        let opts = try XCTUnwrap(flour.sub["options"])
+        let other = try XCTUnwrap(opts.items.first { !$0.has("picked") })
+        pz.toggle(other, "picked")
+        XCTAssertEqual(opts.items.filter { $0.has("picked") }.map(\.id), [other.id])
+        XCTAssertEqual(DPExpr.num(pz.calcValue(flour, try XCTUnwrap(buy.field(named: "price")))), 4.5)
+        pz.undo()
+        XCTAssertFalse(other.has("picked"))
+        let added = try XCTUnwrap(pz.addItem(to: opts, words: "Corner shop"))
+        XCTAssertEqual(added.words("title"), "Corner shop")
+        XCTAssertTrue(pz.html(of: flour).contains("Corner shop"))
+        let ib = try document("inbox")
+        let mail = try XCTUnwrap(ib.collection("#mail"))
+        let archive = try XCTUnwrap(mail.actions.first { $0.attrs["label"] == "Archive" })
+        let m0 = mail.items[0]
+        ib.run(archive, on: m0)
+        XCTAssertTrue(m0.has("archived"))
+        ib.undo()
+        XCTAssertFalse(m0.has("archived"))
+        let co = try document("checkout")
+        let steps = try XCTUnwrap(co.allNodes("steps").first)
+        XCTAssertEqual(co.missing(in: steps.children[1]).count, 4)
+        co.step(steps, to: steps.children[1])
+        XCTAssertEqual(steps.attrs["current"], steps.children[1].id)
+        XCTAssertEqual(DPVocab.fitFor("collection", "view", "matrix", width: 393, days: 14), "matrix-week")
+        XCTAssertEqual(DPVocab.fitFor("collection", "view", "matrix", width: 820, days: 14), "matrix")
     }
 }

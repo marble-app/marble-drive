@@ -1,0 +1,364 @@
+{
+ "dpml": "2.1",
+ "title": "Paper board",
+ "root": {
+  "k": "doc",
+  "id": "be000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "be000001",
+    "text": "Paper board"
+   },
+   {
+    "k": "overview-detail",
+    "id": "be000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "be000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "be000003",
+      "a": {
+       "id": "claims",
+       "view": "kanban-board",
+       "group-by": "theme",
+       "show": "support",
+       "add": "New claim",
+       "removable": "",
+       "data-marble-id": "be000003"
+      },
+      "fields": [
+       {
+        "id": "be000004",
+        "name": "title",
+        "type": "text",
+        "label": "Claim",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Claim",
+         "data-marble-id": "be000004"
+        }
+       },
+       {
+        "id": "be000005",
+        "name": "theme",
+        "type": "ref",
+        "label": "Theme",
+        "a": {
+         "name": "theme",
+         "type": "ref",
+         "label": "Theme",
+         "of": "#themes",
+         "data-marble-id": "be000005"
+        }
+       },
+       {
+        "id": "be000006",
+        "name": "support",
+        "type": "refs",
+        "label": "Supported by",
+        "a": {
+         "name": "support",
+         "type": "refs",
+         "label": "Supported by",
+         "of": "#scenarios",
+         "data-marble-id": "be000006"
+        }
+       },
+       {
+        "id": "be000007",
+        "name": "strength",
+        "type": "rating",
+        "label": "Strength",
+        "a": {
+         "name": "strength",
+         "type": "rating",
+         "label": "Strength",
+         "max": "3",
+         "data-marble-id": "be000007"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "be000008",
+        "a": {
+         "theme": "reuse",
+         "support": "s1 s3",
+         "strength": "3"
+        },
+        "t": {
+         "title": {
+          "id": "be000009",
+          "text": "Scientists adapt each other's interfaces when they can see the workflow",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "be00000a",
+        "a": {
+         "theme": "reuse",
+         "support": "s2",
+         "strength": "2"
+        },
+        "t": {
+         "title": {
+          "id": "be00000b",
+          "text": "Credits make borrowing feel safe",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "be00000c",
+        "a": {
+         "theme": "fit",
+         "support": "s1 s2 s4",
+         "strength": "2"
+        },
+        "t": {
+         "title": {
+          "id": "be00000d",
+          "text": "A workflow match beats a data match",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "be00000e",
+      "a": {
+       "fields": "title theme support strength",
+       "data-marble-id": "be00000e"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "be00000f",
+    "text": "Themes"
+   },
+   {
+    "k": "collection",
+    "id": "be00000g",
+    "a": {
+     "id": "themes",
+     "view": "list",
+     "show": "claims",
+     "add": "New theme",
+     "data-marble-id": "be00000g"
+    },
+    "fields": [
+     {
+      "id": "be00000h",
+      "name": "title",
+      "type": "text",
+      "label": "Theme",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Theme",
+       "data-marble-id": "be00000h"
+      }
+     },
+     {
+      "id": "be00000i",
+      "name": "claims",
+      "type": "number",
+      "label": "Claims",
+      "a": {
+       "name": "claims",
+       "type": "number",
+       "label": "Claims",
+       "calc": "count(#claims where theme = parent.key)",
+       "data-marble-id": "be00000i"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "be00000j",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "be00000k",
+        "text": "Reuse",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "reuse"
+     },
+     {
+      "id": "be00000l",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "be00000m",
+        "text": "Fit to work",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "fit"
+     },
+     {
+      "id": "be00000n",
+      "a": {},
+      "t": {
+       "title": {
+        "id": "be00000o",
+        "text": "Trust",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "trust"
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "be00000p",
+    "text": "Scenarios"
+   },
+   {
+    "k": "collection",
+    "id": "be00000q",
+    "a": {
+     "id": "scenarios",
+     "view": "data-table",
+     "show": "field",
+     "add": "New scenario",
+     "data-marble-id": "be00000q"
+    },
+    "fields": [
+     {
+      "id": "be00000r",
+      "name": "title",
+      "type": "text",
+      "label": "Scenario",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Scenario",
+       "data-marble-id": "be00000r"
+      }
+     },
+     {
+      "id": "be00000s",
+      "name": "field",
+      "type": "choice",
+      "label": "Field",
+      "a": {
+       "name": "field",
+       "type": "choice",
+       "label": "Field",
+       "data-marble-id": "be00000s"
+      },
+      "options": [
+       {
+        "id": "be00000t",
+        "value": "bio",
+        "label": "Biology"
+       },
+       {
+        "id": "be00000u",
+        "value": "astro",
+        "label": "Astronomy"
+       },
+       {
+        "id": "be00000v",
+        "value": "social",
+        "label": "Social science"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "be00000w",
+      "a": {
+       "field": "bio"
+      },
+      "t": {
+       "title": {
+        "id": "be00000x",
+        "text": "Plate reader QC",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "s1"
+     },
+     {
+      "id": "be00000y",
+      "a": {
+       "field": "astro"
+      },
+      "t": {
+       "title": {
+        "id": "be00000z",
+        "text": "Light-curve triage",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "s2"
+     },
+     {
+      "id": "be000010",
+      "a": {
+       "field": "bio"
+      },
+      "t": {
+       "title": {
+        "id": "be000011",
+        "text": "Microscopy tagging",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "s3"
+     },
+     {
+      "id": "be000012",
+      "a": {
+       "field": "social"
+      },
+      "t": {
+       "title": {
+        "id": "be000013",
+        "text": "Interview coding",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "s4"
+     }
+    ],
+    "c": [],
+    "actions": []
+   }
+  ]
+ }
+}

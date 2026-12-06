@@ -1,0 +1,231 @@
+{
+ "dpml": "2.1",
+ "title": "Apartment wishlist",
+ "root": {
+  "k": "doc",
+  "id": "bb000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "bb000001",
+    "text": "Apartment wishlist"
+   },
+   {
+    "k": "dashboard",
+    "id": "bb000002",
+    "a": {
+     "data-marble-id": "bb000002"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "bb000003",
+      "a": {
+       "label": "Still to buy",
+       "of": "#things",
+       "measure": "sum:price",
+       "where": "!got",
+       "format": "money",
+       "data-marble-id": "bb000003"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "bb000004",
+    "a": {
+     "id": "things",
+     "view": "canvas",
+     "x-by": "x",
+     "y-by": "y",
+     "w-by": "w",
+     "h-by": "d",
+     "unit": "in",
+     "width": "144",
+     "height": "120",
+     "choose": "view:canvas,data-table",
+     "show": "price got",
+     "add": "Add a thing",
+     "removable": "",
+     "data-marble-id": "bb000004"
+    },
+    "fields": [
+     {
+      "id": "bb000005",
+      "name": "title",
+      "type": "text",
+      "label": "Thing",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Thing",
+       "data-marble-id": "bb000005"
+      }
+     },
+     {
+      "id": "bb000006",
+      "name": "price",
+      "type": "money",
+      "label": "Price",
+      "a": {
+       "name": "price",
+       "type": "money",
+       "label": "Price",
+       "data-marble-id": "bb000006"
+      }
+     },
+     {
+      "id": "bb000007",
+      "name": "link",
+      "type": "url",
+      "label": "Link",
+      "a": {
+       "name": "link",
+       "type": "url",
+       "label": "Link",
+       "data-marble-id": "bb000007"
+      }
+     },
+     {
+      "id": "bb000008",
+      "name": "got",
+      "type": "toggle",
+      "label": "Have it",
+      "a": {
+       "name": "got",
+       "type": "toggle",
+       "label": "Have it",
+       "data-marble-id": "bb000008"
+      }
+     },
+     {
+      "id": "bb000009",
+      "name": "x",
+      "type": "number",
+      "label": "From the left (in)",
+      "a": {
+       "name": "x",
+       "type": "number",
+       "label": "From the left (in)",
+       "data-marble-id": "bb000009"
+      }
+     },
+     {
+      "id": "bb00000a",
+      "name": "y",
+      "type": "number",
+      "label": "From the top (in)",
+      "a": {
+       "name": "y",
+       "type": "number",
+       "label": "From the top (in)",
+       "data-marble-id": "bb00000a"
+      }
+     },
+     {
+      "id": "bb00000b",
+      "name": "w",
+      "type": "number",
+      "label": "Width (in)",
+      "a": {
+       "name": "w",
+       "type": "number",
+       "label": "Width (in)",
+       "data-marble-id": "bb00000b"
+      }
+     },
+     {
+      "id": "bb00000c",
+      "name": "d",
+      "type": "number",
+      "label": "Depth (in)",
+      "a": {
+       "name": "d",
+       "type": "number",
+       "label": "Depth (in)",
+       "data-marble-id": "bb00000c"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "bb00000d",
+      "a": {
+       "price": "899",
+       "x": "8",
+       "y": "70",
+       "w": "84",
+       "d": "36"
+      },
+      "t": {
+       "title": {
+        "id": "bb00000e",
+        "text": "Sofa",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "bb00000f",
+      "a": {
+       "price": "240",
+       "got": "",
+       "x": "40",
+       "y": "30",
+       "w": "48",
+       "d": "24"
+      },
+      "t": {
+       "title": {
+        "id": "bb00000g",
+        "text": "Coffee table",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "bb00000h",
+      "a": {
+       "price": "129",
+       "x": "110",
+       "y": "8",
+       "w": "18",
+       "d": "18"
+      },
+      "t": {
+       "title": {
+        "id": "bb00000i",
+        "text": "Floor lamp",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "bb00000j",
+      "a": {
+       "price": "64",
+       "w": "60",
+       "d": "40"
+      },
+      "t": {
+       "title": {
+        "id": "bb00000k",
+        "text": "Rug",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": []
+   }
+  ]
+ }
+}

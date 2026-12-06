@@ -1,0 +1,273 @@
+{
+ "dpml": "2.1",
+ "title": "Conversations",
+ "root": {
+  "k": "doc",
+  "id": "ec000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ec000001",
+    "text": "Conversations"
+   },
+   {
+    "k": "overview-detail",
+    "id": "ec000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "ec000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ec000003",
+      "a": {
+       "id": "chats",
+       "view": "list",
+       "sort-by": "updated:desc",
+       "show": "status updated",
+       "highlight": "status = waiting",
+       "add": "New conversation",
+       "data-marble-id": "ec000003"
+      },
+      "fields": [
+       {
+        "id": "ec000004",
+        "name": "title",
+        "type": "text",
+        "label": "Conversation",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Conversation",
+         "data-marble-id": "ec000004"
+        }
+       },
+       {
+        "id": "ec000005",
+        "name": "status",
+        "type": "choice",
+        "label": "Status",
+        "a": {
+         "name": "status",
+         "type": "choice",
+         "label": "Status",
+         "data-marble-id": "ec000005"
+        },
+        "options": [
+         {
+          "id": "ec000006",
+          "value": "working",
+          "label": "Working"
+         },
+         {
+          "id": "ec000007",
+          "value": "waiting",
+          "label": "Waiting for you"
+         },
+         {
+          "id": "ec000008",
+          "value": "done",
+          "label": "Done"
+         }
+        ]
+       },
+       {
+        "id": "ec000009",
+        "name": "updated",
+        "type": "datetime",
+        "label": "Last changed",
+        "a": {
+         "name": "updated",
+         "type": "datetime",
+         "label": "Last changed",
+         "format": "ago",
+         "data-marble-id": "ec000009"
+        }
+       },
+       {
+        "id": "ec00000a",
+        "name": "messages",
+        "type": "records",
+        "label": "Messages",
+        "a": {
+         "name": "messages",
+         "type": "records",
+         "label": "Messages",
+         "view": "thread",
+         "author-by": "who",
+         "time-by": "at",
+         "me": "me",
+         "add": "Write a message",
+         "data-marble-id": "ec00000a"
+        },
+        "fields": [
+         {
+          "id": "ec00000b",
+          "name": "title",
+          "type": "long-text",
+          "label": "Message",
+          "a": {
+           "name": "title",
+           "type": "long-text",
+           "label": "Message",
+           "data-marble-id": "ec00000b"
+          }
+         },
+         {
+          "id": "ec00000c",
+          "name": "who",
+          "type": "choice",
+          "label": "From",
+          "a": {
+           "name": "who",
+           "type": "choice",
+           "label": "From",
+           "data-marble-id": "ec00000c"
+          },
+          "options": [
+           {
+            "id": "ec00000d",
+            "value": "me",
+            "label": "You"
+           },
+           {
+            "id": "ec00000e",
+            "value": "agent",
+            "label": "Assistant"
+           }
+          ]
+         },
+         {
+          "id": "ec00000f",
+          "name": "at",
+          "type": "datetime",
+          "label": "Sent",
+          "a": {
+           "name": "at",
+           "type": "datetime",
+           "label": "Sent",
+           "format": "ago",
+           "data-marble-id": "ec00000f"
+          }
+         }
+        ]
+       }
+      ],
+      "items": [
+       {
+        "id": "ec00000g",
+        "a": {
+         "status": "waiting",
+         "updated": "2026-12-05T18:20"
+        },
+        "t": {
+         "title": {
+          "id": "ec00000h",
+          "text": "Pattern kit for the phone",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "messages": {
+          "id": "ec00000i",
+          "a": {
+           "field": "messages",
+           "data-marble-id": "ec00000i"
+          },
+          "items": [
+           {
+            "id": "ec00000j",
+            "a": {
+             "who": "me",
+             "at": "2026-12-05T18:02"
+            },
+            "t": {
+             "title": {
+              "id": "ec00000k",
+              "text": "Can the board show one column at a time on a phone?",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ec00000l",
+            "a": {
+             "who": "agent",
+             "at": "2026-12-05T18:20"
+            },
+            "t": {
+             "title": {
+              "id": "ec00000m",
+              "text": "Yes. Under 738 points it pages by column. Should Move to sit in the card's menu?",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "ec00000n",
+        "a": {
+         "status": "done",
+         "updated": "2026-12-04T10:00"
+        },
+        "t": {
+         "title": {
+          "id": "ec00000o",
+          "text": "Related work pass",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "messages": {
+          "id": "ec00000p",
+          "a": {
+           "field": "messages",
+           "data-marble-id": "ec00000p"
+          },
+          "items": [
+           {
+            "id": "ec00000q",
+            "a": {
+             "who": "agent",
+             "at": "2026-12-04T10:00"
+            },
+            "t": {
+             "title": {
+              "id": "ec00000r",
+              "text": "Done: 93 papers sorted into the gap map.",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "ec00000s",
+      "a": {
+       "fields": "title status messages",
+       "data-marble-id": "ec00000s"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

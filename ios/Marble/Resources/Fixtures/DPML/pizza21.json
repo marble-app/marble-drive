@@ -1,0 +1,374 @@
+{
+ "dpml": "2.1",
+ "title": "Pizza night, with where to buy",
+ "root": {
+  "k": "doc",
+  "id": "de000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "de000001",
+    "text": "Pizza night"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "de000002",
+    "text": "Everything is in the cart.",
+    "a": {
+     "when": "count(#buy where !got) = 0"
+    }
+   },
+   {
+    "k": "collection",
+    "id": "de000003",
+    "a": {
+     "id": "buy",
+     "view": "task-list",
+     "group-by": "aisle",
+     "show": "options price",
+     "add": "Add an item",
+     "removable": "",
+     "data-marble-id": "de000003"
+    },
+    "fields": [
+     {
+      "id": "de000004",
+      "name": "title",
+      "type": "text",
+      "label": "Item",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Item",
+       "data-marble-id": "de000004"
+      }
+     },
+     {
+      "id": "de000005",
+      "name": "got",
+      "type": "toggle",
+      "label": "In the cart",
+      "a": {
+       "name": "got",
+       "type": "toggle",
+       "label": "In the cart",
+       "data-marble-id": "de000005"
+      }
+     },
+     {
+      "id": "de000006",
+      "name": "aisle",
+      "type": "choice",
+      "label": "Aisle",
+      "a": {
+       "name": "aisle",
+       "type": "choice",
+       "label": "Aisle",
+       "data-marble-id": "de000006"
+      },
+      "options": [
+       {
+        "id": "de000007",
+        "value": "produce",
+        "label": "Produce"
+       },
+       {
+        "id": "de000008",
+        "value": "dairy",
+        "label": "Dairy"
+       },
+       {
+        "id": "de000009",
+        "value": "pantry",
+        "label": "Pantry"
+       }
+      ]
+     },
+     {
+      "id": "de00000a",
+      "name": "options",
+      "type": "records",
+      "label": "Where to buy",
+      "a": {
+       "name": "options",
+       "type": "records",
+       "label": "Where to buy",
+       "view": "list",
+       "show": "price link",
+       "add": "Add a place",
+       "removable": "",
+       "data-marble-id": "de00000a"
+      },
+      "fields": [
+       {
+        "id": "de00000b",
+        "name": "title",
+        "type": "text",
+        "label": "Store",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Store",
+         "data-marble-id": "de00000b"
+        }
+       },
+       {
+        "id": "de00000c",
+        "name": "price",
+        "type": "money",
+        "label": "Price",
+        "a": {
+         "name": "price",
+         "type": "money",
+         "label": "Price",
+         "data-marble-id": "de00000c"
+        }
+       },
+       {
+        "id": "de00000d",
+        "name": "link",
+        "type": "url",
+        "label": "Link",
+        "a": {
+         "name": "link",
+         "type": "url",
+         "label": "Link",
+         "data-marble-id": "de00000d"
+        }
+       },
+       {
+        "id": "de00000e",
+        "name": "picked",
+        "type": "toggle",
+        "label": "Picked",
+        "a": {
+         "name": "picked",
+         "type": "toggle",
+         "label": "Picked",
+         "one": "",
+         "data-marble-id": "de00000e"
+        }
+       }
+      ]
+     },
+     {
+      "id": "de00000f",
+      "name": "price",
+      "type": "money",
+      "label": "Price",
+      "a": {
+       "name": "price",
+       "type": "money",
+       "label": "Price",
+       "calc": "sum(options.price where picked)",
+       "data-marble-id": "de00000f"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "de00000g",
+      "a": {
+       "aisle": "produce",
+       "got": ""
+      },
+      "t": {
+       "title": {
+        "id": "de00000h",
+        "text": "Basil",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "sub": {
+       "options": {
+        "id": "de00000i",
+        "a": {
+         "field": "options",
+         "data-marble-id": "de00000i"
+        },
+        "items": [
+         {
+          "id": "de00000j",
+          "a": {
+           "price": "2.99",
+           "picked": ""
+          },
+          "t": {
+           "title": {
+            "id": "de00000k",
+            "text": "Farmers market",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "de00000l",
+          "a": {
+           "price": "3.49"
+          },
+          "t": {
+           "title": {
+            "id": "de00000m",
+            "text": "Whole Foods",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "de00000n",
+      "a": {
+       "aisle": "dairy"
+      },
+      "t": {
+       "title": {
+        "id": "de00000o",
+        "text": "Fresh mozzarella",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "sub": {
+       "options": {
+        "id": "de00000p",
+        "a": {
+         "field": "options",
+         "data-marble-id": "de00000p"
+        },
+        "items": [
+         {
+          "id": "de00000q",
+          "a": {
+           "price": "6.5"
+          },
+          "t": {
+           "title": {
+            "id": "de00000r",
+            "text": "Whole Foods",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "de00000s",
+          "a": {
+           "price": "5.25",
+           "picked": "",
+           "link": "https://example.org/mozz"
+          },
+          "t": {
+           "title": {
+            "id": "de00000t",
+            "text": "Bianco's deli",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         }
+        ]
+       }
+      }
+     },
+     {
+      "id": "de00000u",
+      "a": {
+       "aisle": "pantry"
+      },
+      "t": {
+       "title": {
+        "id": "de00000v",
+        "text": "00 flour",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "sub": {
+       "options": {
+        "id": "de00000w",
+        "a": {
+         "field": "options",
+         "data-marble-id": "de00000w"
+        },
+        "items": [
+         {
+          "id": "de00000x",
+          "a": {
+           "price": "4.5"
+          },
+          "t": {
+           "title": {
+            "id": "de00000y",
+            "text": "Whole Foods",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "de00000z",
+          "a": {
+           "price": "3.25",
+           "picked": ""
+          },
+          "t": {
+           "title": {
+            "id": "de000010",
+            "text": "Bob's Red Mill",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "c": [],
+    "actions": []
+   },
+   {
+    "k": "dashboard",
+    "id": "de000011",
+    "a": {
+     "data-marble-id": "de000011"
+    },
+    "c": [
+     {
+      "k": "stat",
+      "id": "de000012",
+      "a": {
+       "label": "Picked so far",
+       "calc": "sum(#buy.price)",
+       "format": "money",
+       "data-marble-id": "de000012"
+      },
+      "c": []
+     },
+     {
+      "k": "stat",
+      "id": "de000013",
+      "a": {
+       "label": "In the cart",
+       "of": "#buy",
+       "measure": "share",
+       "where": "got",
+       "format": "percent",
+       "data-marble-id": "de000013"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

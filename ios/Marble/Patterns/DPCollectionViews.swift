@@ -2,54 +2,165 @@ import SwiftUI
 
 // A collection: its records, shown as the pattern its `view` names, in the
 // drawn form its own width allows. Switching the view is one setAttr; the
-// records do not move.
+// records do not move. A dp-view is another lens on the same records: its
+// attributes override the collection's, and its records are the collection's.
 
 /// What a collection's attributes say, read once per draw.
 struct DPCollectionReading {
     let node: DPNode
     let width: CGFloat
+    var doc: DPDocument? = nil
+    /// A dp-view drawing these records with attributes of its own.
+    var lens: DPNode? = nil
+    /// What is typed in the search box: the page's, never filed.
+    var search: String = ""
+
+    /// The collection's attributes, with a lens's laid over them.
+    var attrs: [String: String] {
+        guard let lens else { return node.attrs }
+        var a = node.attrs
+        for (k, v) in lens.attrs where k != "of" { a[k] = v }
+        return a
+    }
+
+    /// Where a choice of view or dimension is filed: the lens, if there is one.
+    var targetID: String { lens?.id ?? node.id }
+
+    func names(_ attr: String) -> [String] { DPField.list(attrs[attr]) }
 
     /// A dimension's value: the file's, unless `compact` overrides it in a compact room.
     func value(_ dim: String) -> String {
-        if width > 0, Double(width) < DPVocab.compactBelow, let v = DPOverrides.parse(node.attrs["compact"])[dim] { return v }
-        return node.attrs[dim] ?? DPVocab.defaultValue("collection", dim)
+        if width > 0, Double(width) < DPVocab.compactBelow, let v = DPOverrides.parse(attrs["compact"])[dim] { return v }
+        return attrs[dim] ?? DPVocab.defaultValue("collection", dim)
     }
 
     var view: String { value("view") }
     var density: String { value("density") }
-    var groupField: DPField? { node.attrs["group-by"].flatMap { node.field(named: $0) } }
-    var tickField: DPField? { node.fields.first { $0.type == "toggle" } }
+    var groupField: DPField? { attrs["group-by"].flatMap { node.field(named: $0) } }
+    var tickField: DPField? { node.fields.first { $0.type == "toggle" && !$0.isOne } ?? node.fields.first { $0.type == "toggle" } }
     var titleField: DPField? { node.titleField }
-    var showFields: [DPField] { node.names("show").compactMap { node.field(named: $0) } }
-    var addLabel: String? { node.attrs["add"] }
-    var removable: Bool { node.attrs["removable"] != nil }
-    var reorderable: Bool { node.attrs["sort-by"] == nil && (node.attrs["reorder"] ?? "manual") == "manual" }
+    var showFields: [DPField] { names("show").compactMap { node.field(named: $0) } }
+    var addLabel: String? { attrs["add"] }
+    var removable: Bool { attrs["removable"] != nil }
+    var reorderable: Bool { attrs["sort-by"] == nil && (attrs["reorder"] ?? "manual") == "manual" }
+    var coverField: DPField? { attrs["cover"].flatMap { node.field(named: $0) } }
+    var filterFields: [DPField] { names("filter").compactMap { node.field(named: $0) } }
+    var searchFields: [DPField] { names("search").compactMap { node.field(named: $0) } }
+    var itemActions: [DPNode] { node.actions.filter { $0.attrs["for"] == "item" } }
+    var bulkActions: [DPNode] { node.actions.filter { $0.attrs["for"] != "item" } }
 
-    /// The groups, in the order the schema lists them: a choice's options, or
-    /// the people named, in the order they first appear.
+    // MARK: references
+
+    func target(of f: DPField) -> DPNode? { doc?.collection(f.attrs["of"]) }
+
+    /// The title of the record a reference names (by key, or by id).
+    func refTitle(_ f: DPField, _ key: String) -> String {
+        guard let t = target(of: f), let it = t.items.first(where: { $0.refKey == key || $0.id == key }) else { return key }
+        let w = it.words(t.titleField?.name ?? "title")
+        return w.isEmpty ? key : w
+    }
+
+    // MARK: groups
+
+    /// The groups, in the order the schema lists them: a choice's options, a
+    /// ref's records, the people named, the days the records fall on.
     var groups: [DPOption] {
         guard let g = groupField else { return [] }
-        if g.type == "choice" { return g.options }
-        var seen: [String] = []
-        for it in node.items { if let v = it.attrs[g.name], !seen.contains(v) { seen.append(v) } }
-        return seen.map { DPOption(id: "\(g.name)=\($0)", value: $0, label: $0) }
+        switch g.type {
+        case "choice": return g.options
+        case "ref":
+            guard let t = target(of: g) else { return [] }
+            return t.items.map { DPOption(id: "\(g.name)=\($0.refKey)", value: $0.refKey, label: $0.words(t.titleField?.name ?? "title")) }
+        case "toggle":
+            return [DPOption(id: "\(g.name)=on", value: "on", label: g.label), DPOption(id: "\(g.name)=off", value: "off", label: "Not \(g.label.lowercased())")]
+        case "date", "datetime":
+            var seen: [String] = []
+            for it in items { if let v = it.attrs[g.name], !seen.contains(String(v.prefix(10))) { seen.append(String(v.prefix(10))) } }
+            return seen.map { DPOption(id: "\(g.name)=\($0)", value: $0, label: Self.dayLabel($0)) }
+        default:
+            var seen: [String] = []
+            for it in node.items { if let v = it.attrs[g.name], !seen.contains(v) { seen.append(v) } }
+            return seen.map { DPOption(id: "\(g.name)=\($0)", value: $0, label: $0) }
+        }
+    }
+
+    /// "Today", "Yesterday", or the date: how a day bucket is named.
+    static func dayLabel(_ iso: String) -> String {
+        let d = DPExpr.dayOf(iso), t = DPExpr.todayDay()
+        if d == t { return "Today" }
+        if d == t - 1 { return "Yesterday" }
+        if d == t + 1 { return "Tomorrow" }
+        return DPDerive.shortDate(iso)
     }
 
     /// The group a record is in. A record with no value sits in the first.
     func group(of item: DPItem) -> String? {
         guard let g = groupField else { return nil }
-        return item.attrs[g.name] ?? groups.first?.value
+        switch g.type {
+        case "toggle": return item.has(g.name) ? "on" : "off"
+        case "date", "datetime": return item.attrs[g.name].map { String($0.prefix(10)) }
+        default: return item.attrs[g.name] ?? groups.first?.value
+        }
+    }
+
+    func option(_ value: String) -> DPOption? { groups.first { $0.value == value } }
+
+    /// May a record move to this group? Not past an option's limit, and only
+    /// along the moves its current option allows.
+    func canMove(_ item: DPItem, to value: String) -> Bool {
+        guard let g = groupField, group(of: item) != value else { return false }
+        if g.type == "date" || g.type == "datetime" { return false }
+        if let limit = option(value)?.limit, items(in: value).count >= limit { return false }
+        if let cur = group(of: item), let allowed = option(cur)?.to, !allowed.isEmpty, !allowed.contains(value) { return false }
+        return true
+    }
+
+    /// What a record moved to a group is set to.
+    func moveOps(_ item: DPItem, to value: String) -> (String, String?)? {
+        guard let g = groupField else { return nil }
+        if g.type == "toggle" { return (g.name, value == "on" ? "" : nil) }
+        return (g.name, value)
+    }
+
+    // MARK: which records, in what order
+
+    /// The filter a person chose: `filtered="region=west"`, a look on the collection.
+    var filtered: [(String, String)] {
+        DPField.list(node.attrs["filtered"]).compactMap { t in
+            let kv = t.split(separator: "=", maxSplits: 1).map(String.init)
+            return kv.count == 2 ? (kv[0], kv[1]) : nil
+        }
+    }
+
+    private func passes(_ it: DPItem) -> Bool {
+        if let w = attrs["where"], let doc, !doc.holds(w, for: it) { return false }
+        for (f, v) in filtered {
+            let field = node.field(named: f)
+            if field?.type == "tags" || field?.type == "refs" { if !DPField.list(it.attrs[f]).contains(v) { return false } }
+            else if (it.attrs[f] ?? it.words(f)) != v { return false }
+        }
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        if !q.isEmpty {
+            let fields = searchFields.isEmpty ? node.fields.filter { $0.isWords } : searchFields
+            let hay = fields.map { $0.isWords ? it.words($0.name) : (it.attrs[$0.name] ?? "") }.joined(separator: " ").lowercased()
+            if !hay.contains(q) { return false }
+        }
+        return true
     }
 
     var items: [DPItem] {
-        let all = node.items
-        guard let sortBy = node.attrs["sort-by"], !sortBy.isEmpty else { return all }
+        let all = node.items.filter(passes)
+        guard let sortBy = attrs["sort-by"], !sortBy.isEmpty else { return all }
         let parts = sortBy.split(separator: ":").map(String.init)
         let name = parts[0]
         let desc = parts.count > 1 && parts[1] == "desc"
         let field = node.field(named: name)
-        let numeric = ["number", "money"].contains(field?.type ?? "")
-        func key(_ it: DPItem) -> String { it.attrs[name] ?? it.words(name) }
+        let numeric = ["number", "money", "range", "rating"].contains(field?.type ?? "") || field?.isCalc == true
+        func key(_ it: DPItem) -> String {
+            if let f = field, f.isCalc, let doc { return DPExpr.display(doc.calcValue(it, f)) ?? "" }
+            if let f = field, f.type == "choice" { return String(format: "%04d", f.options.firstIndex { $0.value == it.attrs[name] } ?? 9999) }
+            return it.attrs[name] ?? it.words(name)
+        }
         return all.enumerated().sorted { a, b in
             let ka = key(a.element), kb = key(b.element)
             if ka == kb { return a.offset < b.offset }
@@ -60,9 +171,14 @@ struct DPCollectionReading {
 
     func items(in group: String) -> [DPItem] { items.filter { self.group(of: $0) == group } }
 
+    func isHighlighted(_ item: DPItem) -> Bool {
+        guard let h = attrs["highlight"], let doc else { return false }
+        return doc.holds(h, for: item)
+    }
+
     /// The drawn form: the view's first fit that this width meets.
     var drawn: String {
-        DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count)
+        DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count, days: Int(attrs["days"] ?? "") ?? 14)
     }
 
     var rowPadding: CGFloat {
@@ -108,20 +224,24 @@ struct DPCollectionView: View {
     var openID: String? = nil
     /// The open record's detail, drawn under it (open-in: in-place).
     var inPlaceDetail: ((DPItem) -> AnyView)? = nil
+    /// A dp-view's own attributes over the collection's.
+    var lens: DPNode? = nil
 
     @Environment(DPDocument.self) private var doc
     @State private var width: CGFloat = 0
     /// The column a paged board shows. Where someone is looking, so it is the page's.
     @State private var page: String?
+    @State private var search = ""
+    @State private var confirming: DPNode?
     @FocusState private var focused: String?
 
-    private var r: DPCollectionReading { DPCollectionReading(node: node, width: width) }
+    private var r: DPCollectionReading { DPCollectionReading(node: node, width: width, doc: doc, lens: lens, search: search) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if node.items.isEmpty {
-                if let empty = node.attrs["empty"] {
+            if node.items.isEmpty && !["calendar", "matrix", "matrix-week", "thread", "canvas"].contains(r.drawn) {
+                if let empty = r.attrs["empty"] {
                     Text(empty).foregroundStyle(DPStyle.muted).frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
             } else {
@@ -131,39 +251,67 @@ struct DPCollectionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .dpMeasureWidth($width)
         .animation(.easeInOut(duration: 0.15), value: r.drawn)
+        .confirmationDialog(confirming?.attrs["confirm"] ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
+            if let a = confirming { Button(a.attrs["label"] ?? "", role: .destructive) { doc.run(a); confirming = nil } }
+        }
     }
 
-    /// The pattern's own controls: its open dimensions and its add button on
-    /// one row that never wraps, and a paged board's column switcher on a row
-    /// of its own under them.
+    // MARK: the pattern's own controls
+
+    /// Its open dimensions, filters, bulk actions and add button on rows that
+    /// wrap rather than run off the side; a search box; and a paged board's
+    /// column switcher on a row of its own.
     @ViewBuilder private var header: some View {
-        let choices = DPOverrides.choices(node.attrs["choose"], pattern: "collection")
-        if !choices.isEmpty || r.addLabel != nil || r.drawn == "paged" {
+        let choices = DPOverrides.choices(r.attrs["choose"], pattern: "collection")
+        let hasControls = !choices.isEmpty || r.addLabel != nil || !r.filterFields.isEmpty || !r.bulkActions.isEmpty
+        if hasControls || r.drawn == "paged" || r.attrs["search"] != nil {
             VStack(alignment: .leading, spacing: 10) {
-                if !choices.isEmpty || r.addLabel != nil {
-                    HStack(spacing: 14) {
-                        Spacer(minLength: 0)
-                        DPChooseMenus(node: node, pattern: "collection", choices: choices)
-                        if let add = r.addLabel {
-                            Button {
-                                let group = r.drawn == "paged" ? (r.groupField.map { ($0.name, currentPage) }) : nil
-                                if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }) {
-                                    if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
-                                }
-                            } label: {
-                                Label(add, systemImage: "plus").lineLimit(1)
+                if hasControls {
+                    HStack(alignment: .center, spacing: 12) {
+                        DPFlow(spacing: 14, lineSpacing: 8) {
+                            ForEach(r.filterFields) { f in DPFilterMenu(node: node, field: f, reading: r) }
+                            DPChooseMenus(node: node, pattern: "collection", choices: choices, targetID: r.targetID, current: r.attrs)
+                            ForEach(r.bulkActions) { a in
+                                Button(a.attrs["label"] ?? "") { if a.attrs["confirm"] != nil { confirming = a } else { doc.run(a) } }
+                                    .foregroundStyle(DPStyle.ink)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(DPStyle.ink)
-                            .foregroundStyle(DPStyle.paper)
-                            .fixedSize()
                         }
+                        Spacer(minLength: 0)
+                        if let add = r.addLabel, !["thread"].contains(r.drawn) { addButton(add) }
                     }
+                }
+                if r.attrs["search"] != nil {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(DPStyle.muted)
+                        TextField("Search", text: $search)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .submitLabel(.search)
+                            #endif
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 if r.drawn == "paged" { pagePicker }
             }
             .font(.subheadline)
         }
+    }
+
+    private func addButton(_ add: String) -> some View {
+        Button {
+            let group = r.drawn == "paged" ? (r.groupField.map { ($0.name, currentPage) }) : nil
+            if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }) {
+                if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
+            }
+        } label: {
+            Label(add, systemImage: "plus").lineLimit(1)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(DPStyle.ink)
+        .foregroundStyle(DPStyle.paper)
+        .fixedSize()
     }
 
     private var currentPage: String { page ?? r.groups.first?.value ?? "" }
@@ -184,6 +332,14 @@ struct DPCollectionView: View {
         case "paged": column(currentPage, fill: true)
         case "table": table
         case "stacked": stacked
+        case "calendar": DPCalendarView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "timeline", "lanes": DPTimelineView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "chart": DPChartView(node: node, reading: r)
+        case "tree": DPTreeView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "thread": DPThreadView(node: node, reading: r)
+        case "focus": DPFocusView(node: node, reading: r)
+        case "matrix", "matrix-week": DPMatrixView(node: node, reading: r, onOpen: onOpen)
+        case "canvas", "placed-list": DPCanvasView(node: node, reading: r, onOpen: onOpen, openID: openID)
         default: rows(task: false)
         }
     }
@@ -191,13 +347,17 @@ struct DPCollectionView: View {
     // MARK: list and checklist
 
     @ViewBuilder private func rows(task: Bool) -> some View {
-        if r.groupField != nil {
+        if let g = r.groupField {
             VStack(alignment: .leading, spacing: 14) {
-                ForEach(r.groups) { g in
-                    let its = r.items(in: g.value)
+                ForEach(r.groups) { grp in
+                    let its = r.items(in: grp.value)
                     if !its.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(g.label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted)
+                            HStack(spacing: 8) {
+                                Text(grp.label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted)
+                                Spacer(minLength: 0)
+                                if r.addLabel != nil, g.type != "date", g.type != "datetime" { groupAdd(grp.value) }
+                            }
                             rowStack(its, task: task)
                         }
                     }
@@ -206,6 +366,20 @@ struct DPCollectionView: View {
         } else {
             rowStack(r.items, task: task)
         }
+    }
+
+    /// An add in a group's head: the new record takes that group's value.
+    private func groupAdd(_ value: String) -> some View {
+        Button {
+            guard let g = r.groupField else { return }
+            if let it = doc.addItem(to: node, group: (field: g.name, value: value)) {
+                if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
+            }
+        } label: {
+            Image(systemName: "plus").font(.footnote.weight(.semibold)).foregroundStyle(DPStyle.muted).frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(r.addLabel ?? "Add") here")
     }
 
     private func rowStack(_ its: [DPItem], task: Bool) -> some View {
@@ -243,17 +417,25 @@ struct DPCollectionView: View {
         }
     }
 
+    private func columnHead(_ value: String, count: Int) -> some View {
+        let g = r.option(value)
+        return HStack(spacing: 6) {
+            Text(g?.label ?? value).font(.subheadline.weight(.semibold))
+            if let limit = g?.limit {
+                Text("\(count) of \(limit)").font(.subheadline).foregroundStyle(count >= limit ? DPStyle.ink : DPStyle.muted).monospacedDigit()
+            } else {
+                Text("\(count)").font(.subheadline).foregroundStyle(DPStyle.muted).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if r.addLabel != nil, r.canAdd(to: value) { groupAdd(value) }
+        }
+        .padding(.horizontal, 4)
+    }
+
     private func column(_ value: String, fill: Bool) -> some View {
-        let g = r.groups.first { $0.value == value }
         let its = r.items(in: value)
         return VStack(alignment: .leading, spacing: 8) {
-            if !fill {
-                HStack(spacing: 6) {
-                    Text(g?.label ?? value).font(.subheadline.weight(.semibold))
-                    Text("\(its.count)").font(.subheadline).foregroundStyle(DPStyle.muted).monospacedDigit()
-                }
-                .padding(.horizontal, 4)
-            }
+            if !fill { columnHead(value, count: its.count) }
             ForEach(its) { it in
                 DPCard(item: it, reading: r, open: onOpen, isOpen: it.id == openID, hideGroup: true)
                     .draggable(it.id)
@@ -267,11 +449,16 @@ struct DPCollectionView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: DPStyle.radius, style: .continuous))
         // A card dropped here takes this column's value and goes to its end:
-        // setAttr, then move, as on the web.
+        // setAttr, then move, as on the web. A move its stage does not allow,
+        // or into a full column, is refused.
         .dropDestination(for: String.self) { ids, _ in
-            guard let field = r.groupField else { return false }
-            for id in ids { if let it = doc.item(id) { doc.moveToGroup(it, field: field.name, value: value, toEnd: true) } }
-            return true
+            var moved = false
+            for id in ids {
+                guard let it = doc.item(id), r.canMove(it, to: value), let mv = r.moveOps(it, to: value) else { continue }
+                if let v = mv.1 { doc.moveToGroup(it, field: mv.0, value: v, toEnd: true) } else { doc.setAttr(it.id, mv.0, nil) }
+                moved = true
+            }
+            return moved
         }
     }
 
@@ -335,15 +522,23 @@ struct DPCollectionView: View {
         }
     }
 
-    // MARK: a record's menu: the touch twin of every drag
+    // MARK: a record's menu: the touch twin of every drag, and its actions
 
     @ViewBuilder private func menu(for it: DPItem, among: [DPItem]) -> some View {
-        if let g = r.groupField, r.view == "kanban-board" {
-            Menu("Move to") {
-                ForEach(r.groups.filter { $0.value != r.group(of: it) }) { o in
-                    Button(o.label) { doc.moveToGroup(it, field: g.name, value: o.value) }
+        if r.groupField != nil, r.view == "kanban-board" {
+            let targets = r.groups.filter { r.canMove(it, to: $0.value) }
+            if !targets.isEmpty {
+                Menu("Move to") {
+                    ForEach(targets) { o in
+                        Button(o.label) {
+                            if let mv = r.moveOps(it, to: o.value) { if let v = mv.1 { doc.moveToGroup(it, field: mv.0, value: v) } else { doc.setAttr(it.id, mv.0, nil) } }
+                        }
+                    }
                 }
             }
+        }
+        ForEach(r.itemActions.filter { doc.offers($0, on: it) }) { a in
+            Button(a.attrs["label"] ?? "", role: a.attrs["remove"] != nil ? .destructive : nil) { doc.run(a, on: it) }
         }
         if r.reorderable, among.count > 1 {
             if among.first?.id != it.id { Button("Move up") { doc.shift(it, by: -1, among: among) } }
@@ -352,6 +547,14 @@ struct DPCollectionView: View {
         if r.removable {
             Button("Remove", role: .destructive) { doc.remove(it) }
         }
+    }
+}
+
+extension DPCollectionReading {
+    /// Whether a group can take one more record.
+    func canAdd(to value: String) -> Bool {
+        guard let limit = option(value)?.limit else { return true }
+        return items(in: value).count < limit
     }
 }
 
@@ -366,8 +569,12 @@ struct DPRow: View {
     var focused: FocusState<String?>.Binding
     @Environment(DPDocument.self) private var doc
 
+    /// A record's other fields. The group's field is the section already,
+    /// except a date or datetime: the row keeps its time.
     private var meta: [DPField] {
-        reading.showFields.filter { $0.name != reading.groupField?.name && $0.name != reading.tickField?.name }
+        let g = reading.groupField
+        let keepGroup = g?.type == "date" || g?.type == "datetime"
+        return reading.showFields.filter { ($0.name != g?.name || keepGroup) && $0.name != reading.tickField?.name }
     }
 
     var body: some View {
@@ -384,6 +591,8 @@ struct DPRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tick.label)
                 .accessibilityValue(item.has(tick.name) ? "On" : "Off")
+            } else if reading.isHighlighted(item) {
+                Circle().fill(DPStyle.accent).frame(width: 8, height: 8).accessibilityLabel("Stands out")
             }
             let inline = reading.width >= 520
             Group {
@@ -405,12 +614,13 @@ struct DPRow: View {
 
     @ViewBuilder private var title: some View {
         let ticked = task && reading.tickField.map { item.has($0.name) } == true
+        let strong = reading.isHighlighted(item)
         if let f = reading.titleField, open == nil {
             DPWordField(item: item, field: f, placeholder: f.label, focused: focused)
                 .foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)
         } else {
             Text(item.words(reading.titleField?.name ?? "title"))
-                .fontWeight(.medium)
+                .fontWeight(strong ? .semibold : .medium)
                 .foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)
         }
     }
@@ -438,13 +648,18 @@ struct DPCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let img = item.images.values.first {
+            if let cover = reading.coverField {
+                DPCover(image: item.images[cover.name], title: item.words(reading.titleField?.name ?? "title"))
+            } else if let img = item.images.values.first {
                 DPPicture(src: img.src, alt: img.alt).frame(maxHeight: 140)
             }
-            Text(item.words(reading.titleField?.name ?? "title"))
-                .font(.body.weight(.medium))
-                .foregroundStyle(DPStyle.ink)
-                .multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if reading.isHighlighted(item) { Circle().fill(DPStyle.accent).frame(width: 7, height: 7) }
+                Text(item.words(reading.titleField?.name ?? "title"))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(DPStyle.ink)
+                    .multilineTextAlignment(.leading)
+            }
             let notes = reading.node.fields.first { $0.type == "long-text" && !$0.isTitle }
             if let notes, !item.words(notes.name).isEmpty, reading.density != "compact" {
                 Text(item.words(notes.name)).font(.footnote).foregroundStyle(DPStyle.muted).lineLimit(2)
@@ -464,6 +679,36 @@ struct DPCard: View {
     }
 }
 
+/// A card's cover: its picture, or a quiet tile where it has none yet.
+struct DPCover: View {
+    let image: DPImage?
+    let title: String
+    var height: CGFloat = 120
+
+    var body: some View {
+        Group {
+            if let image, !image.src.isEmpty, let url = URL(string: image.src) {
+                AsyncImage(url: url) { phase in
+                    if let img = phase.image { img.resizable().scaledToFill() } else { placeholder }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityLabel(image?.alt ?? "")
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            DPStyle.paper3
+            Image(systemName: "photo").font(.title2).foregroundStyle(DPStyle.faint)
+        }
+    }
+}
+
 // MARK: a value, drawn by its type
 
 struct DPFieldValue: View {
@@ -471,35 +716,103 @@ struct DPFieldValue: View {
     let item: DPItem
     /// In a table cell or a stacked row: words without chips.
     var plain = false
+    @Environment(DPDocument.self) private var doc
 
     static func has(_ f: DPField, _ it: DPItem) -> Bool {
-        f.isWords ? !it.words(f.name).isEmpty : (f.type == "image" ? it.images[f.name] != nil : it.attrs[f.name] != nil)
+        if f.isCalc { return true }
+        if f.type == "records" { return !(it.sub[f.name]?.items.isEmpty ?? true) }
+        return f.isWords ? !it.words(f.name).isEmpty : (f.type == "image" ? it.images[f.name] != nil : it.attrs[f.name] != nil)
+    }
+
+    private func chip(_ s: String) -> some View {
+        Text(s).padding(.horizontal, 7).padding(.vertical, 2).background(DPStyle.paper3, in: Capsule())
+    }
+
+    private var reading: DPCollectionReading? {
+        doc.collection(of: item).map { DPCollectionReading(node: $0, width: 0, doc: doc) }
     }
 
     var body: some View {
         let v = item.attrs[field.name]
-        switch field.type {
-        case "choice":
-            let label = field.option(v)?.label ?? v ?? ""
-            if plain { Text(label) } else {
-                Text(label).padding(.horizontal, 7).padding(.vertical, 2).background(DPStyle.paper3, in: Capsule())
+        if field.isCalc {
+            Text(DPDerive.format(doc.calcValue(item, field), field.type == "money" ? "money" : (field.attrs["format"] ?? "number"), currency: field.attrs["currency"] ?? "USD"))
+                .monospacedDigit()
+        } else {
+            switch field.type {
+            case "choice":
+                let label = field.option(v)?.label ?? v ?? ""
+                if plain { Text(label) } else { chip(label) }
+            case "person":
+                HStack(spacing: 5) {
+                    Text(DPDerive.initials(v ?? ""))
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 18, height: 18)
+                        .background(DPStyle.paper3, in: Circle())
+                    Text(v ?? "")
+                }
+            case "date": Text(DPDerive.shortDate(v)).monospacedDigit()
+            case "datetime":
+                Text(field.attrs["format"] == "ago" ? DPDerive.ago(v ?? "") : DPFieldValue.dateTime(v ?? "")).monospacedDigit()
+            case "time": Text(v ?? "").monospacedDigit()
+            case "number", "range": Text(v ?? "").monospacedDigit()
+            case "rating": DPStars(value: Int(Double(v ?? "") ?? 0), max: Int(field.attrs["max"] ?? "") ?? 5)
+            case "money": Text(DPDerive.format(v.flatMap { Double($0) }, "money", currency: field.attrs["currency"] ?? "USD")).monospacedDigit()
+            case "toggle":
+                if v != nil { Label(field.label, systemImage: "checkmark") } else if plain { Text("–") }
+            case "url": Text(URL(string: v ?? "")?.host() ?? v ?? "").underline()
+            case "email": Text(v ?? "").underline()
+            case "color":
+                HStack(spacing: 5) {
+                    Circle().fill(Color(dpHex: v ?? "")).frame(width: 12, height: 12).overlay(Circle().strokeBorder(DPStyle.line))
+                    Text(v ?? "").monospaced()
+                }
+            case "tags":
+                let labels = DPField.list(v).map { t in field.option(t)?.label ?? t }
+                if plain { Text(labels.joined(separator: ", ")) } else { HStack(spacing: 4) { ForEach(labels, id: \.self) { chip($0) } } }
+            case "dates": Text("\(DPField.list(v).count) days")
+            case "ref":
+                Text(reading?.refTitle(field, v ?? "") ?? v ?? "")
+            case "refs":
+                let titles = DPField.list(v).map { reading?.refTitle(field, $0) ?? $0 }
+                if plain { Text(titles.joined(separator: ", ")) } else { DPFlow(spacing: 4) { ForEach(titles, id: \.self) { chip($0) } } }
+            case "records":
+                let n = item.sub[field.name]?.items.count ?? 0
+                Text("\(field.label) \(n)")
+            case "image": if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt).frame(maxHeight: 40) }
+            default: Text(item.words(field.name)).lineLimit(plain ? 2 : 1)
             }
-        case "person":
-            HStack(spacing: 5) {
-                Text(DPDerive.initials(v ?? ""))
-                    .font(.system(size: 9, weight: .semibold))
-                    .frame(width: 18, height: 18)
-                    .background(DPStyle.paper3, in: Circle())
-                Text(v ?? "")
+        }
+    }
+
+    /// "Dec 5, 09:12": a datetime as the web writes it without format="ago".
+    static func dateTime(_ iso: String) -> String {
+        let d = DPDerive.shortDate(String(iso.prefix(10)))
+        return iso.count > 11 ? "\(d), \(iso.dropFirst(11).prefix(5))" : d
+    }
+}
+
+/// Stars for a rating: filled up to the value.
+struct DPStars: View {
+    let value: Int
+    let max: Int
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach(0..<Swift.max(max, 1), id: \.self) { i in
+                Image(systemName: i < value ? "star.fill" : "star").font(.caption2)
             }
-        case "date": Text(DPDerive.shortDate(v)).monospacedDigit()
-        case "number": Text(v ?? "").monospacedDigit()
-        case "money": Text(DPDerive.format(v.flatMap { Double($0) }, "money", currency: field.attrs["currency"] ?? "USD")).monospacedDigit()
-        case "toggle":
-            if v != nil { Label(field.label, systemImage: "checkmark") } else if plain { Text("–") }
-        case "url": Text(URL(string: v ?? "")?.host() ?? v ?? "").underline()
-        case "image": if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt).frame(maxHeight: 40) }
-        default: Text(item.words(field.name)).lineLimit(plain ? 2 : 1)
+        }
+        .accessibilityLabel("\(value) of \(max)")
+    }
+}
+
+extension Color {
+    /// `#7fa8c9` as a colour; a value that is not one draws as the line colour.
+    init(dpHex: String) {
+        let h = dpHex.hasPrefix("#") ? String(dpHex.dropFirst()) : dpHex
+        if h.count == 6, let n = UInt32(h, radix: 16) {
+            self.init(red: Double((n >> 16) & 0xFF) / 255, green: Double((n >> 8) & 0xFF) / 255, blue: Double(n & 0xFF) / 255)
+        } else {
+            self = DPStyle.line
         }
     }
 }
@@ -545,33 +858,99 @@ struct DPWordField: View {
     private func commit() { doc.setWords(item, field, draft) }
 }
 
-// MARK: open dimensions
+// MARK: open dimensions and filters
 
 /// A menu for each dimension the file leaves open. A choice files setAttr on
-/// the pattern; that is a design decision kept in the file, not a look.
+/// the pattern (or its lens); that is a design decision kept in the file, not
+/// a look. group-by and sort-by offer field names, by their labels.
 struct DPChooseMenus: View {
     let node: DPNode
     let pattern: String
     let choices: [DPChoice]
+    var targetID: String? = nil
+    var current: [String: String]? = nil
     @Environment(DPDocument.self) private var doc
+
+    private func name(_ dim: String, _ v: String) -> String {
+        if dim == "group-by" || dim == "sort-by" {
+            let f = v.split(separator: ":").first.map(String.init) ?? v
+            return node.field(named: f)?.label ?? f
+        }
+        return DPVocab.name(pattern, dim, v)
+    }
+
+    private func title(_ dim: String) -> String {
+        switch dim {
+        case "group-by": return "Group by"
+        case "sort-by": return "Sort by"
+        default: return dim.replacingOccurrences(of: "-", with: " ").capitalized
+        }
+    }
 
     var body: some View {
         ForEach(choices) { c in
-            let current = node.attrs[c.dim] ?? DPVocab.defaultValue(pattern, c.dim)
+            let now = (current ?? node.attrs)[c.dim] ?? DPVocab.defaultValue(pattern, c.dim)
             Menu {
-                Picker(c.dim.replacingOccurrences(of: "-", with: " ").capitalized, selection: Binding(get: { current }, set: { doc.setAttr(node.id, c.dim, $0) })) {
-                    ForEach(c.values, id: \.self) { v in Text(DPVocab.name(pattern, c.dim, v)).tag(v) }
+                Picker(title(c.dim), selection: Binding(get: { now }, set: { doc.setAttr(targetID ?? node.id, c.dim, $0) })) {
+                    ForEach(c.values, id: \.self) { v in Text(name(c.dim, v)).tag(v) }
                 }
                 .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
-                    Text(DPVocab.name(pattern, c.dim, current)).lineLimit(1)
+                    if c.dim == "sort-by" || c.dim == "group-by" { Text(title(c.dim)).foregroundStyle(DPStyle.muted) }
+                    Text(name(c.dim, now)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(.caption2)
                 }
                 .foregroundStyle(DPStyle.ink)
                 .fixedSize()
             }
-            .accessibilityLabel("\(c.dim.replacingOccurrences(of: "-", with: " ").capitalized): \(DPVocab.name(pattern, c.dim, current))")
+            .accessibilityLabel("\(title(c.dim)): \(name(c.dim, now))")
         }
+    }
+}
+
+/// A filter a person chooses: All, or one value of a field. What they chose is
+/// a look on the collection (`filtered`), shared by every view of its records.
+struct DPFilterMenu: View {
+    let node: DPNode
+    let field: DPField
+    let reading: DPCollectionReading
+    @Environment(DPDocument.self) private var doc
+
+    private var values: [DPOption] {
+        if !field.options.isEmpty { return field.options }
+        if field.type == "ref" || field.type == "refs", let t = reading.target(of: field) {
+            return t.items.map { DPOption(id: $0.id, value: $0.refKey, label: $0.words(t.titleField?.name ?? "title")) }
+        }
+        var seen: [String] = []
+        for it in node.items { for v in (field.type == "tags" ? DPField.list(it.attrs[field.name]) : [it.attrs[field.name] ?? it.words(field.name)]) where !v.isEmpty && !seen.contains(v) { seen.append(v) } }
+        return seen.map { DPOption(id: $0, value: $0, label: $0) }
+    }
+
+    private var chosen: String { reading.filtered.first { $0.0 == field.name }?.1 ?? "" }
+
+    private func set(_ v: String) {
+        var terms = reading.filtered.filter { $0.0 != field.name }.map { "\($0.0)=\($0.1)" }
+        if !v.isEmpty { terms.append("\(field.name)=\(v)") }
+        doc.setAttr(node.id, "filtered", terms.isEmpty ? nil : terms.joined(separator: " "), look: true)
+    }
+
+    var body: some View {
+        Menu {
+            Picker(field.label, selection: Binding(get: { chosen }, set: set)) {
+                Text("Any \(field.label.lowercased())").tag("")
+                ForEach(values) { o in Text(o.label).tag(o.value) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(field.label).foregroundStyle(DPStyle.muted)
+                Text(values.first { $0.value == chosen }?.label ?? "Any \(field.label.lowercased())").lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2)
+            }
+            .foregroundStyle(DPStyle.ink)
+            .fixedSize()
+        }
+        .accessibilityLabel("Filter \(field.label)")
     }
 }

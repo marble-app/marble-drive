@@ -129,11 +129,14 @@ struct DPDocumentView: View {
                 DPAppView(node: app)
             } else {
                 NavigationStack {
-                    ScrollView {
-                        DPChildren(node: document.root, skipTitle: document.title)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            DPChildren(node: document.root, skipTitle: document.title)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .environment(\.dpScrollTo, { id in withAnimation { proxy.scrollTo(id, anchor: .top) } })
                     }
                     .background(DPStyle.paper)
                     .navigationTitle(document.title)
@@ -169,8 +172,15 @@ struct DPChildren: View {
 
 struct DPNodeView: View {
     let node: DPNode
+    @Environment(DPDocument.self) private var doc
 
+    /// A node with `when` shows only while it holds: inside a form, over its
+    /// fields; elsewhere, over the page.
     var body: some View {
+        if doc.shows(node) { kind.id(node.id) }
+    }
+
+    @ViewBuilder private var kind: some View {
         switch node.kind {
         case "html": DPHTMLView(node: node)
         case "app": DPAppView(node: node)
@@ -185,6 +195,12 @@ struct DPNodeView: View {
         case "stat": DPStatView(node: node, asRow: nil)
         case "value": DPValueView(node: node)
         case "island": DPIslandView(node: node)
+        case "view": DPLensView(node: node)
+        case "action": DPActionButton(node: node)
+        case "steps": DPStepsView(node: node)
+        case "step": DPChildren(node: node)
+        case "document": DPDocumentEditView(node: node)
+        case "contents": DPContentsView(node: node)
         default: EmptyView()
         }
     }
@@ -292,8 +308,12 @@ struct DPValueView: View {
     }
 
     static func text(_ a: [String: String], doc: DPDocument) -> String {
+        if let calc = a["calc"] {
+            let money = a["format"] == "money"
+            return DPDerive.format(doc.value(calc, in: doc.pageScope), a["format"] ?? (money ? "money" : "number"))
+        }
         let c = doc.collection(a["of"])
-        let v = DPDerive.derive(c, measure: a["measure"] ?? "count", whereClause: a["where"])
+        let v = DPDerive.derive(c, measure: a["measure"] ?? "count", whereClause: a["where"], page: { doc.pageTarget($0) })
         let field = (a["measure"] ?? "").split(separator: ":").dropFirst().first.map(String.init)
         let currency = field.flatMap { c?.field(named: $0)?.attrs["currency"] } ?? "USD"
         return DPDerive.format(v, a["format"], currency: currency)

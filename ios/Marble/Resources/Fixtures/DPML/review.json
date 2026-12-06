@@ -1,0 +1,258 @@
+{
+ "dpml": "2.1",
+ "title": "Review screenshots",
+ "root": {
+  "k": "doc",
+  "id": "eb000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "eb000001",
+    "text": "Review screenshots"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "eb000002",
+    "text": "left to review",
+    "runs": [
+     {
+      "value": {
+       "id": "eb000003",
+       "a": {
+        "of": "#shots",
+        "measure": "count",
+        "where": "!verdict",
+        "data-marble-id": "eb000003"
+       }
+      }
+     },
+     {
+      "text": " left to review"
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "eb000004",
+    "a": {
+     "id": "shots",
+     "view": "focus",
+     "where": "!verdict",
+     "show": "source tags",
+     "data-marble-id": "eb000004"
+    },
+    "fields": [
+     {
+      "id": "eb000005",
+      "name": "title",
+      "type": "text",
+      "label": "Screen",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Screen",
+       "data-marble-id": "eb000005"
+      }
+     },
+     {
+      "id": "eb000006",
+      "name": "shot",
+      "type": "image",
+      "label": "Screenshot",
+      "a": {
+       "name": "shot",
+       "type": "image",
+       "label": "Screenshot",
+       "data-marble-id": "eb000006"
+      }
+     },
+     {
+      "id": "eb000007",
+      "name": "source",
+      "type": "url",
+      "label": "Source",
+      "a": {
+       "name": "source",
+       "type": "url",
+       "label": "Source",
+       "data-marble-id": "eb000007"
+      }
+     },
+     {
+      "id": "eb000008",
+      "name": "verdict",
+      "type": "choice",
+      "label": "Verdict",
+      "a": {
+       "name": "verdict",
+       "type": "choice",
+       "label": "Verdict",
+       "data-marble-id": "eb000008"
+      },
+      "options": [
+       {
+        "id": "eb000009",
+        "value": "keep",
+        "label": "Keep"
+       },
+       {
+        "id": "eb00000a",
+        "value": "drop",
+        "label": "Drop"
+       }
+      ]
+     },
+     {
+      "id": "eb00000b",
+      "name": "tags",
+      "type": "tags",
+      "label": "Tags",
+      "a": {
+       "name": "tags",
+       "type": "tags",
+       "label": "Tags",
+       "data-marble-id": "eb00000b"
+      },
+      "options": [
+       {
+        "id": "eb00000c",
+        "value": "table",
+        "label": "Table"
+       },
+       {
+        "id": "eb00000d",
+        "value": "chart",
+        "label": "Chart"
+       },
+       {
+        "id": "eb00000e",
+        "value": "form",
+        "label": "Form"
+       },
+       {
+        "id": "eb00000f",
+        "value": "map",
+        "label": "Map"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "eb00000i",
+      "a": {
+       "source": "https://example.org/plate-reader",
+       "tags": "table"
+      },
+      "t": {
+       "title": {
+        "id": "eb00000j",
+        "text": "Plate reader QC",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "eb00000k",
+      "a": {
+       "source": "https://example.org/light-curves"
+      },
+      "t": {
+       "title": {
+        "id": "eb00000l",
+        "text": "Light-curve triage",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "eb00000m",
+      "a": {
+       "source": "https://example.org/survey",
+       "verdict": "keep",
+       "tags": "form"
+      },
+      "t": {
+       "title": {
+        "id": "eb00000n",
+        "text": "Survey builder",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "eb00000o",
+      "a": {
+       "source": "https://example.org/sky"
+      },
+      "t": {
+       "title": {
+        "id": "eb00000p",
+        "text": "Sky map viewer",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [
+     {
+      "k": "action",
+      "id": "eb00000g",
+      "a": {
+       "label": "Keep",
+       "for": "item",
+       "set": "verdict=keep",
+       "key": "k",
+       "data-marble-id": "eb00000g"
+      },
+      "c": []
+     },
+     {
+      "k": "action",
+      "id": "eb00000h",
+      "a": {
+       "label": "Drop",
+       "for": "item",
+       "set": "verdict=drop",
+       "key": "d",
+       "data-marble-id": "eb00000h"
+      },
+      "c": []
+     }
+    ],
+    "actions": [
+     {
+      "k": "action",
+      "id": "eb00000g",
+      "a": {
+       "label": "Keep",
+       "for": "item",
+       "set": "verdict=keep",
+       "key": "k",
+       "data-marble-id": "eb00000g"
+      },
+      "c": []
+     },
+     {
+      "k": "action",
+      "id": "eb00000h",
+      "a": {
+       "label": "Drop",
+       "for": "item",
+       "set": "verdict=drop",
+       "key": "d",
+       "data-marble-id": "eb00000h"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

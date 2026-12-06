@@ -1,0 +1,284 @@
+{
+ "dpml": "2.1",
+ "title": "Hiring",
+ "root": {
+  "k": "doc",
+  "id": "de000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "de000001",
+    "text": "Hiring: research engineer"
+   },
+   {
+    "k": "overview-detail",
+    "id": "de000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "de000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "de000003",
+      "a": {
+       "id": "people",
+       "view": "kanban-board",
+       "group-by": "stage",
+       "show": "role feedback",
+       "add": "Add a candidate",
+       "data-marble-id": "de000003"
+      },
+      "fields": [
+       {
+        "id": "de000004",
+        "name": "title",
+        "type": "text",
+        "label": "Candidate",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Candidate",
+         "data-marble-id": "de000004"
+        }
+       },
+       {
+        "id": "de000005",
+        "name": "role",
+        "type": "text",
+        "label": "Role",
+        "a": {
+         "name": "role",
+         "type": "text",
+         "label": "Role",
+         "data-marble-id": "de000005"
+        }
+       },
+       {
+        "id": "de000006",
+        "name": "stage",
+        "type": "choice",
+        "label": "Stage",
+        "a": {
+         "name": "stage",
+         "type": "choice",
+         "label": "Stage",
+         "data-marble-id": "de000006"
+        },
+        "options": [
+         {
+          "id": "de000007",
+          "value": "applied",
+          "label": "Applied",
+          "to": [
+           "screen"
+          ]
+         },
+         {
+          "id": "de000008",
+          "value": "screen",
+          "label": "Screen",
+          "to": [
+           "interview",
+           "applied"
+          ]
+         },
+         {
+          "id": "de000009",
+          "value": "interview",
+          "label": "Interview",
+          "limit": 4,
+          "to": [
+           "offer",
+           "applied"
+          ]
+         },
+         {
+          "id": "de00000a",
+          "value": "offer",
+          "label": "Offer",
+          "to": [
+           "hired",
+           "applied"
+          ]
+         },
+         {
+          "id": "de00000b",
+          "value": "hired",
+          "label": "Hired"
+         }
+        ]
+       },
+       {
+        "id": "de00000c",
+        "name": "feedback",
+        "type": "records",
+        "label": "Feedback",
+        "a": {
+         "name": "feedback",
+         "type": "records",
+         "label": "Feedback",
+         "view": "list",
+         "show": "who score",
+         "add": "Add feedback",
+         "data-marble-id": "de00000c"
+        },
+        "fields": [
+         {
+          "id": "de00000d",
+          "name": "title",
+          "type": "long-text",
+          "label": "Note",
+          "a": {
+           "name": "title",
+           "type": "long-text",
+           "label": "Note",
+           "data-marble-id": "de00000d"
+          }
+         },
+         {
+          "id": "de00000e",
+          "name": "who",
+          "type": "person",
+          "label": "Interviewer",
+          "a": {
+           "name": "who",
+           "type": "person",
+           "label": "Interviewer",
+           "data-marble-id": "de00000e"
+          }
+         },
+         {
+          "id": "de00000f",
+          "name": "score",
+          "type": "rating",
+          "label": "Score",
+          "a": {
+           "name": "score",
+           "type": "rating",
+           "label": "Score",
+           "max": "4",
+           "data-marble-id": "de00000f"
+          }
+         }
+        ]
+       }
+      ],
+      "items": [
+       {
+        "id": "de00000g",
+        "a": {
+         "stage": "interview"
+        },
+        "t": {
+         "role": {
+          "id": "de00000h",
+          "text": "Research engineer",
+          "tag": "span"
+         },
+         "title": {
+          "id": "de00000i",
+          "text": "Mina Park",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "sub": {
+         "feedback": {
+          "id": "de00000j",
+          "a": {
+           "field": "feedback",
+           "data-marble-id": "de00000j"
+          },
+          "items": [
+           {
+            "id": "de00000k",
+            "a": {
+             "who": "Ada Kim",
+             "score": "4"
+            },
+            "t": {
+             "title": {
+              "id": "de00000l",
+              "text": "Clear on trade-offs; wrote the cleanest diff.",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "de00000m",
+            "a": {
+             "who": "Jun Lee",
+             "score": "3"
+            },
+            "t": {
+             "title": {
+              "id": "de00000n",
+              "text": "Strong on systems, lighter on UI.",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "de00000o",
+        "a": {
+         "stage": "screen"
+        },
+        "t": {
+         "role": {
+          "id": "de00000p",
+          "text": "Research engineer",
+          "tag": "span"
+         },
+         "title": {
+          "id": "de00000q",
+          "text": "Theo Grant",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "de00000r",
+        "a": {
+         "stage": "applied"
+        },
+        "t": {
+         "role": {
+          "id": "de00000s",
+          "text": "Research engineer",
+          "tag": "span"
+         },
+         "title": {
+          "id": "de00000t",
+          "text": "Ines Duarte",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": []
+     },
+     {
+      "k": "detail",
+      "id": "de00000u",
+      "a": {
+       "fields": "title role stage feedback",
+       "data-marble-id": "de00000u"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ }
+}

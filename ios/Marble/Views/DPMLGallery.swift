@@ -10,6 +10,12 @@ import SwiftUI
 /// (the first collection's view), `tick` (the first unticked record), `move`
 /// (the first record of a board to the next column), `add` (a record to the
 /// first collection that takes one), `place=<label>` (the app's place).
+/// 2.1: `one` (pick the other option of the first record's nested pick-one),
+/// `action=<label>` (run it on the first record it is offered on, or on the
+/// page), `step=<n>`, `filter=<field>=<value>`, `day` (tick today on a
+/// habit), `drag` (move a placed record, a timeline bar or an event), `send`
+/// (a message in the open conversation), `nested` (a record in the open
+/// record's first nested collection).
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -43,8 +49,8 @@ struct DPMLGallery: View {
     }
 
     @ViewBuilder private func filed(_ doc: DPDocument) -> some View {
-        if let op = doc.lastFiled, !spec.gestures.isEmpty {
-            Text(op.jsonString)
+        if let line = doc.lastFiled?.jsonString ?? doc.lastRun.map({ "run: \($0)" }), !spec.gestures.isEmpty {
+            Text(line)
                 .font(.system(size: 10, design: .monospaced))
                 .lineLimit(3)
                 .padding(.horizontal, 10)
@@ -52,7 +58,7 @@ struct DPMLGallery: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .padding(.horizontal, 12)
                 .padding(.bottom, doc.allNodes("app").isEmpty ? 18 : 96)
-                .accessibilityLabel("Filed \(op.jsonString)")
+                .accessibilityLabel("Filed \(line)")
         }
     }
 
@@ -84,6 +90,59 @@ struct DPMLGallery: View {
             if kv.count > 1, let app = doc.allNodes("app").first, let p = app.children.first(where: { $0.attrs["label"] == kv[1] }) {
                 doc.setAttr(app.id, "current", p.id, look: true)
             }
+        case "one":
+            for c in collections {
+                for it in c.items {
+                    for sub in it.sub.values {
+                        guard let f = sub.fields.first(where: { $0.isOne }), let off = sub.items.first(where: { !$0.has(f.name) }) else { continue }
+                        doc.setToggle(off, f.name, on: true, in: sub); return
+                    }
+                }
+            }
+        case "action":
+            guard kv.count > 1 else { return }
+            for a in doc.allNodes("action") where a.attrs["label"] == kv[1] {
+                if a.attrs["for"] == "item", let c = a.parent, let it = c.items.first(where: { doc.offers(a, on: $0) && DPDerive.matches($0, c.attrs["where"], in: c, page: { doc.pageTarget($0) }) }) {
+                    doc.run(a, on: it)
+                } else {
+                    doc.run(a)
+                }
+                return
+            }
+        case "step":
+            if kv.count > 1, let n = Int(kv[1]), let st = doc.allNodes("steps").first {
+                let steps = st.children.filter { $0.kind == "step" }
+                if n < steps.count { doc.step(st, to: steps[n]) }
+            }
+        case "filter":
+            let fv = kv.count > 1 ? kv[1].split(separator: "=", maxSplits: 1).map(String.init) : []
+            if fv.count == 2, let c = collections.first(where: { $0.field(named: fv[0]) != nil }) {
+                doc.setAttr(c.id, "filtered", "\(fv[0])=\(fv[1])", look: true)
+            }
+        case "day":
+            if let c = collections.first(where: { $0.attrs["view"] == "matrix" }), let it = c.items.last, let by = c.attrs["by"] {
+                doc.toggleDate(it, by, DPExpr.isoOf(DPExpr.todayDay()))
+            }
+        case "drag":
+            if let c = collections.first(where: { $0.attrs["view"] == "canvas" }), let it = c.items.first(where: { $0.attrs[c.attrs["x-by"] ?? "x"] != nil }) {
+                let xf = c.attrs["x-by"] ?? "x", yf = c.attrs["y-by"] ?? "y"
+                let x = (Double(it.attrs[xf] ?? "") ?? 0) + 24, y = (Double(it.attrs[yf] ?? "") ?? 0) - 20
+                doc.perform([.setAttr(id: it.id, name: xf, value: DPExpr.jsNumber(x)), .setAttr(id: it.id, name: yf, value: DPExpr.jsNumber(max(y, 0)))])
+            } else if let c = collections.first(where: { $0.attrs["view"] == "timeline" }), let sf = c.attrs["start-by"], let it = c.items.first(where: { $0.attrs[sf] != nil }) {
+                var ops: [DPOp] = [.setAttr(id: it.id, name: sf, value: DPExpr.isoOf(DPExpr.dayOf(it.attrs[sf]!) + 3))]
+                if let ef = c.attrs["end-by"], let e = it.attrs[ef] { ops.append(.setAttr(id: it.id, name: ef, value: DPExpr.isoOf(DPExpr.dayOf(e) + 3))) }
+                doc.perform(ops)
+            } else if let c = collections.first(where: { $0.attrs["view"] == "calendar" }), let df = c.attrs["date-by"], let it = c.items.first {
+                doc.setAttr(it.id, df, DPExpr.isoOf(DPExpr.dayOf(it.attrs[df] ?? "") + 1))
+            }
+        case "send", "nested":
+            guard let od = doc.allNodes("overview-detail").first, let c = od.children.first(where: { $0.kind == "collection" }),
+                  let open = od.attrs["open"], let it = c.items.first(where: { $0.id == open }),
+                  let f = c.fields.first(where: { $0.type == "records" }), let sub = it.sub[f.name] else { return }
+            var attrs: [(String, String)] = []
+            if let a = sub.attrs["author-by"], let me = sub.attrs["me"] { attrs.append((a, me)) }
+            if let t = sub.attrs["time-by"] { attrs.append((t, DPDocument.nowValue("now"))) }
+            doc.addItem(to: sub, attrs: attrs, words: kv[0] == "send" ? "Yes, put it in the card's menu." : "Added on the phone")
         default: break
         }
     }
