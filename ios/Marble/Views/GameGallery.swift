@@ -7,13 +7,20 @@ import SwiftUI
 /// logos and faces the way the app does before drawing, and logs each Lock
 /// Screen view's height, which Apple caps at 160 points.
 struct GameGallery: View {
+    /// `-MarbleScreen game:island`: the island first, then one Lock Screen.
+    var islandFirst = false
     @State private var ready = false
     private let log = Logger(subsystem: "app.marbledrive.Marble", category: "game")
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if ready {
+                if ready && islandFirst {
+                    label("Dynamic Island")
+                    island
+                    label("Lock Screen")
+                    lock(Self.moments[1], index: 1)
+                } else if ready {
                     label("Lock Screen")
                     ForEach(Array(Self.moments.enumerated()), id: \.offset) { index, state in
                         lock(state, index: index)

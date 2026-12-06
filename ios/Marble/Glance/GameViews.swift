@@ -13,14 +13,14 @@ struct GameLockView: View {
     let state: GameState
 
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 6) {
             GameScoreRow(attributes: attributes, state: state)
             GameField(attributes: attributes, state: state)
-                .frame(height: 28)
+                .frame(height: 24)
             GamePlayRow(attributes: attributes, state: state)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
     }
@@ -71,7 +71,7 @@ struct GameSide: View {
                     if !trailing { ball }
                 }
                 Text("\(line.score)")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(dimmed ? 0.5 : 1))
                     .contentTransition(.numericText(value: Double(line.score)))
@@ -321,7 +321,7 @@ struct GamePlayRow: View {
                 Text(text)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(tag == nil ? lines : max(1, lines - 1))
+                    .lineLimit(lines)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -335,7 +335,9 @@ struct GamePlayRow: View {
         if let play { return play.text }
         switch state.phase {
         case "pre":
-            return [attributes.venue, attributes.tv].compactMap { $0 }.joined(separator: " · ")
+            // The clock above says when and where to watch; this says who is coming in how.
+            let record = { (team: GameActivityAttributes.Team, side: GameState.Side) in side.rec.map { "\(team.name) \($0)" } ?? team.name }
+            return [record(attributes.away, state.away) + " at " + record(attributes.home, state.home), attributes.venue].compactMap { $0 }.joined(separator: " · ")
         case "half":
             return "Halftime"
         default:

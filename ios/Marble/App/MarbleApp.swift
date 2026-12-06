@@ -45,9 +45,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if startScreen == "game" {
+            if startScreen.hasPrefix("game") {
                 // CI's pictures of a game on the Lock Screen and in the island.
-                GameGallery()
+                GameGallery(islandFirst: startScreen == "game:island")
             } else if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
