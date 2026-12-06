@@ -7575,12 +7575,6 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
-   "src": "!returned",
-   "expect": true
-  },
-  {
-   "fixture": "library",
    "item": "ad00000d",
    "src": "!returned",
    "expect": true
@@ -7593,15 +7587,15 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
-   "src": "due < today",
+   "item": "ad00000f",
+   "src": "!returned",
    "expect": true
   },
   {
    "fixture": "library",
    "item": "ad00000d",
    "src": "due < today",
-   "expect": false
+   "expect": true
   },
   {
    "fixture": "library",
@@ -7611,140 +7605,146 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000f",
+   "src": "due < today",
+   "expect": false
+  },
+  {
+   "fixture": "library",
+   "item": "ad00000d",
    "src": "title",
    "expect": null,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "!title",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book",
    "expect": "b1",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "!book",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book = b1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book > b1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book <= b1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "book = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "key",
-   "expect": "ad00000c",
+   "expect": "ad00000d",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member",
    "expect": "m1",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "!member",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member = m1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member > m1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member <= m1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "member = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "key",
-   "expect": "ad00000c",
+   "expect": "ad00000d",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due",
    "expect": {
     "date": "2026-11-28"
@@ -7753,63 +7753,63 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "!due",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due = 2026-11-28",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due > 2026-11-28",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due <= 2026-11-28",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due < today",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "today - due",
    "expect": 7,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "days(due)",
    "expect": -7,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due + 7",
    "expect": {
     "date": "2026-12-05"
@@ -7818,168 +7818,168 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "due >= 2026-12-01",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "returned",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "!returned",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000c",
+   "item": "ad00000d",
    "src": "returned != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "title",
    "expect": null,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "!title",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book",
    "expect": "b2",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "!book",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book = b1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book > b1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book <= b1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "book = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "key",
-   "expect": "ad00000d",
+   "expect": "ad00000e",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member",
    "expect": "m1",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "!member",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member = m1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member > m1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member <= m1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "member = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "key",
-   "expect": "ad00000d",
+   "expect": "ad00000e",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due",
    "expect": {
     "date": "2026-12-19"
@@ -7988,63 +7988,63 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "!due",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due = 2026-11-28",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due > 2026-11-28",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due <= 2026-11-28",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due < today",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "today - due",
    "expect": -14,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "days(due)",
    "expect": 14,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due + 7",
    "expect": {
     "date": "2026-12-26"
@@ -8053,168 +8053,168 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "due >= 2026-12-01",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "returned",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "!returned",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000d",
+   "item": "ad00000e",
    "src": "returned != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "title",
    "expect": null,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "!title",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book",
    "expect": "b3",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "!book",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book = b1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book > b1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book <= b1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "book = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "key",
-   "expect": "ad00000e",
+   "expect": "ad00000f",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member",
    "expect": "m2",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "!member",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member = m1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member > m1",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member <= m1",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "member = parent.key",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "key",
-   "expect": "ad00000e",
+   "expect": "ad00000f",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due",
    "expect": {
     "date": "2026-12-12"
@@ -8223,63 +8223,63 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "!due",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due = 2026-11-28",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due > 2026-11-28",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due <= 2026-11-28",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due < today",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "today - due",
    "expect": -7,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "days(due)",
    "expect": 7,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due + 7",
    "expect": {
     "date": "2026-12-19"
@@ -8288,28 +8288,28 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "due >= 2026-12-01",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "returned",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "!returned",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000e",
+   "item": "ad00000f",
    "src": "returned != zzz",
    "expect": true,
    "battery": true
@@ -8337,84 +8337,84 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "title",
    "expect": "Ines Duarte",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "!title",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "loans",
    "expect": null,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "!loans",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000k",
+   "item": "ad00000l",
    "src": "loans != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "title",
    "expect": "Theo Grant",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "!title",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "loans",
    "expect": null,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "!loans",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000m",
+   "item": "ad00000n",
    "src": "loans != zzz",
    "expect": true,
    "battery": true
@@ -8428,63 +8428,63 @@
   },
   {
    "fixture": "library",
-   "item": "ad00000r",
+   "item": "ad00000s",
    "src": "title",
    "expect": "The Design of Everyday Things",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000r",
+   "item": "ad00000s",
    "src": "!title",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000r",
+   "item": "ad00000s",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000t",
+   "item": "ad00000u",
    "src": "title",
    "expect": "Thinking with Type",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000t",
+   "item": "ad00000u",
    "src": "!title",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000t",
+   "item": "ad00000u",
    "src": "title != zzz",
    "expect": true,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000v",
+   "item": "ad00000w",
    "src": "title",
    "expect": "A Pattern Language",
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000v",
+   "item": "ad00000w",
    "src": "!title",
    "expect": false,
    "battery": true
   },
   {
    "fixture": "library",
-   "item": "ad00000v",
+   "item": "ad00000w",
    "src": "title != zzz",
    "expect": true,
    "battery": true
@@ -14007,70 +14007,70 @@
   {
    "fixture": "split",
    "page": true,
-   "src": "count(#people)",
+   "src": "count(#friends)",
    "expect": 3,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "sum(#people.paid)",
+   "src": "sum(#friends.paid)",
    "expect": 396,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "min(#people.paid)",
+   "src": "min(#friends.paid)",
    "expect": 60,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "avg(#people.paid) * 2",
+   "src": "avg(#friends.paid) * 2",
    "expect": 264,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "sum(#people.share)",
+   "src": "sum(#friends.share)",
    "expect": 396,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "min(#people.share)",
+   "src": "min(#friends.share)",
    "expect": 112,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "avg(#people.share) * 2",
+   "src": "avg(#friends.share) * 2",
    "expect": 264,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "sum(#people.balance)",
+   "src": "sum(#friends.balance)",
    "expect": 0,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "min(#people.balance)",
+   "src": "min(#friends.balance)",
    "expect": -82,
    "battery": true
   },
   {
    "fixture": "split",
    "page": true,
-   "src": "avg(#people.balance) * 2",
+   "src": "avg(#friends.balance) * 2",
    "expect": 0,
    "battery": true
   },

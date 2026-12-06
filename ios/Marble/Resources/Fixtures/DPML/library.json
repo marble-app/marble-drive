@@ -120,7 +120,7 @@
       ],
       "items": [
        {
-        "id": "ad00000c",
+        "id": "ad00000d",
         "a": {
          "book": "b1",
          "member": "m1",
@@ -130,7 +130,7 @@
         "img": {}
        },
        {
-        "id": "ad00000d",
+        "id": "ad00000e",
         "a": {
          "book": "b2",
          "member": "m1",
@@ -140,7 +140,7 @@
         "img": {}
        },
        {
-        "id": "ad00000e",
+        "id": "ad00000f",
         "a": {
          "book": "b3",
          "member": "m2",
@@ -162,6 +162,17 @@
          "data-marble-id": "ad00000b"
         },
         "c": []
+       },
+       {
+        "k": "action",
+        "id": "ad00000c",
+        "a": {
+         "label": "Renew",
+         "for": "item",
+         "set": "due=(due + 14)",
+         "data-marble-id": "ad00000c"
+        },
+        "c": []
        }
       ],
       "actions": [
@@ -176,15 +187,26 @@
          "data-marble-id": "ad00000b"
         },
         "c": []
+       },
+       {
+        "k": "action",
+        "id": "ad00000c",
+        "a": {
+         "label": "Renew",
+         "for": "item",
+         "set": "due=(due + 14)",
+         "data-marble-id": "ad00000c"
+        },
+        "c": []
        }
       ]
      },
      {
       "k": "detail",
-      "id": "ad00000f",
+      "id": "ad00000g",
       "a": {
        "fields": "book member due returned",
-       "data-marble-id": "ad00000f"
+       "data-marble-id": "ad00000g"
       },
       "c": []
      }
@@ -193,22 +215,22 @@
    {
     "k": "html",
     "tag": "h2",
-    "id": "ad00000g",
+    "id": "ad00000h",
     "text": "Members"
    },
    {
     "k": "collection",
-    "id": "ad00000h",
+    "id": "ad00000i",
     "a": {
      "id": "members",
      "view": "list",
      "show": "loans",
      "add": "Add a member",
-     "data-marble-id": "ad00000h"
+     "data-marble-id": "ad00000i"
     },
     "fields": [
      {
-      "id": "ad00000i",
+      "id": "ad00000j",
       "name": "title",
       "type": "text",
       "label": "Member",
@@ -216,11 +238,11 @@
        "name": "title",
        "type": "text",
        "label": "Member",
-       "data-marble-id": "ad00000i"
+       "data-marble-id": "ad00000j"
       }
      },
      {
-      "id": "ad00000j",
+      "id": "ad00000k",
       "name": "loans",
       "type": "referrers",
       "label": "On loan",
@@ -231,17 +253,17 @@
        "of": "#loans",
        "by": "member",
        "where": "!returned",
-       "data-marble-id": "ad00000j"
+       "data-marble-id": "ad00000k"
       }
      }
     ],
     "items": [
      {
-      "id": "ad00000k",
+      "id": "ad00000l",
       "a": {},
       "t": {
        "title": {
-        "id": "ad00000l",
+        "id": "ad00000m",
         "text": "Ines Duarte",
         "tag": "h3"
        }
@@ -250,11 +272,11 @@
       "key": "m1"
      },
      {
-      "id": "ad00000m",
+      "id": "ad00000n",
       "a": {},
       "t": {
        "title": {
-        "id": "ad00000n",
+        "id": "ad00000o",
         "text": "Theo Grant",
         "tag": "h3"
        }
@@ -269,21 +291,21 @@
    {
     "k": "html",
     "tag": "h2",
-    "id": "ad00000o",
+    "id": "ad00000p",
     "text": "Books"
    },
    {
     "k": "collection",
-    "id": "ad00000p",
+    "id": "ad00000q",
     "a": {
      "id": "books",
      "view": "list",
      "add": "Add a book",
-     "data-marble-id": "ad00000p"
+     "data-marble-id": "ad00000q"
     },
     "fields": [
      {
-      "id": "ad00000q",
+      "id": "ad00000r",
       "name": "title",
       "type": "text",
       "label": "Book",
@@ -291,17 +313,17 @@
        "name": "title",
        "type": "text",
        "label": "Book",
-       "data-marble-id": "ad00000q"
+       "data-marble-id": "ad00000r"
       }
      }
     ],
     "items": [
      {
-      "id": "ad00000r",
+      "id": "ad00000s",
       "a": {},
       "t": {
        "title": {
-        "id": "ad00000s",
+        "id": "ad00000t",
         "text": "The Design of Everyday Things",
         "tag": "h3"
        }
@@ -310,11 +332,11 @@
       "key": "b1"
      },
      {
-      "id": "ad00000t",
+      "id": "ad00000u",
       "a": {},
       "t": {
        "title": {
-        "id": "ad00000u",
+        "id": "ad00000v",
         "text": "Thinking with Type",
         "tag": "h3"
        }
@@ -323,11 +345,11 @@
       "key": "b2"
      },
      {
-      "id": "ad00000v",
+      "id": "ad00000w",
       "a": {},
       "t": {
        "title": {
-        "id": "ad00000w",
+        "id": "ad00000x",
         "text": "A Pattern Language",
         "tag": "h3"
        }

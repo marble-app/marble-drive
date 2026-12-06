@@ -312,7 +312,14 @@ struct DPValueView: View {
             let money = a["format"] == "money"
             return DPDerive.format(doc.value(calc, in: doc.pageScope), a["format"] ?? (money ? "money" : "number"))
         }
-        let c = doc.collection(a["of"])
+        var c = doc.collection(a["of"])
+        // shown: only the records the collection shows now (its where and the person's filter).
+        if a["shown"] != nil, let full = c {
+            let tmp = DPNode(id: full.id, kind: "collection")
+            tmp.fields = full.fields
+            tmp.items = doc.visible(full)
+            c = tmp
+        }
         let v = DPDerive.derive(c, measure: a["measure"] ?? "count", whereClause: a["where"], page: { doc.pageTarget($0) })
         let field = (a["measure"] ?? "").split(separator: ":").dropFirst().first.map(String.init)
         let currency = field.flatMap { c?.field(named: $0)?.attrs["currency"] } ?? "USD"

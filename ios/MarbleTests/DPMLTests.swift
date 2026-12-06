@@ -132,4 +132,28 @@ final class DPMLTests: XCTestCase {
         XCTAssertEqual(DPVocab.fitFor("collection", "view", "matrix", width: 393, days: 14), "matrix-week")
         XCTAssertEqual(DPVocab.fitFor("collection", "view", "matrix", width: 820, days: 14), "matrix")
     }
+
+    /// 2.2: a set value in parentheses is an expression on the record; a
+    /// new record takes its collection's where; referrers; shown.
+    func testTwoTwo() throws {
+        let lib = try document("library")
+        let loans = try XCTUnwrap(lib.collection("#loans"))
+        let renew = try XCTUnwrap(loans.actions.first { ($0.attrs["set"] ?? "").contains("(") })
+        let l0 = try XCTUnwrap(loans.items.first { $0.attrs["due"] != nil })
+        let due0 = try XCTUnwrap(l0.attrs["due"])
+        lib.run(renew, on: l0)
+        XCTAssertEqual(l0.attrs["due"], DPExpr.isoOf(DPExpr.dayOf(due0) + 14))
+        lib.undo()
+        XCTAssertEqual(l0.attrs["due"], due0)
+        let members = try XCTUnwrap(lib.collection("#members"))
+        let m1 = try XCTUnwrap(members.items.first { $0.key == "m1" })
+        let refs = lib.referrers(m1, try XCTUnwrap(members.field(named: "loans")))
+        XCTAssertTrue(refs.allSatisfy { $0.attrs["member"] == "m1" && !$0.has("returned") })
+        let sm = try document("samples")
+        let boxes = try XCTUnwrap(sm.collection("#boxes"))
+        sm.setAttr(sm.allNodes("overview-detail")[0].id, "open", boxes.items[1].id, look: true)
+        let added = try XCTUnwrap(sm.addItem(to: try XCTUnwrap(sm.collection("#samples")), attrs: [("row", "2"), ("col", "3")]))
+        XCTAssertEqual(added.attrs["box"], boxes.items[1].refKey)
+        XCTAssertEqual(DPDocument.setTerms("due=(today + 3) done"), ["due=(today + 3)", "done"])
+    }
 }

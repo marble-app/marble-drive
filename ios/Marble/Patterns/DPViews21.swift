@@ -1118,7 +1118,7 @@ struct DPLensView: View {
     let node: DPNode
     @Environment(DPDocument.self) private var doc
     var body: some View {
-        if let c = doc.collection(node.attrs["of"]) {
+        if let c = doc.lens(node) {
             DPCollectionView(node: c, lens: node)
         }
     }
@@ -1151,11 +1151,11 @@ struct DPActionStyle: ViewModifier {
 
 // MARK: grid by two
 
-/// Records laid out by two fields: rows by one (`rows-by`), columns by the
-/// other (`cols-by`), each cell the record there (its `value`), and a
-/// summary of each row (`summary`: avg, sum, count, min, max). Press a cell
-/// to open its record, or an empty one to add a record there. Under the
-/// room its columns need, each row lists its cells.
+/// Records crossed by two fields: rows by one (`rows-by`), columns by the
+/// other (`cols-by`), one record a cell, its `value` shown and typed in the
+/// cell, a `summary` (avg, sum, count, min, max) at the row and column ends.
+/// An empty cell adds the record that belongs there. Under the room its
+/// columns need, each row lists its cells.
 struct DPPivotView: View {
     let node: DPNode
     let reading: DPCollectionReading
@@ -1168,20 +1168,17 @@ struct DPPivotView: View {
     private var valueField: DPField? { reading.attrs["value"].flatMap { node.field(named: $0) } }
     private var summary: String? { reading.attrs["summary"] }
 
-    private func cell(_ row: String, _ col: String) -> [DPItem] {
-        reading.items.filter { ($0.attrs[rowsBy ?? ""] ?? $0.words(rowsBy ?? "")) == row && ($0.attrs[colsBy ?? ""] ?? $0.words(colsBy ?? "")) == col }
+    private func key(_ it: DPItem, _ f: String?) -> String { guard let f else { return "" }; return it.attrs[f] ?? it.words(f) }
+    private func cell(_ row: String, _ col: String) -> DPItem? {
+        reading.items.first { key($0, rowsBy) == row && key($0, colsBy) == col }
     }
-    private func text(_ it: DPItem) -> String {
-        guard let f = valueField else { return it.words(reading.titleField?.name ?? "title") }
-        if f.isCalc { return DPDerive.format(doc.calcValue(it, f), f.type == "money" ? "money" : "number") }
-        if f.isWords { return it.words(f.name) }
-        if f.type == "money" { return DPDerive.format(Double(it.attrs[f.name] ?? ""), "money", currency: f.attrs["currency"] ?? "USD") }
-        return it.attrs[f.name] ?? ""
+    private func numbers(_ its: [DPItem]) -> [Double] {
+        guard let f = valueField else { return [] }
+        return its.compactMap { DPExpr.num(doc.fieldValue($0, f)) }
     }
-    private func summarize(_ row: String) -> String {
+    private func summarize(_ its: [DPItem]) -> String {
         guard let summary, let f = valueField else { return "" }
-        let its = reading.items.filter { ($0.attrs[rowsBy ?? ""] ?? "") == row }
-        let nums = its.compactMap { DPExpr.num(doc.fieldValue($0, f)) }
+        let nums = numbers(its)
         let v: Double?
         switch summary {
         case "count": v = Double(its.count)
@@ -1194,7 +1191,7 @@ struct DPPivotView: View {
     }
     private func add(_ row: String, _ col: String) {
         guard reading.addLabel != nil, let r = rowsBy, let c = colsBy else { return }
-        if let it = doc.addItem(to: node, attrs: [(r, row), (c, col)]) { onOpen?(it) }
+        doc.addItem(to: node, attrs: [(r, row), (c, col)])
     }
     private var summaryTitle: String {
         switch summary { case "count": return "Count"; case "sum": return "Total"; case "min": return "Lowest"; case "max": return "Highest"; default: return "Average" }
@@ -1210,21 +1207,18 @@ struct DPPivotView: View {
                         HStack {
                             Text(r.label).font(.subheadline.weight(.semibold)).foregroundStyle(DPStyle.muted)
                             Spacer()
-                            if summary != nil { Text("\(summaryTitle) \(summarize(r.value))").font(.subheadline).foregroundStyle(DPStyle.muted).monospacedDigit() }
+                            if summary != nil { Text("\(summaryTitle) \(summarize(reading.items.filter { key($0, rowsBy) == r.value }))").font(.subheadline).foregroundStyle(DPStyle.muted).monospacedDigit() }
                         }
                         VStack(spacing: 0) {
                             ForEach(Array(cols.enumerated()), id: \.element.id) { j, c in
                                 if j > 0 { Divider().padding(.leading, 14) }
-                                let its = cell(r.value, c.value)
                                 HStack {
                                     Text(c.label)
                                     Spacer()
-                                    Text(its.first.map(text) ?? "–").foregroundStyle(its.isEmpty ? DPStyle.faint : DPStyle.ink).monospacedDigit()
+                                    DPPivotCell(item: cell(r.value, c.value), field: valueField, collection: node, width: 120, alignment: .trailing) { add(r.value, c.value) }
                                 }
                                 .padding(.horizontal, 14)
                                 .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                                .onTapGesture { if let it = its.first { onOpen?(it) } else { add(r.value, c.value) } }
                             }
                         }
                         .dpCard()
@@ -1232,11 +1226,12 @@ struct DPPivotView: View {
                 }
             }
         } else {
-            VStack(spacing: 0) {
+            let w = CGFloat(DPVocab.pivotCell)
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     Text("").frame(width: CGFloat(DPVocab.pivotRow), alignment: .leading)
-                    ForEach(cols) { c in Text(c.label).lineLimit(1).frame(width: CGFloat(DPVocab.pivotCell)) }
-                    if summary != nil { Text(summaryTitle).frame(width: CGFloat(DPVocab.pivotCell)) }
+                    ForEach(cols) { c in Text(c.label).lineLimit(1).frame(width: w) }
+                    if summary != nil { Text(summaryTitle).frame(width: w) }
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(DPStyle.muted)
@@ -1246,25 +1241,82 @@ struct DPPivotView: View {
                     HStack(spacing: 0) {
                         Text(r.label).fontWeight(.medium).lineLimit(1).frame(width: CGFloat(DPVocab.pivotRow), alignment: .leading)
                         ForEach(cols) { c in
-                            let its = cell(r.value, c.value)
-                            Text(its.first.map(text) ?? "")
-                                .font(.callout)
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .frame(width: CGFloat(DPVocab.pivotCell) - 6, height: 36)
-                                .background(its.first.map { $0.id == openID } == true ? DPStyle.accentSoft : (its.isEmpty ? Color.clear : DPStyle.paper2), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                .frame(width: CGFloat(DPVocab.pivotCell))
-                                .contentShape(Rectangle())
-                                .onTapGesture { if let it = its.first { onOpen?(it) } else { add(r.value, c.value) } }
-                                .accessibilityLabel("\(r.label), \(c.label): \(its.first.map(text) ?? "empty")")
+                            DPPivotCell(item: cell(r.value, c.value), field: valueField, collection: node, width: w - 6, alignment: .center) { add(r.value, c.value) }
+                                .frame(width: w)
+                                .accessibilityLabel("\(r.label), \(c.label)")
                         }
-                        if summary != nil { Text(summarize(r.value)).fontWeight(.semibold).monospacedDigit().frame(width: CGFloat(DPVocab.pivotCell)) }
+                        if summary != nil { Text(summarize(reading.items.filter { key($0, rowsBy) == r.value })).fontWeight(.semibold).monospacedDigit().frame(width: w) }
                     }
                     .padding(.vertical, 4)
                 }
+                if summary != nil {
+                    Divider()
+                    HStack(spacing: 0) {
+                        Text(summaryTitle).font(.footnote.weight(.semibold)).foregroundStyle(DPStyle.muted).frame(width: CGFloat(DPVocab.pivotRow), alignment: .leading)
+                        ForEach(cols) { c in Text(summarize(reading.items.filter { key($0, colsBy) == c.value })).fontWeight(.semibold).monospacedDigit().frame(width: w) }
+                        Text(summarize(reading.items)).fontWeight(.semibold).monospacedDigit().frame(width: w)
+                    }
+                    .padding(.vertical, 8)
+                }
             }
             .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .dpCard()
         }
+    }
+}
+
+/// One cell of a pivot: the record's value, typed in place (setAttr, or
+/// setText for a word field); an empty cell adds the record that belongs there.
+struct DPPivotCell: View {
+    let item: DPItem?
+    let field: DPField?
+    let collection: DPNode
+    let width: CGFloat
+    let alignment: TextAlignment
+    let add: () -> Void
+    @Environment(DPDocument.self) private var doc
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    private var current: String {
+        guard let item, let f = field else { return "" }
+        if f.isWords { return item.words(f.name) }
+        return item.attrs[f.name] ?? ""
+    }
+    private var editable: Bool { field.map { !$0.isCalc && !$0.isReferrers && $0.type != "records" } ?? false }
+
+    var body: some View {
+        Group {
+            if let item, let f = field, editable {
+                TextField("", text: $draft)
+                    .multilineTextAlignment(alignment)
+                    .monospacedDigit()
+                    .focused($focused)
+                    #if os(iOS)
+                    .keyboardType(["number", "money", "range", "rating"].contains(f.type) ? .decimalPad : .default)
+                    #endif
+                    .onAppear { draft = current }
+                    .onChange(of: current) { _, now in if !focused { draft = now } }
+                    .onChange(of: focused) { _, now in if !now { commit(item, f) } }
+                    .onSubmit { commit(item, f) }
+            } else if let item, let f = field {
+                Text(DPDerive.format(doc.fieldValue(item, f), f.type == "money" ? "money" : "number")).monospacedDigit()
+            } else {
+                Button(action: add) { Image(systemName: "plus").font(.caption).foregroundStyle(DPStyle.faint).frame(maxWidth: .infinity, minHeight: 36) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add here")
+            }
+        }
+        .font(.callout)
+        .frame(width: width, height: 36)
+        .background(item == nil ? Color.clear : DPStyle.paper2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private func commit(_ item: DPItem, _ f: DPField) {
+        let v = draft.trimmingCharacters(in: .whitespaces)
+        if f.isWords { doc.setWords(item, f, v); return }
+        if ["number", "money", "range", "rating"].contains(f.type), !v.isEmpty, Double(v) == nil { draft = current; return }
+        doc.setAttr(item.id, f.name, v.isEmpty ? nil : v)
     }
 }

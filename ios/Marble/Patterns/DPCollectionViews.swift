@@ -179,7 +179,7 @@ struct DPCollectionReading {
     /// The drawn form: the view's first fit that this width meets.
     var drawn: String {
         DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count, days: Int(attrs["days"] ?? "") ?? 14,
-                       cols: view == "pivot" ? groups(of: attrs["cols-by"]).count : 0)
+                       cols: view == "pivot" ? groups(of: attrs["cols-by"]).count + (attrs["summary"] != nil ? 1 : 0) : 0)
     }
 
     /// The values a field takes, as groups: a choice's options, a ref's
@@ -191,9 +191,14 @@ struct DPCollectionReading {
         if f.type == "ref", let t = target(of: f) {
             return t.items.map { DPOption(id: "\(f.name)=\($0.refKey)", value: $0.refKey, label: $0.words(t.titleField?.name ?? "title")) }
         }
+        let numeric = ["number", "money", "range", "rating"].contains(f.type)
+        // A number with a min and a max is every value between, so an empty
+        // place has a cell to fill.
+        if numeric, let lo = Int(f.attrs["min"] ?? ""), let hi = Int(f.attrs["max"] ?? ""), hi >= lo, hi - lo <= 60 {
+            return (lo...hi).map { DPOption(id: "\(f.name)=\($0)", value: String($0), label: String($0)) }
+        }
         var seen: [String] = []
         for it in node.items { let v = it.attrs[f.name] ?? it.words(f.name); if !v.isEmpty, !seen.contains(v) { seen.append(v) } }
-        let numeric = ["number", "money", "range", "rating"].contains(f.type)
         seen.sort { numeric ? (Double($0) ?? 0) < (Double($1) ?? 0) : $0.localizedStandardCompare($1) == .orderedAscending }
         return seen.map { DPOption(id: "\(f.name)=\($0)", value: $0, label: $0) }
     }
@@ -655,7 +660,7 @@ struct DPRow: View {
         let fields = meta.filter { DPFieldValue.has($0, item) }
         if !fields.isEmpty {
             DPFlow(spacing: 8) {
-                ForEach(fields) { f in DPFieldValue(field: f, item: item) }
+                ForEach(fields) { f in DPFieldValue(field: f, item: item, labelled: ["ref", "refs", "referrers"].contains(f.type)) }
             }
             .font(.footnote)
             .foregroundStyle(DPStyle.muted)
@@ -742,10 +747,12 @@ struct DPFieldValue: View {
     let item: DPItem
     /// In a table cell or a stacked row: words without chips.
     var plain = false
+    /// In a row's meta, a ref says what it is before its chips ("Paid by Ada").
+    var labelled = false
     @Environment(DPDocument.self) private var doc
 
     static func has(_ f: DPField, _ it: DPItem) -> Bool {
-        if f.isCalc { return true }
+        if f.isCalc || f.isReferrers { return true }
         if f.type == "records" { return !(it.sub[f.name]?.items.isEmpty ?? true) }
         return f.isWords ? !it.words(f.name).isEmpty : (f.type == "image" ? it.images[f.name] != nil : it.attrs[f.name] != nil)
     }
@@ -797,10 +804,27 @@ struct DPFieldValue: View {
                 if plain { Text(labels.joined(separator: ", ")) } else { HStack(spacing: 4) { ForEach(labels, id: \.self) { chip($0) } } }
             case "dates": Text("\(DPField.list(v).count) days")
             case "ref":
-                Text(reading?.refTitle(field, v ?? "") ?? v ?? "")
+                HStack(spacing: 4) {
+                    if labelled { Text(field.label).foregroundStyle(DPStyle.faint) }
+                    Text(reading?.refTitle(field, v ?? "") ?? v ?? "")
+                }
+            case "month": Text(DPFieldValue.month(v ?? "")).monospacedDigit()
+            case "referrers":
+                let titles = doc.referrers(item, field).map { DPFieldValue.referrerTitle($0, doc: doc) }
+                if plain { Text(titles.isEmpty ? "–" : titles.joined(separator: ", ")) } else {
+                    HStack(spacing: 4) {
+                        if labelled { Text(field.label).foregroundStyle(DPStyle.faint) }
+                        DPFlow(spacing: 4) { ForEach(Array(titles.enumerated()), id: \.offset) { chip($0.element) } }
+                    }
+                }
             case "refs":
                 let titles = DPField.list(v).map { reading?.refTitle(field, $0) ?? $0 }
-                if plain { Text(titles.joined(separator: ", ")) } else { DPFlow(spacing: 4) { ForEach(titles, id: \.self) { chip($0) } } }
+                if plain { Text(titles.joined(separator: ", ")) } else {
+                    HStack(spacing: 4) {
+                        if labelled { Text(field.label).foregroundStyle(DPStyle.faint) }
+                        DPFlow(spacing: 4) { ForEach(titles, id: \.self) { chip($0) } }
+                    }
+                }
             case "records":
                 let n = item.sub[field.name]?.items.count ?? 0
                 Text("\(field.label) \(n)")
@@ -808,6 +832,28 @@ struct DPFieldValue: View {
             default: Text(item.words(field.name)).lineLimit(plain ? 2 : 1)
             }
         }
+    }
+
+    /// "Dec 2026": a month as the web writes it.
+    static func month(_ ym: String) -> String {
+        let p = ym.split(separator: "-").compactMap { Int($0) }
+        guard p.count >= 2, (1...12).contains(p[1]) else { return ym }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(names[p[1] - 1]) \(p[0])"
+    }
+
+    /// A referring record as a chip: its title, else its first shown field,
+    /// so a loan reads as its book.
+    static func referrerTitle(_ r: DPItem, doc: DPDocument) -> String {
+        guard let c = doc.collection(of: r) else { return r.id }
+        let t = r.words(c.titleField?.name ?? "title")
+        if !t.isEmpty { return t }
+        let reading = DPCollectionReading(node: c, width: 0, doc: doc)
+        if let f = reading.showFields.first ?? c.fields.first(where: { $0.type == "ref" }) {
+            if f.type == "ref", let v = r.attrs[f.name] { return reading.refTitle(f, v) }
+            return r.attrs[f.name] ?? r.words(f.name)
+        }
+        return r.id
     }
 
     /// "Dec 5, 09:12": a datetime as the web writes it without format="ago".

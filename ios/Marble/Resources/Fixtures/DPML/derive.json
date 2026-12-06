@@ -2031,91 +2031,91 @@
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "count",
   "where": "",
   "expect": 3
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "sum:paid",
   "where": "",
   "expect": 396
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "avg:paid",
   "where": "",
   "expect": 132
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "min:paid",
   "where": "",
   "expect": 60
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "max:paid",
   "where": "",
   "expect": 240
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "sum:share",
   "where": "",
   "expect": 396
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "avg:share",
   "where": "",
   "expect": 132
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "min:share",
   "where": "",
   "expect": 112
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "max:share",
   "where": "",
   "expect": 142
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "sum:balance",
   "where": "",
   "expect": 0
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "avg:balance",
   "where": "",
   "expect": 0
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "min:balance",
   "where": "",
   "expect": -82
  },
  {
   "fixture": "split",
-  "collection": "people",
+  "collection": "friends",
   "measure": "max:balance",
   "where": "",
   "expect": 128

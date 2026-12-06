@@ -118,9 +118,11 @@ struct DPField: Identifiable, Equatable {
 
     var isWords: Bool { type == "text" || type == "long-text" }
     /// Kept as an attribute on the record (not words, a picture or records).
-    var isScalar: Bool { !isWords && type != "image" && type != "records" }
+    var isScalar: Bool { !isWords && type != "image" && type != "records" && type != "referrers" }
     /// Worked out from the record, never stored, never edited.
     var isCalc: Bool { attrs["calc"] != nil }
+    /// Worked out from the records that refer to this one; never written.
+    var isReferrers: Bool { type == "referrers" }
     /// A toggle at most one record in its collection has on.
     var isOne: Bool { type == "toggle" && attrs["one"] != nil }
     var isRequired: Bool { attrs["required"] != nil }

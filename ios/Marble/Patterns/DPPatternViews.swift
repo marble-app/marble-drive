@@ -16,7 +16,12 @@ struct DPOverviewDetailView: View {
     @Environment(DPDocument.self) private var doc
     @State private var width: CGFloat = 0
 
-    private var collection: DPNode? { node.children.first { $0.kind == "collection" } }
+    /// The overview: a collection, or a dp-view over records that live elsewhere.
+    private var collection: DPNode? {
+        if let c = node.children.first(where: { $0.kind == "collection" }) { return c }
+        if let v = node.children.first(where: { $0.kind == "view" }) { return doc.lens(v) }
+        return nil
+    }
     private var detailFields: [String] { node.children.first { $0.kind == "detail" }?.names("fields") ?? [] }
     private var openItem: DPItem? { node.attrs["open"].flatMap { id in collection?.items.first { $0.id == id } } }
 
@@ -190,6 +195,10 @@ struct DPRecordEditor: View {
                 DPDateEditor(value: item.attrs[field.name]) { set($0) }
             case "datetime", "time":
                 DPTimeEditor(value: item.attrs[field.name], withDate: field.type == "datetime") { set($0) }
+            case "month":
+                DPMonthEditor(value: item.attrs[field.name]) { set($0) }
+            case "referrers":
+                DPFieldValue(field: field, item: item)
             case "color":
                 DPColorEditor(value: item.attrs[field.name]) { set($0) }
             case "range":
@@ -245,6 +254,41 @@ struct DPTimeEditor: View {
                 .environment(\.timeZone, TimeZone(identifier: "UTC")!)
         } else {
             Button(withDate ? "Add a date and time" : "Add a time") { set(withDate ? DPDocument.nowValue("now") : "09:00") }
+        }
+    }
+}
+
+/// A month, YYYY-MM: a year and its twelve months in a menu.
+struct DPMonthEditor: View {
+    let value: String?
+    let set: (String?) -> Void
+
+    private var current: (Int, Int) {
+        let p = (value ?? "").split(separator: "-").compactMap { Int($0) }
+        if p.count >= 2 { return (p[0], p[1]) }
+        let m = DPDay.month(DPExpr.todayDay())
+        return (m.year, m.month)
+    }
+
+    var body: some View {
+        let (y, m) = current
+        Menu {
+            ForEach([y - 1, y, y + 1], id: \.self) { year in
+                Section(String(year)) {
+                    ForEach(1...12, id: \.self) { month in
+                        let v = String(format: "%04d-%02d", year, month)
+                        Button { set(v) } label: {
+                            if year == y && month == m && value != nil { Label(DPFieldValue.month(v), systemImage: "checkmark") } else { Text(DPFieldValue.month(v)) }
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(value.map(DPFieldValue.month) ?? "Choose a month")
+                Image(systemName: "chevron.up.chevron.down").font(.caption2)
+            }
+            .foregroundStyle(DPStyle.ink)
         }
     }
 }
@@ -780,6 +824,8 @@ struct DPFormFieldView: View {
             DPDateEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
         case "datetime", "time":
             DPTimeEditor(value: node.attrs["value"], withDate: f.type == "datetime") { doc.setAttr(node.id, "value", $0) }
+        case "month":
+            DPMonthEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
         case "color":
             DPColorEditor(value: node.attrs["value"]) { doc.setAttr(node.id, "value", $0) }
         case "range":

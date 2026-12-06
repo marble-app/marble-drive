@@ -277,13 +277,39 @@ final class DPDocument {
         return w
     }
 
-    /// The ops an action's `set` makes on one record.
+    /// `set` terms, split on spaces outside parentheses: `due=(today + 3) done`.
+    static func setTerms(_ set: String) -> [String] {
+        var out: [String] = [], cur = "", depth = 0
+        for ch in set {
+            if ch == "(" { depth += 1 } else if ch == ")" { depth = max(depth - 1, 0) }
+            if ch.isWhitespace && depth == 0 { if !cur.isEmpty { out.append(cur); cur = "" } } else { cur.append(ch) }
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+
+    /// A value as the file writes it: a date by its ISO, a number plainly.
+    static func fileValue(_ v: DPXValue) -> String? {
+        switch v {
+        case .null: return nil
+        case .bool(let b): return b ? "" : nil
+        default: return DPExpr.display(v)
+        }
+    }
+
+    /// The ops an action's `set` makes on one record. A value in parentheses
+    /// is an expression on the record: `due=(today + 3)`, `stock=(stock + 10)`.
     func setOps(_ set: String, on item: DPItem) -> [DPOp] {
         var ops: [DPOp] = []
-        for term in set.split(whereSeparator: { $0.isWhitespace }).map(String.init) {
+        for term in Self.setTerms(set) {
             if term.hasPrefix("!") { ops.append(.setAttr(id: item.id, name: String(term.dropFirst()), value: nil)); continue }
             let kv = term.split(separator: "=", maxSplits: 1).map(String.init)
-            ops.append(.setAttr(id: item.id, name: kv[0], value: kv.count > 1 ? Self.nowValue(kv[1]) : ""))
+            guard kv.count > 1 else { ops.append(.setAttr(id: item.id, name: kv[0], value: "")); continue }
+            if kv[1].hasPrefix("("), kv[1].hasSuffix(")"), let sc = scope(of: item) {
+                ops.append(.setAttr(id: item.id, name: kv[0], value: Self.fileValue(value(String(kv[1].dropFirst().dropLast()), in: sc))))
+            } else {
+                ops.append(.setAttr(id: item.id, name: kv[0], value: Self.nowValue(kv[1])))
+            }
         }
         return ops.filter { op in
             if case let .setAttr(id, name, value) = op { return item.id == id && item.attrs[name] != value }
@@ -309,6 +335,67 @@ final class DPDocument {
             else if let set = action.attrs["set"] { ops += setOps(set, on: it) }
         }
         if !ops.isEmpty { perform(ops) }
+    }
+
+    /// The collection a dp-view draws. `of="#col.field"` flattens a records
+    /// field's nested records across every record of the collection; the
+    /// records are the same objects, so every op reaches them where they live.
+    func lens(_ view: DPNode) -> DPNode? {
+        let of = view.attrs["of"] ?? ""
+        let parts = of.split(separator: ".", maxSplits: 1).map(String.init)
+        guard let c = collection(parts.first) else { return nil }
+        guard parts.count > 1, let f = c.field(named: parts[1]), f.type == "records" else { return c }
+        let flat = DPNode(id: view.id + "-flat", kind: "collection")
+        flat.fields = f.fields
+        flat.items = c.items.flatMap { $0.sub[f.name]?.items ?? [] }
+        flat.parent = view
+        return flat
+    }
+
+    /// The records a collection shows now: its `where` and the person's
+    /// filter (`shown` on a stat counts only these).
+    func visible(_ c: DPNode) -> [DPItem] {
+        let filters = DPField.list(c.attrs["filtered"]).compactMap { t -> (String, String)? in
+            let kv = t.split(separator: "=", maxSplits: 1).map(String.init)
+            return kv.count == 2 ? (kv[0], kv[1]) : nil
+        }
+        return c.items.filter { it in
+            if let w = c.attrs["where"], !holds(w, for: it) { return false }
+            for (f, v) in filters {
+                let t = c.field(named: f)?.type
+                if t == "tags" || t == "refs" { if !DPField.list(it.attrs[f]).contains(v) { return false } }
+                else if (it.attrs[f] ?? it.words(f)) != v { return false }
+            }
+            return true
+        }
+    }
+
+    /// What a collection's `where` asks of a record, as `field = value` pairs
+    /// worked out on the page: a new record takes them, so it lands where it is shown.
+    func whereDefaults(_ c: DPNode) -> [(String, String)] {
+        guard let w = c.attrs["where"], let ast = try? DPExpr.parse(w) else { return [] }
+        var out: [(String, String)] = []
+        func walk(_ n: DPXNode) {
+            switch n {
+            case .and(let l, let r): walk(l); walk(r)
+            case .cmp("=", .name(let f), let rhs) where c.field(named: f) != nil:
+                if let v = Self.fileValue(DPExpr.value(pageScope, rhs)), !v.isEmpty { out.append((f, v)) }
+            default: break
+            }
+        }
+        walk(ast)
+        return out
+    }
+
+    /// The records that refer to this one through a referrers field's `by`
+    /// (a ref that names it, or refs that hold it), and its optional `where`.
+    func referrers(_ item: DPItem, _ field: DPField) -> [DPItem] {
+        guard let src = collection(field.attrs["of"]), let by = field.attrs["by"] else { return [] }
+        let byType = src.field(named: by)?.type
+        return src.items.filter { r in
+            let hit = byType == "refs" ? DPField.list(r.attrs[by]).contains { $0 == item.refKey || $0 == item.id } : (r.attrs[by] == item.refKey || r.attrs[by] == item.id)
+            return hit && holds(field.attrs["where"], for: r)
+        }
     }
 
     /// An action is offered on a record when its `where` holds there.
@@ -347,6 +434,10 @@ final class DPDocument {
         }
         if let group, collection.field(named: group.field)?.type != "choice" { e.attrs.append((group.field, group.value)) }
         for (k, v) in extra where !e.attrs.contains(where: { $0.0 == k }) { e.attrs.append((k, v)) }
+        for (k, v) in whereDefaults(collection) {
+            if let i = e.attrs.firstIndex(where: { $0.0 == k }) { if group?.field != k, !extra.contains(where: { $0.0 == k }) { e.attrs[i].1 = v } }
+            else { e.attrs.append((k, v)) }
+        }
         if let title = collection.titleField {
             e.children.append(DPElement(tag: title.type == "long-text" ? "p" : "span", attrs: [("field", title.name), ("data-marble-id", newID())], text: words ?? ""))
         }

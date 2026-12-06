@@ -15,7 +15,7 @@
     "k": "collection",
     "id": "dc000002",
     "a": {
-     "id": "people",
+     "id": "friends",
      "view": "data-table",
      "show": "paid share balance",
      "add": "Add a person",
@@ -169,7 +169,7 @@
        "name": "payer",
        "type": "ref",
        "label": "Paid by",
-       "of": "#people",
+       "of": "#friends",
        "data-marble-id": "dc00000h"
       }
      },
@@ -182,7 +182,7 @@
        "name": "split",
        "type": "refs",
        "label": "Split between",
-       "of": "#people",
+       "of": "#friends",
        "data-marble-id": "dc00000i"
       }
      },
