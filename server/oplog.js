@@ -28,6 +28,11 @@ import path from 'node:path';
 import { docKey, parsePath } from './paths.js';
 
 const SEGMENT_BYTES = 4 * 1024 * 1024;
+// A batch's change record (what each element said before it changed, which
+// a late batch is rebased over) rides in a line of its own, `type: "record"`.
+// One past this size is written as `omitted`: a batch made on a version
+// before it is then applied with what still exists (server/versions.js).
+const RECORD_MAX = 512 * 1024;
 
 const segmentBytes = () => {
   const n = Number(process.env.MARBLE_OPLOG_SEGMENT_BYTES);
@@ -168,8 +173,22 @@ export function createOpLog({ dir, maxBytes = null }) {
   // a restart knows to reload. A batch with no ops to show for it (a restore,
   // a create, an outside write no op could express) is one marker line,
   // `type: "reset"`, which carries its version and nothing to replay.
-  async function append(docPath, ops, { client = 'anon', label = null, batch = null, v = null, by = null, fixed = false, reload = false } = {}) {
+  //
+  // `record` is the batch's change record (`@bdhmin/marble/sync`), kept so a
+  // batch made on an older version can be rebased over this one after a
+  // restart, or after the ring in memory has let it go: one more line,
+  // `type: "record"`, after the ops. Readers of edits skip it.
+  async function append(docPath, ops, { client = 'anon', label = null, batch = null, v = null, by = null, fixed = false, reload = false, record = null } = {}) {
     if (!ops?.length) return { written: 0 };
+    if (record && Array.isArray(record.changes) && record.changes.length) {
+      let line = { type: 'record', record };
+      try {
+        if (JSON.stringify(record).length > RECORD_MAX) line = { type: 'record', omitted: true };
+      } catch {
+        line = { type: 'record', omitted: true };
+      }
+      ops = [...ops, line];
+    }
     const clean = parsePath(docPath, { allowRoot: false });
     await fsp.mkdir(dir, { recursive: true });
 
@@ -221,8 +240,8 @@ export function createOpLog({ dir, maxBytes = null }) {
   //
   // `type: "noop"` is a batch that applied nothing but still took a version
   // (its sender's fixes are placed at it): it replays as a batch with no ops.
-  async function mark(docPath, { client = 'anon', v, by = null, batch = null, label = null, type = 'reset', reload = false } = {}) {
-    return append(docPath, [{ type }], { client, v, by, batch, label, fixed: type === 'noop', reload });
+  async function mark(docPath, { client = 'anon', v, by = null, batch = null, label = null, type = 'reset', reload = false, record = null } = {}) {
+    return append(docPath, [{ type }], { client, v, by, batch, label, fixed: type === 'noop', reload, record });
   }
 
   /** The tail of the log, oldest first. Reads the active segment, then sealed
@@ -233,7 +252,7 @@ export function createOpLog({ dir, maxBytes = null }) {
    *  `markers` asks for them: they are not edits anybody made. */
   async function since(docPath, { after = 0, limit: want = 500, markers = false } = {}) {
     const clean = parsePath(docPath, { allowRoot: false });
-    const keep = markers ? null : (entry) => entry.type !== 'reset' && entry.type !== 'noop';
+    const keep = markers ? (entry) => entry.type !== 'record' : (entry) => entry.type !== 'reset' && entry.type !== 'noop' && entry.type !== 'record';
     const newest = await tailLines(activeFile(clean), { want, after, keep });
     if (newest.length < want) {
       for (const segment of await segments(clean)) {
@@ -276,7 +295,8 @@ export function createOpLog({ dir, maxBytes = null }) {
   }
 
   /** The batches after version `after`, oldest first: `[{ v, client, batch,
-   *  by, ops, reset? }]`. `null` when the log cannot say: a version in the
+   *  by, ops, reset?, record? }]` (`record` when the batch's change record was
+   *  kept; `record: null` when it was too big to keep). `null` when the log cannot say: a version in the
    *  range has no lines (lost, or written before versions), or reading back
    *  would pass `maxBytes`. A batch that was a marker (`reset`) is returned
    *  with `reset: true` and no ops. */
@@ -292,6 +312,10 @@ export function createOpLog({ dir, maxBytes = null }) {
       if (!entry) {
         entry = { v, client, batch: batch ?? null, by: by ?? null, ops: [] };
         byV.set(v, entry);
+      }
+      if (op.type === 'record') {
+        entry.record = op.omitted ? null : op.record ?? null;
+        continue;
       }
       if (op.type === 'reset' || reload) entry.reset = true;
       if (op.type !== 'reset' && op.type !== 'noop') entry.ops.push(op);
@@ -312,7 +336,7 @@ export function createOpLog({ dir, maxBytes = null }) {
     const lines = await tailLines(activeFile(clean), { maxBytes: limit() });
     for (let i = lines.length - 1; i >= 0; i -= 1) {
       const entry = lines[i];
-      if (typeof entry.batch !== 'string' || entry.type === 'reset') continue;
+      if (typeof entry.batch !== 'string' || entry.type === 'reset' || entry.type === 'record') continue;
       const seen = out.get(entry.batch);
       // A batch that applied nothing still landed (and took a version).
       if (entry.type === 'noop') {
@@ -325,6 +349,25 @@ export function createOpLog({ dir, maxBytes = null }) {
     return out;
   }
 
+  /** Did `batch` from `client` land after version `after`? Looked for back
+   *  through every segment as far as that version, for a batch sent again
+   *  long after it landed: past the ids a host keeps in memory, across a
+   *  restart (server/app.js). `{ v, applied, fixed }` or null. */
+  async function findBatch(docPath, batch, client, after = 0, { maxBytes = 256 * 1024 * 1024 } = {}) {
+    if (typeof batch !== 'string' || !batch) return null;
+    const clean = parsePath(docPath, { allowRoot: false });
+    const { lines } = await walkBack(clean, (entry) => Number.isInteger(entry.v) && entry.v <= after, { maxBytes });
+    let found = null;
+    for (const entry of lines) {
+      if (entry.batch !== batch || (entry.client ?? 'anon') !== (client ?? 'anon')) continue;
+      found ??= { v: Number.isInteger(entry.v) ? entry.v : null, applied: 0, fixed: false };
+      if (entry.type === 'noop') found.fixed = true;
+      else if (entry.type !== 'reset' && entry.type !== 'record') found.applied += 1;
+      if (entry.fixed) found.fixed = true;
+    }
+    return found;
+  }
+
   /** A document moved: its active segment's bookkeeping follows the name
    *  (the files themselves are renamed by the store). */
   function move(from, to) {
@@ -332,7 +375,7 @@ export function createOpLog({ dir, maxBytes = null }) {
     active.delete(to);
   }
 
-  return { append, mark, since, lastVersion, versionsSince, batches, segments: (docPath) => segments(parsePath(docPath, { allowRoot: false })), move, dir };
+  return { append, mark, since, lastVersion, versionsSince, batches, findBatch, segments: (docPath) => segments(parsePath(docPath, { allowRoot: false })), move, dir };
 }
 
 /** Total order over two log lines, for whoever needs one. Time first because it

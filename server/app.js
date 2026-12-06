@@ -939,6 +939,36 @@ export async function createDrive(config, { log = console, agentProviders = null
       // A page ahead of this host (its log lost a line): go on from there.
       if (versions.reach(state, base)) log.error(`[drive] ${docPath}: a batch was made on v${base}, past this host's own; going on from it`);
 
+      // A batch made on a version older than this host holds in memory (a
+      // laptop's edit sent days later, a page's retry after a restart) may
+      // have landed already, before the ids above were last rebuilt: a Mac
+      // and the page it was made in can both send it. The log says, back as
+      // far as its base.
+      if (seen && Number.isInteger(base) && base < state.floor) {
+        const earlier = await oplog.findBatch(docPath, batch, who, base).catch((err) => {
+          log.error(`[drive] looking for an earlier landing of ${docPath}'s batch ${batch} failed: ${err.message}`);
+          return null;
+        });
+        if (earlier) {
+          const now = await store.read(docPath);
+          const replay = {
+            path: docPath,
+            sha: now === null ? null : shaOf(now),
+            bytes: now === null ? 0 : bytesOf(now),
+            applied: earlier.applied,
+            v: earlier.v ?? state.v,
+            forks: [],
+            dropped: [],
+            fixes: [],
+            ops: [],
+            replay: true,
+            ...(earlier.fixed ? { reset: true } : {}),
+          };
+          seen.set(key, { ...replay, rebuilt: true });
+          return replay;
+        }
+      }
+
       // The file is read (unless it is still the bytes this host last wrote,
       // which the open engine holds), the batch decided against it, and before
       // the bytes move the file is checked to still be the one that was read.
@@ -982,7 +1012,7 @@ export async function createDrive(config, { log = console, agentProviders = null
 
         // What the sender had not seen: every batch after its base from
         // anybody else. An undo, and a batch with no base, saw everything.
-        gap = isUndo ? { concurrent: [], stale: false } : versions.concurrentFor(state, base ?? state.v, who);
+        gap = isUndo ? { concurrent: [], stale: false } : await versions.gapFor(docPath, state, base ?? state.v, who);
         doc = engineFor(state, source);
         try {
           next = rebase(doc, ops, { client: who, by, batch, concurrent: gap.concurrent });
@@ -1012,7 +1042,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         let v = state.v;
         if (bumped) {
           v = versions.landed(state, { client: who, batch, by, ops: [], record: next.record, reload });
-          await oplog.mark(docPath, { client: who, v, by, batch, type: 'noop', reload }).catch((err) => log.error(`[drive] op log marker for ${docPath} failed: ${err.message}`));
+          await oplog.mark(docPath, { client: who, v, by, batch, type: 'noop', reload, record: next.record }).catch((err) => log.error(`[drive] op log marker for ${docPath} failed: ${err.message}`));
         }
         const result = {
           path: docPath,
@@ -1067,7 +1097,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (seen) rememberBatch(seen, key, result);
       state.fp = (await store.version?.(docPath)) ?? null;
       try {
-        await oplog.append(docPath, next.ops, { client: who, batch, v, by, fixed: fixes.length > 0 || reload, reload });
+        await oplog.append(docPath, next.ops, { client: who, batch, v, by, fixed: fixes.length > 0 || reload, reload, record: next.record });
       } catch (err) {
         // The edit landed; losing its log line must not make it look as if it did not.
         log.error(`[drive] op log append for ${docPath} failed: ${err.message}`);
@@ -2969,7 +2999,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     // turn's start). Nobody else's write says what it was made on, so it is
     // taken as made on the current version.
     const base = conv ? (agents?.baseFor?.(conv, docPath) ?? state.v) : state.v;
-    const gap = versions.concurrentFor(state, base, client);
+    const gap = await versions.gapFor(docPath, state, base, client);
 
     let result = current;
     let canonical = null;
@@ -3019,7 +3049,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     if (conv) agents?.noteBase?.(conv, docPath, v);
     try {
       if (reset) await oplog.mark(docPath, { client, v, by, label: 'outside' });
-      else await oplog.append(docPath, canonical, { client, v, by, label: 'outside' });
+      else await oplog.append(docPath, canonical, { client, v, by, label: 'outside', record });
     } catch (err) {
       log.error(`[drive] op log for ${docPath}'s outside edit failed: ${err.message}`);
     }
