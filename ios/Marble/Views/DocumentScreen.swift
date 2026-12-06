@@ -202,6 +202,42 @@ struct DocumentScreen: View {
                 for key in tap.split(separator: ",") { engine.press(String(key)); try? await Task.sleep(for: .milliseconds(300)) }
             }
         }
+        // It can carry a figure's mark too (`-MarbleDrag "row name|steps|edge"`),
+        // as a hand on the native chart would, and log where the page put
+        // it, which is how CI checks a drag goes through WebKit to the page.
+        if client.isDemo, let spec = UserDefaults.standard.string(forKey: "MarbleDrag") {
+            Task {
+                while engine.tree == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(900))
+                let parts = spec.split(separator: "|").map(String.init)
+                guard parts.count >= 2, let steps = Double(parts[1]) else { return }
+                func find() -> (PageNode, LaneRow)? {
+                    var found: (PageNode, LaneRow)?
+                    func look(_ nodes: [PageNode]) {
+                        for node in nodes where found == nil {
+                            if node.k == "lanes", let row = node.lanes?.first(where: { $0.t == parts[0] }) { found = (node, row) }
+                            look(node.c ?? [])
+                            for item in node.items ?? [] { look(item.c ?? []) }
+                            for part in node.flow?.parts ?? [] { look(part.embed ?? []) }
+                            for part in node.parts ?? [] { look(part.embed ?? []) }
+                        }
+                    }
+                    look(engine.tree?.nodes ?? [])
+                    return found
+                }
+                guard let found = find(), let mark = found.1.marks?.first(where: \.isPlaced), let snap = found.0.snap else {
+                    log.notice("demo drag: no such row \(parts[0], privacy: .public)")
+                    return
+                }
+                log.notice("demo drag before: \(mark.a) \(mark.b) \(mark.tip ?? "", privacy: .public)")
+                let value: [String: Any] = ["d": steps * snap, "edge": parts.count > 2 ? parts[2] : "move", "axis": "x"]
+                await engine.act(mark.key, "drag", value)
+                try? await Task.sleep(for: .milliseconds(900))
+                if let moved = find()?.1, let after = moved.marks?.first(where: \.isPlaced) {
+                    log.notice("demo drag after: \(after.a) \(after.b) \(after.tip ?? "", privacy: .public)")
+                }
+            }
+        }
         // It can also type into the page's note (`-MarbleWrite "words⏎more"`,
         // ⏎ a return, ⌫ the delete key), through the native text view, and
         // log what the page made of it, which is how CI checks writing.

@@ -205,6 +205,18 @@ struct NodeView: View {
             FlowBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
         case "tools":
             if pageTools == nil { ToolsRow(node: node, engine: engine) }
+        case "lanes":
+            if node.axis == "y" {
+                DayColumnsBlock(node: node, engine: engine)
+            } else {
+                LanesBlock(node: node, engine: engine)
+            }
+        case "matrix":
+            MatrixBlock(node: node, engine: engine)
+        case "meter":
+            MeterBlock(node: node)
+        case "plane":
+            PlaneBlock(node: node, engine: engine)
         default:
             EmptyView()
         }
