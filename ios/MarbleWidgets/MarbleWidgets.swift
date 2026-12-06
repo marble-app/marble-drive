@@ -3,9 +3,9 @@ import SwiftUI
 import WidgetKit
 
 // Marble's widgets: the agents on the Home Screen and the Lock Screen, the
-// drive's day on the Home Screen, and every agent at once as one Live
-// Activity on the Lock Screen and in the Dynamic Island. What they draw is
-// in Marble/Glance, shared with the app.
+// drive's day on the Home Screen, every agent at once as one Live Activity
+// on the Lock Screen and in the Dynamic Island, and the followed team's game
+// as another. What they draw is in Marble/Glance, shared with the app.
 
 @main
 struct MarbleWidgets: WidgetBundle {
@@ -13,6 +13,7 @@ struct MarbleWidgets: WidgetBundle {
         AgentsWidget()
         DriveWidget()
         AgentsBoardLiveActivity()
+        GameLiveActivity()
         // Kept so an activity a build before this one started still draws
         // until the app ends it.
         AgentLiveActivity()
@@ -222,6 +223,48 @@ struct AgentsBoardLiveActivity: Widget {
             }
             .widgetURL(board.link)
             .keylineTint(board.counts.ask > 0 ? Palette.caution : Palette.accentInk)
+        }
+    }
+}
+
+// MARK: - The followed team's game, live
+
+struct GameLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: GameActivityAttributes.self) { context in
+            GameLockView(attributes: context.attributes, state: context.state)
+                .activityBackgroundTint(GameColor.night)
+                .activitySystemActionForegroundColor(.white)
+                .widgetURL(context.attributes.link)
+        } dynamicIsland: { context in
+            let attributes = context.attributes
+            let state = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    GameIslandSide(attributes: attributes, state: state, side: "away", size: 34)
+                        .padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    GameIslandSide(attributes: attributes, state: state, side: "home", size: 34)
+                        .padding(.trailing, 6)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    GameStatus(attributes: attributes, state: state)
+                        .foregroundStyle(.white)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    GameIslandExpandedBottom(attributes: attributes, state: state)
+                        .padding(.horizontal, 6)
+                }
+            } compactLeading: {
+                GameIslandSide(attributes: attributes, state: state, side: "away")
+            } compactTrailing: {
+                GameIslandSide(attributes: attributes, state: state, side: "home")
+            } minimal: {
+                GameIslandMinimal(attributes: attributes, state: state)
+            }
+            .widgetURL(attributes.link)
+            .keylineTint(attributes.team(attributes.followedSide)?.tint ?? .white)
         }
     }
 }

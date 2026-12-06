@@ -203,6 +203,7 @@ final class DriveSession {
     func signOut() {
         Notifier.shared.forget(client: client)
         LiveAgents.shared.signedOut()
+        GameWatch.shared.signedOut()
         watcher?.cancel()
         watcher = nil
         Keychain.clear()
@@ -237,6 +238,7 @@ final class DriveSession {
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
         LiveAgents.shared.changed(self)
+        GameWatch.shared.wake(self)
         watch()
         await refreshTints()
         if !client.isDemo { await Notifier.shared.caughtUp(with: client) }

@@ -70,6 +70,12 @@ protocol DriveClient: AnyObject {
     func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws
     /// The projects the Projects tab compiled, for the drive's board.
     func sendProjects(_ items: [[String: JSONValue]]) async throws
+    /// The team the drive follows and its game (server/game-watch.js).
+    func game() async throws -> GameAnswer
+    /// Follow a team's games, or none (`nil`).
+    func follow(team: String?) async throws
+    /// A game's Live Activity's push token, or (`start`) the token that lets the drive start one.
+    func registerGameActivity(token: String, event: String?, start: Bool, sandbox: Bool) async throws
 }
 
 extension DriveClient {

@@ -241,6 +241,7 @@ struct SettingsView: View {
                 }
                 NoticesSettings()
                 LockScreenSettings()
+                GameSettings()
                 Section {
                     LabeledContent("Pages", value: "\(session.documents.count)")
                     LabeledContent("Agents working", value: "\(session.working.count)")

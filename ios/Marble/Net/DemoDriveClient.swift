@@ -546,6 +546,15 @@ final class DemoDriveClient: DriveClient {
     func registerBoardActivity(token: String, start: Bool, sandbox: Bool) async throws {}
 
     func sendProjects(_ items: [[String: JSONValue]]) async throws {}
+
+    /// The sample drive follows no team.
+    func game() async throws -> GameAnswer {
+        GameAnswer(follow: nil, teams: [], game: nil, pushing: false)
+    }
+
+    func follow(team: String?) async throws {}
+
+    func registerGameActivity(token: String, event: String?, start: Bool, sandbox: Bool) async throws {}
 }
 
 /// Serves the sample pages from the app bundle to the demo's web views.

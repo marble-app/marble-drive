@@ -274,6 +274,24 @@ final class LiveDriveClient: DriveClient {
         _ = try await data(request("/drive/push/live", method: "POST", json: body))
     }
 
+    func game() async throws -> GameAnswer {
+        try await get("/drive/glance/game", as: GameAnswer.self)
+    }
+
+    func follow(team: String?) async throws {
+        let follow: Any = team.map { $0 as Any } ?? NSNull()
+        _ = try await data(request("/drive/glance/game", method: "POST", json: ["follow": follow]))
+    }
+
+    func registerGameActivity(token: String, event: String?, start: Bool, sandbox: Bool) async throws {
+        var body: [String: Any] = ["token": token, "kind": start ? "game-start" : "game", "env": sandbox ? "sandbox" : "production"]
+        if let event { body["event"] = event }
+        #if canImport(UIKit)
+        if start, let device = UIDevice.current.identifierForVendor?.uuidString { body["device"] = device }
+        #endif
+        _ = try await data(request("/drive/push/live", method: "POST", json: body))
+    }
+
     func sendProjects(_ items: [[String: JSONValue]]) async throws {
         var post = request("/drive/glance/projects", method: "POST")
         post.httpBody = try JSONEncoder().encode(["items": items])

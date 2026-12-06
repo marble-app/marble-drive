@@ -273,6 +273,7 @@ final class Notifier: NSObject {
         if let session = shared.session, session.phase == .ready {
             await session.refreshAgents()
             await LiveAgents.shared.sync(session)
+            await GameWatch.shared.sync(session)
         }
     }
 }

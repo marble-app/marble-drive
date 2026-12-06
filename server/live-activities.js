@@ -57,11 +57,28 @@ export function contentState({ state, summary = null, glance = null, question = 
 }
 
 /** The body Apple delivers to a Live Activity. */
-export function livePayload({ event = 'update', state, at = Date.now(), dismissAt = null, staleAt = null }) {
+export function livePayload({ event = 'update', state, at = Date.now(), dismissAt = null, staleAt = null, alert = null }) {
   const aps = { timestamp: Math.floor(at / 1000), event, 'content-state': state };
   if (dismissAt) aps['dismissal-date'] = Math.floor(dismissAt / 1000);
   if (staleAt) aps['stale-date'] = Math.floor(staleAt / 1000);
+  // An alert lights the screen and opens the island: a score, a turnover.
+  if (alert?.title) aps.alert = { title: String(alert.title).slice(0, 80), body: String(alert.body ?? '').slice(0, 160), sound: 'default' };
   return { aps };
+}
+
+/** The push that starts a followed team's game on a phone (server/game-watch.js). */
+export function gameStartPayload({ attributes, state, title, body = '', at = Date.now() }) {
+  return {
+    aps: {
+      timestamp: Math.floor(at / 1000),
+      event: 'start',
+      'attributes-type': 'GameActivityAttributes',
+      attributes,
+      'content-state': state,
+      'stale-date': Math.floor((at + 30 * 60_000) / 1000),
+      alert: { title: String(title).slice(0, 80), body: String(body).slice(0, 140) },
+    },
+  };
 }
 
 /** The push that starts the agents' board on a phone (iOS 17.2 and later):
@@ -99,7 +116,7 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
     }
     // Apple ends an activity after eight hours; its token is no use after.
     // A start token lasts until the phone gives a new one.
-    list = list.filter((a) => a.kind === 'start' || now() - (a.since ?? 0) < MAX_AGE_MS);
+    list = list.filter((a) => a.kind === 'start' || a.kind === 'game-start' || now() - (a.since ?? 0) < MAX_AGE_MS);
     return list;
   };
   const save = () => queue(async () => {
@@ -133,20 +150,25 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
       return Boolean(apns?.live);
     },
 
-    /** A token from the phone: an activity's own (one conversation's, or the
-     *  agents' board's with `kind: 'board'`), or, with `kind: 'start'`, the
-     *  token that lets the drive start the board's activity by push. */
-    async register({ token, conversation = null, turn = null, env = 'production', kind = 'conversation', device = null } = {}) {
+    /** A token from the phone: an activity's own (one conversation's, the
+     *  agents' board's with `kind: 'board'`, a game's with `kind: 'game'`
+     *  and its `event`), or, with `kind: 'start'` / `'game-start'`, the
+     *  token that lets the drive start the board's or a game's activity by
+     *  push. */
+    async register({ token, conversation = null, turn = null, env = 'production', kind = 'conversation', device = null, event = null } = {}) {
       if (!token || typeof token !== 'string' || !/^[0-9a-f]{16,512}$/i.test(token)) throw new Error('a Live Activity needs its push token');
-      if (kind !== 'board' && kind !== 'start' && (!conversation || typeof conversation !== 'string')) throw new Error('a Live Activity belongs to a conversation');
+      if (kind === 'game' && (!event || typeof event !== 'string')) throw new Error('a game’s Live Activity names its game');
+      if (!['board', 'start', 'game', 'game-start'].includes(kind) && (!conversation || typeof conversation !== 'string')) throw new Error('a Live Activity belongs to a conversation');
       await loaded();
       const where = env === 'sandbox' ? 'sandbox' : 'production';
       list = list.filter((a) => a.token !== token);
-      if (kind === 'start') {
+      if (kind === 'start' || kind === 'game-start') {
         // One start token per phone: a new one replaces the one before it from the same server.
         const phone = typeof device === 'string' && device ? device.slice(0, 64) : null;
-        if (phone) list = list.filter((a) => !(a.kind === 'start' && a.device === phone));
-        list.push({ token, kind: 'start', env: where, since: now(), ...(phone ? { device: phone } : {}) });
+        if (phone) list = list.filter((a) => !(a.kind === kind && a.device === phone));
+        list.push({ token, kind, env: where, since: now(), ...(phone ? { device: phone } : {}) });
+      } else if (kind === 'game') {
+        list.push({ token, kind: 'game', event: event.slice(0, 32), env: where, since: now() });
       } else if (kind === 'board') {
         list.push({ token, kind: 'board', env: where, since: now() });
       } else {
@@ -177,6 +199,30 @@ export function createLiveActivities({ dir, apns = null, log = console, now = Da
     async startBoard(state, { title = 'Agents at work', body = null } = {}) {
       const payload = startPayload({ state: { board: state }, title, body: body ?? state.head ?? '', at: now() });
       await sendTo((a) => a.kind === 'start', payload, 10);
+    },
+
+    /** Whether the phone gave a token for this game's activity. */
+    async hasGame(event) {
+      return (await loaded()).some((a) => a.kind === 'game' && a.event === event);
+    },
+
+    /** A play, to every activity showing this game; a score or a turnover
+     *  at high priority with its alert, anything else at low. */
+    async updateGame(event, state, { urgent = false, alert = null } = {}) {
+      await sendTo((a) => a.kind === 'game' && a.event === event, livePayload({ state, at: now(), staleAt: now() + 20 * 60_000, alert }), urgent ? 10 : 5);
+    },
+
+    /** The final: shown for an hour on the Lock Screen, then gone. */
+    async endGame(event, state, alert = null) {
+      await sendTo((a) => a.kind === 'game' && a.event === event, livePayload({ event: 'end', state, at: now(), dismissAt: now() + 60 * 60_000, alert }), 10);
+      await loaded();
+      list = list.filter((a) => !(a.kind === 'game' && a.event === event));
+      await save();
+    },
+
+    /** Starts a game's activity on every phone that gave a game start token. */
+    async startGame(attributes, state, { title, body = '' } = {}) {
+      await sendTo((a) => a.kind === 'game-start', gameStartPayload({ attributes, state, title, body, at: now() }), 10);
     },
 
     async unregister(token) {

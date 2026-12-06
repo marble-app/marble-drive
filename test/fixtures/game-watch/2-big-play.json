@@ -1,0 +1,135 @@
+{
+ "events": [
+  {
+   "id": "401873095",
+   "date": "2026-12-06T18:00Z",
+   "status": {
+    "clock": 580.0,
+    "displayClock": "9:40",
+    "period": 4,
+    "type": {
+     "id": "2",
+     "name": "STATUS_IN_PROGRESS",
+     "state": "in",
+     "completed": false,
+     "description": "In Progress",
+     "detail": "9:40 - 4th Quarter",
+     "shortDetail": "9:40 - 4th"
+    }
+   },
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "16",
+       "records": [
+        {
+         "summary": "7-3-1"
+        }
+       ],
+       "team": {
+        "id": "19",
+        "abbreviation": "NYG",
+        "shortDisplayName": "Giants",
+        "color": "003c7f",
+        "alternateColor": "c9243f"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "26",
+       "records": [
+        {
+         "summary": "10-1"
+        }
+       ],
+       "team": {
+        "id": "25",
+        "abbreviation": "SF",
+        "shortDisplayName": "49ers",
+        "color": "aa0000",
+        "alternateColor": "b3995d"
+       }
+      }
+     ],
+     "situation": {
+      "lastPlay": {
+       "id": "4018730953714",
+       "type": {
+        "id": "24",
+        "text": "Pass Reception",
+        "abbreviation": "REC"
+       },
+       "text": " J.McCarthy pass deep left to D.Mooney to SF 3 for 57 yards (J.Brown).",
+       "scoreValue": 0,
+       "team": {
+        "id": "19"
+       },
+       "probability": {
+        "tiePercentage": 0.0,
+        "homeWinPercentage": 0.1468,
+        "awayWinPercentage": 0.8532,
+        "secondsLeft": 0
+       },
+       "statYardage": 57,
+       "drive": {
+        "description": "3 plays, 11 yards, 1:10",
+        "start": {
+         "yardLine": 29,
+         "text": "NYG 29"
+        },
+        "timeElapsed": {
+         "displayValue": "1:10"
+        }
+       },
+       "start": {
+        "yardLine": 40,
+        "team": {
+         "id": "19"
+        }
+       },
+       "end": {
+        "yardLine": 97,
+        "team": {
+         "id": "19"
+        }
+       },
+       "athletesInvolved": [
+        {
+         "id": "4040655",
+         "shortName": "D. Mooney",
+         "displayName": "Darnell Mooney",
+         "team": {
+          "id": "19"
+         }
+        }
+       ]
+      },
+      "down": 1,
+      "yardLine": 97,
+      "distance": 3,
+      "downDistanceText": "1st & Goal at SF 3",
+      "shortDownDistanceText": "1st & Goal",
+      "possessionText": "SF 3",
+      "isRedZone": true,
+      "homeTimeouts": 3,
+      "awayTimeouts": 2,
+      "possession": "19"
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Fox"
+       ]
+      }
+     ],
+     "venue": {
+      "fullName": "MetLife Stadium"
+     }
+    }
+   ]
+  }
+ ]
+}
