@@ -649,7 +649,8 @@ struct DPRow: View {
         if let f = reading.titleField, open == nil {
             DPWordField(item: item, field: f, placeholder: f.label, focused: focused)
                 .foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)
-        } else {
+        } else if !item.words(reading.titleField?.name ?? "title").isEmpty {
+            // A record with no title (a loan reads as its book) gives no blank line.
             Text(item.words(reading.titleField?.name ?? "title"))
                 .fontWeight(strong ? .semibold : .medium)
                 .foregroundStyle(ticked ? DPStyle.muted : DPStyle.ink)

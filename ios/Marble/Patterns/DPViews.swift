@@ -84,12 +84,21 @@ struct DPFlow: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 4
 
+    /// A part as wide as it likes, or, when that is wider than the line, as
+    /// tall as it is at the line's width: a part that wraps (chips inside a
+    /// chip line) says how tall it really is.
+    static func measure(_ s: LayoutSubview, _ maxW: CGFloat) -> CGSize {
+        let ideal = s.sizeThatFits(.unspecified)
+        guard ideal.width > maxW, maxW.isFinite else { return ideal }
+        let fitted = s.sizeThatFits(ProposedViewSize(width: maxW, height: nil))
+        return CGSize(width: min(fitted.width, maxW), height: fitted.height)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxW = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, widest: CGFloat = 0
         for s in subviews {
-            var size = s.sizeThatFits(.unspecified)
-            size.width = min(size.width, maxW)
+            let size = Self.measure(s, maxW)
             if x > 0, x + size.width > maxW { y += rowH + lineSpacing; x = 0; rowH = 0 }
             x += size.width + spacing
             rowH = max(rowH, size.height)
@@ -101,8 +110,7 @@ struct DPFlow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
         for s in subviews {
-            var size = s.sizeThatFits(.unspecified)
-            size.width = min(size.width, bounds.width)
+            let size = Self.measure(s, bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX { y += rowH + lineSpacing; x = bounds.minX; rowH = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
