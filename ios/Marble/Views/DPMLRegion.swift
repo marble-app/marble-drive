@@ -18,28 +18,27 @@ struct DPMLRegion: View {
     let engine: PageEngine
     @State private var holder = DPMLHolder()
 
+    // The document is made from the node as the view is drawn, not on
+    // appear: a view with nothing in it yet never appears.
     var body: some View {
-        Group {
-            if let document = holder.document {
-                DPRegionView(document: document)
-            }
+        if let document = holder.document(for: node.dpml, key: node.key, engine: engine) {
+            DPRegionView(document: document)
         }
-        .onAppear { holder.adopt(node.dpml, key: node.key, engine: engine) }
-        .onChange(of: node.dpml) { _, json in holder.adopt(json, key: node.key, engine: engine) }
     }
 }
 
 /// Keeps a region's document across reads of the page, and makes a new one
-/// only when what the page holds has changed.
+/// only when what the page holds has changed. Not observed: the view reads
+/// it again whenever the page posts a new node.
 @MainActor
-@Observable
 final class DPMLHolder {
-    private(set) var document: DPDocument?
-    @ObservationIgnored private var json: String?
-    @ObservationIgnored private var sink: DPPageSink?
+    private var document: DPDocument?
+    private var json: String?
+    private var sink: DPPageSink?
 
-    func adopt(_ next: String?, key: String, engine: PageEngine) {
-        guard let next, next != json else { return }
+    func document(for next: String?, key: String, engine: PageEngine) -> DPDocument? {
+        guard let next else { return document }
+        if next == json { return document }
         let sink = self.sink ?? DPPageSink(engine: engine, key: key)
         sink.key = key
         self.sink = sink
@@ -47,13 +46,15 @@ final class DPMLHolder {
             let doc = try DPDocument(json: next, sink: sink)
             if json == nil {
                 let records = doc.allNodes("collection").reduce(0) { $0 + $1.items.count }
-                dpmlLog.info("dpml region \(key, privacy: .public) drawn natively: \(doc.root.children.count) parts, \(records) records")
+                dpmlLog.notice("dpml region \(key, privacy: .public) drawn natively: \(doc.root.children.count) parts, \(records) records")
             }
             document = doc
             json = next
         } catch {
+            json = next
             dpmlLog.error("dpml region \(key, privacy: .public) did not read: \(String(describing: error), privacy: .public)")
         }
+        return document
     }
 }
 
