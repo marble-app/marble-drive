@@ -22,7 +22,8 @@ private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "
 /// 2.2 on the phone: `search=<words>` (typed in the first search box),
 /// `bar=<value>` (the first chart's bar with that value pressed), `dupe` (a
 /// record added with the values of one a `unique` collection already has:
-/// refused, and said), `rich` (words added to the first field with markup).
+/// refused, and said), `rich` (words added to the first field with markup),
+/// `swipe` / `swipe=start` (the first swipeable row slid open).
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -164,6 +165,14 @@ struct DPMLGallery: View {
                 let names = DPField.list(u)
                 guard let it = c.items.first(where: { doc.uniqueKey($0, names) != nil }) else { continue }
                 doc.addItem(to: c, attrs: names.compactMap { n in it.attrs[n].map { (n, $0) } })
+                return
+            }
+        case "swipe":
+            // The first row of a list that has swipe actions, slid open at
+            // its end (`swipe`) or its start (`swipe=start`).
+            for c in collections where (c.attrs["removable"] != nil || c.actions.contains { $0.attrs["for"] == "item" }) && ["list", "task-list", nil].contains(c.attrs["view"]) {
+                guard let it = c.items.first else { continue }
+                doc.swiped = it.id + (kv.count > 1 && kv[1] == "start" ? ">" : "<")
                 return
             }
         case "rich":

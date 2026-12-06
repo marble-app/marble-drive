@@ -417,32 +417,21 @@ struct DPCollectionView: View {
     }
 
     /// Rows a person can swipe: a removable collection's, or one with actions
-    /// on each record. An open-in-place detail keeps plain rows (its own
-    /// buttons would take the row's touches in a list).
-    private var swipeable: Bool { inPlaceDetail == nil && (r.removable || !r.itemActions.isEmpty) }
+    /// on each record. Remove at the end, the first action offered on the
+    /// record at the start; the record's menu (hold) keeps them too.
+    private var swipeable: Bool { r.removable || !r.itemActions.isEmpty }
+
+    private func swipes(_ it: DPItem) -> (leading: DPSwipeAction?, trailing: DPSwipeAction?) {
+        guard swipeable else { return (nil, nil) }
+        let lead = r.itemActions.first { doc.offers($0, on: it) }.map { a in
+            DPSwipeAction(label: a.attrs["label"] ?? "", systemImage: nil, destructive: a.attrs["remove"] != nil) { runRow(a, it) }
+        }
+        let trail = r.removable ? DPSwipeAction(label: "Remove", systemImage: "trash", destructive: true) { doc.remove(it) } : nil
+        return (lead, trail)
+    }
 
     @ViewBuilder private func rowStack(_ its: [DPItem], task: Bool) -> some View {
-        if swipeable {
-            DPSwipeList(items: its, divider: task ? 46 : 14) { i, it in
-                rowContent(i, it, task: task)
-            } leading: { it in
-                // The first action offered on this record, at the start.
-                if let a = r.itemActions.first(where: { doc.offers($0, on: it) }) {
-                    Button(role: a.attrs["remove"] != nil ? .destructive : nil) { runRow(a, it) } label: { Text(a.attrs["label"] ?? "") }
-                        .tint(a.attrs["remove"] != nil ? nil : DPStyle.swipe)
-                }
-            } trailing: { it in
-                if r.removable {
-                    Button(role: .destructive) { doc.remove(it) } label: { Label("Remove", systemImage: "trash") }
-                }
-            } menu: { it in
-                menu(for: it, among: its)
-            }
-            .dpCard()
-            .clipShape(RoundedRectangle(cornerRadius: DPStyle.radius, style: .continuous))
-        } else {
-            plainRows(its, task: task)
-        }
+        plainRows(its, task: task)
     }
 
     private func rowContent(_ i: Int, _ it: DPItem, task: Bool) -> some View {
@@ -459,11 +448,9 @@ struct DPCollectionView: View {
             ForEach(Array(its.enumerated()), id: \.element.id) { i, it in
                 if i > 0 { Divider().padding(.leading, task ? 46 : 14) }
                 VStack(spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        if r.numbered {
-                            Text("\(i + 1).").foregroundStyle(DPStyle.muted).monospacedDigit().frame(minWidth: 22, alignment: .trailing).padding(.leading, 12)
-                        }
-                        DPRow(item: it, reading: r, task: task, open: onOpen, isOpen: it.id == openID, focused: $focused)
+                    let sw = swipes(it)
+                    DPSwipeRow(id: it.id, leading: sw.leading, trailing: sw.trailing, open: Binding(get: { doc.swiped }, set: { doc.swiped = $0 })) {
+                        rowContent(i, it, task: task)
                     }
                     .contextMenu { menu(for: it, among: its) }
                     if it.id == openID, let inPlaceDetail {
@@ -634,54 +621,111 @@ struct DPRowAsk: Identifiable {
     var id: String { action.id + "/" + item.id }
 }
 
-/// Rows in a list sized to its rows, so each can carry swipe actions inside
-/// a page that scrolls: the list itself does not scroll, and takes the height
-/// its rows need. Each row keeps its menu (hold) as well.
-///
-/// The height is the sum of the rows' own heights, which depend only on the
-/// width, never the list's content size: a tab bar or a split view may adopt
-/// a list as its scroll view and move its insets, and a size read back from
-/// the list could then chase itself.
-struct DPSwipeList<Row: View, Leading: View, Trailing: View, MenuItems: View>: View {
-    let items: [DPItem]
-    /// Where the hairline between two rows starts.
-    let divider: CGFloat
-    @ViewBuilder let row: (Int, DPItem) -> Row
-    @ViewBuilder let leading: (DPItem) -> Leading
-    @ViewBuilder let trailing: (DPItem) -> Trailing
-    @ViewBuilder let menu: (DPItem) -> MenuItems
-    @State private var heights: [String: CGFloat] = [:]
-    /// Until a row has measured itself, a guess with room to spare, so every
-    /// row is laid out and measured on the first pass.
-    private static var guess: CGFloat { 72 }
+/// What a row's swipe shows: one action at an edge.
+struct DPSwipeAction {
+    let label: String
+    let systemImage: String?
+    let destructive: Bool
+    let run: () -> Void
+}
 
-    private var height: CGFloat { items.reduce(0) { $0 + (heights[$1.id] ?? Self.guess) } }
+/// A row that slides sideways to show its actions, as a list's swipe
+/// actions do: drag it part way and it stays open on the action; drag it
+/// most of the way, or let go fast, and the action runs. Rows are drawn in
+/// the page's own column, not in a List: a List nested in the page's scroll
+/// view, inside the app's tab bar, stalled the main thread for seconds on
+/// some launches. VoiceOver reaches the same actions from the row's actions.
+struct DPSwipeRow<Content: View>: View {
+    let id: String
+    let leading: DPSwipeAction?
+    let trailing: DPSwipeAction?
+    /// Which row is open, and on which edge ("id>" or "id<"), shared so
+    /// opening one closes the others.
+    @Binding var open: String?
+    @ViewBuilder let content: Content
+    @State private var drag: CGFloat = 0
+    @State private var sideways: Bool?
+    @State private var width: CGFloat = 0
+    private let button: CGFloat = 88
+
+    private var base: CGFloat { open == id + ">" ? button : open == id + "<" ? -button : 0 }
+    private var shown: CGFloat { clamp(base + drag) }
+
+    private func clamp(_ x: CGFloat) -> CGFloat {
+        var x = x
+        if leading == nil { x = Swift.min(x, 0) }
+        if trailing == nil { x = Swift.max(x, 0) }
+        return x
+    }
 
     var body: some View {
-        List {
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                VStack(spacing: 0) {
-                    if i > 0 { Divider().padding(.leading, divider) }
-                    row(i, it)
+        if leading == nil && trailing == nil {
+            content
+        } else {
+            ZStack {
+                HStack(spacing: 0) {
+                    if let l = leading, shown > 0 { face(l, edge: .leading).frame(width: shown) }
+                    Spacer(minLength: 0)
+                    if let t = trailing, shown < 0 { face(t, edge: .trailing).frame(width: -shown) }
                 }
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in
-                    if Swift.abs((heights[it.id] ?? -1) - h) > 0.5 { heights[it.id] = h }
-                }
-                .labelStyle(.titleAndIcon)
-                .contextMenu { menu(it) }
-                .swipeActions(edge: .leading, allowsFullSwipe: true) { leading(it) }
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) { trailing(it) }
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+                content
+                    .background(DPStyle.card)
+                    .overlay {
+                        // While open, a press on the row closes it; the action
+                        // beside it stays pressable.
+                        if base != 0 { Color.clear.contentShape(Rectangle()).onTapGesture { settle(nil) } }
+                    }
+                    .offset(x: shown)
+            }
+            .clipped()
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+            .simultaneousGesture(DragGesture(minimumDistance: 16).onChanged(changed).onEnded(ended))
+            .accessibilityActions {
+                if let l = leading { Button(l.label, action: l.run) }
+                if let t = trailing { Button(t.label, role: t.destructive ? .destructive : nil, action: t.run) }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .scrollDisabled(true)
-        .environment(\.defaultMinListRowHeight, 1)
-        .contentMargins(.vertical, 0, for: .scrollContent)
-        .frame(height: max(height, 1))
+    }
+
+    private func face(_ a: DPSwipeAction, edge: HorizontalAlignment) -> some View {
+        Button {
+            settle(nil)
+            a.run()
+        } label: {
+            Group {
+                if let img = a.systemImage { Image(systemName: img).font(.body.weight(.semibold)) } else { Text(a.label).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .leading : .trailing)
+            .padding(.horizontal, 18)
+            .background(a.destructive ? Color.red : DPStyle.swipe)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(a.label)
+    }
+
+    private func changed(_ v: DragGesture.Value) {
+        if sideways == nil { sideways = Swift.abs(v.translation.width) > Swift.abs(v.translation.height) }
+        guard sideways == true else { return }
+        drag = v.translation.width
+    }
+
+    private func ended(_ v: DragGesture.Value) {
+        defer { sideways = nil }
+        guard sideways == true else { return }
+        let x = clamp(base + v.translation.width)
+        let flung = clamp(base + v.predictedEndTranslation.width)
+        let full = Swift.max(width * 0.55, button * 1.6)
+        if x > full || (flung > full * 1.4 && x > button), let l = leading { settle(nil); l.run(); return }
+        if x < -full || (flung < -full * 1.4 && x < -button), let t = trailing { settle(nil); t.run(); return }
+        settle(x > button / 2 ? id + ">" : x < -button / 2 ? id + "<" : nil)
+    }
+
+    private func settle(_ to: String?) {
+        withAnimation(.snappy(duration: 0.25)) {
+            drag = 0
+            if to != nil || open?.hasPrefix(id) == true { open = to }
+        }
     }
 }
 

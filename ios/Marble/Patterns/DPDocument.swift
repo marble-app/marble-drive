@@ -26,6 +26,9 @@ final class DPDocument {
     /// Where someone is looking, so it is the page's and never filed; `shown`
     /// on a stat or value counts what it leaves.
     var searches: [String: String] = [:]
+    /// The row slid open to show its swipe actions ("id>" at the start, "id<"
+    /// at the end): page state, one at a time.
+    var swiped: String?
     /// What a picture's src resolves against: the page's base, as the page's
     /// own images resolve (the reader sends document.baseURI).
     var base: URL?
