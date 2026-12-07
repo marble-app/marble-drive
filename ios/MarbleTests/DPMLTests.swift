@@ -394,4 +394,136 @@ final class DPMLTests: XCTestCase {
         let cell = try XCTUnwrap(sheet.cells.first { $0.calc != nil })
         XCTAssertNotNil(DPExpr.num(budget.value("#\(id).\(cell.at)", in: budget.pageScope)), "#\(id).\(cell.at) reads the sheet")
     }
+
+    /// 2.3's parts as the document holds them: a thread's replies, folds and
+    /// anchors, reactions, me on a live page's body, a place, files, sounds
+    /// and code, suggest, the palette and the tour (the Linux check holds the
+    /// same, in swift/check/main.swift).
+    func testTwoThreeParts() throws {
+        func open(_ n: String) throws -> (DPDocument, DPLogSink) { let s = DPLogSink(); s.echo = false; return (try DPDocument(json: Data(contentsOf: url(n)), sink: s), s) }
+        func check(_ ok: Bool, _ what: @autoclosure () -> String, line: UInt = #line) { XCTAssertTrue(ok, what(), line: line) }
+        let now = try XCTUnwrap(DPExpr.nowOverride)
+        let (rv, rvSink) = try open("review23")
+        let comments = rv.collection("comments")!
+        let tf = rv.threadFields(comments)
+        check(tf.reply?.name == "re" && tf.resolve?.name == "resolved" && tf.on?.name == "about" && tf.resolver?.name == "resolved-by" && tf.reactions.map(\.name) == ["reacts"], "a thread's fields")
+        let entries = rv.threadEntries(comments, items: comments.items, fields: tf)
+        check(entries.map { $0.item.key ?? "" } == ["c1", "c2", "c3", "c4", "c5"] && entries.map(\.depth) == [0, 1, 0, 1, 0], "replies nest under what they answer: \(entries.map { "\($0.item.key ?? "")/\($0.depth)" })")
+        check(entries.filter(\.hidden).map { $0.item.key ?? "" } == ["c4"], "a resolved thread folds its replies")
+        check(DPDocument.commentCounts(entries) == ["b-who": 2, "b-flow": 2, "b-price": 1], "comments per block: \(DPDocument.commentCounts(entries))")
+        let byKey = { (k: String) in comments.items.first { $0.key == k }! }
+        let c1 = byKey("c1"), c3 = byKey("c3"), c5 = byKey("c5")
+        check(rv.resolvedBy(c3, in: comments, tf) == "Jun Lee", "who resolved a thread")
+        check(rv.anchorWords(tf.on!, "b-price").hasPrefix("Do we show the price"), "an anchor reads as its block's words")
+        rv.showComments(on: "b-price", in: comments)
+        check(rv.threadEntries(comments, items: comments.items, fields: tf).filter { !$0.hidden }.map { $0.item.key ?? "" } == ["c5"], "a mark pressed shows only its comments")
+        rv.showComments(on: nil, in: comments)
+        rv.reply(to: c1, in: comments)
+        let n0 = comments.items.count
+        check(!rv.send("Commuters it is.", in: comments) && rv.waitingForMe != nil && comments.items.count == n0, "a thread with no me asks who the person is first")
+        rv.setMe("Ada Kim")
+        let reply = comments.items.last!
+        check(comments.items.count == n0 + 1 && reply.attrs["re"] == "c1" && reply.attrs["who"] == "Ada Kim" && reply.attrs["at"] == now && reply.words("title") == "Commuters it is." && reply.key != nil, "a reply files the reply field, who and when: \(reply.attrs)")
+        check(rvSink.filed.first?.look == true && rvSink.filed.first?.op == .setAttr(id: rv.bodyID, name: "me", value: "Ada Kim"), "me is a look on the body")
+        check(rv.replyTo[comments.id] == nil, "the reply line clears once sent")
+        rv.showComments(on: "b-price", in: comments)
+        rv.send("Before, as Jun says.", in: comments)
+        check(comments.items.last?.attrs["about"] == "b-price" && comments.items.last?.attrs["re"] == nil, "a comment sent while a block's comments show is about that block")
+        rv.showComments(on: nil, in: comments)
+        rv.resolve(c5, in: comments)
+        check(c5.has("resolved") && c5.attrs["resolved-by"] == "Ada Kim", "Resolve fills resolved-by with me")
+        rv.undo()
+        check(!c5.has("resolved") && c5.attrs["resolved-by"] == nil, "and one undo takes both back")
+        rv.reopen(c3, in: comments)
+        check(!c3.has("resolved") && c3.attrs["resolved-by"] == nil, "Reopen clears who resolved it")
+        let rf = comments.field(named: "reacts")!
+        rv.toggleReaction(c1, rf, "agree")
+        check(c1.attrs["reacts"] == "agree:Jun Lee,Ada Kim", "a reaction adds the person's own: \(c1.attrs["reacts"] ?? "nil")")
+        rv.toggleReaction(c1, rf, "thanks")
+        rv.toggleReaction(c1, rf, "agree")
+        check(c1.attrs["reacts"] == "agree:Jun Lee|thanks:Ada Kim" && rvSink.filed.last?.op == .setAttr(id: c1.id, name: "reacts", value: "agree:Jun Lee|thanks:Ada Kim"), "and takes it back, the whole value filed: \(c1.attrs["reacts"] ?? "nil")")
+        check(DPReactions.write(rf, DPReactions.parse("thanks:Ada|agree:Jun")) == "agree:Jun|thanks:Ada" && DPReactions.toggled(rf, "agree:Ada Kim", "agree", me: "Ada Kim") == nil, "reactions keep their options' order; none left is none")
+        // An assistant's thread: its own me, and its brief handed on.
+        let (asst, _) = try open("assistant")
+        let chat = asst.collection("chat")!
+        check(asst.send("Shorter, please.", in: chat) && chat.items.last?.attrs["who"] == "me" && asst.lastRun == chat.attrs["run"], "a thread's run is handed on when a message is sent")
+        check(asst.allNodes("suggest").first?.options.map(\.value) == ["Make the headlines shorter", "Try a darker accent", "Add the yearly price"], "dp-suggest's options")
+        // A live page's tree names its body: me goes there.
+        var tree = try JSONSerialization.jsonObject(with: Data(contentsOf: url("approvals"))) as! [String: Any]
+        tree["body"] = "pg-body"
+        let liveSink = DPLogSink(); liveSink.echo = false
+        let live = try DPDocument(json: JSONSerialization.data(withJSONObject: tree), sink: liveSink)
+        live.setMe("Jun Lee")
+        check(live.bodyID == "pg-body" && liveSink.filed.first?.op == .setAttr(id: "pg-body", name: "me", value: "Jun Lee") && live.me == "Jun Lee", "on a live page me is filed on the body")
+        // Places.
+        check(DPPlaceField.shown("47.6141,-122.3270") == "47.6141, -122.3270" && DPPlaceField.value(lat: " 47.62 ", lng: "-122.35") == "47.62,-122.35" && DPPlaceField.value(lat: "91", lng: "0") == nil && DPPlaceField.parse("a,b") == nil, "places")
+        // Files and code.
+        let (sn, snSink) = try open("snippets")
+        let snips = sn.collection("snippets")!
+        let att = snips.field(named: "attachment")!, code = snips.field(named: "code")!
+        check(code.isWords && att.isMedia && !att.isScalar, "code is words, a file is media")
+        let s0 = snips.items[0]
+        let m0 = s0.media["attachment"]!
+        check(m0.tag == "a" && m0.src == "media/sample-log.txt", "a file field's element")
+        check(DPDocument.fileName("/drive/file?path=Work%2Fnotes%201.txt") == "notes 1.txt" && DPDocument.fileName("media/a.csv?v=2") == "a.csv", "a file's name")
+        sn.setMedia(s0, att, href: "/drive/file?path=x%2Fy.csv", name: "y.csv")
+        check(s0.media["attachment"]?.src == "/drive/file?path=x%2Fy.csv" && s0.media["attachment"]?.text == "y.csv" && snSink.filed.suffix(2).map(\.op) == [.setAttr(id: m0.id, name: "href", value: "/drive/file?path=x%2Fy.csv"), .setText(id: m0.id, text: "y.csv")], "a new file sets the element's href and name")
+        sn.undo()
+        check(s0.media["attachment"]?.src == "media/sample-log.txt" && s0.media["attachment"]?.text == "sample-log.txt", "and undo puts them back")
+        let fresh = sn.addItem(to: snips)!
+        sn.setMedia(fresh, att, href: "a.txt", name: "a.txt")
+        if case let .insert(parent, _, html)? = snSink.filed.last?.op { check(parent == fresh.id && html.contains(#"field="attachment" href="a.txt">a.txt</a>"#), "a record with no file gets the element: \(html)") } else { check(false, "insert a file element") }
+        check(fresh.media["attachment"]?.src == "a.txt", "the element is the record's")
+        sn.undo()
+        check(fresh.media["attachment"] == nil, "and undone")
+        sn.setWords(fresh, code, "def f():\n  return 1")
+        if case let .insert(_, _, html)? = snSink.filed.last?.op { check(html.hasPrefix("<pre ") && html.contains("def f():\n  return 1"), "code is inserted in a pre: \(html)") } else { check(false, "insert code") }
+        check(fresh.words("code") == "def f():\n  return 1", "code keeps its lines: \(fresh.words("code"))")
+        let s2 = snips.items[2]
+        sn.remove(s2)
+        sn.undo()
+        check(snips.items.first { $0.id == s2.id }?.media["attachment"]?.src == "media/orders-sample.csv", "a removed record comes back with its file")
+        let (mu, _) = try open("music")
+        let tracks = mu.collection("tracks")!
+        let track = tracks.items[0]
+        check(track.media["clip"]?.tag == "audio", "a sound's element")
+        mu.setMedia(track, tracks.field(named: "clip")!, href: "b.wav", name: "b.wav")
+        check(track.media["clip"]?.src == "b.wav", "a new sound sets its src")
+        // Suggest, the palette and the tour.
+        let (ob, obSink) = try open("onboard")
+        check(ob.suggestValues("#companies", typed: "nor") == ["Northwind Press"], "suggest: titles")
+        check(ob.suggestValues("#people", typed: "a") == ["Ana Ruiz", "Chloe Martin", "Dev Patel", "Erin Walsh"], "suggest: those that start with it first: \(ob.suggestValues("#people", typed: "a"))")
+        check(ob.suggestValues("#people.company", typed: "press") == ["Northwind Press"] && ob.suggestValues("#people.company", typed: "northwind press").isEmpty, "suggest: a field's values, once each, not what is typed")
+        let app = ob.allNodes("app").first!, tour = ob.allNodes("tour").first!
+        let places = app.children.filter { $0.kind == "place" }
+        check(ob.tips(of: tour).count == 3, "a tour's tips")
+        ob.showTip(tour, 2)
+        check(ob.touring == DPTouring(tour: tour.id, at: 2) && app.attrs["current"] == places[1].id && obSink.filed.last?.look == true, "a tip in another place goes there (a look)")
+        ob.endTour(tour, file: true)
+        check(ob.touring == nil && tour.attrs["seen"] == "" && obSink.filed.last?.look == true, "Done files seen, a look")
+        ob.tourAgain(tour)
+        check(tour.attrs["seen"] == nil, "Show the tour again takes it back")
+        let entries2 = ob.paletteEntries(app)
+        check(entries2.filter { $0.kind == .places }.map(\.label) == ["People", "Companies", "Follow-ups"], "the palette's places")
+        check(entries2.contains { $0.kind == .records && $0.label == "Ana Ruiz" && $0.hint == "People" } && entries2.contains { $0.kind == .actions && $0.label == "Draft follow-ups to leads" }, "its records and actions")
+        check(!entries2.contains { $0.label.hasPrefix("Log a call today") }, "an action on one record waits for an open record")
+        check(DPDocument.paletteResults(entries2, query: "lumen").first?.label == "Lumen Clinic" && DPDocument.paletteRank("Harbor Bakery", "bak") == 3, "the palette ranks")
+        let dev = DPDocument.paletteResults(entries2, query: "dev").first { $0.kind == .records }!
+        ob.paletteQuery = "dev"
+        ob.runPalette(dev)
+        let od = ob.allNodes("overview-detail").first!
+        check(ob.paletteQuery == nil && od.attrs["open"] == ob.collection("people")!.items.first { $0.words("title") == "Dev Patel" }!.id && ob.currentPlace(app) === places[0], "a record chosen opens where it is")
+    }
+
+    /// A tip sits under its part when it fits, else over it, else at the foot.
+    @MainActor func testATipSitsBesideItsPart() {
+        let card = CGSize(width: 300, height: 150), size = CGSize(width: 390, height: 800)
+        XCTAssertEqual(DPTourCard.place(CGRect(x: 20, y: 100, width: 350, height: 200), card: card, in: size, top: 0, bottom: 800).side, "below")
+        XCTAssertEqual(DPTourCard.place(CGRect(x: 20, y: 600, width: 350, height: 100), card: card, in: size, top: 0, bottom: 800).side, "above")
+        XCTAssertEqual(DPTourCard.place(CGRect(x: 20, y: 50, width: 350, height: 700), card: card, in: size, top: 0, bottom: 800).side, "inside")
+        XCTAssertEqual(DPTourCard.place(nil, card: card, in: size, top: 0, bottom: 800).side, "inside", "a part not drawn: the tip at the foot")
+        let below = DPTourCard.place(CGRect(x: 300, y: 100, width: 80, height: 40), card: card, in: size, top: 0, bottom: 800)
+        XCTAssertEqual(below.y, 152)
+        XCTAssertEqual(below.x, 82, "kept inside the screen")
+    }
 }
