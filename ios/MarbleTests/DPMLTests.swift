@@ -526,4 +526,74 @@ final class DPMLTests: XCTestCase {
         XCTAssertEqual(below.y, 152)
         XCTAssertEqual(below.x, 82, "kept inside the screen")
     }
+
+    /// 2.3's views: compare, graph, timeline, slots, map, player and stories
+    /// decide what the web kit decides and file the same ops.
+    func testTwoThreeViews() throws {
+        let pl = try document("plans")
+        let plans = try XCTUnwrap(pl.collection("#plans"))
+        XCTAssertEqual(DPCollectionReading(node: plans, width: 390, doc: pl).drawn, "compare-one", "three plans need 650 points")
+        XCTAssertEqual(DPCollectionReading(node: plans, width: 700, doc: pl).drawn, "compare")
+        XCTAssertTrue(DPViewGestures.perform("out=starter", on: pl))
+        XCTAssertEqual(plans.attrs["picked"], "team business")
+        XCTAssertEqual(DPCollectionReading(node: plans, width: 500, doc: pl).drawn, "compare", "two columns fit in 480")
+        let rows = DPCompare.rowFields(plans, show: plans.names("show"))
+        let cols = DPCompare.columns(plans, attrs: plans.attrs, shown: pl.shown(plans))
+        let differs = DPCompare.differs(rows, cols, doc: pl)
+        let history = try XCTUnwrap(rows.firstIndex { $0.name == "history" })
+        XCTAssertFalse(differs[history], "both keep a year of history")
+        XCTAssertTrue(differs[0], "their prices differ")
+
+        let fl = try document("flow")
+        let steps = try XCTUnwrap(fl.collection("#steps"))
+        let lf = try XCTUnwrap(DPGraph.linkField(steps, attrs: steps.attrs))
+        XCTAssertEqual(DPGraph.edges(fl.shown(steps), lf).count, 7)
+        let tour = try XCTUnwrap(steps.items.first { $0.key == "tour" }), signup = try XCTUnwrap(steps.items.first { $0.key == "signup" })
+        fl.addLink(tour, to: signup, field: lf)
+        XCTAssertEqual(tour.attrs["next"], "signup")
+        fl.undo()
+        XCTAssertNil(tour.attrs["next"])
+        let g = DPGraph.layout(fl.shown(steps), DPGraph.edges(fl.shown(steps), lf), width: 1400, xField: nil, yField: nil)
+        let tx = try XCTUnwrap(g.pos[tour.id]).x, sx = try XCTUnwrap(g.pos[signup.id]).x
+        XCTAssertGreaterThan(tx, sx, "what a flow leads to sits after it")
+
+        let rm = try document("roadmap")
+        let work = try XCTUnwrap(rm.collection("#work"))
+        let start = try XCTUnwrap(work.field(named: "start")), end = work.field(named: "end")
+        let plan = try XCTUnwrap(DPTimelinePlan.make(items: rm.shown(work), laneOf: { _ in 0 }, start: start, end: end, unit: nil, scale: "all", window: nil, t0: nil,
+                                                     trackW: 600, title: { $0.words("title") }, links: work.field(named: "after"), all: work.items))
+        XCTAssertEqual(plan.deps.count, 6, "each record's links name what it waits on")
+        let research = try XCTUnwrap(work.items.first { $0.key == "research" })
+        XCTAssertEqual(plan.axis.resizeOps(research, start: "start", end: "end", by: 3), [.setAttr(id: research.id, name: "end", value: "2026-12-15")], "an end dragged files the end alone")
+
+        let cu = try document("cuts")
+        let clips = try XCTUnwrap(cu.collection("#clips"))
+        let cs = try XCTUnwrap(clips.field(named: "start"))
+        let cp = try XCTUnwrap(DPTimelinePlan.make(items: cu.shown(clips), laneOf: { _ in 0 }, start: cs, end: clips.field(named: "end"),
+                                                   unit: "s", scale: "all", window: clips.attrs["window"], t0: nil, trackW: 600, title: { $0.words("title") }, links: nil, all: clips.items))
+        XCTAssertEqual(cp.label, "0:00 to 6:00")
+        let (a, b) = cp.dragWindow(edge: nil, inside: true, x0: 0.2, x: 0.45)
+        XCTAssertEqual(cp.windowValue(a, b), "180,540")
+        XCTAssertNil(cp.windowValue(cp.fullLo, cp.fullHi), "the whole span is no window")
+
+        let bk = try document("booking")
+        let bookings = try XCTUnwrap(bk.collection("#bookings"))
+        bk.root.attrs["me"] = "Jun Lee"
+        let n = bookings.items.count
+        XCTAssertTrue(DPViewGestures.perform("slot", on: bk))
+        XCTAssertEqual(bookings.items.count, n + 1, "pressing a free time runs Book")
+
+        let pc = try document("places")
+        let cafes = try XCTUnwrap(pc.collection("#cafes"))
+        XCTAssertTrue(DPViewGestures.perform("pin=47.615:-122.32", on: pc))
+        XCTAssertEqual(cafes.items[0].attrs["at"], "47.61500,-122.32000")
+        pc.setMapView(cafes.id, lat: 47.61, lng: -122.33, zoom: 13.456)
+        XCTAssertEqual(cafes.attrs["zoom"], "13.46")
+
+        let mu = try document("music")
+        let tracks = try XCTUnwrap(mu.collection("#tracks"))
+        XCTAssertTrue(DPViewGestures.perform("play", on: mu))
+        XCTAssertEqual(DPPlayerQueue.current(mu.shown(tracks), now: "playing", chosen: nil)?.words("title"), "Two bells", "the now toggle moves to what plays")
+        XCTAssertEqual(tracks.items.filter { $0.has("playing") }.count, 1, "one at a time")
+    }
 }

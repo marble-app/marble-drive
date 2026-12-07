@@ -587,14 +587,28 @@ struct DPCodeEditor: View {
 
 // MARK: files, sounds and films
 
+extension Notification.Name {
+    /// A sound starts somewhere on the page (its object is what plays it):
+    /// every other player stops, so one plays at a time.
+    static let dpSoundStarts = Notification.Name("DPSoundStarts")
+}
+
 /// One sound at a time, from any row or detail: what plays is a record's
-/// "id/field".
+/// "id/field". A player view starting stops it, and it stops a player view.
 @Observable
 final class DPAudio {
     static let shared = DPAudio()
     private(set) var playing: String?
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var ended: NSObjectProtocol?
+
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .dpSoundStarts, object: nil, queue: .main) { [weak self] n in
+            guard let self, (n.object as AnyObject?) !== self, self.playing != nil else { return }
+            self.player?.pause()
+            self.playing = nil
+        }
+    }
 
     func toggle(_ key: String, url: URL?) {
         if playing == key { player?.pause(); playing = nil; return }
@@ -609,6 +623,7 @@ final class DPAudio {
         ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: p.currentItem, queue: .main) { [weak self] _ in
             self?.playing = nil
         }
+        NotificationCenter.default.post(name: .dpSoundStarts, object: self)
         p.play()
         playing = key
     }

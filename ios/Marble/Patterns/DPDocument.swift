@@ -56,6 +56,10 @@ final class DPDocument {
     var suggesting: DPSuggesting?
     /// A part the page brings into view (its node's id): a gesture's. The page's.
     var scrolledTo: String?
+    /// 2.3 views: where each view is looking, by "<view>:<collection id>"
+    /// (the record a comparison or a story shows, the week of free times,
+    /// the card picked on a graph). Page state, never filed.
+    var looking: [String: String] = [:]
 
     @ObservationIgnored let sink: DPOpSink
     /// Elements by HTML id in the other DPML regions of the same page: a line

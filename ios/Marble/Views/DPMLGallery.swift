@@ -24,15 +24,20 @@ private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "
 /// record added with the values of one a `unique` collection already has:
 /// refused, and said), `rich` (words added to the first field with markup),
 /// `swipe` / `swipe=start` (the first swipeable row slid open).
-/// 2.3: `me=Ada_Kim` (who the person is; _ for a space). Parts: `reply`
-/// (Reply on a thread's first open message; `reply=<words>` sends them as a
-/// reply), `resolve` / `reopen` (the first thread), `react=<value>` (on the
+/// 2.3: `me=Ada_Kim` (who the person is; _ for a space). The 2.3 views'
+/// gestures are DPViewGestures' (DPViews23Model.swift): `pick=<key>`,
+/// `out=<key>`, `choose=<key>`, `at=<key>` (compare), `link=<a>:<b>`,
+/// `select=<key>`, `nodexy=<key>:<x>:<y>` (graph), `resize`, `window=<a>..<b>`
+/// (timeline), `slot`, `pin=<lat>:<lng>`, `mapadd=<lat>:<lng>`, `play[=<n>]`,
+/// `story=<n>`, `hold`.
+/// 2.3 parts: `reply` (Reply on a thread's first open message;
+/// `reply=<words>` sends them as a reply), `resolve` / `reopen` (the first thread), `react=<value>` (on the
 /// first record with reactions), `on` (the first comment's mark pressed),
 /// `say=<words>` (sent in the first thread), `suggestion=<n>` (a dp-suggest
 /// chip pressed), `tour=<n>` / `tour=done` / `tour=again`, `palette` /
 /// `palette=<words>`, `suggest=<typed>` (in the first field with suggest on
 /// screen), `code` (a line added to the open record's code), `attach` (a
-/// file chosen for the open record, kept on the phone), `play` (the open
+/// file chosen for the open record, kept on the phone), `sound` (the open
 /// record's sound), `at=<lat>;<lng>` (the open record's place), `scroll=<id>`
 /// (the page brought to the part with that HTML id).
 struct DPMLGallery: View {
@@ -118,6 +123,7 @@ struct DPMLGallery: View {
     static func perform(_ gesture: String, on doc: DPDocument) {
         let kv = gesture.split(separator: "=", maxSplits: 1).map(String.init)
         let collections = doc.allNodes("collection")
+        if DPViewGestures.perform(gesture, on: doc) { return }
         switch kv[0] {
         case "open":
             if let od = doc.allNodes("overview-detail").first, let c = od.children.first(where: { $0.kind == "collection" }), let it = c.items.first {
@@ -256,8 +262,9 @@ struct DPMLGallery: View {
             doc.paletteQuery = kv.count > 1 ? kv[1].replacingOccurrences(of: "_", with: " ") : ""
         case "suggest":
             if kv.count > 1, let key = suggestKey(doc) { doc.suggesting = DPSuggesting(key: key, typed: kv[1].replacingOccurrences(of: "_", with: " ")) }
-        case "code", "attach", "play", "at":
-            // The open record's code, file or sound, or place.
+        case "code", "attach", "sound", "at":
+            // The open record's code, file or sound, or place. (`play` is a
+            // player's; `at` reaches here when there is no comparison.)
             guard let (c, it) = openRecord(doc) else { return }
             switch kv[0] {
             case "code":
@@ -268,7 +275,7 @@ struct DPMLGallery: View {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
                 try? Data("Written on the phone.\n".utf8).write(to: url)
                 doc.setMedia(it, f, href: url.absoluteString, name: name)
-            case "play":
+            case "sound":
                 if let f = c.fields.first(where: { $0.type == "audio" }), let m = it.media[f.name] { DPAudio.shared.toggle(it.id + "/" + f.name, url: doc.resolve(m.src)) }
             default:
                 let ll = kv.count > 1 ? kv[1].split(separator: ";").map(String.init) : []

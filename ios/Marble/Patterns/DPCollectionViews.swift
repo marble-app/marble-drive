@@ -164,7 +164,9 @@ struct DPCollectionReading {
     /// The drawn form: the view's first fit that this width meets.
     var drawn: String {
         DPVocab.fitFor("collection", "view", view, width: Double(width), groups: groups.count, columns: showFields.count, days: Int(attrs["days"] ?? "") ?? 14,
-                       cols: view == "pivot" ? groups(of: attrs["cols-by"]).count + (attrs["summary"] != nil ? 1 : 0) : 0)
+                       cols: view == "pivot" ? groups(of: attrs["cols-by"]).count + (attrs["summary"] != nil ? 1 : 0) : 0,
+                       // 2.3: a comparison needs room for the columns it draws.
+                       picked: view == "compare" ? max(1, DPCompare.columns(node, attrs: attrs, shown: items).count) : 0)
     }
 
     /// The values a field takes, as groups: a choice's options, a ref's
@@ -259,7 +261,7 @@ struct DPCollectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if node.items.isEmpty && !["calendar", "matrix", "matrix-week", "thread", "canvas"].contains(r.drawn) {
+            if node.items.isEmpty && !["calendar", "matrix", "matrix-week", "thread", "canvas", "map"].contains(r.drawn) {
                 if let empty = r.attrs["empty"] {
                     Text(empty).foregroundStyle(DPStyle.muted).frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
@@ -329,7 +331,8 @@ struct DPCollectionView: View {
     private func addButton(_ add: String) -> some View {
         Button {
             let group = r.drawn == "paged" ? (r.groupField.map { ($0.name, currentPage) }) : nil
-            if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }) {
+            // 2.3: a map's new place is the middle of the map.
+            if let it = doc.addItem(to: node, group: group.map { (field: $0.0, value: $0.1) }, attrs: DPMapView.newPlace(node, r, doc)) {
                 if let onOpen { onOpen(it) } else { DispatchQueue.main.async { focused = it.id } }
             }
         } label: {
@@ -381,10 +384,16 @@ struct DPCollectionView: View {
         case "chart": DPChartView(node: node, reading: r)
         case "tree": DPTreeView(node: node, reading: r, onOpen: onOpen, openID: openID)
         case "thread": DPThreadView(node: node, reading: r)
-        case "focus": DPFocusView(node: node, reading: r)
+        case "focus":
+            if (Double(r.attrs["advance"] ?? "") ?? 0) > 0 { DPStoryView(node: node, reading: r) } else { DPFocusView(node: node, reading: r) }
         case "matrix", "matrix-week": DPMatrixView(node: node, reading: r, onOpen: onOpen)
         case "canvas", "placed-list": DPCanvasView(node: node, reading: r, onOpen: onOpen, openID: openID)
         case "pivot", "pivot-list": DPPivotView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "compare", "compare-one": DPCompareView(node: node, reading: r, onOpen: onOpen)
+        case "graph", "graph-list": DPGraphView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "slots", "slots-agenda": DPSlotsView(node: node, reading: r, onOpen: onOpen)
+        case "map", "map-list": DPMapView(node: node, reading: r, onOpen: onOpen, openID: openID)
+        case "player", "player-wide": DPPlayerView(node: node, reading: r, onOpen: onOpen, openID: openID)
         default: rows(task: false)
         }
     }
