@@ -470,18 +470,31 @@ struct DPPlaceEditor: View {
     }
 }
 
-/// Where a place is, on a map that does not move: a pin and the streets around it.
+/// Where a place is, on a map that does not move: a pin and the streets
+/// around it. A new place moves the same map there (a new map each time
+/// would load MapKit again).
 struct DPPlaceMap: View {
     let lat: Double
     let lng: Double
     let title: String
+    @State private var position: MapCameraPosition
+
+    init(lat: Double, lng: Double, title: String) {
+        self.lat = lat
+        self.lng = lng
+        self.title = title
+        _position = State(initialValue: Self.around(lat, lng))
+    }
+
+    private static func around(_ lat: Double, _ lng: Double) -> MapCameraPosition {
+        .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lng), latitudinalMeters: 1400, longitudinalMeters: 1400))
+    }
 
     var body: some View {
-        let c = CLLocationCoordinate2D(latitude: lat, longitude: lng)
-        Map(initialPosition: .region(MKCoordinateRegion(center: c, latitudinalMeters: 1400, longitudinalMeters: 1400)), interactionModes: []) {
-            Marker(title, coordinate: c).tint(DPStyle.accent)
+        Map(position: $position, interactionModes: []) {
+            Marker(title, coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng)).tint(DPStyle.accent)
         }
-        .id("\(lat),\(lng)")
+        .onChange(of: [lat, lng]) { _, ll in position = Self.around(ll[0], ll[1]) }
         .accessibilityLabel("Map of \(title.isEmpty ? "the place" : title)")
     }
 }
