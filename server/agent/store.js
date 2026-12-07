@@ -61,6 +61,10 @@ const readJson = async (file, fallback = null) => {
   }
 };
 
+// How many writes have landed: a listing already being read is shared only
+// with callers who have seen no write since it began.
+let writes = 0;
+
 /** Written beside and renamed over, so a crash leaves the old file or the new
  *  one and never half of either. */
 async function writeJson(file, value) {
@@ -68,6 +72,7 @@ async function writeJson(file, value) {
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   await fsp.writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`);
   await fsp.rename(tmp, file);
+  writes += 1;
 }
 
 export function createAgentStore({ dir, defaultProvider = 'claude-subscription', log = console }) {
@@ -326,6 +331,72 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
     });
   }
 
+  // What a listing needs from each conversation's files, kept from one
+  // listing to the next. A listing used to read every meta.json twice and
+  // every turn file once: about a second at 1,500 chats, on every load of
+  // every page that lists them. Now a conversation costs two stats, and its
+  // files are read again only when one of them has changed: meta.json is
+  // replaced by a rename (a new inode), and a turn written or added changes
+  // its folder's time. An entry read within the clock's grain of a change
+  // is not kept, so a second change in the same tick is never missed.
+  const listed = new Map();
+  const SETTLED_MS = 2000;
+  const statOrNull = (file) => fsp.stat(file).catch((err) => {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  });
+
+  async function listingEntry(id) {
+    const [metaStat, turnsStat] = await Promise.all([
+      statOrNull(metaFile(id)),
+      statOrNull(path.join(convDir(id), 'turns')),
+    ]);
+    if (!metaStat) {
+      listed.delete(id);
+      return null;
+    }
+    const key = `${metaStat.ino}:${metaStat.size}:${metaStat.mtimeMs}/${turnsStat ? turnsStat.mtimeMs : '-'}`;
+    const hit = listed.get(id);
+    if (hit?.key === key) return hit;
+    const meta = await conversation(id);
+    if (!meta) {
+      listed.delete(id);
+      return null;
+    }
+    const records = await turns(id);
+    const entry = {
+      key,
+      meta,
+      queued: records.some((t) => t.status === 'queued'),
+      // When the running turn began: with the last step, what tells a chat
+      // that is working from one that has gone quiet (runtime/agent-status.js).
+      runningSince: records.findLast((t) => t.status === 'running')?.startedAt ?? null,
+    };
+    if (Date.now() - Math.max(metaStat.mtimeMs, turnsStat?.mtimeMs ?? 0) > SETTLED_MS) listed.set(id, entry);
+    else listed.delete(id);
+    return entry;
+  }
+
+  // A page coming up asks for the listing from four or five places at once
+  // (its list, the drawer, the drive's bar, the glints). They share one read
+  // while it runs, unless a write landed after it began.
+  let gathering = null;
+  function gather() {
+    if (gathering && gathering.at === writes) return gathering.promise;
+    const at = writes;
+    const promise = (async () => {
+      const all = await ids();
+      const entries = await Promise.all(all.map((id) => listingEntry(id)));
+      const live = new Set(all);
+      for (const id of listed.keys()) if (!live.has(id)) listed.delete(id);
+      return entries;
+    })();
+    gathering = { at, promise };
+    const done = () => { if (gathering?.promise === promise) gathering = null; };
+    promise.then(done, done);
+    return promise;
+  }
+
   async function summary(id) {
     const meta = await conversation(id);
     if (!meta) return null;
@@ -528,6 +599,8 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
     async discardConversation(id) {
       const meta = await conversation(id);
       await fsp.rm(convDir(id), { recursive: true, force: true });
+      writes += 1;
+      listed.delete(id);
       counters.delete(id);
       parsed.delete(id);
       steps.delete(id);
@@ -603,14 +676,11 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
     },
 
     async deleteFolder(id) {
-      await serial('folders', async () => {
-        const state = await readFolders();
-        state.folders = state.folders.filter((row) => row.id !== id);
-        await writeFolders(state);
-      });
       // Which chats came loose, so the caller can say so. A folder going away
       // changes every member's meta, and a client that is told only about the
-      // folder has a chat filed under a group that no longer exists.
+      // folder has a chat filed under a group that no longer exists. They
+      // come loose first and the folder goes after, so whoever sees the
+      // folder gone never finds a chat still filed under it.
       const freed = [];
       for (const cid of await ids()) {
         const meta = await conversation(cid);
@@ -619,6 +689,11 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
           freed.push(cid);
         }
       }
+      await serial('folders', async () => {
+        const state = await readFolders();
+        state.folders = state.folders.filter((row) => row.id !== id);
+        await writeFolders(state);
+      });
       return { ...(await readFolders()), freed };
     },
 
@@ -633,11 +708,16 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
     },
 
     async conversations({ archived = false } = {}) {
-      const metas = (await Promise.all((await ids()).map((id) => conversation(id)))).filter(Boolean);
-      const wanted = metas
-        .filter((meta) => Boolean(meta.archived) === Boolean(archived))
-        .sort((a, b) => b.updatedAt - a.updatedAt);
-      return Promise.all(wanted.map((meta) => summary(meta.id)));
+      const entries = await gather();
+      return entries
+        .filter((entry) => entry && Boolean(entry.meta.archived) === Boolean(archived))
+        .sort((a, b) => b.meta.updatedAt - a.meta.updatedAt)
+        .map(({ meta, queued, runningSince }) => summarize({
+          ...structuredClone(meta),
+          queued,
+          turnStartedAt: meta.running ? runningSince : null,
+          lastStep: steps.get(meta.id) ?? meta.lastStep ?? null,
+        }));
     },
 
     appendEvent,

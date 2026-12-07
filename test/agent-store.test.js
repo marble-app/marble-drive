@@ -190,6 +190,45 @@ test('a conversation with a queued turn is listed as queued, even when it is not
   assert.equal((await store.summary(waiting.id)).queued, true);
 });
 
+test('a listing kept between reads still sees a change, made by the store or beside it', async () => {
+  const { dir, store } = await fresh();
+  const { id } = await store.createConversation({ provider: 'fake' });
+  const turn = await store.createTurn(id, { prompt: 'a', context: {} });
+  // Old enough to be kept from one listing to the next.
+  const past = new Date(Date.now() - 60_000);
+  const metaFile = path.join(dir, id, 'meta.json');
+  await fsp.utimes(metaFile, past, past);
+  await fsp.utimes(path.join(dir, id, 'turns'), past, past);
+  assert.equal((await store.conversations())[0].queued, true);
+  assert.equal((await store.conversations())[0].queued, true);
+
+  await store.updateTurn(turn.id, { status: 'done' });
+  assert.equal((await store.conversations())[0].queued, false);
+
+  // Replaced beside the store, as a restore from a backup would.
+  const meta = JSON.parse(await fsp.readFile(metaFile, 'utf8'));
+  await fsp.writeFile(`${metaFile}.tmp`, JSON.stringify({ ...meta, title: 'From outside' }));
+  await fsp.rename(`${metaFile}.tmp`, metaFile);
+  assert.equal((await store.conversations())[0].title, 'From outside');
+
+  await store.discardConversation(id);
+  assert.deepEqual(await store.conversations(), []);
+});
+
+test('listings asked for at once share one read, each with its own copy, and never across a write', async () => {
+  const { store } = await fresh();
+  const { id } = await store.createConversation({ provider: 'fake' });
+  const [a, b] = await Promise.all([store.conversations(), store.conversations()]);
+  assert.deepEqual(a, b);
+  a[0].title = 'Changed by one caller';
+  assert.notEqual(b[0].title, 'Changed by one caller');
+
+  const earlier = store.conversations();
+  await store.updateConversation(id, { title: 'Renamed' });
+  assert.equal((await store.conversations())[0].title, 'Renamed');
+  await earlier;
+});
+
 test('destructured use works without this binding', async () => {
   const { store } = await fresh();
   const { saveSettings, settings, updateTurn, interruptUnfinished } = store;

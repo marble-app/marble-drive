@@ -2483,6 +2483,10 @@ __ICON__
     const deckEl = $('.deck');
     let placeInDeck = () => {};
     let paintDeck = () => {};
+    let placeAllInDeck = null;
+    // While a whole listing is being taken in, rows are painted but not
+    // placed: placing is one sorted pass at the end (upsertMany).
+    let bulk = 0;
     const convo = $('marble-conversation');
     const pane = $('.pane');
     const search = $('input.search');
@@ -6924,23 +6928,51 @@ __ICON__
       }
     };
 
+    // Newest first everywhere; in Needs review, whatever is waiting on the
+    // person comes before whatever merely finished.
+    const rowRank = (s, review) => (review && s?.asking ? 0 : 1);
+    const rowTime = (s, review) => -(review ? (s?.lastFinishedAt ?? s?.updatedAt ?? 0) : (s?.updatedAt ?? 0));
+    const rowAfter = (a, b, review) => {
+      const ra = rowRank(a, review);
+      const rb = rowRank(b, review);
+      return ra > rb || (ra === rb && rowTime(a, review) > rowTime(b, review));
+    };
+
     const placeIn = (el, parent) => {
-      // Newest first everywhere; in Needs review, whatever is waiting on the
-      // person comes before whatever merely finished.
       const review = parent.dataset?.col === 'review';
-      const keyOf = (id) => {
-        const s = summaries.get(id);
-        return [review && s?.asking ? 0 : 1, -(review ? (s?.lastFinishedAt ?? s?.updatedAt ?? 0) : (s?.updatedAt ?? 0))];
-      };
-      const mine = keyOf(el.dataset.id);
-      const siblings = [...parent.querySelectorAll(':scope > .conv')];
-      const before = siblings.find((n) => {
-        if (n === el) return false;
-        const k = keyOf(n.dataset.id);
-        return k[0] > mine[0] || (k[0] === mine[0] && k[1] > mine[1]);
-      });
+      const mine = summaries.get(el.dataset.id);
+      let before = null;
+      for (let n = parent.firstElementChild; n; n = n.nextElementSibling) {
+        if (n === el || !n.classList.contains('conv')) continue;
+        if (rowAfter(summaries.get(n.dataset.id), mine, review)) {
+          before = n;
+          break;
+        }
+      }
+      // Already in its place: a move would only restyle it, drop its focus
+      // and tell every observer of the list that it left and came back.
+      if (el.parentElement === parent && el.nextElementSibling === before) return;
       if (before) parent.insertBefore(el, before);
       else parent.append(el);
+    };
+
+    /** Many rows into one container: sorted once, and only the rows that are
+     *  out of order move. */
+    const arrange = (parent, els, compare) => {
+      const sorted = els.slice().sort(compare);
+      const skip = (n) => {
+        while (n && !n.classList.contains('conv')) n = n.nextElementSibling;
+        return n;
+      };
+      let cursor = skip(parent.firstElementChild);
+      for (const el of sorted) {
+        if (el === cursor) {
+          cursor = skip(cursor.nextElementSibling);
+          continue;
+        }
+        if (cursor) parent.insertBefore(el, cursor);
+        else parent.append(el);
+      }
     };
 
     // One element per id. Library: newest-first in #list. Board: the column
@@ -6964,7 +6996,48 @@ __ICON__
     };
 
     const placeAll = () => {
-      for (const el of nodes.values()) place(el);
+      const view = document.body.getAttribute('data-view') || 'library';
+      if (view === 'deck' && placeAllInDeck) {
+        placeAllInDeck();
+        paintColumnCounts();
+        return;
+      }
+      if (view === 'deck') {
+        for (const el of nodes.values()) place(el);
+        paintColumnCounts();
+        return;
+      }
+      const groups = new Map();
+      const columns = new Map();
+      for (const el of nodes.values()) {
+        const summary = summaries.get(el.dataset.id);
+        let parent = list;
+        if (view === 'board') {
+          if (summary?.archived) {
+            el.remove();
+            continue;
+          }
+          const status = statusOf(summary);
+          const col = status === 'running' ? 'running' : status === 'review' ? 'review' : 'completed';
+          if (!columns.has(col)) columns.set(col, document.querySelector(`.column[data-col="${col}"]`));
+          parent = columns.get(col);
+        }
+        if (!parent) continue;
+        if (!groups.has(parent)) groups.set(parent, []);
+        groups.get(parent).push(el);
+      }
+      for (const [parent, els] of groups) {
+        const review = parent.dataset?.col === 'review';
+        const key = new Map(els.map((el) => {
+          const s = summaries.get(el.dataset.id);
+          return [el, [rowRank(s, review), rowTime(s, review)]];
+        }));
+        arrange(parent, els, (a, b) => {
+          const x = key.get(a);
+          const y = key.get(b);
+          return x[0] - y[0] || x[1] - y[1];
+        });
+      }
       paintColumnCounts();
     };
 
@@ -8838,6 +8911,15 @@ __ICON__
         nodes.set(summary.id, el);
       }
       paintRow(el, summary);
+      if (bulk) {
+        el.hidden = !matches(summary);
+        el.classList.toggle('marble-open', summary.id === openId);
+        if (summary.id === openId) {
+          fillChrome(summary.id);
+          paintPhoneHeader();
+        }
+        return;
+      }
       // A card changing column visibly makes room: the same FLIP the view
       // switch plays, shorter and unstaggered.
       const wasIn = el.parentElement;
@@ -8851,6 +8933,23 @@ __ICON__
         fillChrome(summary.id);
         paintPhoneHeader();
       }
+      paintFolderRail();
+      paintFocus();
+      paintGlance();
+    };
+
+    /** A whole listing at once: each row painted, then every row placed in
+     *  one sorted pass and the rail, Focus and the bar painted once, rather
+     *  than all of that again for every chat in the list. */
+    const upsertMany = (list) => {
+      bulk += 1;
+      try {
+        for (const summary of list) upsert(summary);
+      } finally {
+        bulk -= 1;
+      }
+      if (bulk) return;
+      placeAll();
       paintFolderRail();
       paintFocus();
       paintGlance();
@@ -9135,7 +9234,7 @@ __ICON__
     const loadArchived = async () => {
       if (!agent) return;
       try {
-        for (const summary of await agent.conversations({ archived: true })) upsert(summary);
+        upsertMany(await agent.conversations({ archived: true }));
       } catch { /* listing failed; the live stream still fills what it can */ }
     };
 
@@ -9398,10 +9497,32 @@ __ICON__
       } catch { /* the host predates the route; the rows still say Needs you */ }
     };
 
+    placeAllInDeck = () => {
+      const groups = new Map();
+      for (const el of nodes.values()) {
+        const summary = summaries.get(el.dataset.id);
+        const band = phone()?.bandOf(summary) ?? null;
+        if (!band) {
+          el.remove();
+          continue;
+        }
+        // An asking conversation is its ask card; the row waits in its next band.
+        const into = band === 'asks' ? (summary.running ? 'running' : 'idle') : band;
+        if (!groups.has(into)) groups.set(into, []);
+        groups.get(into).push(el);
+      }
+      for (const [band, els] of groups) {
+        const body = bandBody(band);
+        if (!body) continue;
+        const cmp = phone().bandCompare(band);
+        arrange(body, els, (a, b) => cmp(summaries.get(a.dataset.id) ?? {}, summaries.get(b.dataset.id) ?? {}));
+      }
+      paintBandCounts();
+    };
+
     paintDeck = () => {
       if ((document.body.getAttribute('data-view') || 'library') !== 'deck') return;
-      for (const el of nodes.values()) place(el);
-      paintBandCounts();
+      placeAllInDeck();
     };
 
     let paintAsksPill = () => {};
@@ -10689,7 +10810,7 @@ __ICON__
     const load = async () => {
       if (!agent) return;
       try {
-        for (const summary of await agent.conversations()) upsert(summary);
+        upsertMany(await agent.conversations());
         if (filter === 'archived') await loadArchived();
       } catch { /* same as loadArchived */ }
       applyFilters();
