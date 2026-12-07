@@ -118,4 +118,27 @@ final class DPMLPageTests: XCTestCase {
         XCTAssertTrue(lineDoc.shows(line), "its when reads the board's region too")
         _ = client
     }
+
+    /// 2.3: who the person is is a look on the page's <body>, so every region
+    /// of a page and the page's own kit read the same one: the reader sends
+    /// the body's id, and the phone files me there, not on its region.
+    func testMeIsFiledOnTheBody() async throws {
+        let client = DemoDriveClient()
+        let engine = PageEngine(path: "Work/Sprint Board", client: client)
+        try await wait("the page to describe itself") { region(engine) != nil }
+        let node = try XCTUnwrap(region(engine))
+        let json = try XCTUnwrap(node.dpml)
+        let tree = try JSONDecoder().decode(DPTreeJSON.self, from: Data(json.utf8))
+        XCTAssertEqual(tree.body, "sb-body", "the reader sends the body's id")
+        let doc = try DPDocument(json: json, sink: DPPageSink(engine: engine, key: node.key))
+        XCTAssertNotEqual(doc.root.id, "sb-body", "the region is not the body")
+        doc.setMe("Ada Kim")
+        XCTAssertEqual(doc.me, "Ada Kim", "the phone shows it at once")
+        func all(_ nodes: [PageNode]) -> [PageNode] { nodes.flatMap { ($0.k == "dpml" ? [$0] : []) + all($0.c ?? []) } }
+        try await wait("every region of the page to read me from the body") {
+            let regions = all(engine.tree?.nodes ?? [])
+            return regions.count > 1 && regions.allSatisfy { r in (try? DPDocument(json: r.dpml ?? "", sink: DPLogSink()))?.me == "Ada Kim" }
+        }
+        _ = client
+    }
 }

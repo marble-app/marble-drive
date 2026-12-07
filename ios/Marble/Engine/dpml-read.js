@@ -342,16 +342,40 @@
   // document, read as itself: a box's children would drop the line's words
   // and its when. The tree carries the page's base, which a picture's src
   // resolves against, the markup of words that hold any, who the person is
-  // (the body's me) and every id on the page.
+  // (the body's me, and the body's id, where the phone files it), every id
+  // on the page, and code fields' words with their lines kept.
   const byIdIn = (root) => (id) => (id ? root.querySelector('[data-marble-id="' + CSS.escape(id) + '"]') || document.getElementById(id) : null);
+  // Code keeps its lines: words() gathers white space into one, so a code
+  // field's words are its element's text as written, less a first line
+  // break, as the web kit reads them.
+  const withCode = (tree, byId) => {
+    const item = (it, fields) => {
+      for (const f of fields || []) {
+        const w = it.t && it.t[f.name];
+        if (f.type === 'code' && w && w.id) { const el = byId(w.id); if (el) w.text = el.textContent.replace(/^\n/, ''); }
+        if (f.type === 'records') for (const s of ((it.sub && it.sub[f.name] && it.sub[f.name].items) || [])) item(s, f.fields);
+      }
+    };
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      for (const it of n.items || []) item(it, n.fields);
+      (n.c || []).forEach(walk);
+    };
+    walk(tree.root);
+    return tree;
+  };
   const readRegion = (el) => {
     const tree = isDp(el) || !BOX.has(tag(el))
       ? { dpml: VERSION, title: '', root: { k: 'doc', id: `doc:${idOf(el)}`, c: [read(el)].filter(Boolean) } }
       : readTree(el);
     const me = document.body?.getAttribute('me');
     if (me) tree.root.a = { ...(tree.root.a || {}), me };
+    // me is a look on <body>: the phone files it there, so every region of
+    // the page and the web read the same one.
+    const bodyId = document.body ? idOf(document.body) : null;
+    if (bodyId) tree.body = bodyId;
     if (!tree.ids) tree.ids = [...document.querySelectorAll('[id]')].map((e) => e.id).filter(Boolean);
-    return withMarks({ ...tree, base: document.baseURI }, byIdIn(el));
+    return withCode(withMarks({ ...tree, base: document.baseURI }, byIdIn(el)), byIdIn(el));
   };
   window.__dpmlRead = { version: VERSION, regions, read: readRegion };
 })();

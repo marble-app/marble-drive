@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import WebKit
 
 private let dpmlLog = Logger(subsystem: "app.marbledrive.Marble", category: "dpml")
 
@@ -97,5 +98,54 @@ final class DPPageRegions {
             return n
         }
         return nil
+    }
+}
+
+/// 2.3: a file, sound or film chosen on the phone for a record goes to the
+/// drive the way the page's own kit sends it (toDrive in space.js): an
+/// upload session from inside the page, beside the document, answering the
+/// drive file's href that the record's element then points at.
+extension DPPageSink: DPMediaUploader {
+    private struct UploadFailed: LocalizedError {
+        let errorDescription: String?
+    }
+
+    private static let uploadJS = """
+    const bin = atob(data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    const app = window.marble && window.marble.app;
+    if (!app) throw new Error('Files are kept by the drive, so adding one works when this page is open in Marble.');
+    const folder = String(app).includes('/') ? String(app).slice(0, String(app).lastIndexOf('/')) : '';
+    const ask = async (url, opt) => {
+      const r = await fetch(url, opt);
+      let j = {};
+      try { j = await r.json(); } catch (e) { j = {}; }
+      if (!r.ok && r.status !== 409) throw new Error(j.error || `the drive answered ${r.status}`);
+      return j;
+    };
+    const s = await ask('/drive/uploads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name, bytes: bytes.length, modified: null }) });
+    let received = +s.received || 0;
+    const chunk = Math.max(64 * 1024, +s.chunk || 8 * 1024 * 1024);
+    let stuck = 0;
+    while (received < bytes.length) {
+      const end = Math.min(bytes.length, received + chunk);
+      const j = await ask(`/drive/uploads/${encodeURIComponent(s.id)}?offset=${received}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes.slice(received, end) });
+      const at = Number(j.received);
+      if (!Number.isSafeInteger(at) || at < 0) throw new Error('the drive lost count of the bytes');
+      stuck = at === received ? stuck + 1 : 0;
+      if (stuck > 3) throw new Error('the drive stopped taking the file');
+      received = at;
+    }
+    const done = await ask(`/drive/uploads/${encodeURIComponent(s.id)}/finish`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    return `/drive/file?path=${encodeURIComponent(done.path)}`;
+    """
+
+    @MainActor func upload(_ file: URL, name: String) async throws -> String {
+        guard let engine else { throw UploadFailed(errorDescription: "the page is no longer open") }
+        let data = try Data(contentsOf: file)
+        let answer = try await engine.webView.callAsyncJavaScript(Self.uploadJS, arguments: ["name": name, "data": data.base64EncodedString()], in: nil, contentWorld: .page)
+        guard let href = answer as? String, !href.isEmpty else { throw UploadFailed(errorDescription: "the drive did not say where it kept it") }
+        return href
     }
 }
