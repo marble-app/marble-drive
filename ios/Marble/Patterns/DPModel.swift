@@ -18,6 +18,9 @@ struct DPTreeJSON: Decodable {
     var base: String? = nil
     /// 2.3: every element id on the page, so a tip or contents list can point at it.
     var ids: [String]? = nil
+    /// 2.3: the page body's data-marble-id, which a live page's reader sends:
+    /// who the person is (`me`) is a look on <body>, not on a region.
+    var body: String? = nil
 }
 
 struct DPRawNode: Decodable {
@@ -207,9 +210,12 @@ struct DPField: Identifiable, Equatable {
     /// 2.3: a records field's picture, for each nested record.
     var picture: DPPictureTemplate? = nil
 
-    var isWords: Bool { type == "text" || type == "long-text" }
-    /// Kept as an attribute on the record (not words, a picture or records).
-    var isScalar: Bool { !isWords && type != "image" && type != "records" && type != "referrers" }
+    /// Words in a child element: text, long text and (2.3) code, as vocab.mjs's WORD_TYPES.
+    var isWords: Bool { type == "text" || type == "long-text" || type == "code" }
+    /// 2.3: a file, a sound or a film: a child element pointing at it.
+    var isMedia: Bool { type == "file" || type == "audio" || type == "video" }
+    /// Kept as an attribute on the record (not words, a picture, media or records).
+    var isScalar: Bool { !isWords && !isMedia && type != "image" && type != "records" && type != "referrers" }
     /// Worked out from the record, never stored, never edited.
     var isCalc: Bool { attrs["calc"] != nil }
     /// Worked out from the records that refer to this one; never written.

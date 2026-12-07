@@ -970,6 +970,11 @@ final class DPPlayback {
             let item = n.object as AnyObject?
             MainActor.assumeIsolated { self?.ended(item) }
         }
+        // Another sound started (a detail's, or another player): this one stops.
+        _ = NotificationCenter.default.addObserver(forName: .dpSoundStarts, object: nil, queue: .main) { [weak self] n in
+            let other = n.object as AnyObject?
+            MainActor.assumeIsolated { if let self, other !== self, self.playing { self.pause() } }
+        }
     }
 
     private func tick(_ t: CMTime) {
@@ -1018,6 +1023,7 @@ final class DPPlayback {
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         #endif
         if duration > 0, time >= duration - 0.05 { player.seek(to: .zero); time = 0 }
+        NotificationCenter.default.post(name: .dpSoundStarts, object: self)
         player.play()
         playing = player.currentItem != nil && !failed
     }

@@ -34,8 +34,28 @@ final class DPDocument {
     var base: URL?
     /// 2.3: words an action says after it acts (`says`), shown with Undo.
     var said: String?
-    /// 2.3: an action waiting for the person to say who they are.
-    var waitingForMe: (action: DPNode, item: DPItem?)?
+    /// 2.3: a gesture waiting for the person to say who they are: an action,
+    /// or what to do once they have (a thread's message, a reaction, Resolve).
+    var waitingForMe: DPWaitingForMe?
+    /// 2.3: the body's id, where `me` is kept: the page's <body> on a live
+    /// page (the reader sends it), else the document's root.
+    let bodyID: String
+    /// 2.3: every element id on the page (the tree's `ids`): what a tip may point at.
+    let pageIDs: Set<String>
+    /// 2.3: a thread's message being answered (Reply), by the thread's id: the
+    /// key of the message. Where the person is, so it is the page's.
+    var replyTo: [String: String] = [:]
+    /// 2.3: a thread showing only the comments on one record or block (its
+    /// mark pressed), by the thread's id. The page's, as on the web.
+    var threadOn: [String: String] = [:]
+    /// 2.3: the tour showing, and which tip. The page's; `seen` is the look.
+    var touring: DPTouring?
+    /// 2.3: what is typed in the palette's search, while it is open.
+    var paletteQuery: String?
+    /// 2.3: a field with `suggest` being typed in, and what is typed.
+    var suggesting: DPSuggesting?
+    /// A part the page brings into view (its node's id): a gesture's. The page's.
+    var scrolledTo: String?
     /// 2.3 views: where each view is looking, by "<view>:<collection id>"
     /// (the record a comparison or a story shows, the week of free times,
     /// the card picked on a graph). Page state, never filed.
@@ -57,6 +77,8 @@ final class DPDocument {
     @ObservationIgnored private var derivedOwners: [String: DPNode] = [:]
     /// A sheet's cell id → the sheet that holds it.
     @ObservationIgnored private var cellOwners: [String: DPNode] = [:]
+    /// 2.3: a file, audio or video element's id → its record and field name.
+    @ObservationIgnored private var mediaOwners: [String: (DPItem, String)] = [:]
     @ObservationIgnored private var undoStack: [(redo: [DPOp], undo: [DPOp])] = []
     @ObservationIgnored private var redoStack: [(redo: [DPOp], undo: [DPOp])] = []
 
@@ -64,6 +86,8 @@ final class DPDocument {
         title = tree.title
         root = DPDecode.node(tree.root, parent: nil)
         base = tree.base.flatMap { URL(string: $0) }
+        bodyID = tree.body.flatMap { $0.isEmpty ? nil : $0 } ?? root.id
+        pageIDs = Set(tree.ids ?? [])
         self.sink = sink
         reindex()
         refreshDerived()
@@ -80,7 +104,9 @@ final class DPDocument {
     // MARK: finding things
 
     private func reindex() {
-        nodes = [:]; owners = [:]; wordOwners = [:]; byHTMLId = [:]; derivedNodes = []; cellOwners = [:]
+        nodes = [:]; owners = [:]; wordOwners = [:]; byHTMLId = [:]; derivedNodes = []; cellOwners = [:]; mediaOwners = [:]
+        // A live region's root is not the body: me, filed on the body, lands on the root here.
+        if bodyID != root.id { nodes[bodyID] = root }
         func walk(_ n: DPNode) {
             nodes[n.id] = n
             for c in n.cells { cellOwners[c.id] = n }
@@ -107,6 +133,7 @@ final class DPDocument {
     private func index(_ item: DPItem, in collection: DPNode) {
         owners[item.id] = collection
         for (name, t) in item.texts { wordOwners[t.id] = (item, name) }
+        for (name, m) in item.media { mediaOwners[m.id] = (item, name) }
         // Nested records: their collection is a node, and their records are
         // owned by it, so every op reaches them the way it reaches the rest.
         for sub in item.sub.values {
@@ -120,6 +147,7 @@ final class DPDocument {
     private func unindex(_ item: DPItem) {
         owners.removeValue(forKey: item.id)
         for t in item.texts.values { wordOwners.removeValue(forKey: t.id) }
+        for m in item.media.values { mediaOwners.removeValue(forKey: m.id) }
         for sub in item.sub.values {
             nodes.removeValue(forKey: sub.id)
             sub.items.forEach(unindex)
@@ -398,7 +426,7 @@ final class DPDocument {
             perform([Self.wordsOp(id: t.id, html: t.html, to: text)])
         } else {
             guard !text.isEmpty else { return }
-            let tag = field.type == "long-text" ? "p" : (field.isTitle ? "h3" : "span")
+            let tag = field.type == "long-text" ? "p" : field.type == "code" ? "pre" : (field.isTitle ? "h3" : "span")
             let e = DPElement(tag: tag, attrs: [("field", field.name), ("data-marble-id", newID())], text: text)
             perform([.insert(parentID: item.id, beforeID: nil, html: DPHTML.write(e))])
         }
@@ -509,13 +537,10 @@ final class DPDocument {
         // 2.3: an action that names the person asks who they are first, once.
         let words = [action.attrs["set"], action.attrs["with"], action.attrs["where"]].compactMap { $0 }.joined(separator: " ")
         if me == nil, words.range(of: #"\bme\b"#, options: .regularExpression) != nil {
-            waitingForMe = (action, item)
+            waitingForMe = DPWaitingForMe(action: action, item: item)
             return
         }
-        if let brief = action.attrs["data-marble-run"] ?? action.attrs["run"] {
-            lastRun = brief
-            print("dpml run \(brief)")
-        }
+        if let brief = action.attrs["data-marble-run"] ?? action.attrs["run"] { handOn(brief) }
         let collection: DPNode? = item.flatMap { owners[$0.id] } ?? (action.parent?.kind == "collection" ? action.parent : collection(action.attrs["of"]))
         let targets: [DPItem]
         if let item { targets = [item] }
@@ -564,13 +589,31 @@ final class DPDocument {
         return out
     }
 
-    /// The person said who they are: kept as a look, and the action that
-    /// asked goes on.
+    /// The person said who they are: kept as a look on the body (the page's
+    /// <body> on a live page, so every region of it and the web agree), and
+    /// the gesture that asked goes on.
     func setMe(_ name: String) {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { waitingForMe = nil; return }
-        setAttr(root.id, "me", n, look: true)
-        if let w = waitingForMe { waitingForMe = nil; run(w.action, on: w.item) }
+        setAttr(bodyID, "me", n, look: true)
+        if let w = waitingForMe {
+            waitingForMe = nil
+            if let a = w.action { run(a, on: w.item) }
+            w.then?(n)
+        }
+    }
+
+    /// 2.3: do something that needs the person's name: at once when they have
+    /// said it, else once they say it (the document asks).
+    func needMe(then: @escaping (String) -> Void) {
+        if let me { then(me) } else { waitingForMe = DPWaitingForMe(then: then) }
+    }
+
+    /// An agent's brief handed on (an action's or a thread's `run`). The app's
+    /// sink would start the agent; here it is logged and kept for a picture.
+    func handOn(_ brief: String) {
+        lastRun = brief
+        print("dpml run \(brief)")
     }
 
     /// with="field=value field=(expr) flag": a new record's values, worked
@@ -1120,7 +1163,10 @@ final class DPDocument {
         defer { refreshDerived() }
         switch op {
         case let .setAttr(id, name, value):
-            if let n = nodes[id] {
+            if let (it, f) = mediaOwners[id] {
+                // 2.3: where a file, sound or film element points.
+                if name == "src" || name == "href" { it.media[f]?.src = value ?? "" }
+            } else if let n = nodes[id] {
                 if let value { n.attrs[name] = value } else { n.attrs.removeValue(forKey: name) }
             } else if let it = item(id) {
                 if name == "key" { it.key = value }
@@ -1130,6 +1176,7 @@ final class DPDocument {
             }
         case let .setText(id, text):
             if let sh = cellOwners[id], let i = sh.cells.firstIndex(where: { $0.id == id }) { sh.cells[i].text = text; return }
+            if let (it, f) = mediaOwners[id] { it.media[f]?.text = text; return }
             if let (it, name) = wordOwners[id] {
                 it.texts[name]?.text = text
                 it.texts[name]?.html = nil
@@ -1171,6 +1218,10 @@ final class DPDocument {
                 it.texts.removeValue(forKey: name)
                 it.order.removeAll { $0 == name }
                 wordOwners.removeValue(forKey: id)
+            } else if let (it, name) = mediaOwners[id] {
+                it.media.removeValue(forKey: name)
+                it.order.removeAll { $0 == name }
+                mediaOwners.removeValue(forKey: id)
             } else if let sh = cellOwners[id] {
                 sh.cells.removeAll { $0.id == id }
                 cellOwners.removeValue(forKey: id)
@@ -1222,8 +1273,17 @@ final class DPDocument {
         } else if let it = item(parentID), let name = e.attr("field") {
             // A field element into a record.
             let id = e.attr("data-marble-id") ?? newID()
+            let type = owners[it.id]?.field(named: name)?.type ?? ""
             if e.tag == "img" {
                 it.images[name] = DPImage(id: id, src: e.attr("src") ?? "", alt: e.attr("alt") ?? "")
+            } else if Self.mediaTags.contains(e.tag), Self.mediaTypes.contains(type) {
+                // 2.3: a file, a sound or a film.
+                it.media[name] = DPMedia(id: id, tag: e.tag, src: e.attr("src") ?? e.attr("href") ?? "", text: Self.words(of: e).text)
+                mediaOwners[id] = (it, name)
+            } else if type == "code" {
+                // 2.3: code keeps its lines and indents.
+                it.texts[name] = DPText(id: id, text: Self.codeText(of: e), tag: e.tag)
+                wordOwners[id] = (it, name)
             } else {
                 let w = Self.words(of: e)
                 it.texts[name] = DPText(id: id, text: w.text, tag: e.tag, html: w.html, rich: w.html != nil)
@@ -1231,6 +1291,22 @@ final class DPDocument {
             }
             if !it.order.contains(name) { it.order.append(name) }
         }
+    }
+
+    /// 2.3: the elements a file, audio or video field is kept in, and those types.
+    static let mediaTags: Set<String> = ["a", "audio", "video"]
+    static let mediaTypes: Set<String> = ["file", "audio", "video"]
+
+    /// 2.3: a code field's words as written, lines and indents kept (the web
+    /// kit reads textContent, less a first line break).
+    static func codeText(of e: DPElement) -> String {
+        e.text.hasPrefix("\n") ? String(e.text.dropFirst()) : e.text
+    }
+
+    /// 2.3: a file, audio or video field's element as the web kit writes it.
+    static func mediaElement(_ name: String, _ m: DPMedia) -> DPElement {
+        if m.tag == "a" { return DPElement(tag: "a", attrs: [("data-marble-id", m.id), ("field", name), ("href", m.src)], text: m.text) }
+        return DPElement(tag: m.tag, attrs: [("data-marble-id", m.id), ("field", name), ("src", m.src), ("controls", "")])
     }
 
     /// An element's words as tree.mjs reads them, and its markup when it holds any.
@@ -1245,6 +1321,7 @@ final class DPDocument {
         for (k, v) in e.attrs where k != "data-marble-id" && k != "class" && k != "key" { attrs[k] = v }
         var texts: [String: DPText] = [:]
         var images: [String: DPImage] = [:]
+        var media: [String: DPMedia] = [:]
         var order: [String] = []
         var nested: [String: DPElement] = [:]
         func walk(_ x: DPElement) {
@@ -1253,7 +1330,10 @@ final class DPDocument {
                     nested[name] = c
                 } else if let name = c.attr("field") {
                     let id = c.attr("data-marble-id") ?? newID()
+                    let type = fields.first { $0.name == name }?.type ?? ""
                     if c.tag == "img" { images[name] = DPImage(id: id, src: c.attr("src") ?? "", alt: c.attr("alt") ?? "") }
+                    else if Self.mediaTags.contains(c.tag), Self.mediaTypes.contains(type) { media[name] = DPMedia(id: id, tag: c.tag, src: c.attr("src") ?? c.attr("href") ?? "", text: Self.words(of: c).text) }
+                    else if type == "code" { texts[name] = DPText(id: id, text: Self.codeText(of: c), tag: c.tag) }
                     else { let w = Self.words(of: c); texts[name] = DPText(id: id, text: w.text, tag: c.tag, html: w.html, rich: w.html != nil) }
                     order.append(name)
                 } else {
@@ -1263,6 +1343,7 @@ final class DPDocument {
         }
         walk(e)
         let it = DPItem(id: e.attr("data-marble-id") ?? newID(), attrs: attrs, texts: texts, images: images, order: order, key: e.attr("key"))
+        it.media = media
         for f in fields where f.type == "records" {
             let x = nested[f.name]
             var fa: [String: String] = [:]
@@ -1287,11 +1368,14 @@ final class DPDocument {
         if let k = item.key { e.attrs.append(("key", k)) }
         for k in item.attrs.keys.sorted() { e.attrs.append((k, item.attrs[k] ?? "")) }
         let names = item.order + item.texts.keys.filter { !item.order.contains($0) }.sorted() + item.images.keys.filter { !item.order.contains($0) }.sorted()
+            + item.media.keys.filter { !item.order.contains($0) }.sorted()
         for name in names {
             if let t = item.texts[name] {
                 e.children.append(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text, inner: t.html))
             } else if let i = item.images[name] {
                 e.children.append(DPElement(tag: "img", attrs: [("field", name), ("data-marble-id", i.id), ("src", i.src), ("alt", i.alt)]))
+            } else if let m = item.media[name] {
+                e.children.append(Self.mediaElement(name, m))
             }
         }
         for name in item.sub.keys.sorted() {
@@ -1307,11 +1391,13 @@ final class DPDocument {
         switch op {
         case let .setAttr(id, name, _):
             if let sh = cellOwners[id], let c = sh.cells.first(where: { $0.id == id }) { return .setAttr(id: id, name: name, value: name == "calc" ? c.calc : name == "at" ? c.at : nil) }
+            if let (it, f) = mediaOwners[id] { return .setAttr(id: id, name: name, value: name == "src" || name == "href" ? it.media[f]?.src : nil) }
             if nodes[id] == nil, name == "key", let it = item(id) { return .setAttr(id: id, name: name, value: it.key) }
             let before = nodes[id]?.attrs[name] ?? item(id)?.attrs[name]
             return .setAttr(id: id, name: name, value: before)
         case let .setText(id, _), let .setInner(id, _):
             if let sh = cellOwners[id], let c = sh.cells.first(where: { $0.id == id }) { return .setText(id: id, text: c.text) }
+            if let (it, f) = mediaOwners[id] { return .setText(id: id, text: it.media[f]?.text ?? "") }
             // Words that held markup come back with it.
             if let (it, name) = wordOwners[id] {
                 if let h = it.texts[name]?.html { return .setInner(id: id, html: h) }
@@ -1337,6 +1423,9 @@ final class DPDocument {
             if let (it, name) = wordOwners[id], let t = it.texts[name] {
                 return .insert(parentID: it.id, beforeID: nil, html: DPHTML.write(DPElement(tag: t.tag, attrs: [("field", name), ("data-marble-id", t.id)], text: t.text, inner: t.html)))
             }
+            if let (it, name) = mediaOwners[id], let m = it.media[name] {
+                return .insert(parentID: it.id, beforeID: nil, html: DPHTML.write(Self.mediaElement(name, m)))
+            }
             return nil
         }
     }
@@ -1346,7 +1435,7 @@ final class DPDocument {
         let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
         while true {
             let id = String((0..<8).map { _ in chars.randomElement()! })
-            if nodes[id] == nil, owners[id] == nil, wordOwners[id] == nil { return id }
+            if nodes[id] == nil, owners[id] == nil, wordOwners[id] == nil, mediaOwners[id] == nil { return id }
         }
     }
 }
