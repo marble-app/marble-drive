@@ -138,6 +138,8 @@ struct DPThreadMessage: View {
             .labelStyle(.titleAndIcon)
             .buttonStyle(.borderless)
             .tint(DPStyle.muted)
+            // Short words that never cut off ("Re…"), however narrow the message.
+            .fixedSize()
             .foregroundStyle(DPStyle.muted)
             .frame(minHeight: 30)
         }
@@ -841,9 +843,13 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A part a tip may point at, by its HTML id.
+    /// A part a tip may point at, by its HTML id. It adds to the parts drawn
+    /// inside it: a plain anchorPreference would replace them, so a part
+    /// inside another node (a list in an overview-detail) would be lost.
     func dpTourTarget(_ id: String?) -> some View {
-        anchorPreference(key: DPTourAnchorKey.self, value: .bounds) { a in id.map { [$0: a] } ?? [:] }
+        transformAnchorPreference(key: DPTourAnchorKey.self, value: .bounds) { value, a in
+            if let id { value[id] = a }
+        }
     }
 }
 
@@ -918,8 +924,10 @@ struct DPTourCard: View {
             let tip = tips[at]
             let id = (tip.attrs["for"] ?? "").hasPrefix("#") ? String((tip.attrs["for"] ?? "").dropFirst()) : (tip.attrs["for"] ?? "")
             let r = anchors[id].map { proxy[$0] }
+            // The reader's own space is already inside the bars: a part under
+            // the bar (scrolled up) has a y below 0.
             let size = proxy.size
-            let minY = proxy.safeAreaInsets.top, maxY = size.height - proxy.safeAreaInsets.bottom
+            let minY: CGFloat = 0, maxY = size.height
             let w = min(320, size.width - 16)
             let spot = Self.place(r, card: CGSize(width: w, height: cardHeight), in: size, top: minY, bottom: maxY)
             ZStack(alignment: .topLeading) {
