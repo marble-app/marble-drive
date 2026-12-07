@@ -235,7 +235,7 @@ struct DPCompareView: View {
                 ForEach(cols) { it in
                     head(it, cols, big: false)
                         .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .background(isOn(it) ? DPStyle.paper2 : Color.clear)
                 }
             }
@@ -1636,15 +1636,21 @@ struct DPStoryView: View {
         .onChange(of: phase) { _, p in away = p != .active }
     }
 
-    /// The clock: a twentieth of a second at a time, stopped while paused,
-    /// held, at the end, or away.
+    /// The clock: the time that has passed, checked twenty times a second
+    /// (a long gap counts as a quarter second, as the web caps a frame),
+    /// stopped while paused, held, at the end, or away.
     private func run(_ order: [String], _ cur: String?) async {
         if !ended { elapsed = 0 }
+        let clock = ContinuousClock()
+        var last = clock.now
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(50))
             if Task.isCancelled { return }
+            let now = clock.now
+            let gap = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
+            last = now
             guard !paused, !held, !away, !ended else { continue }
-            elapsed = min(seconds, elapsed + 0.05)
+            elapsed = min(seconds, elapsed + min(0.25, gap))
             if elapsed >= seconds { step(1, order: order, cur: cur) }
         }
     }
