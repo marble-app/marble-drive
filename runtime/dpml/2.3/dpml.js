@@ -607,7 +607,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
   if (format === 'ago') {
     const t = Date.parse(String(v).length > 10 ? v : v + 'T12:00:00');
     if (isNaN(t)) return String(v);
-    const m = Math.round((Date.now() - t) / 60000);
+    const m = Math.round(((globalThis.__dpNow ? Date.parse(globalThis.__dpNow) : Date.now()) - t) / 60000);
     if (m < 1) return 'now';
     if (m < 60) return `${m} min ago`;
     if (m < 1440) return `${Math.round(m / 60)} h ago`;
@@ -1014,7 +1014,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
   const dayKey = (v) => String(v || '').slice(0, 10);
   function dayLabel(d) {
     if (!d) return 'No date';
-    const t = new Date(); const iso = (x) => x.toISOString().slice(0, 10);
+    const t = globalThis.__dpNow ? new Date(globalThis.__dpNow) : new Date(); const iso = (x) => x.toISOString().slice(0, 10);
     const today = iso(new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())));
     const y = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate() - 1));
     if (d === today) return 'Today';
@@ -1586,7 +1586,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       html(th, cols.map((f) => `<span>${esc(f.label)}</span>`).join('') + (removable || rowActs.length ? '<span></span>' : ''));
     } else ensure(col, 'thead', 'div', 'dp-thead', null).remove();
     // The views 2.1 added draw themselves.
-    const ctx = { col, K, fields, byName, title, all, shown, fit, w, groups, groupBy, groupOf, show, od, rules, bar, A, days, rowActs, sortBy };
+    const ctx = { col, K, fields, byName, title, all, shown, fit, w, groups, groupBy, groupOf, show, od, rules, bar, A, days, rowActs, sortBy, filtered, passesWith };
     for (const c of [...col.children]) if (c.dataset?.dpK === 'vw' && !VIEW_FITS.has(fit)) c.remove();
     if (VIEW_FITS.has(fit)) VIEWS[fit]?.(ctx);
     for (const h of COLLECTION_HOOKS) { try { h(ctx); } catch (e) { console.error('[dpml]', e); } }
@@ -1638,12 +1638,16 @@ function formatValue(v, format = 'number', currency = 'USD') {
       const model = { ...m, items: modelOf(fields, groups.get(k)).items };
       let v = 0;
       try { v = derive(model, { measure: kind === 'count' ? 'count' : `${kind}:${yname}` }, page) || 0; } catch (e) { v = 0; }
-      return { key: k, label: labelFor(k), value: v };
+      // A bar whose records all hold one value of x can stand for that value.
+      const raws = new Set(groups.get(k).map((r) => (xf ? r.el.getAttribute(xf.name) : null)));
+      return { key: k, label: labelFor(k), value: v, raw: raws.size === 1 && xf && !['tags', 'refs'].includes(xf.type) ? [...raws][0] : null };
     });
     const yf = byName.get(yname);
     return { rows, money: yf?.type === 'money', currency: yf?.currency || 'USD', ylabel: kind === 'count' ? 'Count' : `${kind === 'sum' ? 'Total' : kind === 'avg' ? 'Average' : kind} ${yf?.label?.toLowerCase() || ''}`.trim() };
   }
-  function chartHTML(data, mark) {
+  function chartHTML(data, mark, picked = null, pressable = false) {
+    const dim = (r) => (picked !== null && r.raw !== picked ? ' dp-cdim' : '');
+    const keyA = (r) => (pressable && r.raw !== null && r.raw !== undefined ? ` data-key="${esc(r.raw)}" tabindex="0" role="button" aria-pressed="${r.raw === picked}"` : '');
     const fmt = (v) => (data.money ? formatValue(v, 'money', data.currency) : formatValue(v, 'number'));
     if (!data.rows.length) return `<p class="dp-empty">Nothing to chart.</p>`;
     if (mark === 'table') {
@@ -1658,20 +1662,47 @@ function formatValue(v, format = 'number', currency = 'USD') {
     let marks = '';
     if (mark === 'line') {
       const pts = data.rows.map((r, i) => `${(padL + cw * (i + 0.5)).toFixed(1)},${y(r.value).toFixed(1)}`);
-      marks = `<polyline points="${pts.join(' ')}" class="dp-cline"/>` + data.rows.map((r, i) => `<circle cx="${(padL + cw * (i + 0.5)).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="3.5" class="dp-cdot"><title>${esc(r.label)}: ${esc(fmt(r.value))}</title></circle>`).join('');
+      marks = `<polyline points="${pts.join(' ')}" class="dp-cline"/>` + data.rows.map((r, i) => `<circle cx="${(padL + cw * (i + 0.5)).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="3.5" class="dp-cdot${dim(r)}"${keyA(r)}><title>${esc(r.label)}: ${esc(fmt(r.value))}</title></circle>`).join('');
     } else {
       const bw = Math.min(56, cw * 0.62);
-      marks = data.rows.map((r, i) => { const x = padL + cw * (i + 0.5) - bw / 2; return `<rect x="${x.toFixed(1)}" y="${y(r.value).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - padB - y(r.value)).toFixed(1)}" rx="3" class="dp-cbar"><title>${esc(r.label)}: ${esc(fmt(r.value))}</title></rect>`; }).join('');
+      marks = data.rows.map((r, i) => { const x = padL + cw * (i + 0.5) - bw / 2; return `<rect x="${x.toFixed(1)}" y="${y(r.value).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - padB - y(r.value)).toFixed(1)}" rx="3" class="dp-cbar${dim(r)}"${keyA(r)}><title>${esc(r.label)}: ${esc(fmt(r.value))}</title></rect>`; }).join('');
     }
     const labels = data.rows.map((r, i) => `<text x="${(padL + cw * (i + 0.5)).toFixed(1)}" y="${H - 8}" class="dp-cx">${esc(r.label)}</text>`).join('');
     const values = data.rows.map((r, i) => `<text x="${(padL + cw * (i + 0.5)).toFixed(1)}" y="${(y(r.value) - 5).toFixed(1)}" class="dp-cv">${esc(fmt(r.value))}</text>`).join('');
     return `<svg class="dp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(data.ylabel)} by group"><line x1="${padL}" x2="${W - padL}" y1="${H - padB}" y2="${H - padB}" class="dp-caxis"/>${marks}${values}${labels}</svg>`;
   }
+  // A bar stands for one value of x when x is not a date bucketed wider than
+  // a day; pressing it files the collection's filter (a look), as the filter
+  // menu does, and the other bars stay, faded. Pressing it again clears it.
+  const chartPressable = (ctx) => !!ctx.byName.get(ctx.A('x'));
+  function chartRecords(ctx) {
+    const xn = ctx.A('x');
+    const picked = ctx.filtered?.[xn] ?? null;
+    if (picked === null || !ctx.passesWith) return { recs: ctx.shown, picked: null };
+    const others = { ...ctx.filtered }; delete others[xn];
+    return { recs: ctx.all.filter((i) => ctx.passesWith(i, others)), picked };
+  }
+  function wireChartPress(ctx, v, data, picked) {
+    if (!chartPressable(ctx)) return;
+    const xn = ctx.A('x');
+    const press = (k) => {
+      const next = { ...(ctx.filtered || {}) };
+      if (next[xn] === k) delete next[xn]; else next[xn] = k;
+      const val = Object.entries(next).map(([a, b]) => `${a}=${b}`).join(' ');
+      setAttr(ctx.col, 'filtered', val || null, { look: true });
+    };
+    v.addEventListener('click', (e) => { const m = e.target.closest('[data-key]'); if (m) press(m.dataset.key); else if (e.target.closest('[data-cshowall]')) { const cur = ctx.filtered?.[xn]; if (cur !== undefined) press(cur); } });
+    v.addEventListener('keydown', (e) => { const m = e.target.closest?.('[data-key]'); if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); press(m.dataset.key); } });
+  }
   VIEWS.chart = (ctx) => {
     hideItems(ctx);
     const v = vw(ctx, 'dp-vw-chart');
-    const recs = ctx.shown.map((i) => record(i, ctx.fields));
-    html(v, chartHTML(chartData(ctx.fields, recs, ctx.A, PAGE), valueOf(ctx.col, 'collection', 'mark')));
+    const { recs, picked } = chartRecords(ctx);
+    const data = chartData(ctx.fields, recs.map((i) => record(i, ctx.fields)), ctx.A, PAGE);
+    const row = picked !== null ? data.rows.find((r) => r.raw === picked) : null;
+    html(v, (row ? `<div class="dp-calhead"><span>Only ${esc(row.label)}</span><span class="dp-grow"></span><button type="button" class="dp-btn" data-cshowall>Show all</button></div>` : '') + chartHTML(data, valueOf(ctx.col, 'collection', 'mark'), picked, chartPressable(ctx)));
+    if (!v.__press) { v.__press = true; v.__ctx = ctx; wireChartPress({ get A() { return v.__ctx.A; }, get byName() { return v.__ctx.byName; }, get filtered() { return v.__ctx.filtered; }, get col() { return v.__ctx.col; } }, v, data, null); }
+    v.__ctx = ctx;
   };
 
   // Calendar: a month, a week of hours, or an agenda.
@@ -2016,7 +2047,11 @@ function formatValue(v, format = 'number', currency = 'USD') {
     plane.className = 'dp-vw dp-plane';
     plane.style.height = ph + 'px';
     plane.style.setProperty('--dp-grid', Math.max(8, (unit === 'in' ? 12 : 10) * scale) + 'px');
+    // A plan's picture is the room itself: stretched to the plane, not tiled.
     plane.style.backgroundImage = bg ? `url("${bg.replace(/"/g, '')}")` : '';
+    plane.style.backgroundSize = bg ? '100% 100%' : '';
+    plane.style.backgroundRepeat = bg ? 'no-repeat' : '';
+    plane.style.backgroundPosition = bg ? '0 0' : '';
     if (!plane.__lab) { plane.__lab = true; plane.setAttribute('aria-label', 'Plan'); }
     const barH = col_barH(ctx.col);
     const placed = ctx.all.filter((i) => i.getAttribute(fx.name) !== null && i.getAttribute(fy.name) !== null && i.getAttribute(fx.name) !== '');
@@ -3296,7 +3331,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     inp.value = first !== undefined ? first : before;
     el.__edit = { at, mode, before, input: inp };
     td.textContent = '';
-    td.classList.add('dp-sediting');
+    td.classList.add('marble-dp-sediting');
     td.appendChild(inp);
     grid.__h = null;
     inp.focus({ preventScroll: true });
@@ -3423,7 +3458,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     g.setAttribute('aria-valuemax', String(max));
     g.setAttribute('aria-valuenow', String(v ?? 0));
     g.setAttribute('aria-label', el.getAttribute('label') || 'Progress');
-    g.classList.toggle('dp-over', p > 1);
+    g.classList.toggle('marble-dp-over', p > 1);
     html(g, as === 'ring' ? ringSVG(p, 48, 5) : barHTML(p));
   } });
 
@@ -3563,7 +3598,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     let prev = el.previousElementSibling;
     while (prev && isTransient(prev)) prev = prev.previousElementSibling;
     if (prev && HEADS.has(prev.localName) && !prev.closest('dp-document')) { helpBtn(prev, words); return; }
-    helpBtn(el, words, el.firstChild).classList.add('dp-help-top');
+    helpBtn(el, words, el.firstChild).classList.add('marble-dp-help-top');
   }
   PAINTERS.push({ sel: '[help]', paint(el) {
     if (!el.localName.startsWith('dp-')) return;
@@ -3689,7 +3724,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     card.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(t, true); } };
     show(card);
     requestAnimationFrame(() => {
-      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
       placeTip();
       card.querySelector('[data-next]')?.focus({ preventScroll: true });
     });
@@ -3709,9 +3744,13 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (seen || t.hasAttribute('data-dp-off')) { if (tourOn === t) endTour(t, false); return; }
     if (tourOn === t) { soonPlace(); return; }
     if (tourOn || t.__starting) return;
+    // A tour starts by itself only while the part holding it is on screen: a
+    // tour in a tab nobody has opened waits, rather than opening the tab.
+    const shown = () => !!t.parentElement && t.parentElement.getClientRects().length > 0 && t.parentElement.checkVisibility?.() !== false;
+    if (!shown()) return;
     t.__starting = true;
     // Once the page has settled, so the first tip points at where its part is.
-    setTimeout(() => { t.__starting = false; if (!t.hasAttribute('seen') && !tourOn && t.isConnected) showTip(t, 0); }, 350);
+    setTimeout(() => { t.__starting = false; if (!t.hasAttribute('seen') && !tourOn && t.isConnected && shown()) showTip(t, 0); }, 350);
   } });
 
   // ------------------------------------------------------------ the app: badges and the palette
@@ -3982,7 +4021,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
     }
     readers.add(doc);
     readProgress(doc);
-    if (!doc.__restored) {
+    // The kept place is restored the first time the reader is on screen.
+    if (!doc.__restored && doc.getClientRects().length) {
       doc.__restored = true;
       const at = doc.getAttribute('at');
       const b = at && byId(at);
@@ -4822,7 +4862,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       const inner = `${SP_ICON.pin}<span class="dp-pinlab">${esc(t)}</span>`;
       if (b.__h !== inner) { b.innerHTML = inner; b.__h = inner; }
       b.setAttribute('aria-label', `${t}, ${p[0].toFixed(4)}, ${p[1].toFixed(4)}`);
-      b.classList.toggle('dp-pin-open', !!openId && id === openId);
+      b.classList.toggle('marble-dp-pin-open', !!openId && id === openId);
       if (b.__drag) continue;
       const [sx, sy] = S.to(p[0], p[1]);
       b.style.left = sx.toFixed(1) + 'px'; b.style.top = sy.toFixed(1) + 'px';
@@ -4844,7 +4884,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
   // The open pin's title is placed first.
   function placeLabels(pl, W) {
     const pins = [...pl.children].map((b) => ({ b, x: parseFloat(b.style.left), y: parseFloat(b.style.top), lab: b.querySelector('.dp-pinlab') })).filter((p) => p.lab);
-    pins.sort((a, b) => (b.b.classList.contains('dp-pin-open') - a.b.classList.contains('dp-pin-open')) || a.y - b.y);
+    pins.sort((a, b) => (b.b.classList.contains('marble-dp-pin-open') - a.b.classList.contains('marble-dp-pin-open')) || a.y - b.y);
     const taken = pins.map((p) => ({ x: p.x - 12, y: p.y - 31, w: 24, h: 32, b: p.b }));
     // The zoom buttons, the scale and the credit are in the way too.
     for (const c of pl.parentElement.querySelectorAll(':scope > .dp-mapctl, :scope > .dp-scalebar, :scope > .dp-credit:not([hidden])')) taken.push({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight, b: null });
@@ -4853,8 +4893,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
       const w = p.lab.offsetWidth, h = p.lab.offsetHeight || 20;
       const right = { x: p.x + 13, y: p.y - 28, w, h }, left = { x: p.x - 13 - w, y: p.y - 28, w, h };
       const side = right.x + w <= W - 2 && !hit(right, p.b) ? 'r' : left.x >= 2 && !hit(left, p.b) ? 'l' : '';
-      p.lab.classList.toggle('dp-lab-left', side === 'l');
-      p.lab.classList.toggle('dp-lab-off', !side);
+      p.lab.classList.toggle('marble-dp-lab-left', side === 'l');
+      p.lab.classList.toggle('marble-dp-lab-off', !side);
       if (side) taken.push({ ...(side === 'r' ? right : left), b: null });
     }
   }
@@ -4951,15 +4991,15 @@ function formatValue(v, format = 'number', currency = 'USD') {
       const s0 = local(e);
       const p0 = [parseFloat(pin.style.left), parseFloat(pin.style.top)];
       let armed = !touch, live = false;
-      const timer = touch ? setTimeout(() => { armed = true; live = true; pin.__drag = true; pin.classList.add('dp-pin-drag'); if (navigator.vibrate) navigator.vibrate(8); }, 400) : null;
+      const timer = touch ? setTimeout(() => { armed = true; live = true; pin.__drag = true; pin.classList.add('marble-dp-pin-drag'); if (navigator.vibrate) navigator.vibrate(8); }, 400) : null;
       const move = (ev) => {
         const [x, y] = local(ev);
         if (!armed) { if (Math.hypot(x - s0[0], y - s0[1]) > 8) stop(); return; }
-        if (!live) { if (Math.hypot(x - s0[0], y - s0[1]) < 4) return; live = true; pin.__drag = true; pin.classList.add('dp-pin-drag'); }
+        if (!live) { if (Math.hypot(x - s0[0], y - s0[1]) < 4) return; live = true; pin.__drag = true; pin.classList.add('marble-dp-pin-drag'); }
         ev.preventDefault();
         pin.style.left = p0[0] + x - s0[0] + 'px'; pin.style.top = p0[1] + y - s0[1] + 'px';
       };
-      const stop = () => { clearTimeout(timer); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop); pin.__drag = false; pin.classList.remove('dp-pin-drag'); };
+      const stop = () => { clearTimeout(timer); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop); pin.__drag = false; pin.classList.remove('marble-dp-pin-drag'); };
       const up = (ev) => {
         const wasLive = live;
         stop();
@@ -5104,9 +5144,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
           el.__w = true;
           const take = (file) => { if (file) sendMedia(el, f, type, file); };
           el.querySelector('input[type=file]').onchange = (e) => { take(e.target.files?.[0]); e.target.value = ''; };
-          el.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); el.classList.add('dp-dz-over'); } });
-          el.addEventListener('dragleave', () => el.classList.remove('dp-dz-over'));
-          el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('dp-dz-over'); take(e.dataTransfer?.files?.[0]); });
+          el.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); el.classList.add('marble-dp-dz-over'); } });
+          el.addEventListener('dragleave', () => el.classList.remove('marble-dp-dz-over'));
+          el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('marble-dp-dz-over'); take(e.dataTransfer?.files?.[0]); });
         }
         if (el.__busy) return;
         const src = mediaSrc(mediaEl(item, f.name));
@@ -5763,7 +5803,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
             temp.setAttribute('d', `M${sx},${sy} L${ev.clientX - pr.left},${ev.clientY - pr.top}`);
             const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.dp-gnode');
             const next = hit && hit !== nodeEl && plane.contains(hit) ? hit : null;
-            if (over !== next) { over?.classList.remove('dp-target'); next?.classList.add('dp-target'); over = next; }
+            if (over !== next) { over?.classList.remove('marble-dp-target'); next?.classList.add('marble-dp-target'); over = next; }
           } else {
             nodeEl.style.transform = `translate(${dx}px, ${dy}px)`;
             const moved = new Map(geo.pos); moved.set(from, { x: p0.x + dx, y: p0.y + dy });
@@ -5771,7 +5811,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
           }
         },
         up(ev, live, dx, dy) {
-          temp.setAttribute('d', ''); over?.classList.remove('dp-target');
+          temp.setAttribute('d', ''); over?.classList.remove('marble-dp-target');
           setTimeout(() => { v.__dragged = false; }, 0);
           if (!live) return;
           if (port) { if (over) { const to = byId(over.dataset.node); if (to) addLink(from, lf, keyOf(to)); } return; }
@@ -5779,7 +5819,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
           const nx = Math.max(0, Math.round((p0.x + dx) / geo.scale)), ny = Math.max(0, Math.round((p0.y + dy) / geo.scale));
           commit([{ type: 'setAttr', id: idOf(from), name: geo.fx.name, value: String(nx) }, { type: 'setAttr', id: idOf(from), name: geo.fy.name, value: String(ny) }]);
         },
-        cancel() { temp.setAttribute('d', ''); over?.classList.remove('dp-target'); nodeEl.style.transform = ''; },
+        cancel() { temp.setAttribute('d', ''); over?.classList.remove('marble-dp-target'); nodeEl.style.transform = ''; },
       });
     };
   };
