@@ -437,7 +437,7 @@ export function formatValue(v, format = 'number', currency = 'USD') {
   if (format === 'ago') {
     const t = Date.parse(String(v).length > 10 ? v : v + 'T12:00:00');
     if (isNaN(t)) return String(v);
-    const m = Math.round((Date.now() - t) / 60000);
+    const m = Math.round(((globalThis.__dpNow ? Date.parse(globalThis.__dpNow) : Date.now()) - t) / 60000);
     if (m < 1) return 'now';
     if (m < 60) return `${m} min ago`;
     if (m < 1440) return `${Math.round(m / 60)} h ago`;

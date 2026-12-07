@@ -1,11 +1,11 @@
 {
   "version": "2.3",
-  "synced": "2026-12-06",
+  "synced": "2026-12-07",
   "files": {
-    "dpml.js": "681308729d5fa249",
-    "dpml.built.css": "e4fbdbc900779a34",
+    "dpml.js": "c20f76c0c052813b",
+    "dpml.built.css": "bf7da2f147ed56d3",
     "vocab.mjs": "58da49aaf473e4a8",
     "expr.mjs": "dc6065faa8f2512a",
-    "tree.mjs": "ae947b8c470210a6"
+    "tree.mjs": "17f6ec42dfd69479"
   }
 }
