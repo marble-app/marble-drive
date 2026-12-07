@@ -950,6 +950,8 @@ final class DPPlayback {
     var time: Double = 0
     var duration: Double = 0
     var failed = false
+    /// Play was pressed on this source: only then is a failure said.
+    var tried = false
     /// Play the next source as soon as it is loaded.
     @ObservationIgnored var wantPlay = false
     @ObservationIgnored var onEnd: (() -> Void)?
@@ -989,6 +991,7 @@ final class DPPlayback {
         time = 0
         duration = 0
         failed = false
+        tried = false
         guard let url else { player.replaceCurrentItem(with: nil); playing = false; return }
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
@@ -1010,6 +1013,7 @@ final class DPPlayback {
 
     func play() {
         wantPlay = true
+        tried = true
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         #endif
@@ -1122,8 +1126,8 @@ struct DPPlayerView: View {
                     .foregroundStyle(DPStyle.muted)
                 }
             }
-            if playback.failed {
-                Text("Couldn't play this. Its file isn't where the record says.")
+            if playback.failed && playback.tried {
+                Text("Couldn't play this \(sf.type == "video" ? "video" : "sound"). Its file is missing or can't be read.")
                     .font(.footnote)
                     .foregroundStyle(DPStyle.muted)
                     .multilineTextAlignment(.center)

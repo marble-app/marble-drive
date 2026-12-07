@@ -707,7 +707,7 @@ enum DPPlace {
 
     /// The span of latitude a height of points shows at a zoom, about a centre.
     static func latSpan(zoom: Double, height: Double, lat: Double) -> Double {
-        func wy(_ la: Double) -> Double { let s = sin(DPViewMath.clamp(la, -85.05, 85.05) * .pi / 180); return (0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * 256 * pow(2, zoom) }
+        func wy(_ la: Double) -> Double { let s = sin(DPViewMath.clamp(la, -85.05, 85.05) * .pi / 180); return (0.5 - atanh(s) / (2 * .pi)) * 256 * pow(2, zoom) }
         func latAt(_ y: Double) -> Double { let n = Double.pi - 2 * Double.pi * y / (256 * pow(2, zoom)); return 180 / .pi * atan(sinh(n)) }
         let cy = wy(lat)
         return abs(latAt(cy - height / 2) - latAt(cy + height / 2))
