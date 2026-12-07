@@ -676,14 +676,11 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
     },
 
     async deleteFolder(id) {
-      await serial('folders', async () => {
-        const state = await readFolders();
-        state.folders = state.folders.filter((row) => row.id !== id);
-        await writeFolders(state);
-      });
       // Which chats came loose, so the caller can say so. A folder going away
       // changes every member's meta, and a client that is told only about the
-      // folder has a chat filed under a group that no longer exists.
+      // folder has a chat filed under a group that no longer exists. They
+      // come loose first and the folder goes after, so whoever sees the
+      // folder gone never finds a chat still filed under it.
       const freed = [];
       for (const cid of await ids()) {
         const meta = await conversation(cid);
@@ -692,6 +689,11 @@ export function createAgentStore({ dir, defaultProvider = 'claude-subscription',
           freed.push(cid);
         }
       }
+      await serial('folders', async () => {
+        const state = await readFolders();
+        state.folders = state.folders.filter((row) => row.id !== id);
+        await writeFolders(state);
+      });
       return { ...(await readFolders()), freed };
     },
 
