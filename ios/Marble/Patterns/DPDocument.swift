@@ -54,6 +54,8 @@ final class DPDocument {
     var paletteQuery: String?
     /// 2.3: a field with `suggest` being typed in, and what is typed.
     var suggesting: DPSuggesting?
+    /// A part the page brings into view (its node's id): a gesture's. The page's.
+    var scrolledTo: String?
 
     @ObservationIgnored let sink: DPOpSink
     /// Elements by HTML id in the other DPML regions of the same page: a line

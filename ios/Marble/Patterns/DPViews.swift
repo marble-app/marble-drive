@@ -156,6 +156,7 @@ struct DPDocumentView: View {
                         }
                         .modifier(DPTourHost(scrollTo: { id in withAnimation { proxy.scrollTo(id) } }))
                         .environment(\.dpScrollTo, { id in withAnimation { proxy.scrollTo(id, anchor: .top) } })
+                        .onChange(of: document.scrolledTo) { _, id in if let id { withAnimation { proxy.scrollTo(id, anchor: .top) } } }
                     }
                     .background(DPStyle.paper)
                     .navigationTitle(document.title)

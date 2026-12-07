@@ -33,7 +33,8 @@ private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "
 /// `palette=<words>`, `suggest=<typed>` (in the first field with suggest on
 /// screen), `code` (a line added to the open record's code), `attach` (a
 /// file chosen for the open record, kept on the phone), `play` (the open
-/// record's sound), `at=<lat>;<lng>` (the open record's place).
+/// record's sound), `at=<lat>;<lng>` (the open record's place), `scroll=<id>`
+/// (the page brought to the part with that HTML id).
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -248,6 +249,9 @@ struct DPMLGallery: View {
             guard let t = doc.allNodes("tour").first else { return }
             let v = kv.count > 1 ? kv[1] : "1"
             if v == "done" { doc.endTour(t, file: true) } else if v == "again" { doc.tourAgain(t) } else { doc.showTip(t, (Int(v) ?? 1) - 1) }
+        case "scroll":
+            // The page brought to a part, by its HTML id.
+            if kv.count > 1, let n = doc.element(htmlID: kv[1]) { doc.scrolledTo = n.id }
         case "palette":
             doc.paletteQuery = kv.count > 1 ? kv[1].replacingOccurrences(of: "_", with: " ") : ""
         case "suggest":
