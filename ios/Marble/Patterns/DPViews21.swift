@@ -708,80 +708,31 @@ struct DPBreadcrumbs: View {
 
 /// Messages in order, the person's own on the right, a composer at the end
 /// when the collection takes new records. Sending inserts one record with the
-/// person as its author and now as its time.
+/// person as its author and now as its time. 2.3: replies nest under the
+/// message they answer (`reply-by`), a resolved thread folds to one line
+/// (`resolve-by`), comments about a record or block (`on-by`) can be shown
+/// alone, reactions sit under the words, the composer offers the thread's
+/// suggestions, and sending hands on the thread's `run`.
 struct DPThreadView: View {
     let node: DPNode
     let reading: DPCollectionReading
     @Environment(DPDocument.self) private var doc
-    @State private var draft = ""
-
-    private var authorField: String? { reading.attrs["author-by"] }
-    private var timeField: String? { reading.attrs["time-by"] }
-    private var me: String? { reading.attrs["me"] }
-
-    private var messages: [DPItem] {
-        guard let t = timeField else { return reading.items }
-        return reading.items.enumerated().sorted { a, b in
-            let x = a.element.attrs[t] ?? "", y = b.element.attrs[t] ?? ""
-            return x == y ? a.offset < b.offset : x < y
-        }.map(\.element)
-    }
-
-    private func author(_ it: DPItem) -> String {
-        guard let a = authorField, let v = it.attrs[a] else { return "" }
-        return node.field(named: a)?.option(v)?.label ?? v
-    }
+    @FocusState private var composing: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(messages) { it in
-                let mine = authorField.flatMap { it.attrs[$0] } == me && me != nil
-                HStack {
-                    if mine { Spacer(minLength: 40) }
-                    VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text(author(it)).font(.caption.weight(.semibold))
-                            if let t = timeField, let v = it.attrs[t] { Text(DPDerive.ago(v)).font(.caption) }
-                        }
-                        .foregroundStyle(DPStyle.muted)
-                        Text(it.words(reading.titleField?.name ?? "title"))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(mine ? DPStyle.accentSoft : DPStyle.paper2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .multilineTextAlignment(mine ? .trailing : .leading)
-                    }
-                    if !mine { Spacer(minLength: 40) }
-                }
-                .contextMenu { if reading.removable { Button("Remove", role: .destructive) { doc.remove(it) } } }
+        let tf = doc.threadFields(node, attrs: reading.attrs)
+        let entries = doc.threadEntries(node, items: reading.items, fields: tf)
+        VStack(alignment: .leading, spacing: 10) {
+            if let of = tf.on, let on = doc.threadOn[node.id] {
+                DPThreadOnBar(node: node, field: of, anchor: on, count: entries.filter { $0.anchor == on }.count)
+            }
+            ForEach(entries.filter { !$0.hidden }) { e in
+                DPThreadMessage(node: node, entry: e, fields: tf, replies: DPDocument.replies(e.root, in: entries), composing: $composing)
             }
             if let add = reading.addLabel {
-                HStack(spacing: 8) {
-                    TextField(add, text: $draft, axis: .vertical)
-                        .lineLimit(1...5)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(DPStyle.paper2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        #if os(iOS)
-                        .submitLabel(.send)
-                        #endif
-                        .onSubmit(send)
-                    Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityLabel("Send")
-                }
-                .padding(.top, 4)
+                DPThreadComposer(node: node, fields: tf, placeholder: add, composing: $composing)
             }
         }
-    }
-
-    private func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        var attrs: [(String, String)] = []
-        if let a = authorField, let me { attrs.append((a, me)) }
-        if let t = timeField { attrs.append((t, DPDocument.nowValue(node.field(named: t)?.type == "date" ? "today" : "now"))) }
-        doc.addItem(to: node, attrs: attrs, words: text)
-        draft = ""
     }
 }
 

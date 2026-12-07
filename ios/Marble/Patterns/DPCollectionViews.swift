@@ -930,6 +930,7 @@ struct DPFieldValue: View {
     static func has(_ f: DPField, _ it: DPItem) -> Bool {
         if f.isCalc || f.isReferrers { return true }
         if f.type == "records" { return !(it.sub[f.name]?.items.isEmpty ?? true) }
+        if f.isMedia { return !(it.media[f.name]?.src.isEmpty ?? true) }
         return f.isWords ? !it.words(f.name).isEmpty : (f.type == "image" ? it.images[f.name] != nil : it.attrs[f.name] != nil)
     }
 
@@ -1012,6 +1013,12 @@ struct DPFieldValue: View {
                 let n = item.sub[field.name]?.items.count ?? 0
                 Text("\(field.label) \(n)")
             case "image": if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt).frame(maxHeight: 40) }
+            // 2.3: a place, code's first line, a file or sound, reactions, what a comment is about.
+            case "place": Text(DPPlaceField.shown(v) ?? "").monospacedDigit()
+            case "code": DPCodeLine(text: item.words(field.name))
+            case "file", "audio", "video": DPMediaChip(field: field, item: item)
+            case "reactions": if plain { Text(DPReactions.parse(v).map { r in "\(field.option(r.0)?.label ?? r.0) \(r.1.count)" }.joined(separator: ", ")) } else { DPReactionChips(field: field, item: item) }
+            case "anchor": DPAnchorChip(id: v)
             default: DPWords.text(item, field.name, base: doc.base).lineLimit(plain ? 2 : 1)
             }
         }

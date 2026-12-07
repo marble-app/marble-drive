@@ -154,6 +154,7 @@ struct DPDocumentView: View {
                                 .padding(.vertical, 12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .modifier(DPTourHost(scrollTo: { id in withAnimation { proxy.scrollTo(id) } }))
                         .environment(\.dpScrollTo, { id in withAnimation { proxy.scrollTo(id, anchor: .top) } })
                     }
                     .background(DPStyle.paper)
@@ -178,6 +179,7 @@ struct DPRegionView: View {
 
     var body: some View {
         DPChildren(node: document.root)
+            .modifier(DPTourHost())
             .environment(document)
             .environment(\.dpInPage, true)
             .dpRefusals(document)
@@ -211,7 +213,7 @@ struct DPNodeView: View {
     /// A node with `when` shows only while it holds: inside a form, over its
     /// fields; elsewhere, over the page.
     var body: some View {
-        if doc.shows(node) { kind.id(node.id) }
+        if doc.shows(node) { kind.id(node.id).dpTourTarget(node.attrs["id"]) }
     }
 
     @ViewBuilder private var kind: some View {
@@ -233,7 +235,7 @@ struct DPNodeView: View {
         case "action": DPActionButton(node: node)
         case "steps": DPStepsView(node: node)
         case "step": DPChildren(node: node)
-        case "document": if node.attrs["read"] != nil { DPReaderView(node: node) } else { DPDocumentEditView(node: node) }
+        case "document": if node.attrs["read"] != nil { DPReaderView(node: node) } else { DPDocumentWithComments(node: node) }
         case "banner": DPBannerView(node: node)
         case "sheet": DPSheetView(node: node)
         case "rule": DPRuleNote(node: node)
@@ -241,6 +243,7 @@ struct DPNodeView: View {
             // A form's picture draws the form's values (a configurator's preview).
             if let pic = node.picture { DPPictureView(picture: pic, scope: doc.scope(for: node)).frame(maxWidth: 420, maxHeight: 260).frame(maxWidth: .infinity) }
         case "contents": DPContentsView(node: node)
+        case "tour": DPTourView(node: node)
         default: EmptyView()
         }
     }

@@ -47,14 +47,17 @@ struct DPOverviewDetailView: View {
                 case "side-by-side":
                     HStack(alignment: .top, spacing: 16) {
                         DPCollectionView(node: c, onOpen: open, openID: openItem?.id)
+                            .dpTourTarget(c.attrs["id"])
                             .frame(maxWidth: .infinity)
                         pane(c).frame(width: 360)
                     }
                 case "in-place":
                     DPCollectionView(node: c, onOpen: { it in openItem?.id == it.id ? close() : open(it) }, openID: openItem?.id,
                                      inPlaceDetail: { it in AnyView(DPDetailForm(collection: c, item: it, fields: detailFields)) })
+                        .dpTourTarget(c.attrs["id"])
                 default:
                     DPCollectionView(node: c, onOpen: open, openID: openItem?.id)
+                        .dpTourTarget(c.attrs["id"])
                         .navigationDestination(isPresented: Binding(get: { drawn == "push" && openItem != nil }, set: { if !$0 { close() } })) {
                             if let it = openItem {
                                 ScrollView {
@@ -86,6 +89,10 @@ struct DPOverviewDetailView: View {
     }
 
     @ViewBuilder private func pane(_ c: DPNode) -> some View {
+        paneBody(c).dpTourTarget(node.children.first { $0.kind == "detail" }?.attrs["id"])
+    }
+
+    @ViewBuilder private func paneBody(_ c: DPNode) -> some View {
         if let it = openItem {
             DPDetailForm(collection: c, item: it, fields: detailFields)
                 .padding(16)
@@ -193,6 +200,9 @@ struct DPRecordEditor: View {
             }
         } else {
             switch field.type {
+            case "text" where field.attrs["suggest"] != nil:
+                // 2.3: values offered as the person types.
+                DPSuggestField(key: item.id + "/" + field.name, value: item.words(field.name), spec: field.attrs["suggest"] ?? "", placeholder: field.label) { doc.setWords(item, field, $0) }
             case "text", "long-text":
                 DPWordField(item: item, field: field, placeholder: field.label)
                     .padding(8)
@@ -235,6 +245,12 @@ struct DPRecordEditor: View {
                 }
             case "image":
                 if let i = item.images[field.name] { DPPicture(src: i.src, alt: i.alt) }
+            // 2.3
+            case "place": DPPlaceEditor(item: item, field: field)
+            case "code": DPCodeEditor(item: item, field: field)
+            case "file", "audio", "video": DPMediaEditor(field: field, item: item)
+            case "reactions": DPReactionChips(field: field, item: item)
+            case "anchor": DPAnchorChip(id: item.attrs[field.name])
             default:
                 DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label)
             }
@@ -564,17 +580,25 @@ struct DPAppView: View {
     private var inPageBody: some View {
         let selection = Binding<String>(get: { currentID }, set: { select($0) })
         return VStack(alignment: .leading, spacing: 12) {
-            if places.count > 1 {
-                if places.count <= 4 {
-                    Picker(title, selection: selection) {
-                        ForEach(places) { p in Text(label(p)).tag(p.id) }
+            if places.count > 1 || hasPalette {
+                HStack(spacing: 10) {
+                    if places.count > 1 {
+                        if places.count <= 4 {
+                            Picker(title, selection: selection) {
+                                ForEach(places) { p in Text(label(p)).tag(p.id) }
+                            }
+                            .pickerStyle(.segmented)
+                        } else {
+                            Picker(title, selection: selection) {
+                                ForEach(places) { p in Label(label(p), systemImage: icon(p)).tag(p.id) }
+                            }
+                            .pickerStyle(.menu)
+                        }
                     }
-                    .pickerStyle(.segmented)
-                } else {
-                    Picker(title, selection: selection) {
-                        ForEach(places) { p in Label(label(p), systemImage: icon(p)).tag(p.id) }
+                    if hasPalette {
+                        Spacer(minLength: 0)
+                        DPPaletteButton().buttonStyle(.bordered).tint(DPStyle.ink)
                     }
-                    .pickerStyle(.menu)
                 }
             }
             if let p = places.first(where: { $0.id == currentID }) {
@@ -582,6 +606,15 @@ struct DPAppView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(DPTourHost())
+        .sheet(isPresented: paletteOpen) { DPPaletteSheet(app: node) }
+    }
+
+    /// 2.3: `palette`: a search over places, records and actions, from the
+    /// bar's search button, or ⌘K with a keyboard.
+    private var hasPalette: Bool { node.attrs["palette"] != nil }
+    private var paletteOpen: Binding<Bool> {
+        Binding(get: { hasPalette && doc.paletteQuery != nil }, set: { if !$0 { doc.paletteQuery = nil } })
     }
 
     private var ownScreen: some View {
@@ -600,7 +633,13 @@ struct DPAppView: View {
                 }
             case "none":
                 NavigationStack {
-                    ScrollView { DPChildren(node: node).padding(16) }.background(DPStyle.paper).navigationTitle(title)
+                    ScrollViewReader { proxy in
+                        ScrollView { DPChildren(node: node).padding(16) }
+                            .background(DPStyle.paper)
+                            .modifier(DPTourHost(scrollTo: { id in withAnimation { proxy.scrollTo(id) } }))
+                    }
+                    .navigationTitle(title)
+                    .toolbar { if hasPalette { ToolbarItem(placement: .primaryAction) { DPPaletteButton() } } }
                 }
             default:
                 TabView(selection: Binding<String>(get: { currentID }, set: { select($0) })) {
@@ -620,16 +659,23 @@ struct DPAppView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dpMeasureWidth($width)
+        .sheet(isPresented: paletteOpen) { DPPaletteSheet(app: node) }
     }
 
+    /// A place's own screen: it scrolls, shows the tour while it is current,
+    /// and carries the palette's search button.
     private func place(_ p: DPNode) -> some View {
-        ScrollView {
-            DPChildren(node: p, skipTitle: label(p))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+        ScrollViewReader { proxy in
+            ScrollView {
+                DPChildren(node: p, skipTitle: label(p))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+            }
+            .background(DPStyle.paper)
+            .modifier(DPTourHost(place: p, scrollTo: { id in withAnimation { proxy.scrollTo(id) } }))
         }
-        .background(DPStyle.paper)
         .navigationTitle(label(p))
+        .toolbar { if hasPalette { ToolbarItem(placement: .primaryAction) { DPPaletteButton() } } }
     }
 }
 
@@ -915,6 +961,11 @@ struct DPFormFieldView: View {
             DPRangeEditor(value: node.attrs["value"], attrs: f.attrs) { doc.setAttr(node.id, "value", $0) }
         case "rating":
             DPRatingEditor(value: node.attrs["value"], max: Int(f.attrs["max"] ?? "") ?? 5) { doc.setAttr(node.id, "value", $0) }
+        case "text" where f.attrs["suggest"] != nil:
+            DPSuggestField(key: node.id, value: node.attrs["value"] ?? "", spec: f.attrs["suggest"] ?? "", placeholder: f.label) { v in
+                let t = v.trimmingCharacters(in: .whitespaces)
+                doc.setAttr(node.id, "value", t.isEmpty ? nil : t)
+            }
         case "tags":
             DPTagsEditor(field: f, value: node.attrs["value"]) { v, on in
                 var list = DPField.list(node.attrs["value"])
