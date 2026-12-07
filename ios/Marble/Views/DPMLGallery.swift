@@ -24,7 +24,12 @@ private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "
 /// record added with the values of one a `unique` collection already has:
 /// refused, and said), `rich` (words added to the first field with markup),
 /// `swipe` / `swipe=start` (the first swipeable row slid open).
-/// 2.3: `me=Ada_Kim` (who the person is; _ for a space).
+/// 2.3: `me=Ada_Kim` (who the person is; _ for a space). The 2.3 views'
+/// gestures are DPViewGestures' (DPViews23Model.swift): `pick=<key>`,
+/// `out=<key>`, `choose=<key>`, `at=<key>` (compare), `link=<a>:<b>`,
+/// `select=<key>`, `nodexy=<key>:<x>:<y>` (graph), `resize`, `window=<a>..<b>`
+/// (timeline), `slot`, `pin=<lat>:<lng>`, `mapadd=<lat>:<lng>`, `play[=<n>]`,
+/// `story=<n>`, `hold`.
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -80,6 +85,7 @@ struct DPMLGallery: View {
     static func perform(_ gesture: String, on doc: DPDocument) {
         let kv = gesture.split(separator: "=", maxSplits: 1).map(String.init)
         let collections = doc.allNodes("collection")
+        if DPViewGestures.perform(gesture, on: doc) { return }
         switch kv[0] {
         case "open":
             if let od = doc.allNodes("overview-detail").first, let c = od.children.first(where: { $0.kind == "collection" }), let it = c.items.first {
