@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Gradebook",
  "root": {
   "k": "doc",
@@ -132,7 +132,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "html",
@@ -219,7 +220,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "html",
@@ -292,8 +294,14 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    }
   ]
- }
+ },
+ "ids": [
+  "scores",
+  "students",
+  "works"
+ ]
 }

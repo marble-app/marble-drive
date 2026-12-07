@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Reading list",
  "root": {
   "k": "doc",
@@ -191,7 +191,8 @@
        }
       ],
       "c": [],
-      "actions": []
+      "actions": [],
+      "rules": []
      },
      {
       "k": "detail",
@@ -205,5 +206,8 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "papers"
+ ]
 }

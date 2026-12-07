@@ -21,6 +21,8 @@ final class PageEngine {
 
     let path: String
     private(set) var tree: PageTree?
+    /// The page's DPML regions, so one can read what another holds.
+    @ObservationIgnored let dpmlRegions = DPPageRegions()
     private(set) var phase: Phase = .loading
     /// Goes up each time the page changes, for animating what moved.
     private(set) var revision = 0

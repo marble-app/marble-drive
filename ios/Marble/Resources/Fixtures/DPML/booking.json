@@ -1,0 +1,314 @@
+{
+ "dpml": "2.3",
+ "title": "Tutoring",
+ "root": {
+  "k": "doc",
+  "id": "fd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "fd000001",
+    "text": "Tutoring with Ines"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "fd000002",
+    "text": "Sessions are 30 minutes. Choose what you need help with, then a time."
+   },
+   {
+    "k": "steps",
+    "id": "fd000003",
+    "a": {
+     "data-marble-id": "fd000003"
+    },
+    "c": [
+     {
+      "k": "step",
+      "id": "fd000004",
+      "a": {
+       "label": "Subject",
+       "data-marble-id": "fd000004"
+      },
+      "c": [
+       {
+        "k": "form",
+        "id": "fd000005",
+        "a": {
+         "data-marble-id": "fd000005"
+        },
+        "c": [
+         {
+          "id": "fd000006",
+          "name": "subject",
+          "type": "choice",
+          "label": "What do you need help with?",
+          "a": {
+           "name": "subject",
+           "type": "choice",
+           "label": "What do you need help with?",
+           "required": "",
+           "data-marble-id": "fd000006"
+          },
+          "options": [
+           {
+            "id": "fd000007",
+            "value": "maths",
+            "label": "Maths"
+           },
+           {
+            "id": "fd000008",
+            "value": "physics",
+            "label": "Physics"
+           },
+           {
+            "id": "fd000009",
+            "value": "essays",
+            "label": "Essay writing"
+           }
+          ],
+          "k": "field"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "k": "step",
+      "id": "fd00000a",
+      "a": {
+       "label": "Time",
+       "data-marble-id": "fd00000a"
+      },
+      "c": [
+       {
+        "k": "collection",
+        "id": "fd00000b",
+        "a": {
+         "id": "free",
+         "view": "slots",
+         "derive": "slots(#bookings, start, end, \"09:00\", \"17:00\", 30, 5)",
+         "start-by": "start",
+         "end-by": "end",
+         "empty": "No times left this week.",
+         "data-marble-id": "fd00000b"
+        },
+        "fields": [
+         {
+          "id": "fd00000c",
+          "name": "start",
+          "type": "datetime",
+          "label": "Starts",
+          "a": {
+           "name": "start",
+           "type": "datetime",
+           "label": "Starts",
+           "data-marble-id": "fd00000c"
+          }
+         },
+         {
+          "id": "fd00000d",
+          "name": "end",
+          "type": "datetime",
+          "label": "Ends",
+          "a": {
+           "name": "end",
+           "type": "datetime",
+           "label": "Ends",
+           "data-marble-id": "fd00000d"
+          }
+         }
+        ],
+        "items": [],
+        "c": [
+         {
+          "k": "action",
+          "id": "fd00000e",
+          "a": {
+           "label": "Book",
+           "for": "item",
+           "add": "#bookings",
+           "with": "start=(start) end=(end) who=(me) subject=(#subject)",
+           "says": "Booked",
+           "data-marble-id": "fd00000e"
+          },
+          "c": []
+         }
+        ],
+        "actions": [
+         {
+          "k": "action",
+          "id": "fd00000e",
+          "a": {
+           "label": "Book",
+           "for": "item",
+           "add": "#bookings",
+           "with": "start=(start) end=(end) who=(me) subject=(#subject)",
+           "says": "Booked",
+           "data-marble-id": "fd00000e"
+          },
+          "c": []
+         }
+        ],
+        "rules": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "fd00000f",
+    "text": "Booked sessions"
+   },
+   {
+    "k": "collection",
+    "id": "fd00000g",
+    "a": {
+     "id": "bookings",
+     "view": "list",
+     "sort-by": "start",
+     "show": "start subject who",
+     "removable": "",
+     "empty": "Nothing booked yet.",
+     "data-marble-id": "fd00000g"
+    },
+    "fields": [
+     {
+      "id": "fd00000h",
+      "name": "title",
+      "type": "text",
+      "label": "Session",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Session",
+       "calc": "who",
+       "data-marble-id": "fd00000h"
+      }
+     },
+     {
+      "id": "fd00000i",
+      "name": "start",
+      "type": "datetime",
+      "label": "Starts",
+      "a": {
+       "name": "start",
+       "type": "datetime",
+       "label": "Starts",
+       "data-marble-id": "fd00000i"
+      }
+     },
+     {
+      "id": "fd00000j",
+      "name": "end",
+      "type": "datetime",
+      "label": "Ends",
+      "a": {
+       "name": "end",
+       "type": "datetime",
+       "label": "Ends",
+       "data-marble-id": "fd00000j"
+      }
+     },
+     {
+      "id": "fd00000k",
+      "name": "who",
+      "type": "person",
+      "label": "Student",
+      "a": {
+       "name": "who",
+       "type": "person",
+       "label": "Student",
+       "data-marble-id": "fd00000k"
+      }
+     },
+     {
+      "id": "fd00000l",
+      "name": "subject",
+      "type": "choice",
+      "label": "Subject",
+      "a": {
+       "name": "subject",
+       "type": "choice",
+       "label": "Subject",
+       "data-marble-id": "fd00000l"
+      },
+      "options": [
+       {
+        "id": "fd00000m",
+        "value": "maths",
+        "label": "Maths"
+       },
+       {
+        "id": "fd00000n",
+        "value": "physics",
+        "label": "Physics"
+       },
+       {
+        "id": "fd00000o",
+        "value": "essays",
+        "label": "Essay writing"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "fd00000p",
+      "a": {
+       "start": "2026-12-07T10:30",
+       "end": "2026-12-07T11:00",
+       "who": "Ada Kim",
+       "subject": "maths"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "fd00000q",
+      "a": {
+       "start": "2026-12-07T14:00",
+       "end": "2026-12-07T15:00",
+       "who": "Jun Lee",
+       "subject": "essays"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "fd00000r",
+      "a": {
+       "start": "2026-12-08T09:00",
+       "end": "2026-12-08T09:30",
+       "who": "Theo Grant",
+       "subject": "physics"
+      },
+      "t": {},
+      "img": {}
+     },
+     {
+      "id": "fd00000s",
+      "a": {
+       "start": "2026-12-09T16:00",
+       "end": "2026-12-09T16:30",
+       "who": "Ada Kim",
+       "subject": "physics"
+      },
+      "t": {},
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "free",
+  "bookings"
+ ]
+}

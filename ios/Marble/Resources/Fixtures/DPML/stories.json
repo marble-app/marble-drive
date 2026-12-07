@@ -1,0 +1,170 @@
+{
+ "dpml": "2.3",
+ "title": "Week in pictures",
+ "root": {
+  "k": "doc",
+  "id": "ed000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ed000001",
+    "text": "Week in pictures"
+   },
+   {
+    "k": "collection",
+    "id": "ed000002",
+    "a": {
+     "id": "updates",
+     "view": "focus",
+     "advance": "6",
+     "cover": "photo",
+     "show": "who week",
+     "data-marble-id": "ed000002"
+    },
+    "fields": [
+     {
+      "id": "ed000003",
+      "name": "title",
+      "type": "text",
+      "label": "Update",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Update",
+       "data-marble-id": "ed000003"
+      }
+     },
+     {
+      "id": "ed000004",
+      "name": "photo",
+      "type": "image",
+      "label": "Photo",
+      "a": {
+       "name": "photo",
+       "type": "image",
+       "label": "Photo",
+       "data-marble-id": "ed000004"
+      }
+     },
+     {
+      "id": "ed000005",
+      "name": "who",
+      "type": "person",
+      "label": "From",
+      "a": {
+       "name": "who",
+       "type": "person",
+       "label": "From",
+       "data-marble-id": "ed000005"
+      }
+     },
+     {
+      "id": "ed000006",
+      "name": "week",
+      "type": "date",
+      "label": "Week of",
+      "a": {
+       "name": "week",
+       "type": "date",
+       "label": "Week of",
+       "data-marble-id": "ed000006"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "ed000007",
+      "a": {
+       "who": "Ada Kim",
+       "week": "2026-11-09"
+      },
+      "t": {
+       "title": {
+        "id": "ed000008",
+        "text": "Mapped the booking journey with the riders we interviewed.",
+        "tag": "h3"
+       }
+      },
+      "img": {
+       "photo": {
+        "id": "ed000009",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20500%27%3E%3Crect%20width%3D%27400%27%20height%3D%27500%27%20fill%3D%27%23d9d4c7%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%2770%27%20width%3D%27320%27%20height%3D%27230%27%20rx%3D%276%27%20fill%3D%27%23f7f6f2%27%20stroke%3D%27%23b9b3a5%27%20stroke-width%3D%276%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27100%27%20width%3D%2760%27%20height%3D%2760%27%20fill%3D%27%23e8c86a%27%2F%3E%3Crect%20x%3D%27150%27%20y%3D%2796%27%20width%3D%2760%27%20height%3D%2760%27%20fill%3D%27%239bb6cf%27%2F%3E%3Crect%20x%3D%27230%27%20y%3D%27104%27%20width%3D%2760%27%20height%3D%2760%27%20fill%3D%27%23e8c86a%27%2F%3E%3Crect%20x%3D%27110%27%20y%3D%27190%27%20width%3D%2760%27%20height%3D%2760%27%20fill%3D%27%23c98f7a%27%2F%3E%3Crect%20x%3D%27200%27%20y%3D%27186%27%20width%3D%2760%27%20height%3D%2760%27%20fill%3D%27%239bb6cf%27%2F%3E%3Cpath%20d%3D%27M130%20130%20L150%20126%20M210%20126%20L230%20134%27%20stroke%3D%27%235a5a5a%27%20stroke-width%3D%273%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%27380%27%20width%3D%27400%27%20height%3D%27120%27%20fill%3D%27%238c7b64%27%2F%3E%3Crect%20x%3D%2760%27%20y%3D%27330%27%20width%3D%27120%27%20height%3D%2770%27%20rx%3D%278%27%20fill%3D%27%233f4a55%27%2F%3E%3Crect%20x%3D%27230%27%20y%3D%27340%27%20width%3D%27110%27%20height%3D%2760%27%20rx%3D%2730%27%20fill%3D%27%236d7f73%27%2F%3E%3C%2Fsvg%3E",
+        "alt": "A whiteboard covered in sticky notes"
+       }
+      }
+     },
+     {
+      "id": "ed00000a",
+      "a": {
+       "who": "Jun Lee",
+       "week": "2026-11-16"
+      },
+      "t": {
+       "title": {
+        "id": "ed00000b",
+        "text": "The bookings API answers in under 80 ms now.",
+        "tag": "h3"
+       }
+      },
+      "img": {
+       "photo": {
+        "id": "ed00000c",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20500%27%3E%3Crect%20width%3D%27400%27%20height%3D%27500%27%20fill%3D%27%23cfd8d6%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%27300%27%20width%3D%27400%27%20height%3D%27200%27%20fill%3D%27%23a98b6a%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%27180%27%20width%3D%27170%27%20height%3D%27110%27%20rx%3D%276%27%20fill%3D%27%232f3438%27%2F%3E%3Crect%20x%3D%27100%27%20y%3D%27190%27%20width%3D%27150%27%20height%3D%2790%27%20fill%3D%27%239bb6cf%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27290%27%20width%3D%27210%27%20height%3D%2714%27%20rx%3D%274%27%20fill%3D%27%235d646a%27%2F%3E%3Crect%20x%3D%27290%27%20y%3D%27240%27%20width%3D%2750%27%20height%3D%2760%27%20rx%3D%276%27%20fill%3D%27%23c98f7a%27%2F%3E%3Cpath%20d%3D%27M315%20240%20C300%20200%20280%20190%20270%20170%20M315%20240%20C320%20190%20340%20180%20350%20160%20M315%20240%20C315%20200%20312%20180%20316%20150%27%20stroke%3D%27%235f7f5c%27%20stroke-width%3D%279%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%2790%27%20r%3D%2734%27%20fill%3D%27%23f2eee3%27%2F%3E%3C%2Fsvg%3E",
+        "alt": "A laptop on a desk beside a potted plant"
+       }
+      }
+     },
+     {
+      "id": "ed00000d",
+      "a": {
+       "who": "Grace Wu",
+       "week": "2026-11-23"
+      },
+      "t": {
+       "title": {
+        "id": "ed00000e",
+        "text": "First test ride with the beta app on the river path.",
+        "tag": "h3"
+       }
+      },
+      "img": {
+       "photo": {
+        "id": "ed00000f",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20500%27%3E%3Crect%20width%3D%27400%27%20height%3D%27500%27%20fill%3D%27%23bcd0dc%27%2F%3E%3Cpath%20d%3D%27M0%20300%20C120%20270%20260%20290%20400%20260%20L400%20500%20L0%20500%20Z%27%20fill%3D%27%2393a98b%27%2F%3E%3Cpath%20d%3D%27M150%20500%20C190%20420%20220%20360%20250%20280%20L275%20280%20C260%20360%20250%20430%20260%20500%20Z%27%20fill%3D%27%23d8cbb0%27%2F%3E%3Ccircle%20cx%3D%27150%27%20cy%3D%27390%27%20r%3D%2742%27%20fill%3D%27none%27%20stroke%3D%27%232f3438%27%20stroke-width%3D%278%27%2F%3E%3Ccircle%20cx%3D%27270%27%20cy%3D%27390%27%20r%3D%2742%27%20fill%3D%27none%27%20stroke%3D%27%232f3438%27%20stroke-width%3D%278%27%2F%3E%3Cpath%20d%3D%27M150%20390%20L200%20330%20L270%20390%20M200%20330%20L190%20310%20M200%20330%20L245%20330%20L270%20390%20M245%20330%20L250%20312%27%20stroke%3D%27%23b4533e%27%20stroke-width%3D%278%27%20fill%3D%27none%27%20stroke-linejoin%3D%27round%27%20stroke-linecap%3D%27round%27%2F%3E%3Ccircle%20cx%3D%27320%27%20cy%3D%2790%27%20r%3D%2730%27%20fill%3D%27%23f2e2b0%27%2F%3E%3C%2Fsvg%3E",
+        "alt": "A red bicycle on a path through a field"
+       }
+      }
+     },
+     {
+      "id": "ed00000g",
+      "a": {
+       "who": "Ines Duarte",
+       "week": "2026-11-30"
+      },
+      "t": {
+       "title": {
+        "id": "ed00000h",
+        "text": "Beta is out to 200 riders. Thank you, everyone.",
+        "tag": "h3"
+       }
+      },
+      "img": {
+       "photo": {
+        "id": "ed00000i",
+        "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20500%27%3E%3Crect%20width%3D%27400%27%20height%3D%27500%27%20fill%3D%27%23e3d9cf%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%27340%27%20width%3D%27400%27%20height%3D%27160%27%20fill%3D%27%23b9a58c%27%2F%3E%3Cellipse%20cx%3D%27200%27%20cy%3D%27345%27%20rx%3D%27130%27%20ry%3D%2722%27%20fill%3D%27%23f7f6f2%27%2F%3E%3Crect%20x%3D%2795%27%20y%3D%27240%27%20width%3D%27210%27%20height%3D%27100%27%20rx%3D%2710%27%20fill%3D%27%23f2eee3%27%2F%3E%3Crect%20x%3D%2795%27%20y%3D%27275%27%20width%3D%27210%27%20height%3D%2716%27%20fill%3D%27%23c98f7a%27%2F%3E%3Crect%20x%3D%27150%27%20y%3D%27200%27%20width%3D%276%27%20height%3D%2742%27%20fill%3D%27%239bb6cf%27%2F%3E%3Crect%20x%3D%27197%27%20y%3D%27196%27%20width%3D%276%27%20height%3D%2746%27%20fill%3D%27%23e8c86a%27%2F%3E%3Crect%20x%3D%27244%27%20y%3D%27200%27%20width%3D%276%27%20height%3D%2742%27%20fill%3D%27%239bb6cf%27%2F%3E%3Cellipse%20cx%3D%27153%27%20cy%3D%27192%27%20rx%3D%275%27%20ry%3D%279%27%20fill%3D%27%23e8a23c%27%2F%3E%3Cellipse%20cx%3D%27200%27%20cy%3D%27188%27%20rx%3D%275%27%20ry%3D%279%27%20fill%3D%27%23e8a23c%27%2F%3E%3Cellipse%20cx%3D%27247%27%20cy%3D%27192%27%20rx%3D%275%27%20ry%3D%279%27%20fill%3D%27%23e8a23c%27%2F%3E%3C%2Fsvg%3E",
+        "alt": "A cake with three candles"
+       }
+      }
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "updates"
+ ]
+}

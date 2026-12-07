@@ -1,0 +1,663 @@
+{
+ "dpml": "2.3",
+ "title": "Plant shop",
+ "root": {
+  "k": "doc",
+  "id": "da000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "da000001",
+    "text": "Plants"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "da000002",
+    "text": "Find a plant by its light and size, or search its name and care notes."
+   },
+   {
+    "k": "collection",
+    "id": "da000003",
+    "a": {
+     "id": "plants",
+     "view": "cards",
+     "show": "price light size",
+     "filter": "kind light size",
+     "search": "title notes",
+     "page-size": "8",
+     "sort-by": "title",
+     "data-marble-id": "da000003"
+    },
+    "fields": [
+     {
+      "id": "da000004",
+      "name": "title",
+      "type": "text",
+      "label": "Plant",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Plant",
+       "data-marble-id": "da000004"
+      }
+     },
+     {
+      "id": "da000005",
+      "name": "notes",
+      "type": "long-text",
+      "label": "Care",
+      "a": {
+       "name": "notes",
+       "type": "long-text",
+       "label": "Care",
+       "data-marble-id": "da000005"
+      }
+     },
+     {
+      "id": "da000006",
+      "name": "kind",
+      "type": "choice",
+      "label": "Kind",
+      "a": {
+       "name": "kind",
+       "type": "choice",
+       "label": "Kind",
+       "data-marble-id": "da000006"
+      },
+      "options": [
+       {
+        "id": "da000007",
+        "value": "tropical",
+        "label": "Tropical"
+       },
+       {
+        "id": "da000008",
+        "value": "succulent",
+        "label": "Succulent"
+       },
+       {
+        "id": "da000009",
+        "value": "trailing",
+        "label": "Trailing"
+       },
+       {
+        "id": "da00000a",
+        "value": "tree",
+        "label": "Tree"
+       },
+       {
+        "id": "da00000b",
+        "value": "flowering",
+        "label": "Flowering"
+       }
+      ]
+     },
+     {
+      "id": "da00000c",
+      "name": "light",
+      "type": "choice",
+      "label": "Light",
+      "a": {
+       "name": "light",
+       "type": "choice",
+       "label": "Light",
+       "data-marble-id": "da00000c"
+      },
+      "options": [
+       {
+        "id": "da00000d",
+        "value": "low",
+        "label": "Low light"
+       },
+       {
+        "id": "da00000e",
+        "value": "medium",
+        "label": "Medium light"
+       },
+       {
+        "id": "da00000f",
+        "value": "bright",
+        "label": "Bright light"
+       }
+      ]
+     },
+     {
+      "id": "da00000g",
+      "name": "size",
+      "type": "choice",
+      "label": "Size",
+      "a": {
+       "name": "size",
+       "type": "choice",
+       "label": "Size",
+       "data-marble-id": "da00000g"
+      },
+      "options": [
+       {
+        "id": "da00000h",
+        "value": "small",
+        "label": "Small"
+       },
+       {
+        "id": "da00000i",
+        "value": "medium",
+        "label": "Medium"
+       },
+       {
+        "id": "da00000j",
+        "value": "large",
+        "label": "Large"
+       }
+      ]
+     },
+     {
+      "id": "da00000k",
+      "name": "price",
+      "type": "money",
+      "label": "Price",
+      "a": {
+       "name": "price",
+       "type": "money",
+       "label": "Price",
+       "data-marble-id": "da00000k"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "da00000l",
+      "a": {
+       "kind": "tropical",
+       "light": "bright",
+       "size": "large",
+       "price": "38"
+      },
+      "t": {
+       "title": {
+        "id": "da00000m",
+        "text": "Monstera deliciosa",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00000n",
+        "text": "Split leaves that grow in as the plant matures. Easy, fast, and forgiving of a missed watering.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00000o",
+      "a": {
+       "kind": "succulent",
+       "light": "low",
+       "size": "medium",
+       "price": "24"
+      },
+      "t": {
+       "title": {
+        "id": "da00000p",
+        "text": "Snake plant",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00000q",
+        "text": "Upright, stiff leaves. Tolerates low light and long gaps between watering.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00000r",
+      "a": {
+       "kind": "trailing",
+       "light": "low",
+       "size": "small",
+       "price": "14"
+      },
+      "t": {
+       "title": {
+        "id": "da00000s",
+        "text": "Pothos",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00000t",
+        "text": "Trails from a shelf or climbs a pole. Grows in almost any light.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00000u",
+      "a": {
+       "kind": "tree",
+       "light": "bright",
+       "size": "large",
+       "price": "65"
+      },
+      "t": {
+       "title": {
+        "id": "da00000v",
+        "text": "Fiddle leaf fig",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00000w",
+        "text": "Large violin-shaped leaves. Wants steady bright light and no drafts.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00000x",
+      "a": {
+       "kind": "succulent",
+       "light": "low",
+       "size": "medium",
+       "price": "29"
+      },
+      "t": {
+       "title": {
+        "id": "da00000y",
+        "text": "ZZ plant",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00000z",
+        "text": "Glossy leaves on thick stems. Stores water in its roots.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000010",
+      "a": {
+       "kind": "tropical",
+       "light": "medium",
+       "size": "medium",
+       "price": "27"
+      },
+      "t": {
+       "title": {
+        "id": "da000011",
+        "text": "Calathea",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000012",
+        "text": "Patterned leaves that fold up at night. Likes humidity and filtered water.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000013",
+      "a": {
+       "kind": "trailing",
+       "light": "bright",
+       "size": "small",
+       "price": "18"
+      },
+      "t": {
+       "title": {
+        "id": "da000014",
+        "text": "String of pearls",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000015",
+        "text": "Bead-like leaves on long strands. Water sparingly.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000016",
+      "a": {
+       "kind": "tree",
+       "light": "medium",
+       "size": "large",
+       "price": "42"
+      },
+      "t": {
+       "title": {
+        "id": "da000017",
+        "text": "Rubber plant",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000018",
+        "text": "Thick, glossy leaves in deep green or burgundy.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000019",
+      "a": {
+       "kind": "flowering",
+       "light": "low",
+       "size": "medium",
+       "price": "22"
+      },
+      "t": {
+       "title": {
+        "id": "da00001a",
+        "text": "Peace lily",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001b",
+        "text": "White flowers in low light. Droops when thirsty and recovers fast.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001c",
+      "a": {
+       "kind": "tropical",
+       "light": "bright",
+       "size": "large",
+       "price": "72"
+      },
+      "t": {
+       "title": {
+        "id": "da00001d",
+        "text": "Bird of paradise",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001e",
+        "text": "Broad paddle leaves. Needs room and a sunny window.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001f",
+      "a": {
+       "kind": "succulent",
+       "light": "bright",
+       "size": "small",
+       "price": "12"
+      },
+      "t": {
+       "title": {
+        "id": "da00001g",
+        "text": "Aloe vera",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001h",
+        "text": "A succulent with soothing gel in its leaves.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001i",
+      "a": {
+       "kind": "tropical",
+       "light": "medium",
+       "size": "medium",
+       "price": "19"
+      },
+      "t": {
+       "title": {
+        "id": "da00001j",
+        "text": "Boston fern",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001k",
+        "text": "Feathery fronds that like humidity and even moisture.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001l",
+      "a": {
+       "kind": "trailing",
+       "light": "medium",
+       "size": "small",
+       "price": "16"
+      },
+      "t": {
+       "title": {
+        "id": "da00001m",
+        "text": "Philodendron Brasil",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001n",
+        "text": "Heart-shaped leaves with a lime stripe. Trails or climbs.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001o",
+      "a": {
+       "kind": "succulent",
+       "light": "bright",
+       "size": "small",
+       "price": "15"
+      },
+      "t": {
+       "title": {
+        "id": "da00001p",
+        "text": "Jade plant",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001q",
+        "text": "A small tree-like succulent with thick round leaves.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001r",
+      "a": {
+       "kind": "tree",
+       "light": "bright",
+       "size": "large",
+       "price": "85"
+      },
+      "t": {
+       "title": {
+        "id": "da00001s",
+        "text": "Olive tree",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001t",
+        "text": "Silvery leaves. Wants the sunniest spot you have.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001u",
+      "a": {
+       "kind": "flowering",
+       "light": "medium",
+       "size": "medium",
+       "price": "34"
+      },
+      "t": {
+       "title": {
+        "id": "da00001v",
+        "text": "Anthurium",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001w",
+        "text": "Glossy red flowers for months at a time.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00001x",
+      "a": {
+       "kind": "trailing",
+       "light": "medium",
+       "size": "small",
+       "price": "11"
+      },
+      "t": {
+       "title": {
+        "id": "da00001y",
+        "text": "Spider plant",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00001z",
+        "text": "Arching leaves and baby plantlets on runners.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000020",
+      "a": {
+       "kind": "tropical",
+       "light": "low",
+       "size": "medium",
+       "price": "26"
+      },
+      "t": {
+       "title": {
+        "id": "da000021",
+        "text": "Chinese evergreen",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000022",
+        "text": "Patterned leaves in silver, green and pink. Happy in low light.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000023",
+      "a": {
+       "kind": "flowering",
+       "light": "medium",
+       "size": "small",
+       "price": "31"
+      },
+      "t": {
+       "title": {
+        "id": "da000024",
+        "text": "Orchid",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000025",
+        "text": "Moth orchid. Flowers last for weeks; water when the roots turn silver.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000026",
+      "a": {
+       "kind": "tropical",
+       "light": "low",
+       "size": "medium",
+       "price": "23"
+      },
+      "t": {
+       "title": {
+        "id": "da000027",
+        "text": "Parlor palm",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da000028",
+        "text": "A small palm that tolerates low light.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da000029",
+      "a": {
+       "kind": "trailing",
+       "light": "bright",
+       "size": "small",
+       "price": "21"
+      },
+      "t": {
+       "title": {
+        "id": "da00002a",
+        "text": "Hoya",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00002b",
+        "text": "Waxy leaves and star-shaped flowers that smell sweet at night.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "da00002c",
+      "a": {
+       "kind": "tree",
+       "light": "medium",
+       "size": "large",
+       "price": "36"
+      },
+      "t": {
+       "title": {
+        "id": "da00002d",
+        "text": "Dracaena",
+        "tag": "h3"
+       },
+       "notes": {
+        "id": "da00002e",
+        "text": "Tall canes with strappy leaves. Slow and steady.",
+        "tag": "p"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "plants"
+ ]
+}

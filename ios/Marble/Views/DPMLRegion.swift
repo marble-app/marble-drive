@@ -44,6 +44,11 @@ final class DPMLHolder {
         self.sink = sink
         do {
             let doc = try DPDocument(json: next, sink: sink)
+            // `#cart` in this region may name a collection another region of
+            // the page holds (a line of words counting it, straight in <body>).
+            let regions = engine.dpmlRegions
+            doc.outside = { [weak regions, weak doc] id in regions?.element(id, except: doc) }
+            regions.set(key, doc)
             if json == nil {
                 let records = doc.allNodes("collection").reduce(0) { $0 + $1.items.count }
                 dpmlLog.notice("dpml region \(key, privacy: .public) drawn natively: \(doc.root.children.count) parts, \(records) records")
@@ -75,5 +80,22 @@ final class DPPageSink: DPOpSink {
         let key = key
         let engine = engine
         Task { @MainActor in engine?.fileDPML(key, ops: json, look: look) }
+    }
+}
+
+/// The DPML regions of one page, so an expression in one reads what another
+/// holds (`#cart`), as the page's own kit reads the whole page.
+final class DPPageRegions {
+    private struct Held { weak var doc: DPDocument? }
+    private var docs: [String: Held] = [:]
+
+    func set(_ key: String, _ doc: DPDocument) { docs[key] = Held(doc: doc) }
+
+    func element(_ id: String, except doc: DPDocument?) -> DPNode? {
+        for held in docs.values {
+            guard let d = held.doc, d !== doc, let n = d.ownElement(htmlID: id) else { continue }
+            return n
+        }
+        return nil
     }
 }

@@ -1,0 +1,253 @@
+{
+ "dpml": "2.3",
+ "title": "Practice tones",
+ "root": {
+  "k": "doc",
+  "id": "ab000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ab000001",
+    "text": "Practice tones"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "ab000002",
+    "text": "Short tones to tune and warm up by. Each plays into the next."
+   },
+   {
+    "k": "overview-detail",
+    "id": "ab000003",
+    "a": {
+     "open-in": "pop-up",
+     "data-marble-id": "ab000003"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ab000004",
+      "a": {
+       "id": "tracks",
+       "view": "player",
+       "src-by": "clip",
+       "now-by": "playing",
+       "show": "seconds",
+       "add": "Add a sound",
+       "removable": "",
+       "data-marble-id": "ab000004"
+      },
+      "fields": [
+       {
+        "id": "ab000005",
+        "name": "title",
+        "type": "text",
+        "label": "Title",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Title",
+         "data-marble-id": "ab000005"
+        }
+       },
+       {
+        "id": "ab000006",
+        "name": "clip",
+        "type": "audio",
+        "label": "Sound",
+        "a": {
+         "name": "clip",
+         "type": "audio",
+         "label": "Sound",
+         "data-marble-id": "ab000006"
+        }
+       },
+       {
+        "id": "ab000007",
+        "name": "playing",
+        "type": "toggle",
+        "label": "Playing",
+        "a": {
+         "name": "playing",
+         "type": "toggle",
+         "label": "Playing",
+         "one": "",
+         "data-marble-id": "ab000007"
+        }
+       },
+       {
+        "id": "ab000008",
+        "name": "seconds",
+        "type": "number",
+        "label": "Seconds",
+        "a": {
+         "name": "seconds",
+         "type": "number",
+         "label": "Seconds",
+         "data-marble-id": "ab000008"
+        }
+       },
+       {
+        "id": "ab000009",
+        "name": "tint",
+        "type": "color",
+        "label": "Colour",
+        "a": {
+         "name": "tint",
+         "type": "color",
+         "label": "Colour",
+         "data-marble-id": "ab000009"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "ab00000e",
+        "a": {
+         "playing": "",
+         "seconds": "5",
+         "tint": "#3a7be0"
+        },
+        "t": {
+         "title": {
+          "id": "ab00000f",
+          "text": "Arpeggio in C",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "media": {
+         "clip": {
+          "id": "ab00000g",
+          "tag": "audio",
+          "src": "media/arpeggio-in-c.wav",
+          "text": ""
+         }
+        }
+       },
+       {
+        "id": "ab00000h",
+        "a": {
+         "seconds": "4.5",
+         "tint": "#d9893f"
+        },
+        "t": {
+         "title": {
+          "id": "ab00000i",
+          "text": "Two bells",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "media": {
+         "clip": {
+          "id": "ab00000j",
+          "tag": "audio",
+          "src": "media/two-bells.wav",
+          "text": ""
+         }
+        }
+       },
+       {
+        "id": "ab00000k",
+        "a": {
+         "seconds": "4",
+         "tint": "#2f9e6e"
+        },
+        "t": {
+         "title": {
+          "id": "ab00000l",
+          "text": "Rising scale",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "media": {
+         "clip": {
+          "id": "ab00000m",
+          "tag": "audio",
+          "src": "media/rising-scale.wav",
+          "text": ""
+         }
+        }
+       },
+       {
+        "id": "ab00000n",
+        "a": {
+         "seconds": "5",
+         "tint": "#6b6f78"
+        },
+        "t": {
+         "title": {
+          "id": "ab00000o",
+          "text": "Low drone",
+          "tag": "h3"
+         }
+        },
+        "img": {},
+        "media": {
+         "clip": {
+          "id": "ab00000p",
+          "tag": "audio",
+          "src": "media/low-drone.wav",
+          "text": ""
+         }
+        }
+       }
+      ],
+      "c": [],
+      "picture": {
+       "id": "ab00000a",
+       "a": {
+        "data-marble-id": "ab00000a"
+       },
+       "svg": {
+        "tag": "svg",
+        "a": {
+         "viewBox": "0 0 100 100"
+        },
+        "c": [
+         {
+          "tag": "rect",
+          "a": {
+           "width": "100",
+           "height": "100",
+           "rx": "18",
+           "fill": "{tint}"
+          }
+         },
+         {
+          "tag": "polyline",
+          "a": {
+           "points": "14,50 26,50 32,30 40,70 48,22 56,78 64,36 70,58 76,50 86,50",
+           "fill": "none",
+           "stroke": "#ffffff",
+           "stroke-width": "5",
+           "stroke-linecap": "round",
+           "stroke-linejoin": "round"
+          }
+         }
+        ]
+       }
+      },
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "ab00000q",
+      "a": {
+       "fields": "clip seconds tint",
+       "data-marble-id": "ab00000q"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "tracks"
+ ]
+}

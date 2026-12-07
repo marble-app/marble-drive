@@ -1,0 +1,242 @@
+{
+ "dpml": "2.3",
+ "title": "App icons",
+ "root": {
+  "k": "doc",
+  "id": "ae000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "ae000001",
+    "text": "App icons"
+   },
+   {
+    "k": "overview-detail",
+    "id": "ae000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "ae000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "ae000003",
+      "a": {
+       "id": "icons",
+       "view": "cards",
+       "show": "tint radius",
+       "add": "New icon",
+       "removable": "",
+       "choose": "view:cards,list,data-table",
+       "data-marble-id": "ae000003"
+      },
+      "fields": [
+       {
+        "id": "ae000004",
+        "name": "title",
+        "type": "text",
+        "label": "Name",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Name",
+         "data-marble-id": "ae000004"
+        }
+       },
+       {
+        "id": "ae000005",
+        "name": "glyph",
+        "type": "text",
+        "label": "Letter",
+        "a": {
+         "name": "glyph",
+         "type": "text",
+         "label": "Letter",
+         "data-marble-id": "ae000005"
+        }
+       },
+       {
+        "id": "ae000006",
+        "name": "tint",
+        "type": "color",
+        "label": "Colour",
+        "a": {
+         "name": "tint",
+         "type": "color",
+         "label": "Colour",
+         "data-marble-id": "ae000006"
+        }
+       },
+       {
+        "id": "ae000007",
+        "name": "radius",
+        "type": "range",
+        "label": "Corner radius",
+        "a": {
+         "name": "radius",
+         "type": "range",
+         "label": "Corner radius",
+         "min": "0",
+         "max": "50",
+         "data-marble-id": "ae000007"
+        }
+       },
+       {
+        "id": "ae000008",
+        "name": "badge",
+        "type": "toggle",
+        "label": "Badge",
+        "a": {
+         "name": "badge",
+         "type": "toggle",
+         "label": "Badge",
+         "data-marble-id": "ae000008"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "ae00000e",
+        "a": {
+         "tint": "#f2a93b",
+         "radius": "22"
+        },
+        "t": {
+         "title": {
+          "id": "ae00000f",
+          "text": "Notes",
+          "tag": "h3"
+         },
+         "glyph": {
+          "id": "ae00000g",
+          "text": "N",
+          "tag": "span"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ae00000h",
+        "a": {
+         "tint": "#3a7be0",
+         "radius": "22",
+         "badge": ""
+        },
+        "t": {
+         "title": {
+          "id": "ae00000i",
+          "text": "Weather",
+          "tag": "h3"
+         },
+         "glyph": {
+          "id": "ae00000j",
+          "text": "W",
+          "tag": "span"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ae00000k",
+        "a": {
+         "tint": "#2f9e6e",
+         "radius": "12"
+        },
+        "t": {
+         "title": {
+          "id": "ae00000l",
+          "text": "Ledger",
+          "tag": "h3"
+         },
+         "glyph": {
+          "id": "ae00000m",
+          "text": "L",
+          "tag": "span"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "ae00000n",
+        "a": {
+         "tint": "#d9543f",
+         "radius": "50",
+         "badge": ""
+        },
+        "t": {
+         "title": {
+          "id": "ae00000o",
+          "text": "Focus timer",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "picture": {
+       "id": "ae000009",
+       "a": {
+        "data-marble-id": "ae000009"
+       },
+       "svg": {
+        "tag": "svg",
+        "a": {
+         "viewBox": "0 0 100 100"
+        },
+        "c": [
+         {
+          "tag": "rect",
+          "a": {
+           "width": "100",
+           "height": "100",
+           "rx": "{radius}",
+           "fill": "{tint}"
+          }
+         },
+         {
+          "tag": "text",
+          "a": {
+           "x": "50",
+           "y": "66",
+           "text-anchor": "middle",
+           "font-size": "46",
+           "font-weight": "600",
+           "fill": "#ffffff"
+          },
+          "text": "{upper(if(glyph, glyph, initials(title)))}"
+         },
+         {
+          "tag": "circle",
+          "a": {
+           "when": "badge",
+           "cx": "84",
+           "cy": "16",
+           "r": "13",
+           "fill": "#e5483b"
+          }
+         }
+        ]
+       }
+      },
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "ae00000p",
+      "a": {
+       "fields": "title glyph tint radius badge",
+       "data-marble-id": "ae00000p"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "icons"
+ ]
+}

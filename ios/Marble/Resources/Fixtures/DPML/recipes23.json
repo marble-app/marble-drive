@@ -1,0 +1,288 @@
+{
+ "dpml": "2.3",
+ "title": "Recipes, with ideas",
+ "root": {
+  "k": "doc",
+  "id": "eb000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "eb000001",
+    "text": "Weeknight recipes"
+   },
+   {
+    "k": "overview-detail",
+    "id": "eb000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "eb000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "eb000003",
+      "a": {
+       "id": "recipes",
+       "view": "list",
+       "show": "minutes tags",
+       "search": "title tags",
+       "add": "Add a recipe",
+       "data-marble-id": "eb000003"
+      },
+      "fields": [
+       {
+        "id": "eb000004",
+        "name": "title",
+        "type": "text",
+        "label": "Recipe",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Recipe",
+         "data-marble-id": "eb000004"
+        }
+       },
+       {
+        "id": "eb000005",
+        "name": "minutes",
+        "type": "number",
+        "label": "Minutes",
+        "a": {
+         "name": "minutes",
+         "type": "number",
+         "label": "Minutes",
+         "data-marble-id": "eb000005"
+        }
+       },
+       {
+        "id": "eb000006",
+        "name": "tags",
+        "type": "tags",
+        "label": "Tags",
+        "a": {
+         "name": "tags",
+         "type": "tags",
+         "label": "Tags",
+         "data-marble-id": "eb000006"
+        },
+        "options": [
+         {
+          "id": "eb000007",
+          "value": "pasta",
+          "label": "Pasta"
+         },
+         {
+          "id": "eb000008",
+          "value": "rice",
+          "label": "Rice"
+         },
+         {
+          "id": "eb000009",
+          "value": "soup",
+          "label": "Soup"
+         },
+         {
+          "id": "eb00000a",
+          "value": "vegetarian",
+          "label": "Vegetarian"
+         },
+         {
+          "id": "eb00000b",
+          "value": "fish",
+          "label": "Fish"
+         },
+         {
+          "id": "eb00000c",
+          "value": "quick",
+          "label": "Quick"
+         },
+         {
+          "id": "eb00000d",
+          "value": "spicy",
+          "label": "Spicy"
+         },
+         {
+          "id": "eb00000e",
+          "value": "oven",
+          "label": "Oven"
+         }
+        ]
+       },
+       {
+        "id": "eb00000f",
+        "name": "likeness",
+        "type": "number",
+        "label": "In common",
+        "a": {
+         "name": "likeness",
+         "type": "number",
+         "label": "In common",
+         "calc": "overlap(tags, #recipes.open.tags)",
+         "data-marble-id": "eb00000f"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "eb00000g",
+        "a": {
+         "minutes": "20",
+         "tags": "pasta vegetarian quick"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000h",
+          "text": "Tomato and basil pasta",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000i",
+        "a": {
+         "minutes": "35",
+         "tags": "pasta fish"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000j",
+          "text": "Linguine with clams",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000k",
+        "a": {
+         "minutes": "25",
+         "tags": "rice spicy vegetarian"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000l",
+          "text": "Kimchi fried rice",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000m",
+        "a": {
+         "minutes": "40",
+         "tags": "soup vegetarian"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000n",
+          "text": "Lentil soup",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000o",
+        "a": {
+         "minutes": "30",
+         "tags": "fish oven quick"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000p",
+          "text": "Roast salmon and greens",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000q",
+        "a": {
+         "minutes": "15",
+         "tags": "pasta quick spicy vegetarian"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000r",
+          "text": "Chili garlic noodles",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000s",
+        "a": {
+         "minutes": "50",
+         "tags": "rice fish"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000t",
+          "text": "Paella for two",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "eb00000u",
+        "a": {
+         "minutes": "45",
+         "tags": "soup spicy"
+        },
+        "t": {
+         "title": {
+          "id": "eb00000v",
+          "text": "Tom yum",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "eb00000w",
+      "a": {
+       "fields": "minutes tags",
+       "data-marble-id": "eb00000w"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "eb00000x",
+    "text": "More like the open one"
+   },
+   {
+    "k": "view",
+    "id": "eb00000y",
+    "a": {
+     "of": "#recipes",
+     "view": "list",
+     "where": "likeness > 0 and key != #recipes.open.key",
+     "sort-by": "likeness:desc",
+     "limit": "3",
+     "show": "minutes likeness",
+     "data-marble-id": "eb00000y"
+    },
+    "c": []
+   }
+  ]
+ },
+ "ids": [
+  "recipes"
+ ]
+}

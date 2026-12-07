@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Trip costs",
  "root": {
   "k": "doc",
@@ -116,7 +116,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "html",
@@ -251,8 +252,13 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    }
   ]
- }
+ },
+ "ids": [
+  "friends",
+  "costs"
+ ]
 }

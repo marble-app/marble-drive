@@ -24,6 +24,7 @@ private let galleryLog = Logger(subsystem: "app.marbledrive.Marble", category: "
 /// record added with the values of one a `unique` collection already has:
 /// refused, and said), `rich` (words added to the first field with markup),
 /// `swipe` / `swipe=start` (the first swipeable row slid open).
+/// 2.3: `me=Ada_Kim` (who the person is; _ for a space).
 struct DPMLGallery: View {
     let screen: String
     @State private var document: DPDocument?
@@ -167,6 +168,9 @@ struct DPMLGallery: View {
                 doc.addItem(to: c, attrs: names.compactMap { n in it.attrs[n].map { (n, $0) } })
                 return
             }
+        case "me":
+            // 2.3: who the person is (spaces written as _), a look on the body.
+            if kv.count > 1 { doc.setMe(kv[1].replacingOccurrences(of: "_", with: " ")) }
         case "swipe":
             // The first row of a list that has swipe actions, slid open at
             // its end (`swipe`) or its start (`swipe=start`).

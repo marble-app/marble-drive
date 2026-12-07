@@ -1,0 +1,306 @@
+{
+ "dpml": "2.3",
+ "title": "Design review",
+ "root": {
+  "k": "doc",
+  "id": "dc000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "dc000001",
+    "text": "Booking screen, round two"
+   },
+   {
+    "k": "document",
+    "id": "dc000002",
+    "a": {
+     "id": "proposal",
+     "data-marble-id": "dc000002"
+    },
+    "c": [
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "b-goal",
+      "text": "What it is for"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "b-who",
+      "text": "A rider who books the same trip every week should be done in two taps: pick the trip, confirm the time."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "b-flowh",
+      "text": "The flow"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "b-flow",
+      "text": "Step one lists the last five trips. Step two shows the next three times. Step three confirms the card and the price, then books."
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "b-cancel",
+      "text": "Cancelling stays where it is today, in the trip's own page."
+     },
+     {
+      "k": "html",
+      "tag": "h2",
+      "id": "b-openh",
+      "text": "Open questions"
+     },
+     {
+      "k": "html",
+      "tag": "p",
+      "id": "b-price",
+      "text": "Do we show the price before or after the time is picked?"
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "dc000003",
+    "text": "Comments"
+   },
+   {
+    "k": "collection",
+    "id": "dc000004",
+    "a": {
+     "id": "comments",
+     "view": "thread",
+     "author-by": "who",
+     "time-by": "at",
+     "reply-by": "re",
+     "resolve-by": "resolved",
+     "on-by": "about",
+     "show": "reacts",
+     "add": "Add a comment",
+     "empty": "No comments yet. Select a paragraph and press Comment.",
+     "data-marble-id": "dc000004"
+    },
+    "fields": [
+     {
+      "id": "dc000005",
+      "name": "title",
+      "type": "long-text",
+      "label": "Comment",
+      "a": {
+       "name": "title",
+       "type": "long-text",
+       "label": "Comment",
+       "data-marble-id": "dc000005"
+      }
+     },
+     {
+      "id": "dc000006",
+      "name": "who",
+      "type": "person",
+      "label": "From",
+      "a": {
+       "name": "who",
+       "type": "person",
+       "label": "From",
+       "data-marble-id": "dc000006"
+      }
+     },
+     {
+      "id": "dc000007",
+      "name": "at",
+      "type": "datetime",
+      "label": "When",
+      "a": {
+       "name": "at",
+       "type": "datetime",
+       "label": "When",
+       "format": "ago",
+       "data-marble-id": "dc000007"
+      }
+     },
+     {
+      "id": "dc000008",
+      "name": "re",
+      "type": "ref",
+      "label": "Reply to",
+      "a": {
+       "name": "re",
+       "type": "ref",
+       "label": "Reply to",
+       "of": "#comments",
+       "data-marble-id": "dc000008"
+      }
+     },
+     {
+      "id": "dc000009",
+      "name": "about",
+      "type": "anchor",
+      "label": "About",
+      "a": {
+       "name": "about",
+       "type": "anchor",
+       "label": "About",
+       "data-marble-id": "dc000009"
+      }
+     },
+     {
+      "id": "dc00000a",
+      "name": "resolved",
+      "type": "toggle",
+      "label": "Resolved",
+      "a": {
+       "name": "resolved",
+       "type": "toggle",
+       "label": "Resolved",
+       "data-marble-id": "dc00000a"
+      }
+     },
+     {
+      "id": "dc00000b",
+      "name": "resolved-by",
+      "type": "person",
+      "label": "Resolved by",
+      "a": {
+       "name": "resolved-by",
+       "type": "person",
+       "label": "Resolved by",
+       "data-marble-id": "dc00000b"
+      }
+     },
+     {
+      "id": "dc00000c",
+      "name": "reacts",
+      "type": "reactions",
+      "label": "Reactions",
+      "a": {
+       "name": "reacts",
+       "type": "reactions",
+       "label": "Reactions",
+       "data-marble-id": "dc00000c"
+      },
+      "options": [
+       {
+        "id": "dc00000d",
+        "value": "agree",
+        "label": "Agree"
+       },
+       {
+        "id": "dc00000e",
+        "value": "question",
+        "label": "Good question"
+       },
+       {
+        "id": "dc00000f",
+        "value": "thanks",
+        "label": "Thanks"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "dc00000g",
+      "a": {
+       "who": "Ada Kim",
+       "at": "2026-12-04T09:12",
+       "about": "b-who",
+       "reacts": "agree:Jun Lee"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000h",
+        "text": "Can we name the rider in the first line? 'A rider' could be anyone.",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "c1"
+     },
+     {
+      "id": "dc00000i",
+      "a": {
+       "who": "Jun Lee",
+       "at": "2026-12-04T10:30",
+       "re": "c1"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000j",
+        "text": "Commuters booking a repeat trip. I'll change it.",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "c2"
+     },
+     {
+      "id": "dc00000k",
+      "a": {
+       "who": "Grace Wu",
+       "at": "2026-12-04T11:05",
+       "about": "b-flow",
+       "resolved": "",
+       "resolved-by": "Jun Lee"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000l",
+        "text": "Step three asks for the card again, but we already have it on file.",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "c3"
+     },
+     {
+      "id": "dc00000m",
+      "a": {
+       "who": "Jun Lee",
+       "at": "2026-12-04T13:40",
+       "re": "c3"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000n",
+        "text": "Fixed: it reuses the saved card and only asks if that one fails.",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "c4"
+     },
+     {
+      "id": "dc00000o",
+      "a": {
+       "who": "Jun Lee",
+       "at": "2026-12-05T08:20",
+       "about": "b-price",
+       "reacts": "question:Ada Kim,Grace Wu"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000p",
+        "text": "Before. People pick a cheaper time when they can see the difference.",
+        "tag": "h3"
+       }
+      },
+      "img": {},
+      "key": "c5"
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "proposal",
+  "comments"
+ ]
+}

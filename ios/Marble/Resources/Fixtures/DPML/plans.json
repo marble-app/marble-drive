@@ -1,0 +1,227 @@
+{
+ "dpml": "2.3",
+ "title": "Plans",
+ "root": {
+  "k": "doc",
+  "id": "aa000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "aa000001",
+    "text": "Choose a plan"
+   },
+   {
+    "k": "html",
+    "tag": "p",
+    "id": "aa000002",
+    "text": "Prices are per person, billed monthly. You can change plans at any time."
+   },
+   {
+    "k": "collection",
+    "id": "aa000003",
+    "a": {
+     "id": "plans",
+     "view": "compare",
+     "show": "price seats storage support history sso",
+     "data-marble-id": "aa000003"
+    },
+    "fields": [
+     {
+      "id": "aa000004",
+      "name": "title",
+      "type": "text",
+      "label": "Plan",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Plan",
+       "data-marble-id": "aa000004"
+      }
+     },
+     {
+      "id": "aa000005",
+      "name": "price",
+      "type": "money",
+      "label": "Price a month",
+      "a": {
+       "name": "price",
+       "type": "money",
+       "label": "Price a month",
+       "data-marble-id": "aa000005"
+      }
+     },
+     {
+      "id": "aa000006",
+      "name": "seats",
+      "type": "number",
+      "label": "Seats",
+      "a": {
+       "name": "seats",
+       "type": "number",
+       "label": "Seats",
+       "data-marble-id": "aa000006"
+      }
+     },
+     {
+      "id": "aa000007",
+      "name": "storage",
+      "type": "number",
+      "label": "Storage (GB)",
+      "a": {
+       "name": "storage",
+       "type": "number",
+       "label": "Storage (GB)",
+       "data-marble-id": "aa000007"
+      }
+     },
+     {
+      "id": "aa000008",
+      "name": "support",
+      "type": "choice",
+      "label": "Support",
+      "a": {
+       "name": "support",
+       "type": "choice",
+       "label": "Support",
+       "data-marble-id": "aa000008"
+      },
+      "options": [
+       {
+        "id": "aa000009",
+        "value": "email",
+        "label": "Email"
+       },
+       {
+        "id": "aa00000a",
+        "value": "chat",
+        "label": "Chat, weekdays"
+       },
+       {
+        "id": "aa00000b",
+        "value": "phone",
+        "label": "Phone, any time"
+       }
+      ]
+     },
+     {
+      "id": "aa00000c",
+      "name": "history",
+      "type": "text",
+      "label": "Version history",
+      "a": {
+       "name": "history",
+       "type": "text",
+       "label": "Version history",
+       "data-marble-id": "aa00000c"
+      }
+     },
+     {
+      "id": "aa00000d",
+      "name": "sso",
+      "type": "toggle",
+      "label": "Single sign-on",
+      "a": {
+       "name": "sso",
+       "type": "toggle",
+       "label": "Single sign-on",
+       "data-marble-id": "aa00000d"
+      }
+     },
+     {
+      "id": "aa00000e",
+      "name": "chosen",
+      "type": "toggle",
+      "label": "Your plan",
+      "a": {
+       "name": "chosen",
+       "type": "toggle",
+       "label": "Your plan",
+       "one": "",
+       "data-marble-id": "aa00000e"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "aa00000f",
+      "a": {
+       "price": "8",
+       "seats": "5",
+       "storage": "50",
+       "support": "email"
+      },
+      "t": {
+       "title": {
+        "id": "aa00000g",
+        "text": "Starter",
+        "tag": "h3"
+       },
+       "history": {
+        "id": "aa00000h",
+        "text": "30 days",
+        "tag": "span"
+       }
+      },
+      "img": {},
+      "key": "starter"
+     },
+     {
+      "id": "aa00000i",
+      "a": {
+       "price": "15",
+       "seats": "25",
+       "storage": "500",
+       "support": "chat",
+       "chosen": ""
+      },
+      "t": {
+       "title": {
+        "id": "aa00000j",
+        "text": "Team",
+        "tag": "h3"
+       },
+       "history": {
+        "id": "aa00000k",
+        "text": "1 year",
+        "tag": "span"
+       }
+      },
+      "img": {},
+      "key": "team"
+     },
+     {
+      "id": "aa00000l",
+      "a": {
+       "price": "28",
+       "seats": "250",
+       "storage": "2000",
+       "support": "phone",
+       "sso": ""
+      },
+      "t": {
+       "title": {
+        "id": "aa00000m",
+        "text": "Business",
+        "tag": "h3"
+       },
+       "history": {
+        "id": "aa00000n",
+        "text": "1 year",
+        "tag": "span"
+       }
+      },
+      "img": {},
+      "key": "business"
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "plans"
+ ]
+}

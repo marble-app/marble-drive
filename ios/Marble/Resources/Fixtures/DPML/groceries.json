@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Pizza night",
  "root": {
   "k": "doc",
@@ -211,7 +211,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "stat",
@@ -227,5 +228,8 @@
     "c": []
    }
   ]
- }
+ },
+ "ids": [
+  "buy"
+ ]
 }

@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Hiring",
  "root": {
   "k": "doc",
@@ -266,7 +266,8 @@
        }
       ],
       "c": [],
-      "actions": []
+      "actions": [],
+      "rules": []
      },
      {
       "k": "detail",
@@ -280,5 +281,8 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "people"
+ ]
 }

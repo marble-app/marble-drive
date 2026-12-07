@@ -1,0 +1,374 @@
+{
+ "dpml": "2.3",
+ "title": "Coffee in Seattle",
+ "root": {
+  "k": "doc",
+  "id": "dc000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "dc000001",
+    "text": "Coffee in Seattle"
+   },
+   {
+    "k": "overview-detail",
+    "id": "dc000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "dc000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "dc000003",
+      "a": {
+       "id": "cafes",
+       "view": "map",
+       "at-by": "at",
+       "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+       "credit": "© OpenStreetMap contributors",
+       "choose": "view:map,list",
+       "show": "hood",
+       "add": "Add a café",
+       "removable": "",
+       "data-marble-id": "dc000003"
+      },
+      "fields": [
+       {
+        "id": "dc000004",
+        "name": "title",
+        "type": "text",
+        "label": "Café",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Café",
+         "data-marble-id": "dc000004"
+        }
+       },
+       {
+        "id": "dc000005",
+        "name": "at",
+        "type": "place",
+        "label": "Where",
+        "a": {
+         "name": "at",
+         "type": "place",
+         "label": "Where",
+         "data-marble-id": "dc000005"
+        }
+       },
+       {
+        "id": "dc000006",
+        "name": "hood",
+        "type": "choice",
+        "label": "Neighbourhood",
+        "a": {
+         "name": "hood",
+         "type": "choice",
+         "label": "Neighbourhood",
+         "data-marble-id": "dc000006"
+        },
+        "options": [
+         {
+          "id": "dc000007",
+          "value": "capitol-hill",
+          "label": "Capitol Hill"
+         },
+         {
+          "id": "dc000008",
+          "value": "queen-anne",
+          "label": "Queen Anne"
+         },
+         {
+          "id": "dc000009",
+          "value": "fremont",
+          "label": "Fremont"
+         },
+         {
+          "id": "dc00000a",
+          "value": "pioneer-square",
+          "label": "Pioneer Square"
+         }
+        ]
+       },
+       {
+        "id": "dc00000b",
+        "name": "notes",
+        "type": "long-text",
+        "label": "Notes",
+        "a": {
+         "name": "notes",
+         "type": "long-text",
+         "label": "Notes",
+         "data-marble-id": "dc00000b"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "dc00000c",
+        "a": {
+         "at": "47.6141,-122.3270",
+         "hood": "capitol-hill"
+        },
+        "t": {
+         "title": {
+          "id": "dc00000d",
+          "text": "Victrola Coffee Roasters",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "dc00000e",
+          "text": "Big tables, good for an afternoon of reading.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dc00000f",
+        "a": {
+         "at": "47.6237,-122.3209",
+         "hood": "capitol-hill"
+        },
+        "t": {
+         "title": {
+          "id": "dc00000g",
+          "text": "Espresso Vivace",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "dc00000h",
+          "text": "A walk-up window on Broadway.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dc00000i",
+        "a": {
+         "at": "47.6390,-122.3567",
+         "hood": "queen-anne"
+        },
+        "t": {
+         "title": {
+          "id": "dc00000j",
+          "text": "Caffe Ladro",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dc00000k",
+        "a": {
+         "at": "47.6493,-122.3507",
+         "hood": "fremont"
+        },
+        "t": {
+         "title": {
+          "id": "dc00000l",
+          "text": "Milstead & Co.",
+          "tag": "h3"
+         },
+         "notes": {
+          "id": "dc00000m",
+          "text": "Under the Aurora bridge.",
+          "tag": "p"
+         }
+        },
+        "img": {}
+       },
+       {
+        "id": "dc00000n",
+        "a": {
+         "at": "47.5997,-122.3318",
+         "hood": "pioneer-square"
+        },
+        "t": {
+         "title": {
+          "id": "dc00000o",
+          "text": "Elm Coffee Roasters",
+          "tag": "h3"
+         }
+        },
+        "img": {}
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "dc00000p",
+      "a": {
+       "fields": "at hood notes",
+       "data-marble-id": "dc00000p"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "html",
+    "tag": "h2",
+    "id": "dc00000q",
+    "text": "Day trips"
+   },
+   {
+    "k": "collection",
+    "id": "dc00000r",
+    "a": {
+     "id": "trips",
+     "view": "map",
+     "at-by": "at",
+     "show": "kind",
+     "data-marble-id": "dc00000r"
+    },
+    "fields": [
+     {
+      "id": "dc00000s",
+      "name": "title",
+      "type": "text",
+      "label": "Place",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Place",
+       "data-marble-id": "dc00000s"
+      }
+     },
+     {
+      "id": "dc00000t",
+      "name": "at",
+      "type": "place",
+      "label": "Where",
+      "a": {
+       "name": "at",
+       "type": "place",
+       "label": "Where",
+       "data-marble-id": "dc00000t"
+      }
+     },
+     {
+      "id": "dc00000u",
+      "name": "kind",
+      "type": "choice",
+      "label": "Kind",
+      "a": {
+       "name": "kind",
+       "type": "choice",
+       "label": "Kind",
+       "data-marble-id": "dc00000u"
+      },
+      "options": [
+       {
+        "id": "dc00000v",
+        "value": "falls",
+        "label": "Waterfall"
+       },
+       {
+        "id": "dc00000w",
+        "value": "park",
+        "label": "Park"
+       },
+       {
+        "id": "dc00000x",
+        "value": "town",
+        "label": "Town"
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": "dc00000y",
+      "a": {
+       "at": "47.5417,-121.8377",
+       "kind": "falls"
+      },
+      "t": {
+       "title": {
+        "id": "dc00000z",
+        "text": "Snoqualmie Falls",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "dc000010",
+      "a": {
+       "at": "46.7853,-121.7353",
+       "kind": "park"
+      },
+      "t": {
+       "title": {
+        "id": "dc000011",
+        "text": "Paradise, Mount Rainier",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "dc000012",
+      "a": {
+       "at": "47.6229,-122.5110",
+       "kind": "town"
+      },
+      "t": {
+       "title": {
+        "id": "dc000013",
+        "text": "Bainbridge Island",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "dc000014",
+      "a": {
+       "at": "47.5962,-120.6615",
+       "kind": "town"
+      },
+      "t": {
+       "title": {
+        "id": "dc000015",
+        "text": "Leavenworth",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "dc000016",
+      "a": {
+       "at": "48.4062,-122.6432",
+       "kind": "park"
+      },
+      "t": {
+       "title": {
+        "id": "dc000017",
+        "text": "Deception Pass",
+        "tag": "h3"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [],
+    "actions": [],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "cafes",
+  "trips"
+ ]
+}

@@ -1,0 +1,205 @@
+{
+ "dpml": "2.3",
+ "title": "Snippets",
+ "root": {
+  "k": "doc",
+  "id": "dd000000",
+  "c": [
+   {
+    "k": "html",
+    "tag": "h1",
+    "id": "dd000001",
+    "text": "Snippets"
+   },
+   {
+    "k": "overview-detail",
+    "id": "dd000002",
+    "a": {
+     "open-in": "side-by-side",
+     "data-marble-id": "dd000002"
+    },
+    "c": [
+     {
+      "k": "collection",
+      "id": "dd000003",
+      "a": {
+       "id": "snippets",
+       "view": "list",
+       "search": "title code",
+       "filter": "language",
+       "show": "language code attachment",
+       "add": "New snippet",
+       "removable": "",
+       "data-marble-id": "dd000003"
+      },
+      "fields": [
+       {
+        "id": "dd000004",
+        "name": "title",
+        "type": "text",
+        "label": "Name",
+        "a": {
+         "name": "title",
+         "type": "text",
+         "label": "Name",
+         "data-marble-id": "dd000004"
+        }
+       },
+       {
+        "id": "dd000005",
+        "name": "language",
+        "type": "choice",
+        "label": "Language",
+        "a": {
+         "name": "language",
+         "type": "choice",
+         "label": "Language",
+         "data-marble-id": "dd000005"
+        },
+        "options": [
+         {
+          "id": "dd000006",
+          "value": "python",
+          "label": "Python"
+         },
+         {
+          "id": "dd000007",
+          "value": "js",
+          "label": "JavaScript"
+         },
+         {
+          "id": "dd000008",
+          "value": "sql",
+          "label": "SQL"
+         }
+        ]
+       },
+       {
+        "id": "dd000009",
+        "name": "code",
+        "type": "code",
+        "label": "Code",
+        "a": {
+         "name": "code",
+         "type": "code",
+         "label": "Code",
+         "data-marble-id": "dd000009"
+        }
+       },
+       {
+        "id": "dd00000a",
+        "name": "attachment",
+        "type": "file",
+        "label": "Attached file",
+        "a": {
+         "name": "attachment",
+         "type": "file",
+         "label": "Attached file",
+         "data-marble-id": "dd00000a"
+        }
+       }
+      ],
+      "items": [
+       {
+        "id": "dd00000b",
+        "a": {
+         "language": "python"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000c",
+          "text": "Retry with backoff",
+          "tag": "h3"
+         },
+         "code": {
+          "id": "dd00000d",
+          "text": "import time def retry(fn, tries=4, wait=0.5): for k in range(tries): try: return fn() except Exception: if k == tries - 1: raise time.sleep(wait * 2 ** k)",
+          "tag": "span"
+         }
+        },
+        "img": {},
+        "media": {
+         "attachment": {
+          "id": "dd00000e",
+          "tag": "a",
+          "src": "media/sample-log.txt",
+          "text": "sample-log.txt"
+         }
+        }
+       },
+       {
+        "id": "dd00000f",
+        "a": {
+         "language": "js"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000g",
+          "text": "Debounce",
+          "tag": "h3"
+         },
+         "code": {
+          "id": "dd00000h",
+          "text": "export function debounce(fn, ms) { let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); }; }",
+          "tag": "span"
+         }
+        },
+        "img": {},
+        "media": {
+         "attachment": {
+          "id": "dd00000i",
+          "tag": "a",
+          "src": "media/debounce.test.js",
+          "text": "debounce.test.js"
+         }
+        }
+       },
+       {
+        "id": "dd00000j",
+        "a": {
+         "language": "sql"
+        },
+        "t": {
+         "title": {
+          "id": "dd00000k",
+          "text": "Top customers",
+          "tag": "h3"
+         },
+         "code": {
+          "id": "dd00000l",
+          "text": "select customer, sum(total) as spent from orders group by customer order by spent desc limit 10;",
+          "tag": "span"
+         }
+        },
+        "img": {},
+        "media": {
+         "attachment": {
+          "id": "dd00000m",
+          "tag": "a",
+          "src": "media/orders-sample.csv",
+          "text": "orders-sample.csv"
+         }
+        }
+       }
+      ],
+      "c": [],
+      "actions": [],
+      "rules": []
+     },
+     {
+      "k": "detail",
+      "id": "dd00000n",
+      "a": {
+       "fields": "language code attachment",
+       "data-marble-id": "dd00000n"
+      },
+      "c": []
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "snippets"
+ ]
+}

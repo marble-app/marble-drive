@@ -1,0 +1,609 @@
+{
+ "dpml": "2.3",
+ "title": "Studio clients",
+ "root": {
+  "k": "doc",
+  "id": "ea000000",
+  "c": [
+   {
+    "k": "app",
+    "id": "ea000001",
+    "a": {
+     "id": "crm",
+     "label": "Clients",
+     "palette": "",
+     "data-marble-id": "ea000001"
+    },
+    "c": [
+     {
+      "k": "place",
+      "id": "ea000002",
+      "a": {
+       "label": "People",
+       "data-marble-id": "ea000002"
+      },
+      "c": [
+       {
+        "k": "html",
+        "tag": "h2",
+        "id": "ea000003",
+        "text": "People"
+       },
+       {
+        "k": "overview-detail",
+        "id": "ea000004",
+        "a": {
+         "open-in": "side-by-side",
+         "data-marble-id": "ea000004"
+        },
+        "c": [
+         {
+          "k": "collection",
+          "id": "ea000005",
+          "a": {
+           "id": "people",
+           "view": "list",
+           "show": "company stage chance",
+           "search": "title company",
+           "highlight": "called < today - #days",
+           "add": "Add a person",
+           "removable": "",
+           "help": "Anyone on the team can add a person. Move their stage as the work moves.",
+           "data-marble-id": "ea000005"
+          },
+          "fields": [
+           {
+            "id": "ea000006",
+            "name": "title",
+            "type": "text",
+            "label": "Name",
+            "a": {
+             "name": "title",
+             "type": "text",
+             "label": "Name",
+             "data-marble-id": "ea000006"
+            }
+           },
+           {
+            "id": "ea000007",
+            "name": "company",
+            "type": "text",
+            "label": "Company",
+            "a": {
+             "name": "company",
+             "type": "text",
+             "label": "Company",
+             "suggest": "#companies",
+             "help": "Start typing and pick a company you already have, so its people stay together.",
+             "data-marble-id": "ea000007"
+            }
+           },
+           {
+            "id": "ea000008",
+            "name": "email",
+            "type": "email",
+            "label": "Email",
+            "a": {
+             "name": "email",
+             "type": "email",
+             "label": "Email",
+             "data-marble-id": "ea000008"
+            }
+           },
+           {
+            "id": "ea000009",
+            "name": "stage",
+            "type": "choice",
+            "label": "Stage",
+            "a": {
+             "name": "stage",
+             "type": "choice",
+             "label": "Stage",
+             "as": "stages",
+             "help": "Lead: we have met. Talking: we are scoping work. Proposal: they have our numbers. Client: the work is signed.",
+             "data-marble-id": "ea000009"
+            },
+            "options": [
+             {
+              "id": "ea00000a",
+              "value": "lead",
+              "label": "Lead"
+             },
+             {
+              "id": "ea00000b",
+              "value": "talking",
+              "label": "Talking"
+             },
+             {
+              "id": "ea00000c",
+              "value": "proposal",
+              "label": "Proposal"
+             },
+             {
+              "id": "ea00000d",
+              "value": "client",
+              "label": "Client"
+             }
+            ]
+           },
+           {
+            "id": "ea00000e",
+            "name": "chance",
+            "type": "number",
+            "label": "Chance of work",
+            "a": {
+             "name": "chance",
+             "type": "number",
+             "label": "Chance of work",
+             "min": "0",
+             "max": "100",
+             "as": "ring",
+             "help": "Your best guess, in percent, that this turns into paid work this quarter.",
+             "data-marble-id": "ea00000e"
+            }
+           },
+           {
+            "id": "ea00000f",
+            "name": "called",
+            "type": "date",
+            "label": "Last call",
+            "a": {
+             "name": "called",
+             "type": "date",
+             "label": "Last call",
+             "data-marble-id": "ea00000f"
+            }
+           },
+           {
+            "id": "ea00000g",
+            "name": "notes",
+            "type": "long-text",
+            "label": "Notes",
+            "a": {
+             "name": "notes",
+             "type": "long-text",
+             "label": "Notes",
+             "data-marble-id": "ea00000g"
+            }
+           }
+          ],
+          "items": [
+           {
+            "id": "ea00000j",
+            "a": {
+             "stage": "proposal",
+             "chance": "70",
+             "email": "ana@northwindpress.example",
+             "called": "2026-12-01"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000k",
+              "text": "Ana Ruiz",
+              "tag": "h3"
+             },
+             "company": {
+              "id": "ea00000l",
+              "text": "Northwind Press",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000m",
+              "text": "Wants the catalogue redesign before the spring list.",
+              "tag": "p"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000n",
+            "a": {
+             "stage": "talking",
+             "chance": "40"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000o",
+              "text": "Ben Osei",
+              "tag": "h3"
+             },
+             "company": {
+              "id": "ea00000p",
+              "text": "Harbor Bakery",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000q",
+              "text": "Asked about a new menu board and a simple site.",
+              "tag": "p"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000r",
+            "a": {
+             "stage": "lead",
+             "chance": "15"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000s",
+              "text": "Chloe Martin",
+              "tag": "h3"
+             },
+             "company": {
+              "id": "ea00000t",
+              "text": "Northwind Press",
+              "tag": "span"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000u",
+            "a": {
+             "stage": "client",
+             "chance": "100",
+             "called": "2026-11-24"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000v",
+              "text": "Dev Patel",
+              "tag": "h3"
+             },
+             "company": {
+              "id": "ea00000w",
+              "text": "Lumen Clinic",
+              "tag": "span"
+             },
+             "notes": {
+              "id": "ea00000x",
+              "text": "Signage for the second clinic, due in March.",
+              "tag": "p"
+             }
+            },
+            "img": {}
+           },
+           {
+            "id": "ea00000y",
+            "a": {
+             "stage": "lead",
+             "chance": "20"
+            },
+            "t": {
+             "title": {
+              "id": "ea00000z",
+              "text": "Erin Walsh",
+              "tag": "h3"
+             }
+            },
+            "img": {}
+           }
+          ],
+          "c": [
+           {
+            "k": "action",
+            "id": "ea00000h",
+            "a": {
+             "label": "Log a call today",
+             "for": "item",
+             "set": "called=today",
+             "data-marble-id": "ea00000h"
+            },
+            "c": []
+           },
+           {
+            "k": "action",
+            "id": "ea00000i",
+            "a": {
+             "label": "Draft follow-ups to leads",
+             "data-marble-run": "For each person at the Lead stage, draft a short follow-up email and put it in their Notes.",
+             "data-marble-id": "ea00000i"
+            },
+            "c": []
+           }
+          ],
+          "actions": [
+           {
+            "k": "action",
+            "id": "ea00000h",
+            "a": {
+             "label": "Log a call today",
+             "for": "item",
+             "set": "called=today",
+             "data-marble-id": "ea00000h"
+            },
+            "c": []
+           },
+           {
+            "k": "action",
+            "id": "ea00000i",
+            "a": {
+             "label": "Draft follow-ups to leads",
+             "data-marble-run": "For each person at the Lead stage, draft a short follow-up email and put it in their Notes.",
+             "data-marble-id": "ea00000i"
+            },
+            "c": []
+           }
+          ],
+          "rules": []
+         },
+         {
+          "k": "detail",
+          "id": "ea000010",
+          "a": {
+           "id": "person",
+           "fields": "company email stage chance called notes",
+           "data-marble-id": "ea000010"
+          },
+          "c": []
+         }
+        ]
+       },
+       {
+        "k": "tour",
+        "id": "ea000011",
+        "a": {
+         "data-marble-id": "ea000011"
+        },
+        "c": [
+         {
+          "k": "tip",
+          "id": "ea000012",
+          "a": {
+           "for": "#people",
+           "label": "Your people",
+           "data-marble-id": "ea000012"
+          },
+          "text": "Everyone the studio works with. Press a name to see their details and notes.",
+          "c": []
+         },
+         {
+          "k": "tip",
+          "id": "ea000013",
+          "a": {
+           "for": "#person",
+           "label": "One person at a time",
+           "data-marble-id": "ea000013"
+          },
+          "text": "Change a stage or a chance here and the list follows. The question marks say what each field means.",
+          "c": []
+         },
+         {
+          "k": "tip",
+          "id": "ea000014",
+          "a": {
+           "for": "#companies",
+           "label": "Companies, and a quick way around",
+           "data-marble-id": "ea000014"
+          },
+          "text": "Companies keep everyone from one place together. Press Ctrl K (⌘K on a Mac) to jump to any person, company or action.",
+          "c": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "k": "place",
+      "id": "ea000015",
+      "a": {
+       "label": "Companies",
+       "data-marble-id": "ea000015"
+      },
+      "c": [
+       {
+        "k": "html",
+        "tag": "h2",
+        "id": "ea000016",
+        "text": "Companies"
+       },
+       {
+        "k": "collection",
+        "id": "ea000017",
+        "a": {
+         "id": "companies",
+         "view": "data-table",
+         "show": "city contact health",
+         "add": "Add a company",
+         "data-marble-id": "ea000017"
+        },
+        "fields": [
+         {
+          "id": "ea000018",
+          "name": "title",
+          "type": "text",
+          "label": "Company",
+          "a": {
+           "name": "title",
+           "type": "text",
+           "label": "Company",
+           "data-marble-id": "ea000018"
+          }
+         },
+         {
+          "id": "ea000019",
+          "name": "city",
+          "type": "text",
+          "label": "City",
+          "a": {
+           "name": "city",
+           "type": "text",
+           "label": "City",
+           "data-marble-id": "ea000019"
+          }
+         },
+         {
+          "id": "ea00001a",
+          "name": "contact",
+          "type": "text",
+          "label": "Main contact",
+          "a": {
+           "name": "contact",
+           "type": "text",
+           "label": "Main contact",
+           "suggest": "#people",
+           "data-marble-id": "ea00001a"
+          }
+         },
+         {
+          "id": "ea00001b",
+          "name": "health",
+          "type": "number",
+          "label": "Health",
+          "a": {
+           "name": "health",
+           "type": "number",
+           "label": "Health",
+           "min": "0",
+           "max": "10",
+           "as": "bar",
+           "help": "How the relationship is going, from 0 (at risk) to 10 (strong). Set it after each call.",
+           "data-marble-id": "ea00001b"
+          }
+         }
+        ],
+        "items": [
+         {
+          "id": "ea00001c",
+          "a": {
+           "health": "8"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001d",
+            "text": "Northwind Press",
+            "tag": "h3"
+           },
+           "city": {
+            "id": "ea00001e",
+            "text": "Portland",
+            "tag": "span"
+           },
+           "contact": {
+            "id": "ea00001f",
+            "text": "Ana Ruiz",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001g",
+          "a": {
+           "health": "5"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001h",
+            "text": "Harbor Bakery",
+            "tag": "h3"
+           },
+           "city": {
+            "id": "ea00001i",
+            "text": "Astoria",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ea00001j",
+          "a": {
+           "health": "9"
+          },
+          "t": {
+           "title": {
+            "id": "ea00001k",
+            "text": "Lumen Clinic",
+            "tag": "h3"
+           },
+           "city": {
+            "id": "ea00001l",
+            "text": "Salem",
+            "tag": "span"
+           },
+           "contact": {
+            "id": "ea00001m",
+            "text": "Dev Patel",
+            "tag": "span"
+           }
+          },
+          "img": {}
+         }
+        ],
+        "c": [],
+        "actions": [],
+        "rules": []
+       }
+      ]
+     },
+     {
+      "k": "place",
+      "id": "ea00001n",
+      "a": {
+       "label": "Follow-ups",
+       "data-marble-id": "ea00001n"
+      },
+      "c": [
+       {
+        "k": "html",
+        "tag": "h2",
+        "id": "ea00001o",
+        "text": "Follow-ups"
+       },
+       {
+        "k": "form",
+        "id": "ea00001p",
+        "a": {
+         "data-marble-id": "ea00001p"
+        },
+        "c": [
+         {
+          "id": "ea00001q",
+          "name": "days",
+          "type": "number",
+          "label": "Call again after",
+          "a": {
+           "name": "days",
+           "type": "number",
+           "label": "Call again after",
+           "value": "14",
+           "min": "1",
+           "help": "Days without a call before a person is marked in the People list.",
+           "data-marble-id": "ea00001q"
+          },
+          "k": "field"
+         },
+         {
+          "id": "ea00001r",
+          "name": "who",
+          "type": "text",
+          "label": "Who calls by default",
+          "a": {
+           "name": "who",
+           "type": "text",
+           "label": "Who calls by default",
+           "suggest": "#people",
+           "hint": "Pick someone from People, or type a name.",
+           "data-marble-id": "ea00001r"
+          },
+          "k": "field"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "crm",
+  "people",
+  "person",
+  "companies"
+ ]
+}

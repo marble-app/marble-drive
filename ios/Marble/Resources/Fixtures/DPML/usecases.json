@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Paper board",
  "root": {
   "k": "doc",
@@ -135,7 +135,8 @@
        }
       ],
       "c": [],
-      "actions": []
+      "actions": [],
+      "rules": []
      },
      {
       "k": "detail",
@@ -233,7 +234,8 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    },
    {
     "k": "html",
@@ -357,8 +359,14 @@
      }
     ],
     "c": [],
-    "actions": []
+    "actions": [],
+    "rules": []
    }
   ]
- }
+ },
+ "ids": [
+  "claims",
+  "themes",
+  "scenarios"
+ ]
 }

@@ -91,4 +91,31 @@ final class DPMLPageTests: XCTestCase {
         }
         _ = client
     }
+
+    /// A line of words holding values, straight in <body>, is its own region:
+    /// it reaches the phone whole (its words, its values in place, its when),
+    /// and its values read the collection the board's region holds.
+    func testALineOfWordsCountsAnotherRegion() async throws {
+        let client = DemoDriveClient()
+        let engine = PageEngine(path: "Work/Sprint Board", client: client)
+        try await wait("the page to describe itself") { region(engine) != nil }
+        func all(_ nodes: [PageNode]) -> [PageNode] { nodes.flatMap { ($0.k == "dpml" ? [$0] : []) + all($0.c ?? []) } }
+        let regions = all(try XCTUnwrap(engine.tree).nodes)
+        let board = try XCTUnwrap(regions.first { $0.key == "m:sb-board" })
+        let lineNode = try XCTUnwrap(regions.first { $0.dpml?.contains("tasks are done") == true }, "the line is read as a region of its own")
+        let shared = DPPageRegions()
+        let boardDoc = try DPDocument(json: XCTUnwrap(board.dpml), sink: DPLogSink())
+        let lineDoc = try DPDocument(json: XCTUnwrap(lineNode.dpml), sink: DPLogSink())
+        shared.set(board.key, boardDoc)
+        shared.set(lineNode.key, lineDoc)
+        lineDoc.outside = { [weak lineDoc] id in shared.element(id, except: lineDoc) }
+        let line = try XCTUnwrap(lineDoc.root.children.first)
+        XCTAssertEqual(line.kind, "html")
+        XCTAssertEqual(line.attrs["when"], "count(#tasks) > 0", "the line keeps its when")
+        XCTAssertEqual(line.runs.compactMap(\.text).joined(), " of  tasks are done.", "the line keeps its words")
+        let values = line.runs.compactMap(\.valueAttrs).map { DPValueView.text($0, doc: lineDoc) }
+        XCTAssertEqual(values, ["1", "4"], "its values count #tasks in the board's region")
+        XCTAssertTrue(lineDoc.shows(line), "its when reads the board's region too")
+        _ = client
+    }
 }

@@ -1,0 +1,364 @@
+{
+ "dpml": "2.3",
+ "title": "Notifications",
+ "root": {
+  "k": "doc",
+  "id": "ec000000",
+  "c": [
+   {
+    "k": "app",
+    "id": "ec000001",
+    "a": {
+     "id": "notify",
+     "nav": "tabs",
+     "data-marble-id": "ec000001"
+    },
+    "c": [
+     {
+      "k": "place",
+      "id": "ec000002",
+      "a": {
+       "label": "Notifications",
+       "badge": "count(#notices where !seen)",
+       "data-marble-id": "ec000002"
+      },
+      "c": [
+       {
+        "k": "collection",
+        "id": "ec000003",
+        "a": {
+         "id": "notices",
+         "view": "list",
+         "group-by": "at",
+         "sort-by": "at:desc",
+         "show": "source at",
+         "highlight": "!seen",
+         "filter": "source",
+         "page-size": "6",
+         "empty": "Nothing new. Notifications from your apps land here.",
+         "data-marble-id": "ec000003"
+        },
+        "fields": [
+         {
+          "id": "ec000004",
+          "name": "title",
+          "type": "text",
+          "label": "What happened",
+          "a": {
+           "name": "title",
+           "type": "text",
+           "label": "What happened",
+           "data-marble-id": "ec000004"
+          }
+         },
+         {
+          "id": "ec000005",
+          "name": "source",
+          "type": "choice",
+          "label": "From",
+          "a": {
+           "name": "source",
+           "type": "choice",
+           "label": "From",
+           "data-marble-id": "ec000005"
+          },
+          "options": [
+           {
+            "id": "ec000006",
+            "value": "calendar",
+            "label": "Calendar"
+           },
+           {
+            "id": "ec000007",
+            "value": "review",
+            "label": "Design review"
+           },
+           {
+            "id": "ec000008",
+            "value": "approvals",
+            "label": "Approvals"
+           },
+           {
+            "id": "ec000009",
+            "value": "build",
+            "label": "Builds"
+           }
+          ]
+         },
+         {
+          "id": "ec00000a",
+          "name": "at",
+          "type": "datetime",
+          "label": "When",
+          "a": {
+           "name": "at",
+           "type": "datetime",
+           "label": "When",
+           "format": "ago",
+           "data-marble-id": "ec00000a"
+          }
+         },
+         {
+          "id": "ec00000b",
+          "name": "seen",
+          "type": "toggle",
+          "label": "Seen",
+          "a": {
+           "name": "seen",
+           "type": "toggle",
+           "label": "Seen",
+           "data-marble-id": "ec00000b"
+          }
+         }
+        ],
+        "items": [
+         {
+          "id": "ec00000f",
+          "a": {
+           "source": "review",
+           "at": "2026-12-06T09:42"
+          },
+          "t": {
+           "title": {
+            "id": "ec00000g",
+            "text": "Jun replied to your comment on the booking screen",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ec00000h",
+          "a": {
+           "source": "approvals",
+           "at": "2026-12-06T09:10"
+          },
+          "t": {
+           "title": {
+            "id": "ec00000i",
+            "text": "Your request for a second monitor was approved",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ec00000j",
+          "a": {
+           "source": "build",
+           "at": "2026-12-06T08:55",
+           "seen": ""
+          },
+          "t": {
+           "title": {
+            "id": "ec00000k",
+            "text": "The simulator build is green",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ec00000l",
+          "a": {
+           "source": "calendar",
+           "at": "2026-12-05T17:30"
+          },
+          "t": {
+           "title": {
+            "id": "ec00000m",
+            "text": "Design review moved to Tuesday at 10",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ec00000n",
+          "a": {
+           "source": "review",
+           "at": "2026-12-05T15:05",
+           "seen": ""
+          },
+          "t": {
+           "title": {
+            "id": "ec00000o",
+            "text": "Grace resolved two comments",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         },
+         {
+          "id": "ec00000p",
+          "a": {
+           "source": "build",
+           "at": "2026-12-04T11:20",
+           "seen": ""
+          },
+          "t": {
+           "title": {
+            "id": "ec00000q",
+            "text": "Nightly build failed, then passed on retry",
+            "tag": "h3"
+           }
+          },
+          "img": {}
+         }
+        ],
+        "c": [
+         {
+          "k": "action",
+          "id": "ec00000c",
+          "a": {
+           "label": "Mark all as seen",
+           "where": "!seen",
+           "set": "seen",
+           "says": "All marked as seen",
+           "data-marble-id": "ec00000c"
+          },
+          "c": []
+         },
+         {
+          "k": "action",
+          "id": "ec00000d",
+          "a": {
+           "label": "Clear seen",
+           "where": "seen",
+           "remove": "",
+           "confirm": "Clear every notification you have seen?",
+           "data-marble-id": "ec00000d"
+          },
+          "c": []
+         },
+         {
+          "k": "action",
+          "id": "ec00000e",
+          "a": {
+           "label": "Seen",
+           "for": "item",
+           "where": "!seen",
+           "set": "seen",
+           "key": "s",
+           "data-marble-id": "ec00000e"
+          },
+          "c": []
+         }
+        ],
+        "actions": [
+         {
+          "k": "action",
+          "id": "ec00000c",
+          "a": {
+           "label": "Mark all as seen",
+           "where": "!seen",
+           "set": "seen",
+           "says": "All marked as seen",
+           "data-marble-id": "ec00000c"
+          },
+          "c": []
+         },
+         {
+          "k": "action",
+          "id": "ec00000d",
+          "a": {
+           "label": "Clear seen",
+           "where": "seen",
+           "remove": "",
+           "confirm": "Clear every notification you have seen?",
+           "data-marble-id": "ec00000d"
+          },
+          "c": []
+         },
+         {
+          "k": "action",
+          "id": "ec00000e",
+          "a": {
+           "label": "Seen",
+           "for": "item",
+           "where": "!seen",
+           "set": "seen",
+           "key": "s",
+           "data-marble-id": "ec00000e"
+          },
+          "c": []
+         }
+        ],
+        "rules": []
+       }
+      ]
+     },
+     {
+      "k": "place",
+      "id": "ec00000r",
+      "a": {
+       "label": "Settings",
+       "data-marble-id": "ec00000r"
+      },
+      "c": [
+       {
+        "k": "form",
+        "id": "ec00000s",
+        "a": {
+         "labels": "left",
+         "data-marble-id": "ec00000s"
+        },
+        "c": [
+         {
+          "id": "ec00000t",
+          "name": "digest",
+          "type": "choice",
+          "label": "Send a digest",
+          "a": {
+           "name": "digest",
+           "type": "choice",
+           "label": "Send a digest",
+           "value": "daily",
+           "data-marble-id": "ec00000t"
+          },
+          "options": [
+           {
+            "id": "ec00000u",
+            "value": "never",
+            "label": "Never"
+           },
+           {
+            "id": "ec00000v",
+            "value": "daily",
+            "label": "Every morning"
+           },
+           {
+            "id": "ec00000w",
+            "value": "weekly",
+            "label": "Monday mornings"
+           }
+          ],
+          "k": "field"
+         },
+         {
+          "id": "ec00000x",
+          "name": "quiet",
+          "type": "toggle",
+          "label": "Quiet after 6 pm",
+          "a": {
+           "name": "quiet",
+           "type": "toggle",
+           "label": "Quiet after 6 pm",
+           "value": "",
+           "data-marble-id": "ec00000x"
+          },
+          "k": "field"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "ids": [
+  "notify",
+  "notices"
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Review screenshots",
  "root": {
   "k": "doc",
@@ -251,8 +251,12 @@
       },
       "c": []
      }
-    ]
+    ],
+    "rules": []
    }
   ]
- }
+ },
+ "ids": [
+  "shots"
+ ]
 }

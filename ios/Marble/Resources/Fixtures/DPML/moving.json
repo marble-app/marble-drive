@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Moving the studio",
  "root": {
   "k": "doc",
@@ -281,7 +281,8 @@
             },
             "c": []
            }
-          ]
+          ],
+          "rules": []
          },
          {
           "k": "detail",
@@ -485,7 +486,8 @@
          }
         ],
         "c": [],
-        "actions": []
+        "actions": [],
+        "rules": []
        }
       ]
      },
@@ -546,5 +548,10 @@
     ]
    }
   ]
- }
+ },
+ "ids": [
+  "boxes",
+  "furniture",
+  "day-notes"
+ ]
 }

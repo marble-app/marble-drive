@@ -16,6 +16,8 @@ struct DPTreeJSON: Decodable {
     /// The page's base URL (document.baseURI), which the reader adds: what a
     /// picture's src resolves against, as the page's own images do.
     var base: String? = nil
+    /// 2.3: every element id on the page, so a tip or contents list can point at it.
+    var ids: [String]? = nil
 }
 
 struct DPRawNode: Decodable {
@@ -36,6 +38,10 @@ struct DPRawNode: Decodable {
     let label: String?
     /// Words with bold, italics, links or code: their inner markup (the reader adds it).
     var html: String? = nil
+    /// 2.3: a dp-sheet's cells; a dp-picture's SVG (a collection's, or one standing alone).
+    var cells: [DPRawCell]? = nil
+    var picture: DPRawPicture? = nil
+    var svg: DPRawSVG? = nil
     // a form's field (k "field") carries the field's own keys
     let name: String?
     let type: String?
@@ -53,6 +59,38 @@ struct DPRawField: Decodable {
     let options: [DPRawOption]?
     /// A records field's own fields: the shape of every record's nested collection.
     let fields: [DPRawField]?
+    /// 2.3: the picture every nested record is drawn with.
+    var picture: DPRawPicture? = nil
+}
+
+/// 2.3: a dp-sheet's cell: words, or a calc over cells and ranges.
+struct DPRawCell: Decodable {
+    let id: String?
+    let at: String
+    let text: String
+    let calc: String?
+}
+
+/// 2.3: a dp-picture, and the SVG it holds, filled in per record.
+struct DPRawPicture: Decodable {
+    let id: String?
+    let a: [String: String]?
+    let svg: DPRawSVG?
+}
+
+final class DPRawSVG: Decodable {
+    let tag: String
+    let a: [String: String]
+    let c: [DPRawSVG]?
+    let text: String?
+}
+
+/// 2.3: a file, audio or video field's element.
+struct DPRawMedia: Decodable {
+    let id: String?
+    let tag: String
+    let src: String
+    let text: String
 }
 
 struct DPRawOption: Decodable {
@@ -63,6 +101,8 @@ struct DPRawOption: Decodable {
     let limit: Double?
     /// The options a record may move to from this one.
     let to: [String]?
+    /// 2.3: offered only while this holds on the record (or form).
+    var when: String? = nil
 }
 
 /// A record's nested collection, as the file holds it: its own element's
@@ -95,6 +135,7 @@ struct DPRawItem: Decodable {
     let img: [String: DPRawImage]?
     let key: String?
     let sub: [String: DPRawNested]?
+    var media: [String: DPRawMedia]? = nil
 }
 
 struct DPRawRun: Decodable {
@@ -111,6 +152,46 @@ struct DPOption: Identifiable, Equatable {
     let label: String
     var limit: Int? = nil
     var to: [String]? = nil
+    /// 2.3: offered only while this holds.
+    var when: String? = nil
+}
+
+/// 2.3: an SVG node of a dp-picture, its attributes and words holding
+/// `{expression}` holes worked out per record.
+struct DPSVGNode: Equatable {
+    var tag: String
+    var attrs: [String: String]
+    var children: [DPSVGNode]
+    var text: String?
+
+    init(_ r: DPRawSVG) {
+        tag = r.tag
+        attrs = r.a
+        children = (r.c ?? []).map(DPSVGNode.init)
+        text = r.text
+    }
+}
+
+struct DPPictureTemplate: Equatable {
+    let id: String
+    let attrs: [String: String]
+    let svg: DPSVGNode?
+}
+
+/// 2.3: a sheet's cell.
+struct DPCell: Equatable, Identifiable {
+    var id: String
+    var at: String
+    var text: String
+    var calc: String?
+}
+
+/// 2.3: a file, audio or video field's element.
+struct DPMedia: Equatable {
+    var id: String
+    var tag: String
+    var src: String
+    var text: String
 }
 
 struct DPField: Identifiable, Equatable {
@@ -123,6 +204,8 @@ struct DPField: Identifiable, Equatable {
     let options: [DPOption]
     /// A records field's own fields.
     var fields: [DPField] = []
+    /// 2.3: a records field's picture, for each nested record.
+    var picture: DPPictureTemplate? = nil
 
     var isWords: Bool { type == "text" || type == "long-text" }
     /// Kept as an attribute on the record (not words, a picture or records).
@@ -138,6 +221,8 @@ struct DPField: Identifiable, Equatable {
     static func list(_ s: String?) -> [String] { (s ?? "").split(whereSeparator: { $0.isWhitespace }).map(String.init) }
     var isTitle: Bool { role == "title" || (role == nil && name == "title") }
     func option(_ value: String?) -> DPOption? { options.first { $0.value == value } }
+    /// The same field read as another type.
+    func withType(_ t: String) -> DPField { DPField(id: id, name: name, type: t, label: label, role: role, attrs: attrs, options: options) }
 }
 
 struct DPText: Equatable {
@@ -181,6 +266,12 @@ final class DPItem: Identifiable {
     var key: String?
     /// Its nested collections, one per records field, by field name.
     var sub: [String: DPNode] = [:]
+    /// 2.3: its file, audio and video elements, by field name.
+    var media: [String: DPMedia] = [:]
+    /// 2.3: a derived group's records (`records` in an expression).
+    @ObservationIgnored var groupRecords: (fields: [DPField], items: [DPItem])?
+    /// 2.3: worked out from the page (a derived collection's), never edited.
+    var isDerived = false
 
     init(id: String, attrs: [String: String] = [:], texts: [String: DPText] = [:], images: [String: DPImage] = [:], order: [String] = [], key: String? = nil) {
         self.id = id
@@ -218,6 +309,11 @@ final class DPNode: Identifiable {
     /// A collection's schema and records.
     var fields: [DPField]
     var items: [DPItem]
+    /// 2.3: a dp-sheet's cells; a collection's dp-picture (or a picture's own);
+    /// a dp-suggest's options.
+    var cells: [DPCell] = []
+    var picture: DPPictureTemplate?
+    var options: [DPOption] = []
     /// A form's field (kind "field"): its definition; its value is attrs["value"].
     var field: DPField?
     @ObservationIgnored weak var parent: DPNode?
@@ -279,8 +375,9 @@ enum DPDecode {
     static func field(_ f: DPRawField) -> DPField {
         let name = f.name ?? ""
         var out = DPField(id: id(f.id), name: name, type: f.type ?? "text", label: f.label ?? name, role: f.role,
-                          attrs: f.a ?? [:], options: (f.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label, limit: $0.limit.map { Int($0) }, to: $0.to) })
+                          attrs: f.a ?? [:], options: (f.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label, limit: $0.limit.map { Int($0) }, to: $0.to, when: $0.when) })
         out.fields = (f.fields ?? []).map(field)
+        out.picture = f.picture.map(picture)
         return out
     }
 
@@ -293,6 +390,12 @@ enum DPDecode {
         return a
     }
 
+    static func picture(_ p: DPRawPicture) -> DPPictureTemplate {
+        var a = p.a ?? [:]
+        a.removeValue(forKey: "data-marble-id")
+        return DPPictureTemplate(id: id(p.id), attrs: a, svg: p.svg.map(DPSVGNode.init))
+    }
+
     static func item(_ r: DPRawItem, fields: [DPField] = []) -> DPItem {
         var texts: [String: DPText] = [:]
         for (k, t) in r.t {
@@ -303,6 +406,7 @@ enum DPDecode {
         var attrs = r.a
         attrs.removeValue(forKey: "data-marble-id")
         let it = DPItem(id: id(r.id), attrs: attrs, texts: texts, images: images, key: r.key)
+        for (k, m) in r.media ?? [:] { it.media[k] = DPMedia(id: id(m.id), tag: m.tag, src: m.src, text: m.text) }
         for f in fields where f.type == "records" {
             let raw = r.sub?[f.name]
             let n = DPNode(id: id(raw?.id), kind: "collection", attrs: nestedAttrs(f, file: raw?.a ?? [:]))
@@ -330,6 +434,10 @@ enum DPDecode {
         n.href = r.href
         n.label = r.label
         n.html = r.html.flatMap { markup($0, words: r.text) }
+        n.cells = (r.cells ?? []).map { DPCell(id: id($0.id), at: $0.at, text: $0.text, calc: $0.calc) }
+        if let p = r.picture { n.picture = picture(p) }
+        else if r.k == "picture" { n.picture = DPPictureTemplate(id: n.id, attrs: attrs, svg: r.svg.map(DPSVGNode.init)) }
+        if r.k == "suggest" { n.options = (r.options ?? []).map { DPOption(id: id($0.id), value: $0.value, label: $0.label) } }
         n.runs = (r.runs ?? []).enumerated().map { i, run in
             var va = run.value?.a
             va?.removeValue(forKey: "data-marble-id")

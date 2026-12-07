@@ -1,5 +1,5 @@
 {
- "dpml": "2.2",
+ "dpml": "2.3",
  "title": "Workspace settings",
  "root": {
   "k": "doc",
@@ -187,5 +187,6 @@
     ]
    }
   ]
- }
+ },
+ "ids": []
 }
