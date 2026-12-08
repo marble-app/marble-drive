@@ -12,10 +12,13 @@ import { createStreams } from '../server/streams.js';
 const MIN = 60_000;
 function setup() {
   const clock = { t: 1_000_000 };
-  const streams = createStreams({ unusedMs: 15 * MIN, now: () => clock.t, schedule: null });
-  const open = (query = '', headers = {}) => {
-    const url = new URL(`http://x/events?${query}`);
-    const req = { headers };
+  const said = [];
+  const streams = createStreams({ unusedMs: 15 * MIN, now: () => clock.t, schedule: null, log: { log: (line) => said.push(line) } });
+  // `socket`: carried over the tab's socket (server/socket.js), whose
+  // requests know their tab.
+  const open = (query = '', headers = {}, { path = '/events', socket = null } = {}) => {
+    const url = new URL(`http://x${path}?${query}`);
+    const req = socket ? { headers, marbleTab: () => socket } : { headers };
     const res = Object.assign(new EventEmitter(), {
       written: '',
       ended: false,
@@ -26,7 +29,7 @@ function setup() {
     if (admitted) streams.track(req, res, url);
     return { admitted, res };
   };
-  return { clock, streams, open };
+  return { clock, streams, open, said };
 }
 
 test('a used tab keeps its stream; a tab unused for 15 minutes loses it', () => {
@@ -74,4 +77,37 @@ test('a stream that closes itself is no longer counted', () => {
   const s = open('tab=ccc');
   s.res.emit('close');
   assert.equal(streams.count, 0);
+});
+
+test('a tab holds three copies of a stream at most: the oldest past that is closed, and stays closed', () => {
+  const { streams, open, said } = setup();
+  const copies = [];
+  for (let i = 0; i < 6; i += 1) copies.push(open(`app=Agents&client=c1&since=${i}&tab=ddd`));
+  assert.deepEqual(copies.map((c) => c.res.ended), [true, true, true, false, false, false], 'the newest three stay');
+  assert.equal(streams.count, 3);
+  const marker = /^id: (.+)$/m.exec(copies[0].res.written)?.[1];
+  assert.ok(marker, 'a closed copy is given an id to come back with');
+  assert.equal(open('app=Agents&client=c1&since=0&tab=ddd', { 'last-event-id': marker }).admitted, false, 'and its reconnect gets 204');
+  assert.equal(said.length, 1, 'said once in the log');
+  assert.match(said[0], /tab ddd opened 4 copies of \/events\?app=Agents&client=c1/);
+});
+
+test('copies are counted per tab and per stream; resuming elsewhere is the same stream', () => {
+  const { streams, open } = setup();
+  for (let i = 0; i < 3; i += 1) open(`drive=1&client=c1&tab=eee`);
+  for (let i = 0; i < 3; i += 1) open(`all=1&tab=eee`, {}, { path: '/agent/events' });
+  for (let i = 0; i < 3; i += 1) open(`conversation=x&after=${i}&tab=eee`, {}, { path: '/agent/events' });
+  for (let i = 0; i < 3; i += 1) open(`drive=1&client=c1&tab=fff`);
+  assert.equal(streams.count, 12, 'three of each, in each tab, all kept');
+  assert.equal(streams.mostInOneTab, 9);
+  open(`conversation=x&after=9&tab=eee`, {}, { path: '/agent/events' });
+  assert.equal(streams.count, 12, 'a fourth with another resume point is still a fourth copy');
+});
+
+test('streams over the tab\'s socket take no room in the browser and are not counted as copies', () => {
+  const { streams, open } = setup();
+  const carried = [];
+  for (let i = 0; i < 5; i += 1) carried.push(open('drive=1&client=c1&tab=ggg', {}, { socket: 'ggg' }));
+  assert.equal(carried.some((c) => c.res.ended), false);
+  assert.equal(streams.mostInOneTab, 0);
 });
