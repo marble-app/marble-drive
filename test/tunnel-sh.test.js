@@ -180,3 +180,64 @@ test_('an unknown verb is a usage error', { skip }, async () => {
   assert.match(res.stderr, /usage/);
 });
 }
+
+// The PC's `direct`: the drive's own name on its tunnel, with no Worker in
+// front. cloudflared is a stand-in that says what it was asked and shows the
+// config it was given.
+{
+  const script = path.resolve(import.meta.dirname, '../linux/systemd/tunnel.sh');
+  const skip = !has('bash') && 'no bash';
+  const fake = () => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'tunnel-bin-'));
+    fs.writeFileSync(path.join(bin, 'cloudflared'), [
+      '#!/usr/bin/env bash',
+      'echo "cloudflared $*"',
+      'if [[ "$*" == *"route dns"* ]]; then cat "$HOME/.cloudflared/marble-bryan.yml"; fi',
+      'exit 0',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    return bin;
+  };
+  const run = (args, files = {}, bin = null) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tunnel-home-'));
+    for (const [rel, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true });
+      fs.writeFileSync(path.join(home, rel), text);
+    }
+    const env = { ...process.env, HOME: home, ...(bin ? { PATH: `${bin}:${process.env.PATH}` } : {}) };
+    const res = spawnSync('bash', [script, ...args], { env, encoding: 'utf8' });
+    fs.rmSync(home, { recursive: true, force: true });
+    return res;
+  };
+  const tunnelOnly = 'tunnel: x\ncredentials-file: /x.json\ningress:\n  - hostname: pc-bryan.marbledrive.app\n    service: http://127.0.0.1:4401\n  - service: http_status:404\n';
+
+  test('pc: direct refuses a name the Worker still routes', { skip }, () => {
+    const res = run(['direct', 'www']);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /still routes www\.marbledrive\.app\/\*/);
+  });
+
+  test('pc: direct needs the tunnel set up first', { skip }, () => {
+    const res = run(['direct', 'bryan']);
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /setup bryan pc-bryan\.marbledrive\.app/);
+  });
+
+  test('pc: direct puts the drive\'s own name on the tunnel, once, and points its DNS there', { skip }, () => {
+    const bin = fake();
+    try {
+      const res = run(['direct', 'bryan'], { [CONFIG]: tunnelOnly }, bin);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /cloudflared tunnel route dns --overwrite-dns marble-bryan-pc bryan\.marbledrive\.app/);
+      const rules = res.stdout.match(/- hostname: \S+|- service: \S+/g);
+      assert.deepEqual(rules, ['- hostname: pc-bryan.marbledrive.app', '- hostname: bryan.marbledrive.app', '- service: http_status:404']);
+      assert.match(res.stdout, /bryan\.marbledrive\.app\n    service: http:\/\/127\.0\.0\.1:4401/);
+
+      const again = run(['direct', 'bryan'], { [CONFIG]: res.stdout.slice(res.stdout.indexOf('tunnel: x')).split('\nbryan.marbledrive.app ->')[0] + '\n' }, bin);
+      assert.equal(again.status, 0, again.stderr);
+      assert.equal(again.stdout.match(/- hostname: bryan\.marbledrive\.app/g).length, 1, 'not added twice');
+    } finally {
+      fs.rmSync(bin, { recursive: true, force: true });
+    }
+  });
+}

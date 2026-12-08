@@ -503,7 +503,9 @@ names and taking over a drive on a request are not built.
 - **The PC's tunnel** (`linux/systemd/tunnel.sh`, the same verbs and the same
   refusals) is `marble-<name>-pc` for `pc-<name>.marbledrive.app`, run by
   systemd as `marble-drive-tunnel-<name>`; its settings file is
-  `pc-<name>.env`. `DRIVES` names it as the drive's `pc` home. The 503 for a
+  `pc-<name>.env`. `DRIVES` names it as the drive's `pc` home. The owner's
+  drive is on it by its own name too, with no Worker (`tunnel.sh direct`,
+  "The owner's drive, straight to the PC", below). The 503 for a
   home out of reach names the PC when the PC is home.
 - **The tunnel** (`macos/launchd/tunnel.sh`). Once, after `cloudflared tunnel
   login` (pick the `marbledrive.app` zone): `zsh macos/launchd/tunnel.sh setup
@@ -549,6 +551,47 @@ names and taking over a drive on a request are not built.
   for that name; deploy the Worker. For its Mac home, run `tunnel.sh setup
   <name> mac-<name>.marbledrive.app` and `install <name>` on the Mac (any name
   but `bryan` goes to port 4402, as `home.sh`).
+
+### The owner's drive, straight to the PC
+
+Since 2026-12-08 `bryan.marbledrive.app` doesn't pass through the Worker. The
+owner uses the drive only from their own machines, with the drive at home on
+the PC, so the name points at the PC's tunnel (`marble-bryan-pc`) beside the
+tunnel's own `pc-bryan.marbledrive.app`. The browser reaches the PC through
+Cloudflare's proxy and the tunnel, which have no daily quota.
+
+**Why.** Every request through the Worker counts against the Workers Free plan's
+100,000 a day, and that quota is shared with the lease API. Each of the
+drive's requests passed through it: pages, `/tab/alive`, every stream
+reconnect. On 2026-12-08 the owner's own tabs used up the day's quota. From
+then until midnight UTC, Cloudflare answered every request with error 1027,
+both the drive at `bryan.marbledrive.app` and the lease. Hub uploads waited
+too ("the lease answered 429").
+
+**How.** `linux/systemd/tunnel.sh direct bryan` adds the rule for
+`bryan.marbledrive.app` to `~/.cloudflared/marble-bryan.yml` and points its DNS
+record at the tunnel (`--overwrite-dns`). Then `tunnel.sh restart bryan`. The
+Worker route for `bryan.marbledrive.app/*` is commented out in
+`worker/wrangler.toml`, and it also has to be deleted at Cloudflare (zone
+`marbledrive.app`, Workers Routes): a route there still runs the Worker,
+whatever the DNS record says. `direct` refuses while `wrangler.toml` still
+routes the name.
+
+**What it changes.** The host sees `Host: bryan.marbledrive.app` from
+cloudflared, where it used to see `X-Forwarded-Host`. It reads either one
+(`server/sessions.js`, `server/connector/routes.js`), so origin checks, the
+`__Host-` cookie, passkeys (`server/passkeys.js`: one drive at every one of its
+addresses), share links and the Claude connector are unchanged. The Worker
+still serves the lease API on workers.dev, `marbledrive.app` and `www.`, and
+its five-minute cron. With the PC off, the name gets Cloudflare's own error
+page (1033) in place of the Worker's "out of reach" page.
+
+**To move the drive off the PC** (to the Mac or Fly; `tools/drive-home.mjs`),
+first put the route line back in `worker/wrangler.toml` and deploy the Worker
+(`cd worker && npx wrangler@latest deploy`). With the route back, the Worker
+answers for the name and routes by the lease again, and the DNS record can
+stay as it is. Without it, the name keeps reaching the PC, which then stands
+by.
 
 ### Accounts and the door
 
