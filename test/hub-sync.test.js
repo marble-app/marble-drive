@@ -54,7 +54,7 @@ test('scan counts files and documents, and skips what is left out', async () => 
   assert.equal(counts.documents, 3);
   assert.ok(counts.newest > 0);
   assert.deepEqual(EXCLUDES, [
-    '/.marble/agents/host.lock', '/.marble/usage/**', '/.marble/console/backups/**',
+    '/.marble/agents/host.lock', '/.marble/usage/**', '/.marble/console/backups/**', '/.marble/uploads/**',
     'node_modules/**', '.venv/**', '__pycache__/**', '.pytest_cache/**',
   ]);
 });
@@ -75,6 +75,27 @@ test('scan leaves out folders a tool rebuilds, at any depth, and keeps .git', as
   // A file list from before this release named them: they are neither sent nor removed.
   const listed = { ...byPath, 'Ai2/kb/.venv/lib/old.py': [1, 1], 'node_modules/x/y.js': [1, 1] };
   assert.deepEqual(compare(byPath, listed), { differ: [], extra: [] });
+});
+
+test('an upload still arriving is left out, and one in an older file list is neither sent nor removed', async () => {
+  const root = await fixture();
+  await put(root, '.marble/uploads/09cccb9216aed14ff276e8d5.part', 'half a video');
+  await put(root, '.marble/uploads/09cccb9216aed14ff276e8d5.json', '{}');
+  await put(root, 'Videos/talk.mp4', 'a finished upload');
+  const { files, byPath } = await scan(root);
+  assert.equal(files, 5);
+  assert.deepEqual(Object.keys(byPath).filter((rel) => rel.includes('uploads') || rel.startsWith('Videos/')), ['Videos/talk.mp4']);
+  const listed = { ...byPath, '.marble/uploads/c5faeffaa5b4b465bc2d723a.part': [1, 1] };
+  assert.deepEqual(compare(byPath, listed), { differ: [], extra: [] });
+});
+
+test('on R2 a file set aside is copied in parts, so a big one answers within PATIENCE', async () => {
+  const run = async () => ({ stdout: 'obscured\n' });
+  const s = { HUB_DRIVE: 'bryan', HUB_BACKEND: 'r2', R2_BUCKET: 'b', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', HUB_PASSPHRASE: 'p', HUB_SALT: 'q' };
+  const env = await rcloneEnv(s, run);
+  assert.equal(env.RCLONE_CONFIG_HUBRAW_TYPE, 's3');
+  assert.equal(env.RCLONE_CONFIG_HUBRAW_COPY_CUTOFF, '64Mi');
+  assert.equal(PATIENCE.RCLONE_TIMEOUT, '10s', 'the patience it has to fit');
 });
 
 test('a round trip leaves rebuilt folders on both sides alone', needsRclone, async () => {

@@ -29,15 +29,18 @@ import path from 'node:path';
 // another home a branch that was never pushed lives only there.
 export const REBUILT = ['node_modules', '.venv', '__pycache__', '.pytest_cache'];
 const rebuilt = new Set(REBUILT);
+// `.marble/uploads/` holds uploads still arriving (server/uploads.js): a
+// finished one is linked into its folder and goes up from there. A part file
+// of a big upload is hundreds of MB, sent again each pass while it grows.
 export const EXCLUDES = [
-  '/.marble/agents/host.lock', '/.marble/usage/**', '/.marble/console/backups/**',
+  '/.marble/agents/host.lock', '/.marble/usage/**', '/.marble/console/backups/**', '/.marble/uploads/**',
   ...REBUILT.map((name) => `${name}/**`),
 ];
 /** `rel` is a path in the drive; a folder's ends in '/'. */
 const inRebuilt = (rel) => rel.split('/').slice(0, -1).some((part) => rebuilt.has(part));
 const excluded = (rel) =>
   rel === '.marble/agents/host.lock' || rel.startsWith('.marble/usage/') || rel.startsWith('.marble/console/backups/')
-  || inRebuilt(rel);
+  || rel.startsWith('.marble/uploads/') || inRebuilt(rel);
 const filters = () => EXCLUDES.flatMap((pattern) => ['--exclude', pattern]);
 const stampOf = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
@@ -164,6 +167,12 @@ export async function rcloneEnv(s, run = rclone) {
     RCLONE_CONFIG_HUBRAW_SECRET_ACCESS_KEY: s.R2_SECRET_ACCESS_KEY,
     RCLONE_CONFIG_HUBRAW_ENDPOINT: `https://${s.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
     RCLONE_CONFIG_HUBRAW_NO_CHECK_BUCKET: 'true',
+    // A file set aside (sync's --backup-dir, a move to the trash) is copied
+    // on R2's side, and R2 answers a copy only once it is done: an 850 MB
+    // one takes longer than PATIENCE allows, so it was given up every time
+    // and the whole upload with it (19 hours without one, the PC,
+    // 2026-12-08). Copied in parts this size, each answers in time.
+    RCLONE_CONFIG_HUBRAW_COPY_CUTOFF: '64Mi',
   };
 }
 
