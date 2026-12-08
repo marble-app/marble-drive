@@ -115,6 +115,10 @@
     }
 
     _open(wake) {
+      // The one underneath is let go first. A refused EventSource is over
+      // already, but a refused carrier stream is not: the socket would open it
+      // again at its next wake, unheard (221 of them in one tab, 2026-12-08).
+      this._rest();
       const address = this._address(wake);
       const stream = carried();
       let native = null;
@@ -188,6 +192,13 @@
       reopening = null;
       if (resting) return;
       for (const source of all) if (idle(source)) source._open(true);
+      // The carrier's own streams (the document's) are not ours to reopen:
+      // it is asked to try again the ones the host refused.
+      try {
+        window.marble?.stream?.wake?.();
+      } catch {
+        // A carrier without it tries them at its next wake.
+      }
     });
     return reopening;
   }
