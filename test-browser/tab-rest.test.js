@@ -148,3 +148,59 @@ test('a tab the host gave up on (it looked forgotten) gets its streams back when
     await strict.close();
   }
 });
+
+for (const transport of ['socket', 'eventsource']) {
+  test(`a stream the host refused leaves nothing behind, through any number of rests (${transport})`, async () => {
+    // A stream reopened after the host refused it replaces the refused one.
+    // The refused one used to stay with the layer underneath or above (the
+    // tab's socket, tab-rest), which opened it again at every wake, unheard:
+    // on 2026-12-08 an Agents tab whose socket had fallen back to EventSources
+    // held 221 such streams, and the browser had no room left for the page's
+    // own requests.
+    const strict = await startDrive({
+      env: { MARBLE_DRIVE_STREAM_UNUSED_MINUTES: '0.03', MARBLE_DRIVE_TAB_IDLE_MINUTES: '10', MARBLE_DRIVE_TAB_HIDDEN_SECONDS: '0.2' },
+    });
+    try {
+      const { page } = await strict.newPage();
+      if (transport === 'eventsource') {
+        await page.addInitScript(() => sessionStorage.setItem('marble:sync-ws-off', String(Date.now() + 3_600_000)));
+      }
+      await page.goto(`${strict.base}/a/garden`);
+      await page.waitForFunction(() => Boolean(window.marbleTabRest && window.marble?.agent));
+      await page.evaluate(() => window.marble.agent.on('*', () => {}));
+      assert.equal(await page.evaluate(() => window.marble.stream.transport), transport);
+      const count = async () => (await (await fetch(`${strict.base}/health`)).json()).streams;
+      const most = async (ms) => {
+        let n = 0;
+        for (const end = Date.now() + ms; Date.now() < end;) {
+          n = Math.max(n, await count());
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        return n;
+      };
+      const setVisibility = (state) => page.evaluate((s) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => s === 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+      const usual = await most(800);
+      assert.ok(usual >= 2, `the page's document and agent streams: ${usual}`);
+
+      for (let round = 1; round <= 2; round += 1) {
+        // Forgotten by the host, its reconnects refused, then used again.
+        await until(async () => (await count()) === 0, `round ${round}: the host to close the tab's streams`, 10_000);
+        await page.waitForTimeout(5_000);
+        await page.mouse.move(50 + round, 60);
+        await page.mouse.move(70 + round, 80);
+        assert.equal(await most(700), usual, `round ${round}: every stream back once the tab is used, once each`);
+        // A rest and a wake.
+        await setVisibility('hidden');
+        await until(async () => (await count()) === 0, `round ${round}: a hidden tab to close its streams`);
+        await setVisibility('visible');
+        assert.equal(await most(700), usual, `round ${round}: every stream back when shown, once each`);
+      }
+    } finally {
+      await strict.close();
+    }
+  });
+}
