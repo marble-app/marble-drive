@@ -6,6 +6,7 @@
 # is not routed through the Worker.
 #
 #   linux/systemd/tunnel.sh setup <name> <hostname>   once: create the tunnel, write its config, route DNS
+#   linux/systemd/tunnel.sh direct <name>       put <name>.marbledrive.app on this tunnel too, with no Worker
 #   linux/systemd/tunnel.sh check <name>        would install/start/restart be allowed (below)?
 #   linux/systemd/tunnel.sh install|start|restart <name>
 #   linux/systemd/tunnel.sh stop|status|logs|uninstall <name>
@@ -106,7 +107,10 @@ setup() {
   local host="${1:-}"
   [[ -n $host ]] || { echo "usage: tunnel.sh setup <name> <hostname>   (e.g. setup bryan pc-bryan.marbledrive.app)" >&2; return 2; }
   # A name the front door Worker routes must keep its DNS: pointing it at this
-  # tunnel would skip the Worker (and every drive behind that name).
+  # tunnel would skip the Worker (and every drive behind that name). A route
+  # commented out in wrangler.toml counts too: the front door takes that name
+  # back when it is switched on again. `direct` is the one way to put the
+  # drive's own name on this tunnel.
   local routed
   routed="$(sed -n 's#.*pattern *= *"\([^"/]*\)/\*".*#\1#p' "$repo/worker/wrangler.toml" 2>/dev/null)"
   [[ -n $routed ]] || { echo "tunnel: cannot read the Worker's routes in $repo/worker/wrangler.toml" >&2; return 1; }
@@ -150,6 +154,45 @@ YML
   echo "next: linux/systemd/tunnel.sh install $name"
 }
 
+# The drive's own name (<name>.marbledrive.app) on this tunnel beside the
+# tunnel's own, so the owner's browsers reach the PC with no Worker in front
+# (docs/HOSTING.md, "The owner's drive, straight to the PC"). Refused while
+# worker/wrangler.toml still routes that name. The route must be gone at
+# Cloudflare too: a Worker route there still wins over the DNS record.
+direct() {
+  local host="$name.marbledrive.app"
+  if grep -Eq "^[[:space:]]*\{[[:space:]]*pattern[[:space:]]*=[[:space:]]*\"${host//./\\.}/\*\"" "$repo/worker/wrangler.toml" 2>/dev/null; then
+    echo "tunnel: refusing: worker/wrangler.toml still routes $host/* through the front door Worker; comment that route out (and delete it at Cloudflare) first" >&2
+    return 2
+  fi
+  [[ -f $config ]] || { echo "tunnel: no $config yet: run linux/systemd/tunnel.sh setup $name pc-$name.marbledrive.app first" >&2; return 1; }
+  local port
+  port=$(config_port) || return 1
+  need_cloudflared || return 1
+  if ! grep -Eq "^[[:space:]]*-[[:space:]]*hostname:[[:space:]]*${host//./\\.}[[:space:]]*$" "$config"; then
+    local tmp="$config.tmp.$$"
+    awk -v host="$host" -v port="$port" -v name="$name" '
+      !done && /^[[:space:]]*-?[[:space:]]*service:[[:space:]]*http_status:/ {
+        print "  # The drive by its own name, straight to this PC with no Worker in front"
+        print "  # (linux/systemd/tunnel.sh direct " name "): " host "/* must have no Worker route."
+        print "  - hostname: " host
+        print "    service: http://127.0.0.1:" port
+        done = 1
+      }
+      { print }
+      END { if (!done) exit 1 }' "$config" > "$tmp" || {
+      rm -f "$tmp"
+      echo "tunnel: $config has no last rule (service: http_status:404) to put $host before" >&2
+      return 1
+    }
+    mv "$tmp" "$config"
+  fi
+  cloudflared tunnel --config "$config" ingress validate >/dev/null || { echo "tunnel: cloudflared does not accept $config" >&2; return 1; }
+  cloudflared tunnel route dns --overwrite-dns "$tunnel" "$host" || { echo "tunnel: could not point $host at $tunnel" >&2; return 1; }
+  echo "$host -> $tunnel -> http://127.0.0.1:$port; config $config"
+  echo "next: linux/systemd/tunnel.sh restart $name, and delete any Worker route for $host/* at Cloudflare (zone marbledrive.app, Workers Routes): one there still wins over this record"
+}
+
 ready() {
   gated || return 1
   [[ -f $config ]] || { echo "tunnel: no $config yet: run linux/systemd/tunnel.sh setup $name <hostname>" >&2; return 1; }
@@ -172,6 +215,7 @@ wait_running() {
 
 case "$verb" in
   setup) setup "${3:-}" ;;
+  direct) direct ;;
   check) ready && echo "$tunnel may run: $settings sets a passphrase and the drive behind the tunnel asks for it" ;;
   install|start) ready && need_cloudflared && render && sc enable --quiet "$unit" && sc restart "$unit" && wait_running ;;
   restart) ready && need_cloudflared && { [[ -f $unit_file ]] || render; } && sc restart "$unit" && wait_running ;;
@@ -179,5 +223,5 @@ case "$verb" in
   status) echo "$unit $(sc is-active "$unit" 2>/dev/null) host $(hostname_of || true) -> 127.0.0.1:$port" ;;
   logs) tail -f -n 80 "$log" ;;
   uninstall) sc disable --now "$unit" 2>/dev/null; rm -f "$unit_file"; sc daemon-reload; echo "$tunnel uninstalled; the tunnel and its DNS record stay at Cloudflare (cloudflared tunnel delete $tunnel removes it)" ;;
-  *) echo "usage: tunnel.sh <setup|check|install|start|stop|restart|status|logs|uninstall> <name> [<hostname>]" >&2; exit 2 ;;
+  *) echo "usage: tunnel.sh <setup|direct|check|install|start|stop|restart|status|logs|uninstall> <name> [<hostname>]" >&2; exit 2 ;;
 esac

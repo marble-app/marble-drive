@@ -18,7 +18,14 @@ workers_dev = true
 routes = [
   { pattern = "marbledrive.app/*", zone_name = "marbledrive.app" },
   { pattern = "www.marbledrive.app/*", zone_name = "marbledrive.app" },
-  { pattern = "bryan.marbledrive.app/*", zone_name = "marbledrive.app" },
+  # The owner's drive goes straight to the PC (2026-12-08): its name is on the
+  # PC's tunnel (linux/systemd/tunnel.sh direct bryan), with no Worker in
+  # front. Every request through this Worker counts against the Free plan's
+  # 100,000 a day, shared with the lease API; one day of the owner's own tabs
+  # used it all, and the drive answered Cloudflare's 1027 until midnight UTC.
+  # Put this line back and deploy only to move the drive off the PC
+  # (docs/HOSTING.md, "The owner's drive, straight to the PC").
+  # { pattern = "bryan.marbledrive.app/*", zone_name = "marbledrive.app" },
   # The door (docs/ACCOUNTS.md, "To turn it on"): every drive name comes
   # through here, so a drive made by sign-up needs no route of its own. Turn
   # it on only after routes with no Worker for pc-bryan.marbledrive.app/*,
