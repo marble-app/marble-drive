@@ -10,7 +10,7 @@
 (() => {
   if (window.__dpmlKit) return;
   window.__dpmlKit = true;
-  const VOCAB = {"VERSION":"2.3","COMPACT_BELOW":600,"PATTERNS":{"app":{"atlas":"app-shell","tag":"dp-app","dims":{"nav":{"values":["sidebar","tabs","none"],"default":"sidebar","names":{"sidebar":"Sidebar","tabs":"Tabs","none":"None"},"fits":{"sidebar":[{"as":"sidebar","needs":760},{"as":"tab-bar","needs":0}],"tabs":[{"as":"tabs","needs":600},{"as":"tab-bar","needs":0}],"none":[{"as":"none","needs":0}]}}},"state":{"current":"look"},"swift":{"sidebar":"NavigationSplitView","tab-bar":"TabView","tabs":"TabView (.sidebarAdaptable)"}},"overview-detail":{"atlas":"overview-detail","tag":"dp-overview-detail","dims":{"open-in":{"values":["side-by-side","push","pop-up","in-place"],"default":"side-by-side","names":{"side-by-side":"Side by side","push":"Push","pop-up":"Pop-up","in-place":"In place"},"fits":{"side-by-side":[{"as":"side-by-side","needs":"overview"},{"as":"dialog","needs":600},{"as":"push","needs":0}],"push":[{"as":"push","needs":0}],"pop-up":[{"as":"dialog","needs":600},{"as":"sheet","needs":0}],"in-place":[{"as":"in-place","needs":0}]}}},"state":{"open":"look"},"swift":{"side-by-side":"NavigationSplitView","push":"NavigationStack + navigationDestination","dialog":".sheet (form sheet)","sheet":".sheet with detents","in-place":"DisclosureGroup"}},"detail":{"atlas":"property-inspector","tag":"dp-detail","dims":{},"attrs":["fields"]},"tabs":{"atlas":"tabs","tag":"dp-tabs","dims":{"style":{"values":["segmented","underline"],"default":"segmented","names":{"segmented":"Segmented","underline":"Underline"},"fits":{"segmented":[{"as":"segmented","needs":"labels"},{"as":"menu","needs":0}],"underline":[{"as":"underline","needs":"labels"},{"as":"menu","needs":0}]}}},"state":{"current":"look"},"swift":{"segmented":"Picker(.segmented)","underline":"Picker(.segmented)","menu":"Picker(.menu)"}},"dashboard":{"atlas":"dashboard","tag":"dp-dashboard","dims":{"arrangement":{"values":["grid","column"],"default":"grid","names":{"grid":"Grid","column":"Column"},"fits":{"grid":[{"as":"grid","needs":600},{"as":"column","needs":0}],"column":[{"as":"column","needs":0}]}}},"swift":{"grid":"LazyVGrid(.adaptive(minimum: 260))","column":"VStack"}},"form":{"atlas":"form","tag":"dp-form","dims":{"labels":{"values":["top","left"],"default":"top","names":{"top":"Above the field","left":"Beside the field"},"fits":{"top":[{"as":"top","needs":0}],"left":[{"as":"left","needs":560},{"as":"top","needs":0}]}},"commit":{"values":["instant"],"default":"instant","names":{"instant":"As you go"},"fits":{"instant":[{"as":"instant","needs":0}]}}},"swift":{"top":"Form","left":"Form + LabeledContent"}},"collection":{"atlas":"browse-collections","tag":"dp-collection","dims":{"view":{"values":["list","task-list","cards","kanban-board","data-table","calendar","timeline","chart","tree","thread","focus","matrix","canvas","pivot","compare","graph","slots","map","player"],"default":"list","names":{"list":"List","task-list":"Checklist","cards":"Cards","kanban-board":"Board","data-table":"Table","calendar":"Calendar","timeline":"Timeline","chart":"Chart","tree":"Tree","thread":"Thread","focus":"One at a time","matrix":"Grid","canvas":"Plan","pivot":"Grid by two","compare":"Compare","graph":"Graph","slots":"Times","map":"Map","player":"Player"},"atlas":{"list":"feed","task-list":"task-list","cards":"card","kanban-board":"kanban-board","data-table":"data-table","calendar":"calendar","timeline":"gantt-timeline","chart":"chart","tree":"tree-view","thread":"chat-thread","focus":"carousel","matrix":"task-list","canvas":"zoomable-canvas","pivot":"pivot-table","compare":"comparison-table","graph":"node-editor","slots":"availability-picker","map":"map-explorer","player":"media-player"},"fits":{"list":[{"as":"list","needs":0}],"task-list":[{"as":"task-list","needs":0}],"cards":[{"as":"cards","needs":0}],"kanban-board":[{"as":"columns","needs":"groups"},{"as":"paged","needs":0}],"data-table":[{"as":"table","needs":"columns"},{"as":"stacked","needs":0}],"calendar":[{"as":"calendar","needs":0}],"timeline":[{"as":"timeline","needs":480},{"as":"lanes","needs":0}],"chart":[{"as":"chart","needs":0}],"tree":[{"as":"tree","needs":0}],"thread":[{"as":"thread","needs":0}],"focus":[{"as":"focus","needs":0}],"matrix":[{"as":"matrix","needs":"days"},{"as":"matrix-week","needs":0}],"canvas":[{"as":"canvas","needs":420},{"as":"placed-list","needs":0}],"pivot":[{"as":"pivot","needs":"cells"},{"as":"pivot-list","needs":0}],"compare":[{"as":"compare","needs":"compare"},{"as":"compare-one","needs":0}],"graph":[{"as":"graph","needs":480},{"as":"graph-list","needs":0}],"slots":[{"as":"slots","needs":512},{"as":"slots-agenda","needs":0}],"map":[{"as":"map","needs":300},{"as":"map-list","needs":0}],"player":[{"as":"player-wide","needs":720},{"as":"player","needs":0}]}},"span":{"values":["month","week","agenda"],"default":"month","names":{"month":"Month","week":"Week","agenda":"Agenda"},"fits":{"month":[{"as":"month","needs":448},{"as":"agenda","needs":0}],"week":[{"as":"week","needs":600},{"as":"agenda","needs":0}],"agenda":[{"as":"agenda","needs":0}]}},"scale":{"values":["day","week","month","all"],"default":"all","names":{"day":"Day","week":"Week","month":"Month","all":"Whole"},"fits":{"day":[{"as":"day","needs":0}],"week":[{"as":"week","needs":0}],"month":[{"as":"month","needs":0}],"all":[{"as":"all","needs":0}]}},"mark":{"values":["bar","line","table"],"default":"bar","names":{"bar":"Bars","line":"Lines","table":"Table"},"fits":{"bar":[{"as":"bar","needs":0}],"line":[{"as":"line","needs":0}],"table":[{"as":"table","needs":0}]}},"density":{"values":["compact","standard","comfortable"],"default":"standard","names":{"compact":"Compact","standard":"Standard","comfortable":"Comfortable"},"fits":{"compact":[{"as":"compact","needs":0}],"standard":[{"as":"standard","needs":0}],"comfortable":[{"as":"comfortable","needs":0}]}},"reorder":{"values":["manual","none"],"default":"manual","names":{"manual":"By hand","none":"Fixed"},"fits":{"manual":[{"as":"manual","needs":0}],"none":[{"as":"none","needs":0}]}}},"attrs":["group-by","sort-by","show","add","removable","empty","field","where","filter","filtered","search","highlight","cover","numbered","date-by","end-by","color-by","start-by","x","y","bucket","parent-by","author-by","time-by","me","by","days","x-by","y-by","w-by","h-by","unit","width","height","background","rows-by","cols-by","value","summary","unique","derive","log","limit","page-size","page","picked","links-by","context","window","advance","reply-by","resolve-by","on-by","run","at-by","tiles","credit","center","zoom","src-by","now-by"],"state":{"filtered":"look","page":"look","picked":"look","window":"look","center":"look","zoom":"look"},"viewAttrs":{"calendar":["date-by"],"timeline":["start-by"],"chart":["x"],"tree":["parent-by"],"matrix":["by"],"canvas":["x-by","y-by"],"pivot":["rows-by","cols-by"],"graph":["links-by"],"slots":["start-by"],"map":["at-by"],"player":["src-by"]},"fieldChoices":["group-by","sort-by"],"room":{"boardColumn":236,"boardGap":10,"tableTitle":220,"tableField":120,"tablePad":24,"matrixName":160,"matrixDay":30,"pivotRow":140,"pivotCell":64,"compareRow":140,"compareCol":170},"swift":{"list":"List","task-list":"List + Toggle rows","cards":"LazyVGrid(.adaptive(minimum: 220))","columns":"ScrollView { HStack of column Lists }","paged":"Picker(.segmented) over one column","table":"Table","stacked":"List of cards","calendar":"LazyVGrid of 7 days / agenda List","timeline":"Canvas or GeometryReader bars by lane","lanes":"List by lane","chart":"Swift Charts (BarMark, LineMark)","tree":"OutlineGroup / List(children:)","thread":"ScrollView of bubbles + composer","focus":"one record + toolbar keys","matrix":"Grid of day cells","canvas":"ZStack positioned by fields","compare":"Grid: a label column and a column per record","compare-one":"TabView(.page) of records, differences marked","graph":"Canvas edges under positioned nodes","graph-list":"List with linked chips","slots":"Grid of days by times","slots-agenda":"List by day","map":"MapKit Map with Annotation per record","map-list":"List with coordinates","player":"AVPlayer stage over a reorderable List","player-wide":"HStack: stage and queue"}},"stat":{"atlas":"stat-tile","tag":"dp-stat","dims":{"as":{"values":["tile","bar","ring"],"default":"tile","names":{"tile":"Number","bar":"Bar","ring":"Ring"},"fits":{"tile":[{"as":"tile","needs":0}],"bar":[{"as":"bar","needs":0}],"ring":[{"as":"ring","needs":0}]}}},"attrs":["of","measure","where","format","label","max"],"swift":{"stat":"LabeledContent / Gauge","bar":"ProgressView(value:total:)","ring":"Gauge(.accessoryCircularCapacity)"}},"value":{"atlas":"stat-tile","tag":"dp-value","dims":{},"attrs":["of","measure","where","format"]},"island":{"atlas":null,"tag":"dp-island","dims":{},"attrs":["alt"],"swift":{"island":"WKWebView, or the alt text"}},"view":{"atlas":"coordinated-views","tag":"dp-view","dims":{},"attrs":["of"],"borrows":"collection"},"action":{"atlas":"bulk-actions","tag":"dp-action","dims":{},"attrs":["label","set","remove","confirm","key","for","where","run","of","add","with","says"]},"steps":{"atlas":"wizard","tag":"dp-steps","dims":{"style":{"values":["numbered","bar"],"default":"numbered","names":{"numbered":"Numbered","bar":"Bar"},"fits":{"numbered":[{"as":"numbered","needs":480},{"as":"bar","needs":0}],"bar":[{"as":"bar","needs":0}]}}},"state":{"current":"file"},"swift":{"numbered":"step header + NavigationStack","bar":"ProgressView + title"}},"document":{"atlas":"document-editor","tag":"dp-document","dims":{"size":{"values":["small","standard","large"],"default":"standard","names":{"small":"Small","standard":"Standard","large":"Large"},"fits":{"small":[{"as":"small","needs":0}],"standard":[{"as":"standard","needs":0}],"large":[{"as":"large","needs":0}]}},"measure":{"values":["narrow","standard","wide"],"default":"standard","names":{"narrow":"Narrow","standard":"Standard","wide":"Wide"},"fits":{"narrow":[{"as":"narrow","needs":0}],"standard":[{"as":"standard","needs":0}],"wide":[{"as":"wide","needs":640},{"as":"standard","needs":0}]}}},"attrs":["read","at"],"swift":{"document":"TextEditor per block (AttributedString)","read":"ScrollView of Text, scrollPosition kept"}},"contents":{"atlas":"contextual-help","tag":"dp-contents","dims":{},"attrs":["for"],"swift":{"contents":"List of headings, scrollTo on press"}},"picture":{"atlas":"card","tag":"dp-picture","dims":{},"attrs":[],"swift":{"picture":"Canvas drawing the SVG subset"}},"sheet":{"atlas":"spreadsheet","tag":"dp-sheet","dims":{},"attrs":["cols","rows","head","widths"],"swift":{"sheet":"ScrollView([.horizontal, .vertical]) { Grid }"}},"cell":{"atlas":"spreadsheet","tag":"dp-cell","dims":{},"attrs":["at","calc"]},"banner":{"atlas":"banner","tag":"dp-banner","dims":{"tone":{"values":["note","good","warn","bad"],"default":"note","names":{"note":"Note","good":"Good","warn":"Warning","bad":"Problem"},"fits":{"note":[{"as":"note","needs":0}],"good":[{"as":"good","needs":0}],"warn":[{"as":"warn","needs":0}],"bad":[{"as":"bad","needs":0}]}}},"attrs":["dismiss","dismissed"],"state":{"dismissed":"look"},"swift":{"banner":"a tinted row with its words and actions"}},"tour":{"atlas":"onboarding-tour","tag":"dp-tour","dims":{},"attrs":["seen"],"state":{"seen":"look"},"swift":{"tour":".popoverTip (TipKit-like) in order"}},"tip":{"atlas":"onboarding-tour","tag":"dp-tip","dims":{},"attrs":["for","label"]},"suggest":{"atlas":"suggestion-chips","tag":"dp-suggest","dims":{},"attrs":["for","send"],"swift":{"suggest":"ScrollView(.horizontal) of Buttons"}},"rule":{"atlas":"form","tag":"dp-rule","dims":{},"attrs":["test","says","for","refuse"]}},"FIELD_TYPES":["text","long-text","choice","toggle","person","date","number","money","url","image","datetime","time","email","tags","color","range","rating","dates","ref","refs","records","month","referrers","place","code","file","audio","video","reactions","anchor"],"GROUPABLE":["choice","person","ref","date","datetime","toggle"]};
+  const VOCAB = {"VERSION":"2.3","COMPACT_BELOW":600,"PATTERNS":{"app":{"atlas":"app-shell","tag":"dp-app","dims":{"nav":{"values":["sidebar","tabs","none"],"default":"sidebar","names":{"sidebar":"Sidebar","tabs":"Tabs","none":"None"},"fits":{"sidebar":[{"as":"sidebar","needs":760},{"as":"tab-bar","needs":0}],"tabs":[{"as":"tabs","needs":600},{"as":"tab-bar","needs":0}],"none":[{"as":"none","needs":0}]}}},"state":{"current":"look"},"swift":{"sidebar":"NavigationSplitView","tab-bar":"TabView","tabs":"TabView (.sidebarAdaptable)"}},"overview-detail":{"atlas":"overview-detail","tag":"dp-overview-detail","dims":{"open-in":{"values":["side-by-side","push","pop-up","in-place"],"default":"side-by-side","names":{"side-by-side":"Side by side","push":"Push","pop-up":"Pop-up","in-place":"In place"},"fits":{"side-by-side":[{"as":"side-by-side","needs":"overview"},{"as":"dialog","needs":600},{"as":"push","needs":0}],"push":[{"as":"push","needs":0}],"pop-up":[{"as":"dialog","needs":600},{"as":"sheet","needs":0}],"in-place":[{"as":"in-place","needs":0}]}}},"state":{"open":"look"},"swift":{"side-by-side":"NavigationSplitView","push":"NavigationStack + navigationDestination","dialog":".sheet (form sheet)","sheet":".sheet with detents","in-place":"DisclosureGroup"}},"detail":{"atlas":"property-inspector","tag":"dp-detail","dims":{},"attrs":["fields"]},"tabs":{"atlas":"tabs","tag":"dp-tabs","dims":{"style":{"values":["segmented","underline"],"default":"segmented","names":{"segmented":"Segmented","underline":"Underline"},"fits":{"segmented":[{"as":"segmented","needs":"labels"},{"as":"menu","needs":0}],"underline":[{"as":"underline","needs":"labels"},{"as":"menu","needs":0}]}}},"state":{"current":"look"},"swift":{"segmented":"Picker(.segmented)","underline":"Picker(.segmented)","menu":"Picker(.menu)"}},"dashboard":{"atlas":"dashboard","tag":"dp-dashboard","dims":{"arrangement":{"values":["grid","column"],"default":"grid","names":{"grid":"Grid","column":"Column"},"fits":{"grid":[{"as":"grid","needs":600},{"as":"column","needs":0}],"column":[{"as":"column","needs":0}]}}},"swift":{"grid":"LazyVGrid(.adaptive(minimum: 260))","column":"VStack"}},"form":{"atlas":"form","tag":"dp-form","dims":{"labels":{"values":["top","left"],"default":"top","names":{"top":"Above the field","left":"Beside the field"},"fits":{"top":[{"as":"top","needs":0}],"left":[{"as":"left","needs":560},{"as":"top","needs":0}]}},"commit":{"values":["instant"],"default":"instant","names":{"instant":"As you go"},"fits":{"instant":[{"as":"instant","needs":0}]}}},"swift":{"top":"Form","left":"Form + LabeledContent"}},"collection":{"atlas":"browse-collections","tag":"dp-collection","dims":{"view":{"values":["list","task-list","cards","kanban-board","data-table","calendar","timeline","chart","tree","thread","focus","matrix","canvas","pivot","compare","graph","slots","map","player"],"default":"list","names":{"list":"List","task-list":"Checklist","cards":"Cards","kanban-board":"Board","data-table":"Table","calendar":"Calendar","timeline":"Timeline","chart":"Chart","tree":"Tree","thread":"Thread","focus":"One at a time","matrix":"Grid","canvas":"Plan","pivot":"Grid by two","compare":"Compare","graph":"Graph","slots":"Times","map":"Map","player":"Player"},"atlas":{"list":"feed","task-list":"task-list","cards":"card","kanban-board":"kanban-board","data-table":"data-table","calendar":"calendar","timeline":"gantt-timeline","chart":"chart","tree":"tree-view","thread":"chat-thread","focus":"carousel","matrix":"task-list","canvas":"zoomable-canvas","pivot":"pivot-table","compare":"comparison-table","graph":"node-editor","slots":"availability-picker","map":"map-explorer","player":"media-player"},"fits":{"list":[{"as":"list","needs":0}],"task-list":[{"as":"task-list","needs":0}],"cards":[{"as":"cards","needs":0}],"kanban-board":[{"as":"columns","needs":"groups"},{"as":"paged","needs":0}],"data-table":[{"as":"table","needs":"columns"},{"as":"stacked","needs":0}],"calendar":[{"as":"calendar","needs":0}],"timeline":[{"as":"timeline","needs":480},{"as":"lanes","needs":0}],"chart":[{"as":"chart","needs":0}],"tree":[{"as":"tree","needs":0}],"thread":[{"as":"thread","needs":0}],"focus":[{"as":"focus","needs":0}],"matrix":[{"as":"matrix","needs":"days"},{"as":"matrix-week","needs":0}],"canvas":[{"as":"canvas","needs":420},{"as":"placed-list","needs":0}],"pivot":[{"as":"pivot","needs":"cells"},{"as":"pivot-list","needs":0}],"compare":[{"as":"compare","needs":"compare"},{"as":"compare-one","needs":0}],"graph":[{"as":"graph","needs":480},{"as":"graph-list","needs":0}],"slots":[{"as":"slots","needs":512},{"as":"slots-agenda","needs":0}],"map":[{"as":"map","needs":300},{"as":"map-list","needs":0}],"player":[{"as":"player-wide","needs":720},{"as":"player","needs":0}]}},"span":{"values":["month","week","agenda"],"default":"month","names":{"month":"Month","week":"Week","agenda":"Agenda"},"fits":{"month":[{"as":"month","needs":448},{"as":"agenda","needs":0}],"week":[{"as":"week","needs":600},{"as":"agenda","needs":0}],"agenda":[{"as":"agenda","needs":0}]}},"scale":{"values":["day","week","month","all"],"default":"all","names":{"day":"Day","week":"Week","month":"Month","all":"Whole"},"fits":{"day":[{"as":"day","needs":0}],"week":[{"as":"week","needs":0}],"month":[{"as":"month","needs":0}],"all":[{"as":"all","needs":0}]}},"mark":{"values":["bar","line","table"],"default":"bar","names":{"bar":"Bars","line":"Lines","table":"Table"},"fits":{"bar":[{"as":"bar","needs":0}],"line":[{"as":"line","needs":0}],"table":[{"as":"table","needs":0}]}},"density":{"values":["compact","standard","comfortable"],"default":"standard","names":{"compact":"Compact","standard":"Standard","comfortable":"Comfortable"},"fits":{"compact":[{"as":"compact","needs":0}],"standard":[{"as":"standard","needs":0}],"comfortable":[{"as":"comfortable","needs":0}]}},"reorder":{"values":["manual","none"],"default":"manual","names":{"manual":"By hand","none":"Fixed"},"fits":{"manual":[{"as":"manual","needs":0}],"none":[{"as":"none","needs":0}]}}},"attrs":["group-by","sort-by","show","add","removable","empty","field","where","filter","filtered","search","highlight","cover","numbered","date-by","end-by","color-by","start-by","x","y","bucket","parent-by","author-by","time-by","me","by","days","x-by","y-by","w-by","h-by","unit","width","height","background","rows-by","cols-by","value","summary","unique","derive","log","limit","page-size","page","picked","links-by","context","window","advance","reply-by","resolve-by","on-by","run","at-by","tiles","credit","center","zoom","src-by","now-by"],"state":{"filtered":"look","page":"look","picked":"look","window":"look","center":"look","zoom":"look"},"viewAttrs":{"calendar":["date-by"],"timeline":["start-by"],"chart":["x"],"tree":["parent-by"],"matrix":["by"],"canvas":["x-by","y-by"],"pivot":["rows-by","cols-by"],"graph":["links-by"],"slots":["start-by"],"map":["at-by"],"player":["src-by"]},"fieldChoices":["group-by","sort-by"],"room":{"boardColumn":236,"boardGap":10,"tableTitle":220,"tableField":120,"tablePad":24,"matrixName":160,"matrixDay":30,"pivotRow":140,"pivotCell":64,"compareRow":140,"compareCol":170},"swift":{"list":"List","task-list":"List + Toggle rows","cards":"LazyVGrid(.adaptive(minimum: 220))","columns":"ScrollView { HStack of column Lists }","paged":"Picker(.segmented) over one column","table":"Table","stacked":"List of cards","calendar":"LazyVGrid of 7 days / agenda List","timeline":"Canvas or GeometryReader bars by lane","lanes":"List by lane","chart":"Swift Charts (BarMark, LineMark)","tree":"OutlineGroup / List(children:)","thread":"ScrollView of bubbles + composer","focus":"one record + toolbar keys","matrix":"Grid of day cells","canvas":"ZStack positioned by fields","compare":"Grid: a label column and a column per record","compare-one":"TabView(.page) of records, differences marked","graph":"Canvas edges under positioned nodes","graph-list":"List with linked chips","slots":"Grid of days by times","slots-agenda":"List by day","map":"MapKit Map with Annotation per record","map-list":"List with coordinates","player":"AVPlayer stage over a reorderable List","player-wide":"HStack: stage and queue"}},"stat":{"atlas":"stat-tile","tag":"dp-stat","dims":{"as":{"values":["tile","bar","ring"],"default":"tile","names":{"tile":"Number","bar":"Bar","ring":"Ring"},"fits":{"tile":[{"as":"tile","needs":0}],"bar":[{"as":"bar","needs":0}],"ring":[{"as":"ring","needs":0}]}}},"attrs":["of","measure","where","format","label","max"],"swift":{"stat":"LabeledContent / Gauge","bar":"ProgressView(value:total:)","ring":"Gauge(.accessoryCircularCapacity)"}},"value":{"atlas":"stat-tile","tag":"dp-value","dims":{},"attrs":["of","measure","where","format"]},"island":{"atlas":null,"tag":"dp-island","dims":{},"attrs":["alt"],"swift":{"island":"WKWebView, or the alt text"}},"view":{"atlas":"coordinated-views","tag":"dp-view","dims":{},"attrs":["of"],"borrows":"collection"},"action":{"atlas":"bulk-actions","tag":"dp-action","dims":{},"attrs":["label","set","remove","confirm","key","for","where","run","of","add","with","says"]},"steps":{"atlas":"wizard","tag":"dp-steps","dims":{"style":{"values":["numbered","bar"],"default":"numbered","names":{"numbered":"Numbered","bar":"Bar"},"fits":{"numbered":[{"as":"numbered","needs":480},{"as":"bar","needs":0}],"bar":[{"as":"bar","needs":0}]}}},"state":{"current":"file"},"swift":{"numbered":"step header + NavigationStack","bar":"ProgressView + title"}},"document":{"atlas":"document-editor","tag":"dp-document","dims":{"size":{"values":["small","standard","large"],"default":"standard","names":{"small":"Small","standard":"Standard","large":"Large"},"fits":{"small":[{"as":"small","needs":0}],"standard":[{"as":"standard","needs":0}],"large":[{"as":"large","needs":0}]}},"measure":{"values":["narrow","standard","wide"],"default":"standard","names":{"narrow":"Narrow","standard":"Standard","wide":"Wide"},"fits":{"narrow":[{"as":"narrow","needs":0}],"standard":[{"as":"standard","needs":0}],"wide":[{"as":"wide","needs":640},{"as":"standard","needs":0}]}}},"attrs":["read","at"],"state":{"at":"look"},"swift":{"document":"TextEditor per block (AttributedString)","read":"ScrollView of Text, scrollPosition kept"}},"contents":{"atlas":"contextual-help","tag":"dp-contents","dims":{},"attrs":["for"],"swift":{"contents":"List of headings, scrollTo on press"}},"picture":{"atlas":"card","tag":"dp-picture","dims":{},"attrs":[],"swift":{"picture":"Canvas drawing the SVG subset"}},"sheet":{"atlas":"spreadsheet","tag":"dp-sheet","dims":{},"attrs":["cols","rows","head","widths"],"swift":{"sheet":"ScrollView([.horizontal, .vertical]) { Grid }"}},"cell":{"atlas":"spreadsheet","tag":"dp-cell","dims":{},"attrs":["at","calc"]},"banner":{"atlas":"banner","tag":"dp-banner","dims":{"tone":{"values":["note","good","warn","bad"],"default":"note","names":{"note":"Note","good":"Good","warn":"Warning","bad":"Problem"},"fits":{"note":[{"as":"note","needs":0}],"good":[{"as":"good","needs":0}],"warn":[{"as":"warn","needs":0}],"bad":[{"as":"bad","needs":0}]}}},"attrs":["dismiss","dismissed"],"state":{"dismissed":"look"},"swift":{"banner":"a tinted row with its words and actions"}},"tour":{"atlas":"onboarding-tour","tag":"dp-tour","dims":{},"attrs":["seen"],"state":{"seen":"look"},"swift":{"tour":".popoverTip (TipKit-like) in order"}},"tip":{"atlas":"onboarding-tour","tag":"dp-tip","dims":{},"attrs":["for","label"]},"suggest":{"atlas":"suggestion-chips","tag":"dp-suggest","dims":{},"attrs":["for","send"],"swift":{"suggest":"ScrollView(.horizontal) of Buttons"}},"rule":{"atlas":"form","tag":"dp-rule","dims":{},"attrs":["test","says","for","refuse"]}},"FIELD_TYPES":["text","long-text","choice","toggle","person","date","number","money","url","image","datetime","time","email","tags","color","range","rating","dates","ref","refs","records","month","referrers","place","code","file","audio","video","reactions","anchor"],"GROUPABLE":["choice","person","ref","date","datetime","toggle"]};
   const PATTERNS = VOCAB.PATTERNS;
 function fitFor(patternKey, dim, value, width, ctx = {}) {
   const p = PATTERNS[patternKey];
@@ -541,7 +541,10 @@ const colNum = (s) => [...s].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0
 const colName = (n) => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 const splitA1 = (a1) => { const m = String(a1).match(/^([A-Z]{1,3})(\d+)$/); return m ? [colNum(m[1]), +m[2]] : null; };
 function sheetOf(cells, page = () => null) {
-  const byAt = new Map(cells.map((c) => [c.at, c]));
+  // Two cells at one address (two writers typed into an empty cell at once):
+  // the first in the file is the cell, on every kit.
+  const byAt = new Map();
+  for (const c of cells) if (!byAt.has(c.at)) byAt.set(c.at, c);
   const memo = new Map();
   const busy = new Set();
   const sheet = {
@@ -690,7 +693,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     ops = ops.filter(Boolean);
     if (!ops.length) return;
     // A rule that holds while people edit refuses the change, and says why.
-    if (!look && !opts.unguarded) for (const g of GUARDS) { const why = g(ops); if (why) { toast(why); schedule(); return false; } }
+    if (!look && !opts.unguarded) for (const g of GUARDS) { const why = g(ops, opts); if (why) { toast(why); schedule(); return false; } }
     // What is logged is described before the change lands, so "from" is still there.
     const before = !look ? AFTER.map((h) => h.before?.(ops)) : null;
     const more = !look && !opts.unlogged ? EXTEND.flatMap((h) => { try { return h(ops) || []; } catch (e) { console.error('[dpml]', e); return []; } }) : [];
@@ -1204,9 +1207,15 @@ function formatValue(v, format = 'number', currency = 'USD') {
   }
   // The op that adds one record: a key, the values given (words as their
   // field's element), each choice at its first option, and the where's equalities.
+  // A key no other record of the collection holds. Random, so two writers
+  // adding at once do not mint the same one.
+  function mintKey(col) {
+    const have = new Set(col ? items(col).map((i) => i.getAttribute('key')).filter(Boolean) : []);
+    for (;;) { const k = 'r' + Math.random().toString(36).slice(2, 7).padEnd(5, '0'); if (!have.has(k)) return k; }
+  }
   function newItemOp(col, fields, extra = {}) {
     const title = titleField(fields);
-    const attrs = [`key="${'r' + Math.random().toString(36).slice(2, 7)}"`];
+    const attrs = [`key="${mintKey(col)}"`];
     const words = [];
     const where = col ? attrOf(col, 'where') : null;
     if (where) for (const m of where.matchAll(/([\w-]+)\s*=\s*([#\w.-]+)/g)) {
@@ -3143,6 +3152,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
   // cell may read another sheet (#other.B2) or a collection, and a banner or a
   // stat may read a cell (#budget.D8). The grid is drawn; the dp-cell elements
   // are the file's words and formulas, and stay as they are.
+  // Two cells at one address (two writers typed into an empty cell at once):
+  // the first in the file is read, drawn and typed in, here and on the phone.
   const cellsOf = (el) => kids(el, 'dp-cell').map((c) => ({ el: c, at: (c.getAttribute('at') || '').trim().toUpperCase(), text: text(c), calc: c.hasAttribute('calc') ? c.getAttribute('calc') : undefined }));
   PAGE_KINDS['dp-sheet'] = (el, page) => ({ sheet: sheetOf(cellsOf(el), page) });
   const cellEl = (el, at) => kids(el, 'dp-cell').find((c) => (c.getAttribute('at') || '').trim().toUpperCase() === at) || null;
@@ -3218,7 +3229,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     // Worked out from the cells as they are now: a lookup made before the last
     // edit may still hold the old values.
     const sheet = sheetOf(cells, PAGE);
-    return { cols, rows, headRow: head.includes('row'), headCol: head.includes('col'), cells, byAt: new Map(cells.map((c) => [c.at, c])), sheet, probs: sheetProblems(cells, sheet),
+    return { cols, rows, headRow: head.includes('row'), headCol: head.includes('col'), cells, byAt: cells.reduce((m, c) => (m.has(c.at) ? m : m.set(c.at, c)), new Map()), sheet, probs: sheetProblems(cells, sheet),
       widths: (el.getAttribute('widths') || '').split(/\s+/).filter(Boolean).map(Number) };
   }
   const firstCell = (st) => colName(st.headCol && st.cols > 1 ? 2 : 1) + (st.headRow && st.rows > 1 ? 2 : 1);
@@ -4241,9 +4252,10 @@ function formatValue(v, format = 'number', currency = 'USD') {
       const vals = { what: e.words.join('; '), at: stamp };
       if (has('who') && who) vals.who = who;
       if (has('record')) {
-        let k = e.key || item.getAttribute('key');
-        if (!k) { k = 'r' + Math.random().toString(36).slice(2, 7); extra.push({ type: 'setAttr', id: idOf(item), name: 'key', value: k }); }
-        vals.record = k;
+        // A record with no key is named by its id, which a reference also
+        // accepts: nothing is filed on it, so two writers logging changes to
+        // it at once name the same record.
+        vals.record = e.key || item.getAttribute('key') || idOf(item);
       }
       const made = newItemOp(e.log, lf, vals);
       // Newest first in the file.
@@ -4289,41 +4301,66 @@ function formatValue(v, format = 'number', currency = 'USD') {
     }
     return { cols, recs, forms, newIds };
   };
-  GUARDS.push((ops) => {
+  // A record's values for unique, joined; null when one of them is empty.
+  const uniqueNames = (col) => (col.getAttribute('unique') || '').split(/\s+/).filter(Boolean);
+  function uniqueKeyOf(col, fs, i, names) {
+    const vs = names.map((n) => { const f = fs.find((x) => x.name === n); return f && isWord(f.type) ? text(fieldEl(i, n) || document.createElement('i')) : i.getAttribute(n); });
+    return vs.some((v) => v === null || v === '') ? null : vs.join('\u0001');
+  }
+  // Every rule with refuse that these ops reach, and whether it holds now: one
+  // entry per rule and record (or per rule, on the page or a form).
+  function refusingRules(ruled, formRules, recs) {
+    const out = [];
+    for (const col of ruled) for (const r of kids(col, 'dp-rule').filter((x) => x.hasAttribute('refuse'))) {
+      const test = r.getAttribute('test'); if (!test) continue;
+      const says = r.getAttribute('says') || 'That would break a rule.';
+      if (r.getAttribute('for') === 'all') { out.push({ key: idOf(r), says, holds: truthy(evalIn(r, test)) }); continue; }
+      for (const i of items(col).filter((x) => recs(x))) out.push({ key: idOf(r) + '|' + idOf(i), says, holds: truthy(evalIn(i, test)) });
+    }
+    for (const r of formRules) if (r.getAttribute('test')) out.push({ key: idOf(r), says: r.getAttribute('says') || 'That would break a rule.', holds: truthy(evalIn(r, r.getAttribute('test'))) });
+    return out;
+  }
+  // A change is refused only for a rule it breaks. Where a rule already fails
+  // (two writers' edits merged, an agent or a hand edit put it there) the
+  // record is marked, and changes to it still go through, so a file that
+  // arrives broken is never locked: one that mends it clears the mark.
+  GUARDS.push((ops, opts = {}) => {
     if (ops.every((o) => o.type === 'remove' || o.type === 'move')) return null;
     const t = touched(ops);
     const ruled = [...t.cols].filter((c) => c.hasAttribute('unique') || kids(c, 'dp-rule').some((r) => r.hasAttribute('refuse')));
     const formRules = [...t.forms].flatMap((f) => [...f.querySelectorAll('dp-rule[refuse]')].filter((r) => !r.closest('dp-collection')));
     if (!ruled.length && !formRules.length) return null;
+    const isNew = (i) => t.newIds.includes(i.getAttribute('data-marble-id'));
+    const reached = (i) => t.recs.has(i) || isNew(i);
+    // Before: each reached record's unique values, and which rules fail
+    // already. Typed words are on the page before they are filed (applied),
+    // so the page as it was is read by taking them back for a moment.
+    const uniqBefore = new Map();
+    let failing = new Set();
+    const readBefore = () => {
+      for (const col of ruled) { const names = uniqueNames(col); if (!names.length) continue; const fs = schema(col); for (const i of items(col)) if (reached(i)) uniqBefore.set(i, uniqueKeyOf(col, fs, i, names)); }
+      failing = new Set(refusingRules(ruled, formRules, reached).filter((x) => !x.holds).map((x) => x.key));
+    };
+    if (opts.applied && opts.undo) trial(opts.undo, readBefore); else readBefore();
     return trial(ops, () => {
       for (const col of ruled) {
+        const names = uniqueNames(col);
+        if (!names.length) continue;
         const fs = schema(col);
-        const names = (col.getAttribute('unique') || '').split(/\s+/).filter(Boolean);
-        if (names.length) {
-          const valOf = (i, n) => { const f = fs.find((x) => x.name === n); return f && isWord(f.type) ? text(fieldEl(i, n) || document.createElement('i')) : i.getAttribute(n); };
-          const seen = new Map();
-          for (const i of items(col)) {
-            const vs = names.map((n) => valOf(i, n));
-            if (vs.some((v) => v === null || v === '')) continue;
-            const k = vs.join('\u0001');
-            const changed = t.recs.has(i) || t.newIds.includes(i.getAttribute('data-marble-id'));
-            if (seen.has(k)) {
-              const other = changed ? seen.get(k) : i;
-              const labels = names.map((n) => fs.find((x) => x.name === n)?.label || n);
-              return `${titleOf(other) || 'Another record'} already has this ${labels.join(' and ').toLowerCase()}.`;
-            }
-            seen.set(k, i);
+        const all = items(col);
+        for (const i of all) {
+          if (!reached(i)) continue;
+          const k = uniqueKeyOf(col, fs, i, names);
+          if (k === null || (!isNew(i) && uniqBefore.get(i) === k)) continue;
+          const other = all.find((x) => x !== i && uniqueKeyOf(col, fs, x, names) === k);
+          if (other) {
+            const labels = names.map((n) => fs.find((x) => x.name === n)?.label || n);
+            return `${titleOf(other) || 'Another record'} already has this ${labels.join(' and ').toLowerCase()}.`;
           }
         }
-        for (const r of kids(col, 'dp-rule').filter((x) => x.hasAttribute('refuse'))) {
-          const test = r.getAttribute('test'); if (!test) continue;
-          if (r.getAttribute('for') === 'all') { if (!truthy(evalIn(r, test))) return r.getAttribute('says') || 'That would break a rule.'; continue; }
-          const recs = items(col).filter((i) => t.recs.has(i) || t.newIds.includes(i.getAttribute('data-marble-id')));
-          for (const i of recs) if (!truthy(evalIn(i, test))) return r.getAttribute('says') || 'That would break a rule.';
-        }
       }
-      for (const r of formRules) if (r.getAttribute('test') && !truthy(evalIn(r, r.getAttribute('test')))) return r.getAttribute('says') || 'That would break a rule.';
-      return null;
+      const broke = refusingRules(ruled, formRules, reached).find((x) => !x.holds && !failing.has(x.key));
+      return broke ? broke.says : null;
     });
   });
 
@@ -4332,10 +4369,27 @@ function formatValue(v, format = 'number', currency = 'USD') {
   COLLECTION_HOOKS.push((ctx) => {
     const rules = kids(ctx.col, 'dp-rule');
     const choiceWhen = ctx.fields.filter((f) => f.type === 'choice' && f.options.some((o) => o.when));
+    // What two writers' edits can leave behind when they merge, each valid on
+    // its own: two records sharing what unique keeps apart, a one toggle on for
+    // several. The kit marks them and repairs nothing: a repair would be a
+    // change nobody made.
+    const uNames = ctx.col.hasAttribute('derive') ? [] : uniqueNames(ctx.col);
+    const clash = new Map();
+    if (uNames.length) {
+      const first = new Map();
+      for (const i of ctx.all) {
+        const k = uniqueKeyOf(ctx.col, ctx.fields, i, uNames); if (k === null) continue;
+        if (first.has(k)) { clash.set(i, first.get(k)); if (!clash.has(first.get(k))) clash.set(first.get(k), i); } else first.set(k, i);
+      }
+    }
+    const uLabels = uNames.map((n) => (ctx.fields.find((x) => x.name === n)?.label || n).toLowerCase()).join(' and ');
+    const ones = ctx.fields.filter((f) => f.type === 'toggle' && f.a?.one !== undefined).map((f) => ({ f, on: ctx.all.filter((i) => i.hasAttribute(f.name)).length })).filter((x) => x.on > 1);
     for (const item of ctx.all) {
       const words = [];
       for (const r of rules) if (r.getAttribute('for') !== 'all' && r.getAttribute('test') && !truthy(evalIn(item, r.getAttribute('test')))) words.push(r.getAttribute('says') || 'Breaks a rule');
       for (const f of choiceWhen) { const v = item.getAttribute(f.name); if (v && !optionOffered(f, v, item)) words.push(`${f.label}: ${f.options.find((o) => o.value === v)?.label ?? v} is not offered with these choices`); }
+      if (clash.has(item)) words.push(`Has the same ${uLabels} as ${titleOf(clash.get(item)) || 'another record'}`);
+      for (const { f, on } of ones) if (item.hasAttribute(f.name)) words.push(`${f.label} is on for ${on} records; it is meant for one`);
       setA(item, 'data-dp-broken', words.length ? '' : null);
       const n = ensure(item, 'broken', 'span', 'dp-broken', null);
       if (words.length) { if (n.textContent !== words.join(' · ')) n.textContent = words.join(' · '); n.setAttribute('role', 'note'); }

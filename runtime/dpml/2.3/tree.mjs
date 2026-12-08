@@ -371,7 +371,10 @@ const colNum = (s) => [...s].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0
 export const colName = (n) => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 export const splitA1 = (a1) => { const m = String(a1).match(/^([A-Z]{1,3})(\d+)$/); return m ? [colNum(m[1]), +m[2]] : null; };
 export function sheetOf(cells, page = () => null) {
-  const byAt = new Map(cells.map((c) => [c.at, c]));
+  // Two cells at one address (two writers typed into an empty cell at once):
+  // the first in the file is the cell, on every kit.
+  const byAt = new Map();
+  for (const c of cells) if (!byAt.has(c.at)) byAt.set(c.at, c);
   const memo = new Map();
   const busy = new Set();
   const sheet = {
@@ -601,7 +604,9 @@ export function validate(tree) {
     }
     for (const f of fields) if (f.type === 'toggle' && f.a.one !== undefined) {
       const on = items.filter((i) => f.name in i.a).length;
-      if (on > 1) say(errors, null, `"${f.name}" is one, but ${on} records in ${label} have it on`);
+      // Two writers each turning on a different record merge into this, so it
+      // is a warning: the kits mark the records and repair nothing.
+      if (on > 1) say(warnings, null, `"${f.name}" is one, but ${on} records in ${label} have it on`);
     }
     for (const f of fields) for (const o of f.options || []) if (o.limit !== undefined) {
       const n = items.filter((i) => i.a[f.name] === o.value).length;
@@ -779,7 +784,8 @@ export function validate(tree) {
         for (const it of n.items) {
           const k = names.map((x) => it.a[x] ?? it.t[x]?.text ?? '').join('|');
           if (names.some((x) => it.a[x] === undefined && it.t[x] === undefined)) continue;
-          if (seen.has(k)) say(errors, it, `two records of #${n.a.id || 'this collection'} share ${names.join(', ')} = ${k.replace(/\|/g, ', ')}`);
+          // Reachable by two writers' edits merging, each valid alone: a warning, marked by the kits.
+          if (seen.has(k)) say(warnings, it, `two records of #${n.a.id || 'this collection'} share ${names.join(', ')} = ${k.replace(/\|/g, ', ')}`);
           seen.set(k, it);
         }
       }
@@ -864,7 +870,8 @@ export function validate(tree) {
         const p = splitA1(c.at);
         if (!p) { say(errors, c, `at="${c.at}" is not a cell (A1)`); continue; }
         if (cols && rows && (p[0] > cols || p[1] > rows)) say(errors, c, `${c.at} is outside the sheet's ${cols} columns and ${rows} rows`);
-        if (seen.has(c.at)) say(errors, c, `two cells are ${c.at}`);
+        // Two writers typing into the same empty cell insert it twice: the first is the one read and typed in.
+        if (seen.has(c.at)) say(warnings, c, `two cells are ${c.at}; the first is the one read and typed in`);
         seen.add(c.at);
         if (c.calc !== undefined) expr(c, `${c.at} calc`, c.calc);
       }

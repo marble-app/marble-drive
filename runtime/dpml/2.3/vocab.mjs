@@ -223,7 +223,7 @@ export const PATTERNS = {
       size: { values: ['small', 'standard', 'large'], default: 'standard', names: { small: 'Small', standard: 'Standard', large: 'Large' }, fits: { small: [{ as: 'small', needs: 0 }], standard: [{ as: 'standard', needs: 0 }], large: [{ as: 'large', needs: 0 }] } },
       measure: { values: ['narrow', 'standard', 'wide'], default: 'standard', names: { narrow: 'Narrow', standard: 'Standard', wide: 'Wide' }, fits: { narrow: [{ as: 'narrow', needs: 0 }], standard: [{ as: 'standard', needs: 0 }], wide: [{ as: 'wide', needs: 640 }, { as: 'standard', needs: 0 }] } },
     },
-    attrs: ['read', 'at'], swift: { document: 'TextEditor per block (AttributedString)', read: 'ScrollView of Text, scrollPosition kept' },
+    attrs: ['read', 'at'], state: { at: 'look' }, swift: { document: 'TextEditor per block (AttributedString)', read: 'ScrollView of Text, scrollPosition kept' },
   },
   contents: { atlas: 'contextual-help', tag: 'dp-contents', dims: {}, attrs: ['for'], swift: { contents: 'List of headings, scrollTo on press' } },
   // 2.3
@@ -243,6 +243,10 @@ export const PATTERNS = {
 
 // Attributes every dp element may carry, beside its dimensions.
 export const COMMON_ATTRS = ['id', 'class', 'choose', 'compact', 'data-marble-id', 'style', 'hidden', 'lang', 'dir', 'when', 'help'];
+// State kept on the page itself rather than on a pattern: who the person is
+// (2.3, §12.1), a look on <body>, so the owner and each visitor keep their own.
+export const BODY_STATE = { me: 'look' };
+
 export const OTHER_ATTRS = {
   'dp-app': ['current', 'label', 'palette'],
   'dp-place': ['label', 'icon', 'badge'],

@@ -285,6 +285,7 @@ final class DPDocument {
     func perform(_ given: [DPOp], look: Bool = false) -> Bool {
         guard !given.isEmpty else { return false }
         let before = look ? [:] : uniqueKeys(touched(by: given))
+        let failing = look ? [] : Set(refusingRules(given).filter { !$0.holds }.map(\.key))
         // 2.3: a logged collection's changes add their history in the same step.
         let ops = look ? given : given + logOps(for: given)
         var undo: [DPOp] = []
@@ -292,7 +293,7 @@ final class DPDocument {
             if let inv = invert(op) { undo.insert(inv, at: 0) }
             apply(op)
         }
-        if !look, let why = uniqueClash(touched(by: ops), before: before) ?? ruleRefusal(ops) {
+        if !look, let why = uniqueClash(touched(by: ops), before: before) ?? ruleRefusal(ops, failing: failing) {
             undo.forEach(apply)
             refusal = why
             refusals += 1
@@ -659,8 +660,7 @@ final class DPDocument {
                 }
             }
         }
-        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
-        var e = DPElement(tag: "dp-item", attrs: [("data-marble-id", newID()), ("key", "r" + String((0..<5).map { _ in chars.randomElement()! }))])
+        var e = DPElement(tag: "dp-item", attrs: [("data-marble-id", newID()), ("key", newKey(in: col))])
         let title = col.titleField ?? fields.first
         var words: [(DPField, String)] = []
         for (k, v) in extra {
@@ -732,13 +732,10 @@ final class DPDocument {
             var vals: [(String, String)] = [("what", e.words.joined(separator: "; ")), ("at", stamp)]
             if e.log.field(named: "who") != nil, let who = me { vals.append(("who", who)) }
             if e.log.field(named: "record") != nil {
-                var k = e.key ?? item(id)?.key
-                if k == nil {
-                    let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
-                    k = "r" + String((0..<5).map { _ in chars.randomElement()! })
-                    out.append(.setAttr(id: id, name: "key", value: k))
-                }
-                vals.append(("record", k!))
+                // A record with no key is named by its id, which a reference
+                // also accepts: nothing is filed on it, so two writers logging
+                // changes to it at once name the same record.
+                vals.append(("record", e.key ?? item(id)?.key ?? id))
             }
             // Newest first in the file.
             out.append(newItemOp(e.log, values: vals, before: e.log.items.first?.id))
@@ -748,8 +745,9 @@ final class DPDocument {
 
     // MARK: 2.3: rules that refuse
 
-    /// The words of a rule with `refuse` that the change breaks, or nil.
-    private func ruleRefusal(_ ops: [DPOp]) -> String? {
+    /// Every rule with `refuse` these ops reach, and whether it holds now: one
+    /// entry per rule and record, or per rule on the page or in a form.
+    private func refusingRules(_ ops: [DPOp]) -> [(key: String, says: String, holds: Bool)] {
         var cols: [DPNode] = [], recs: [DPItem] = [], forms: [DPNode] = []
         for id in touched(by: ops) {
             guard let it = item(id), let c = owners[id] else { continue }
@@ -761,20 +759,30 @@ final class DPDocument {
             var p: DPNode? = n
             while let x = p { if x.kind == "form" { if !forms.contains(where: { $0 === x }) { forms.append(x) }; break }; p = x.parent }
         }
+        var out: [(key: String, says: String, holds: Bool)] = []
         for c in cols {
             for r in c.children where r.kind == "rule" && r.attrs["refuse"] != nil {
                 guard let t = r.attrs["test"] else { continue }
-                if r.attrs["for"] == "all" { if !holds(t, in: pageScope) { return r.attrs["says"] ?? "That would break a rule." }; continue }
-                for it in recs where owners[it.id] === c { if !holds(t, for: it) { return r.attrs["says"] ?? "That would break a rule." } }
+                let says = r.attrs["says"] ?? "That would break a rule."
+                if r.attrs["for"] == "all" { out.append((r.id, says, holds(t, in: pageScope))); continue }
+                for it in recs where owners[it.id] === c { out.append((r.id + "|" + it.id, says, holds(t, for: it))) }
             }
         }
         for f in forms {
             var rules: [DPNode] = []
             func walk(_ n: DPNode) { if n.kind == "rule", n.attrs["refuse"] != nil { rules.append(n) }; if n.kind != "collection" { n.children.forEach(walk) } }
             walk(f)
-            for r in rules { if let t = r.attrs["test"], !holds(t, in: scope(ofForm: f)) { return r.attrs["says"] ?? "That would break a rule." } }
+            for r in rules { if let t = r.attrs["test"] { out.append((r.id, r.attrs["says"] ?? "That would break a rule.", holds(t, in: scope(ofForm: f)))) } }
         }
-        return nil
+        return out
+    }
+
+    /// The words of a rule with `refuse` that the change breaks, or nil. A
+    /// rule that already failed before the change (two writers' edits merged,
+    /// an agent or a hand edit put it there) is not held against it: the
+    /// record is marked, and stays editable.
+    private func ruleRefusal(_ ops: [DPOp], failing: Set<String>) -> String? {
+        refusingRules(ops).first { !$0.holds && !failing.contains($0.key) }?.says
     }
 
     /// The collection a dp-view draws. `of="#col.field"` flattens a records
@@ -947,6 +955,22 @@ final class DPDocument {
             if let v = item.attrs[f.name], let o = f.option(v), let w = o.when, !holds(w, for: item) {
                 out.append("\(f.label): \(o.label) is not offered with these choices")
             }
+        }
+        // What two writers' edits can leave when they merge, each valid alone:
+        // a record sharing what unique keeps apart, a one toggle on for
+        // several. Marked, never repaired: a repair is a change nobody made.
+        if c.attrs["derive"] == nil, let u = c.attrs["unique"] {
+            let names = DPField.list(u)
+            if !names.isEmpty, let k = uniqueKey(item, names),
+               let other = c.items.first(where: { $0.id != item.id && uniqueKey($0, names) == k }) {
+                let labels = names.map { (c.field(named: $0)?.label ?? $0).lowercased() }.joined(separator: " and ")
+                let t = other.words(c.titleField?.name ?? "title")
+                out.append("Has the same \(labels) as \(t.isEmpty ? "another record" : t)")
+            }
+        }
+        for f in c.fields where f.type == "toggle" && f.attrs["one"] != nil && item.attrs[f.name] != nil {
+            let on = c.items.filter { $0.attrs[f.name] != nil }.count
+            if on > 1 { out.append("\(f.label) is on for \(on) records; it is meant for one") }
         }
         return out
     }

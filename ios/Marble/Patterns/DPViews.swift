@@ -245,6 +245,9 @@ struct DPNodeView: View {
             if let pic = node.picture { DPPictureView(picture: pic, scope: doc.scope(for: node)).frame(maxWidth: 420, maxHeight: 260).frame(maxWidth: .infinity) }
         case "contents": DPContentsView(node: node)
         case "tour": DPTourView(node: node)
+        // An element from a later version than this kit: its words and
+        // children, as the web draws an element it does not know (SPEC §15).
+        case "unknown": DPChildren(node: node)
         default: EmptyView()
         }
     }
