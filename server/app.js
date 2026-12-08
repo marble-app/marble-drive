@@ -403,7 +403,7 @@ export async function createDrive(config, { log = console, agentProviders = null
   // A forgotten tab's streams would keep the sprite awake too: they close once
   // the tab goes unused (server/streams.js, runtime/tab-rest.js).
   const unusedMs = config.streamUnusedMinutes * 60_000;
-  const streams = createStreams({ unusedMs, checkMs: Math.max(50, Math.min(60_000, Math.floor(unusedMs / 4))) });
+  const streams = createStreams({ unusedMs, checkMs: Math.max(50, Math.min(60_000, Math.floor(unusedMs / 4))), log });
   const keepAwake = createKeepAwake({
     socket: config.spriteSocket,
     busy: () => hold.holds(work()),
@@ -1411,7 +1411,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // a cookie.
       // `release` is the one a drive on the owner's PC was started from
       // (run-guest; docs/HOSTING.md, "Other people's drives on the PC").
-      if (route === '/health') return json(res, 200, { ok: true, docs: channels.counts, streams: streams.count, sockets: sockets.counts, working: work().length, memory: memoryGuard?.reading() ?? null, release: process.env.MARBLE_GUEST_RELEASE ?? null });
+      if (route === '/health') return json(res, 200, { ok: true, docs: channels.counts, streams: streams.count, streamsMostInOneTab: streams.mostInOneTab, sockets: sockets.counts, working: work().length, memory: memoryGuard?.reading() ?? null, release: process.env.MARBLE_GUEST_RELEASE ?? null });
       // The mark, for the two pages that cannot carry it in their own head: a
       // document written before this host had one, and the gate. Everything
       // made here has it inline and never asks — which is why this is a

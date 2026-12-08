@@ -467,7 +467,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
       builds.onEvent(conversationId, event).catch((err) => log.error(`[builds] ${err.message}`));
     },
   });
-  routes.useBuilds(createBuildRoutes({ builds, hub, maxBody: config.maxBodyBytes }));
+  routes.useBuilds(createBuildRoutes({ builds, hub, maxBody: config.maxBodyBytes, streams }));
 
   return {
     handle: routes.handle,

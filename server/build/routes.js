@@ -11,11 +11,19 @@ const PIECE = /^\/agent\/pieces\/([\w-]{1,64})$/;
 const DRAWN = /^\/agent\/builds\/(b\d{1,5})\/drawn$/;
 const TALK = /^\/agent\/builds\/(b\d{1,5})\/reply$/;
 
-export function createBuildRoutes({ builds, hub, maxBody }) {
+export function createBuildRoutes({ builds, hub, maxBody, streams = null }) {
   const pathOf = (url) => parsePath(String(url.searchParams.get('path') ?? ''), { allowRoot: false });
 
-  /** One app's changes as they happen: its state now, then each change. */
-  function stream(req, res, docPath) {
+  /** One app's changes as they happen: its state now, then each change. A
+   *  forgotten tab's is closed and kept out like its others, and a tab holds
+   *  only so many copies of it (server/streams.js). */
+  function stream(req, res, docPath, url) {
+    if (streams && !streams.admit(req, url)) {
+      res.writeHead(204, { 'Cache-Control': 'no-store' });
+      res.end();
+      return true;
+    }
+    streams?.track(req, res, url);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -24,7 +32,9 @@ export function createBuildRoutes({ builds, hub, maxBody }) {
     });
     res.write(': open\n\n');
     const off = hub.subscribe(builds.channel(docPath), res);
+    // Closed from either end: the tab went, or the host closed it.
     req.on('close', off);
+    res.on('close', off);
     builds.read(docPath)
       .then((state) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'state', state })}\n\n`); })
       .catch(() => {});
@@ -50,7 +60,7 @@ export function createBuildRoutes({ builds, hub, maxBody }) {
         res.end(found.bytes);
         return true;
       }
-      if (route === '/agent/builds/events' && method === 'GET') return stream(req, res, pathOf(url));
+      if (route === '/agent/builds/events' && method === 'GET') return stream(req, res, pathOf(url), url);
 
       if (route === '/agent/builds/marks') {
         const docPath = pathOf(url);

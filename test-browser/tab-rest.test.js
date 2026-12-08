@@ -204,3 +204,35 @@ for (const transport of ['socket', 'eventsource']) {
     }
   });
 }
+
+test('a page leaking copies of a stream still gets its own requests through', async () => {
+  // A browser has room for only so many requests to a host at once (six over
+  // HTTP/1.1, about 256 over HTTP/2, shared by every tab). Copies a page let
+  // go of without closing used to fill that room until nothing else got
+  // through; the host now keeps three of a tab's copies and closes the rest.
+  const own = await startDrive({ agents: false });
+  test.after(() => own.close());
+  const { page } = await own.newPage();
+  await page.goto(`${own.base}/a/garden`);
+  await page.waitForFunction(() => Boolean(window.marbleTabRest));
+  await page.mouse.move(20, 20);
+  const health = async () => (await fetch(`${own.base}/health`)).json();
+  await page.evaluate(() => {
+    window.__leaked = [];
+    for (let i = 0; i < 20; i += 1) {
+      window.__leaked.push(new EventSource(`/events?drive=1&client=leaky&tab=${window.marbleTabRest.tab}`));
+    }
+  });
+  const answered = await page.evaluate(async () => {
+    const asked = await Promise.race([
+      fetch('/drive/storage', { cache: 'no-store' }).then((r) => r.status),
+      new Promise((resolve) => setTimeout(() => resolve('no answer in 20 s'), 20_000)),
+    ]);
+    return asked;
+  });
+  assert.equal(typeof answered, 'number', `the page's own request: ${answered}`);
+  assert.ok((await health()).streamsMostInOneTab <= 3, 'the host keeps three copies at most');
+  await until(async () => (await page.evaluate(() => window.__leaked.filter((s) => s.readyState !== 2).length)) <= 3,
+    'the closed copies to stay closed', 20_000);
+  await page.evaluate(() => window.__leaked.forEach((s) => s.close()));
+});
