@@ -19,6 +19,19 @@
 // tags its streams with its id; the host closes the streams of a tab that
 // stopped saying so (server/streams.js).
 //
+// Streams that end while the tab is in use (the host refused them, or the
+// browser gave up) are opened again at the next input, with that ping first.
+// After that, the tab waits before it reopens again: RETRY_MS, then twice as
+// long each round, up to RETRY_MAX_MS. The wait counts for the whole tab, not
+// per stream, because copies the host refuses (server/streams.js, copiesMax)
+// take turns pushing each other out, so each one on its own always looks new.
+// The wait starts over once the tab has gone STEADY_MS with nothing to
+// reopen, and at a wake from a rest. Before this, every pointermove reopened
+// them. On 2026-12-08 such a tab sent a ping and two stream requests every
+// few seconds while the mouse moved. Each request passed through the front
+// door Worker, the Worker's daily quota ran out, and the drive answered
+// Cloudflare's 1027 until midnight UTC.
+//
 // Underneath, a stream rides the tab's one socket when the carrier offers it
 // (`marble.stream`, @bdhmin/marble's runtime/marble.js: every stream of the
 // tab over one WebSocket, server/socket.js), and is a native EventSource
@@ -34,6 +47,9 @@
   const HIDDEN_MS = Number(tag.hiddenMs) || 60_000;
   const IDLE_MS = Number(tag.idleMs) || 10 * 60_000;
   const PING_MS = 60_000;
+  const RETRY_MS = 5_000;
+  const RETRY_MAX_MS = 5 * 60_000;
+  const STEADY_MS = 60_000;
   const TAB = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
   const all = new Set();
@@ -42,6 +58,11 @@
   let lastPing = 0;
   let hiddenTimer = null;
   let idleTimer = null;
+  // Rounds of reopening (above): when the last was, the wait after it, and
+  // when the next may be.
+  let lastRound = -Infinity;
+  let gap = 0;
+  let nextRound = 0;
 
   function ping() {
     lastPing = Date.now();
@@ -186,9 +207,14 @@
 
   let reopening = null;
   function reopen() {
+    if (reopening) return reopening;
+    const now = Date.now();
+    lastRound = now;
+    gap = gap ? Math.min(RETRY_MAX_MS, gap * 2) : RETRY_MS;
+    nextRound = now + gap;
     // Said first, so the host lets this tab's streams back in. One at a time:
     // every pointermove until it lands would otherwise send another.
-    reopening ??= ping().then(() => {
+    reopening = ping().then(() => {
       reopening = null;
       if (resting) return;
       for (const source of all) if (idle(source)) source._open(true);
@@ -206,6 +232,7 @@
   async function wake({ fromIdle }) {
     if (!resting) return;
     resting = false;
+    gap = 0;
     await reopen();
     if (resting) return;
     // After the ping, so the host lets the tab's streams back in.
@@ -235,8 +262,10 @@
   function used() {
     lastInput = Date.now();
     if (document.visibilityState === 'hidden') return;
+    const ended = !resting && [...all].some(idle);
+    if (!ended && lastInput - lastRound >= STEADY_MS) gap = 0;
     if (resting) wake({ fromIdle: true });
-    else if ([...all].some(idle)) reopen();
+    else if (ended && lastInput >= nextRound) reopen();
     else if (Date.now() - lastPing >= PING_MS) ping();
     armIdle();
   }
