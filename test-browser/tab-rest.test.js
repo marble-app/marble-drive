@@ -236,3 +236,39 @@ test('a page leaking copies of a stream still gets its own requests through', as
     'the closed copies to stay closed', 20_000);
   await page.evaluate(() => window.__leaked.forEach((s) => s.close()));
 });
+
+test('streams the host keeps refusing are not reopened at every input', async () => {
+  // Copies over the host's limit take turns pushing each other out, and each
+  // one pushed out is refused. Every pointermove used to reopen it, with a
+  // ping: a request every second or two for as long as the mouse moved, each
+  // through the front door Worker and its daily quota (2026-12-08). Now the
+  // tab waits longer between rounds: 5 s, 10 s, 20 s, ...
+  const own = await startDrive({ agents: false });
+  try {
+    const { page } = await own.newPage();
+    await page.addInitScript(() => sessionStorage.setItem('marble:sync-ws-off', String(Date.now() + 3_600_000)));
+    await page.goto(`${own.base}/a/garden`);
+    await page.waitForFunction(() => Boolean(window.marbleTabRest));
+    await page.mouse.move(5, 5);
+    await page.evaluate(() => {
+      window.__copies = [1, 2, 3, 4].map(() => new EventSource('/events?drive=1&client=copies'));
+    });
+    let pings = 0;
+    let opens = 0;
+    page.on('request', (r) => {
+      const at = new URL(r.url()).pathname;
+      if (at === '/tab/alive') pings += 1;
+      if (at === '/events') opens += 1;
+    });
+    for (let i = 0; i < 600; i += 1) {
+      await page.mouse.move(100 + (i % 50) * 4, 100 + (i % 7) * 3);
+      await page.waitForTimeout(50);
+    }
+    // 30 s of movement: rounds at about 0, 5 and 15 s, the next not before 35.
+    assert.ok(pings <= 4, `pings in 30 s of use: ${pings}`);
+    assert.ok(opens <= 12, `stream requests in 30 s of use: ${opens}`);
+    await page.evaluate(() => window.__copies.forEach((s) => s.close()));
+  } finally {
+    await own.close();
+  }
+});
