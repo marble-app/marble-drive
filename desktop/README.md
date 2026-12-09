@@ -17,13 +17,19 @@ The app adds the frame around them:
   two read as one surface.
 - **Windows** come back at launch where they were, with their tabs.
 - **Signing in.** A first launch asks for the drive's address. "Sign in with
-  a passkey" opens the drive's `/gate/app` page in your browser, where your
-  passkey is; allow Marble there and the browser hands the app a one-time
-  code on `marble-drive://`, which it trades for a key of its own (the
-  iPhone app does the same). The key is kept with the Keychain and goes on
-  every request to the drive, and nowhere else. The drive lists the Mac on
-  its Passkeys page, with a Sign out. At home, "Open it with the passphrase"
-  opens the drive and its own page asks.
+  a passkey", there or on the drive's own sign-in page, opens the drive's
+  `/gate/app` page in the Mac's sign-in sheet (ASWebAuthenticationSession,
+  Safari's, the one the iPhone app uses), where your iCloud Keychain passkey
+  is: the app's Chromium can't reach it. Allow Marble there and the page
+  answers on `marble-drive://` with a one-time code, which the sheet hands
+  straight back, so no other app that claims the drive's address (a web app
+  added to the Dock) can step in. The app trades the code for a key of its
+  own (the iPhone app does the same). The key is kept with the Keychain and
+  goes on every request to the drive, and nowhere else. The drive lists the
+  Mac on its Passkeys page, with a Sign out. At home, "Open it with the
+  passphrase" opens the drive and its own page asks. The sheet is
+  `native/signin.m`, built by `npm run native` (Node-API, both chips); where it
+  isn't built, sign-in opens in your browser instead.
 - **A page that says so** when the PC doesn't answer, which opens the page as
   soon as it does.
 
@@ -57,16 +63,16 @@ answered from what was kept, and the strip says **Offline**.
 - WebSockets don't pass through the app: a page's live updates go straight to
   the PC.
 
-The PC still keeps the records it rebases against in memory, 2,000 batches
-per document, so an edit made offline before a PC restart, or very far
-behind, may be applied without being fitted around newer edits, or refused
-(then it is listed under Not sent). The plan's host changes fix that.
+The PC keeps the records it rebases against in its op log (pull request
+#109), so an edit made offline days ago, or across a PC restart, is fitted
+around newer edits, and one sent twice lands once.
 
 ## Run it
 
 ```sh
 cd desktop
 npm install
+npm run native                                   # the sign-in sheet, once
 npm start                                        # asks for your drive
 MARBLE_DESKTOP_DRIVE=http://127.0.0.1:4401 npm start   # straight to one
 ```

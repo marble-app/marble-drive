@@ -14,6 +14,20 @@ const TREE = {
   'Notes/Deep': [{ kind: 'doc', path: 'Notes/Deep/Idea.mrbl', title: 'Idea' }],
 };
 
+const GATE = `<!doctype html><html><head><meta charset="utf-8"><title>Marble Drive</title></head>
+<body><button class="pk">Sign in with a passkey</button><p class="err"></p>
+<script>
+const say = document.querySelector('.err');
+document.querySelector('.pk').addEventListener('click', async () => {
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), userVerification: 'required', timeout: 60000 } });
+    say.textContent = 'signed in';
+  } catch (e) {
+    say.textContent = e && e.name === 'NotAllowedError' ? 'No passkey was used.' : (e && e.message) || 'Passkey sign-in didn’t work here.';
+  }
+});
+</script></body></html>`;
+
 function page(name, version) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="marble-version" content="${version}"><title>${name}</title><link rel="icon" href="/icon.svg"></head>
 <body data-marble-id="b"><h1 data-marble-id="h">${name}</h1>
@@ -32,6 +46,9 @@ async function fakeDrive() {
     seen.push({ url: req.url, auth: req.headers.authorization ?? null, dest: req.headers['sec-fetch-dest'] ?? null });
     if (drive.down) return res.writeHead(530, { 'Content-Type': 'text/plain' }).end('The origin is not reachable');
     const url = new URL(req.url, 'http://drive');
+    // The drive's sign-in page, its passkey button as the drive's
+    // (server/gate-pages.js): a passkey asked for, and what went wrong said.
+    if (url.pathname === '/gate') return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(GATE);
     // As the drive does (server/sessions.js, fromOwnPage): a change has to
     // come from one of its own pages, or carry a key.
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !/^Bearer /.test(req.headers.authorization ?? '')) {
@@ -39,7 +56,21 @@ async function fakeDrive() {
         return res.writeHead(403, { 'Content-Type': 'application/json' }).end('{"error":"a change has to come from this drive’s own pages"}');
       }
     }
-    if (req.url === '/') return res.writeHead(302, { Location: '/a/Home' }).end();
+    // The app trades the one-time code the sign-in brought back for its key:
+    // a change like any other, so it passes the check above, as on the drive.
+    if (url.pathname === '/gate/app/key' && req.method === 'POST') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const { code, verifier } = JSON.parse(body || '{}');
+      if (!code || !verifier) return res.writeHead(400, { 'Content-Type': 'application/json' }).end('{"error":"no code"}');
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"key":"mdk_test"}');
+    }
+    // As the drive does (server/app.js): only a page load, one that asks for
+    // HTML, is sent on; anything else asking for / is answered as a call.
+    if (req.url === '/') {
+      if ((req.headers.accept ?? '').includes('text/html')) return res.writeHead(302, { Location: '/a/Home' }).end();
+      return res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"sign in"}');
+    }
     if (url.pathname === '/health') return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
     if (req.url === '/icon.svg') return res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(ICON);
     if (url.pathname.startsWith('/runtime/')) return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ranRuntime = true;');

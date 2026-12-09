@@ -1,17 +1,32 @@
 // Signing this Mac in with a passkey, the way the iPhone app does.
 //
-// Your passkey lives in iCloud Keychain, which your browser can use and an
-// app's embedded browser may not. So the app opens the drive's /gate/app page
-// in your browser, you allow the app there, and the page comes back on
-// marble-drive://signed-in?code=… with a one-time code. The app trades that
-// code, and the verifier it kept (RFC 7636, S256), for a key at
-// /gate/app/key. The key then goes on every request the app's pages make to
-// the drive, and the drive lists the Mac on its Passkeys page with a Sign out.
+// Your passkey lives in iCloud Keychain, which the app's Chromium can't reach.
+// So the app opens the drive's /gate/app page where it can be used, you allow
+// the app there, and the page answers on marble-drive://signed-in?code=… with
+// a one-time code:
+//
+// - In your default browser, named, so the page opens in it even when a web
+//   app added to the Dock claims the drive's address (macOS hands a link to
+//   such a site to its web app, past the default browser). A browser you use
+//   the drive in is signed in already, so it only asks you to allow Marble.
+//   The answer comes back on the marble-drive: link, which only this app claims.
+// - When that browser is Safari, or can't be opened, in the system's sign-in
+//   sheet (native/signin.m, Safari's, the iPhone app's) over the window you
+//   clicked in, which catches the answer itself.
+// - Where neither is at hand (off a Mac), wherever the system opens it.
+//
+// The app trades the code, and the verifier it kept (RFC 7636, S256), for a
+// key at /gate/app/key. The key then goes on every request the app's pages
+// make to the drive, and the drive lists the Mac on its Passkeys page with a
+// Sign out.
 
 const crypto = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const os = require('node:os');
-const { net, shell } = require('electron');
+const path = require('node:path');
+const { app, net, shell } = require('electron');
+
+const SCHEME = 'marble-drive';
 
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -27,7 +42,21 @@ function deviceName() {
   return os.hostname().replace(/\.local$/, '').replace(/-/g, ' ').slice(0, 40) || 'Mac';
 }
 
-/** Opens the drive's sign-in page in the browser; returns its URL. */
+/** The sheet, where it was built (native/build.sh). */
+let sheet;
+function nativeSheet() {
+  if (sheet === undefined) {
+    try {
+      sheet = process.platform === 'darwin' ? require(path.join(__dirname, '../native/signin.node')) : null;
+    } catch {
+      sheet = null;
+    }
+  }
+  return sheet;
+}
+
+/** The drive's sign-in page for this Mac, with a fresh challenge; its verifier
+ *  is kept for finish(). */
 function begin(origin) {
   const verifier = b64url(crypto.randomBytes(32));
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
@@ -35,8 +64,55 @@ function begin(origin) {
   const url = new URL('/gate/app', origin);
   url.searchParams.set('challenge', challenge);
   url.searchParams.set('name', deviceName());
-  shell.openExternal(url.href);
   return url.href;
+}
+
+/** Your default browser: the app that opens a web page (asked of a page that
+ *  isn't the drive's, which a web app in the Dock may claim), or null. */
+async function defaultBrowser() {
+  if (process.platform !== 'darwin') return null;
+  try {
+    const info = await app.getApplicationInfoForProtocol('https://example.com/');
+    return info?.path ? { name: info.name || path.basename(info.path, '.app'), path: info.path } : null;
+  } catch {
+    return null;
+  }
+}
+
+const isSafari = (browser) => /\/Safari\.app\/?$/.test(browser.path);
+
+/** Opens `url` in that app, by name, past whatever claims the address. */
+function openIn(browser, url) {
+  return new Promise((resolve, reject) => execFile('/usr/bin/open', ['-a', browser.path, url], (error) => (error ? reject(error) : resolve())));
+}
+
+/**
+ * Shows the sign-in page. In your browser: resolves with `{ browser }`, its
+ * name, and the answer comes on the marble-drive: link. In the sheet over
+ * `win`: resolves with `{ callback }`, the URL it came back on, or rejects
+ * with `cancelled` when it was closed.
+ */
+async function present(url, win) {
+  const browser = await defaultBrowser();
+  if (browser && !isSafari(browser)) {
+    try {
+      await openIn(browser, url);
+      return { browser: browser.name };
+    } catch {
+      // The sheet, then.
+    }
+  }
+  const native = nativeSheet();
+  if (native && win && !win.isDestroyed()) {
+    try {
+      return { callback: await native.start(url, SCHEME, win.getNativeWindowHandle()) };
+    } catch (error) {
+      if (error.code === 'cancelled') throw Object.assign(new Error('Signing in was cancelled.'), { cancelled: true });
+      throw error;
+    }
+  }
+  await shell.openExternal(url);
+  return { browser: null };
 }
 
 /** Trades the code the browser came back with for this Mac's key. */
@@ -49,7 +125,11 @@ async function finish(callback) {
   pending = null;
   const res = await net.fetch(new URL('/gate/app/key', origin).href, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    // The drive takes a change only from its own pages (server/sessions.js,
+    // fromOwnPage), and Chromium marks this one as from no page at all
+    // (Sec-Fetch-Site: none); naming the drive as its origin says it is the
+    // drive's own sign-in, as every change the app sends does (lib/offline.js).
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: origin },
     body: JSON.stringify({ code, verifier }),
   });
   const body = await res.json().catch(() => ({}));
@@ -84,4 +164,9 @@ function originFrom(typed) {
   }
 }
 
-module.exports = { begin, finish, originFrom, deviceName };
+/** Closes a sign-in sheet that is open, as when the app quits. */
+function cancel() {
+  nativeSheet()?.cancel();
+}
+
+module.exports = { begin, present, cancel, finish, originFrom, deviceName };

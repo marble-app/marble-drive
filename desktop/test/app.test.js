@@ -140,6 +140,95 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
   }
 });
 
+// Sends the open tab to the drive's sign-in page. Not waited on: a load still
+// under way there (Home's) can end it as aborted; tabPage waits for the page.
+const openGate = (app, drive) =>
+  app.evaluate((_, url) => {
+    globalThis.marbleDesktop.current().active().view.webContents.loadURL(url).catch(() => {});
+  }, `${drive.origin}/gate?to=%2Fa%2FGarden`);
+
+test('with Safari, the drive’s own passkey button signs the Mac in with the sign-in sheet, and the tab goes on', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    // The sheet (native/signin.m) comes back on the drive's answer, with a code.
+    await app.evaluate(() => {
+      globalThis.sheets = [];
+      globalThis.marbleDesktop.openSignIn = async (url, win) => {
+        globalThis.sheets.push({ url, over: Boolean(win) });
+        return { callback: 'marble-drive://signed-in?code=fresh' };
+      };
+    });
+    await openGate(app, drive);
+    const gate = await tabPage(app, '/gate');
+    await gate.click('.pk');
+    // The Mac trades the code for its key, and the tab goes on to the page it
+    // was signing in for.
+    await until(async () => (await state(app)).tabs[0].title === 'Garden', 'the tab on Garden');
+    const sheets = await app.evaluate(() => globalThis.sheets);
+    assert.equal(sheets.length, 1);
+    assert.match(sheets[0].url, new RegExp(`^${drive.origin}/gate/app\\?challenge=`));
+    assert.equal(sheets[0].over, true, 'the sheet comes up over the window');
+    assert.equal(await app.evaluate(() => globalThis.marbleDesktop.store.key()), 'mdk_test');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('with another browser, the drive’s own passkey button opens it, and its answer signs the Mac in', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    // Your browser, named (lib/signin.js): the page opens there, and the answer
+    // comes back on the marble-drive: link.
+    await app.evaluate(() => {
+      globalThis.sheets = [];
+      globalThis.marbleDesktop.openSignIn = async (url) => {
+        globalThis.sheets.push(url);
+        return { browser: 'Dia' };
+      };
+    });
+    await openGate(app, drive);
+    const gate = await tabPage(app, '/gate');
+    await gate.click('.pk');
+    await until(async () => (await gate.textContent('.err')) === 'Finish in Dia. Marble opens your drive when you allow it there.', 'the page naming the browser');
+    assert.match((await app.evaluate(() => globalThis.sheets))[0], new RegExp(`^${drive.origin}/gate/app\\?challenge=`));
+    await app.evaluate(() => globalThis.marbleDesktop.signedIn('marble-drive://signed-in?code=fresh'));
+    await until(async () => (await state(app)).tabs[0].title === 'Garden', 'the tab on Garden');
+    assert.equal(await app.evaluate(() => globalThis.marbleDesktop.store.key()), 'mdk_test');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('closing the sign-in sheet reads on the drive’s page as no passkey used', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await app.evaluate(() => {
+      globalThis.marbleDesktop.openSignIn = async () => {
+        throw Object.assign(new Error('Signing in was cancelled.'), { cancelled: true });
+      };
+    });
+    await openGate(app, drive);
+    const gate = await tabPage(app, '/gate');
+    await gate.click('.pk');
+    await until(async () => (await gate.textContent('.err')) === 'No passkey was used.', 'the page saying no passkey was used');
+    assert.equal(await app.evaluate(() => globalThis.marbleDesktop.store.key()), null);
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
 test('a page never opened, when the drive does not answer, gets a page that says so', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });

@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/offline.test.js",
-    "dist": "electron-builder --mac --publish never"
+    "native": "bash native/build.sh",
+    "dist": "bash native/build.sh && electron-builder --mac --publish never"
   },
   "devDependencies": {
     "electron": "45.6.1",
@@ -29,7 +30,11 @@
       "lib/**",
       "preload/**",
       "ui/**",
+      "native/*.node",
       "package.json"
+    ],
+    "asarUnpack": [
+      "native/*.node"
     ],
     "protocols": [
       {

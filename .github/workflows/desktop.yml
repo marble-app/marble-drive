@@ -37,6 +37,8 @@ jobs:
         run: npm test
       - name: Build for Apple Silicon and Intel
         run: |
+          # The system's sign-in sheet (native/signin.m), for both chips.
+          bash native/build.sh
           CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --x64 --publish never
           ls dist
           for pair in "mac-arm64:arm64" "mac:x64"; do

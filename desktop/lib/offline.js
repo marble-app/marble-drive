@@ -66,10 +66,19 @@ class Offline extends EventEmitter {
 
   /** Where a redirect points. Electron's fetch, asked not to follow one,
    *  throws instead of answering it, so the redirect is asked about again with
-   *  a request that reports it; the page is then sent there as it would be. */
-  redirectOf(url, method = 'GET') {
+   *  a request that reports it; the page is then sent there as it would be.
+   *  It goes with the page's own headers: the drive sends a page load that
+   *  asks for HTML on to sign in, and answers anything else with a 401. */
+  redirectOf(url, method = 'GET', headers = new Headers()) {
     return new Promise((resolve, reject) => {
       const req = net.request({ url, method, session: this.session, redirect: 'manual', useSessionCookies: true, bypassCustomProtocolHandlers: true });
+      for (const [name, value] of headers) {
+        try {
+          req.setHeader(name, value);
+        } catch {
+          // One the network sets itself (Host, Content-Length …): it does.
+        }
+      }
       req.on('redirect', (status, _method, location) => {
         req.abort();
         resolve(new Response(null, { status, headers: { Location: location, 'Cache-Control': 'no-store' } }));
@@ -118,7 +127,7 @@ class Offline extends EventEmitter {
     } catch (error) {
       if (/redirect/i.test(error.message)) {
         this.heard();
-        return this.redirectOf(request.url, request.method).catch(() => this.fallback(key, keep, error));
+        return this.redirectOf(request.url, request.method, request.headers).catch(() => this.fallback(key, keep, error));
       }
       return this.fallback(key, keep, error);
     }

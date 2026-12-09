@@ -21,9 +21,12 @@ window.marbleWelcome.onError((message) => {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!input.value.trim()) return input.focus();
+  tell('Opening the sign-in…', 'wait');
   const answer = await window.marbleWelcome.passkey(input.value);
   if (answer.error) return tell(answer.error, 'error');
-  tell('Finish in your browser. Marble opens your drive when you allow it there.', 'wait');
+  if (answer.cancelled) return tell('');
+  // In your browser: the answer comes back from there.
+  if (answer.waiting) tell(answer.say, 'wait');
 });
 
 document.querySelector('.here').addEventListener('click', async () => {

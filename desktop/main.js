@@ -228,11 +228,42 @@ class Controller {
     return { ok: true };
   }
 
-  passkey(typed) {
+  /**
+   * Signs this Mac in with a passkey, from the welcome tab or the drive's own
+   * sign-in page (`sender`). In your browser, this answers at once that it is
+   * waiting there, and the answer comes on the marble-drive: link. In the
+   * sheet, over that tab's window, this answers when it is done.
+   */
+  async passkey(typed, sender = null) {
     const origin = signin.originFrom(typed);
     if (!origin) return { error: 'That isn’t a drive address.' };
-    signin.begin(origin);
-    return { ok: true, waiting: true };
+    const win = [...this.windows].find((w) => w.tabs.some((t) => t.view.webContents === sender))?.win ?? this.current()?.win;
+    let shown;
+    try {
+      shown = await this.openSignIn(signin.begin(origin), win);
+    } catch (error) {
+      return error.cancelled ? { cancelled: true } : { error: error.message };
+    }
+    if (shown?.callback) return this.signedIn(shown.callback);
+    return { waiting: true, say: `Finish in ${shown?.browser || 'your browser'}. Marble opens your drive when you allow it there.` };
+  }
+
+  /** Shows the drive's sign-in page (lib/signin.js); the tests stand in for it. */
+  openSignIn(url, win) {
+    return signin.present(url, win);
+  }
+
+  /** A tab on the drive's sign-in page goes on, once signed in, to the page
+   *  it was signing in for; null for any other tab. */
+  signedInTo(url) {
+    try {
+      const at = new URL(url);
+      if (at.origin !== this.origin || at.pathname !== '/gate') return null;
+      const to = at.searchParams.get('to') ?? '/';
+      return new URL(to.startsWith('/') && !to.startsWith('//') ? to : '/', this.origin).href;
+    } catch {
+      return null;
+    }
   }
 
   async signedIn(callback) {
@@ -248,15 +279,19 @@ class Controller {
             w.close(t.id);
             replaced = true;
           } else {
-            t.view.webContents.reload();
+            const next = this.signedInTo(t.url);
+            if (next) t.view.webContents.loadURL(next);
+            else t.view.webContents.reload();
           }
         }
       }
       if (!replaced && !this.windows.size) this.newWindow();
       this.current()?.win.focus();
+      return { done: true };
     } catch (error) {
-      if (error.cancelled) return;
+      if (error.cancelled) return { cancelled: true };
       for (const w of this.windows) for (const t of w.tabs) if (t.local === 'welcome') t.view.webContents.send('welcome:error', error.message);
+      return { error: error.message };
     }
   }
 
@@ -321,7 +356,9 @@ app.on('open-url', (event, url) => {
   event.preventDefault();
   if (url.startsWith('marble-drive://')) app.whenReady().then(() => controller.signedIn(url));
 });
-if (!app.isDefaultProtocolClient('marble-drive')) app.setAsDefaultProtocolClient('marble-drive');
+// Only the installed app claims the link: a copy run from source, or by the
+// tests, would otherwise take the sign-in's answer from it.
+if (app.isPackaged && !app.isDefaultProtocolClient('marble-drive')) app.setAsDefaultProtocolClient('marble-drive');
 
 const single = app.requestSingleInstanceLock();
 if (!single) app.quit();
@@ -338,8 +375,21 @@ ipcMain.on('tab:new', (e) => {
 ipcMain.on('tab:move', (e, id, to) => windowOf(e.sender)?.move(id, to));
 ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
 ipcMain.handle('welcome:open', (e, address) => controller.useDrive(address, e.sender));
-ipcMain.handle('welcome:passkey', (_e, address) => controller.passkey(address));
+ipcMain.handle('welcome:passkey', (e, address) => controller.passkey(address, e.sender));
 ipcMain.handle('welcome:drive', () => controller.origin);
+// The drive's own sign-in page, asking for a passkey (preload/page.js): only
+// from the drive's own address, and only to sign in to that drive.
+ipcMain.handle('page:passkey', (e) => {
+  const origin = controller.origin;
+  let from = null;
+  try {
+    from = new URL(e.senderFrame?.url ?? '').origin;
+  } catch {
+    // No frame to ask.
+  }
+  if (!origin || from !== origin) return { error: 'Sign in from Marble › Open Another Drive….' };
+  return controller.passkey(origin, e.sender);
+});
 // The Offline tab.
 ipcMain.handle('offline:state', () => controller.offlineState());
 ipcMain.handle('offline:keep-doc', (_e, doc, on) => controller.offline.keepDoc(doc, on).then(() => controller.offlineState()));
