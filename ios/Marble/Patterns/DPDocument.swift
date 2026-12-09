@@ -492,12 +492,14 @@ final class DPDocument {
         return w
     }
 
-    /// `set` terms, split on spaces outside parentheses: `due=(today + 3) done`.
+    /// `set` terms, split on spaces outside parentheses and quotes:
+    /// `due=(today + 3) done note="Sent back"` (setTerms in the web kit).
     static func setTerms(_ set: String) -> [String] {
-        var out: [String] = [], cur = "", depth = 0
+        var out: [String] = [], cur = "", depth = 0, quoted = false
         for ch in set {
-            if ch == "(" { depth += 1 } else if ch == ")" { depth = max(depth - 1, 0) }
-            if ch.isWhitespace && depth == 0 { if !cur.isEmpty { out.append(cur); cur = "" } } else { cur.append(ch) }
+            if ch == "\"" { quoted.toggle() }
+            if ch == "(" && !quoted { depth += 1 } else if ch == ")" && !quoted { depth = max(depth - 1, 0) }
+            if ch.isWhitespace && depth == 0 && !quoted { if !cur.isEmpty { out.append(cur); cur = "" } } else { cur.append(ch) }
         }
         if !cur.isEmpty { out.append(cur) }
         return out
@@ -508,6 +510,8 @@ final class DPDocument {
         switch v {
         case .null: return nil
         case .bool(let b): return b ? "" : nil
+        // Numbers to three places, as the web kit writes them.
+        case .num(let n): return DPExpr.jsNumber((n * 1000).rounded() / 1000)
         default: return DPExpr.display(v)
         }
     }
@@ -523,7 +527,9 @@ final class DPDocument {
             if kv[1].hasPrefix("("), kv[1].hasSuffix(")"), let sc = scope(of: item) {
                 ops.append(.setAttr(id: item.id, name: kv[0], value: Self.fileValue(value(String(kv[1].dropFirst().dropLast()), in: sc))))
             } else {
-                ops.append(.setAttr(id: item.id, name: kv[0], value: Self.nowValue(kv[1])))
+                // Words with spaces are quoted in `set`; the file holds them without.
+                let raw = kv[1].count > 1 && kv[1].hasPrefix("\"") && kv[1].hasSuffix("\"") ? String(kv[1].dropFirst().dropLast()) : kv[1]
+                ops.append(.setAttr(id: item.id, name: kv[0], value: Self.nowValue(raw)))
             }
         }
         return ops.filter { op in
@@ -532,8 +538,23 @@ final class DPDocument {
         }
     }
 
+    /// The form an action sits in, if any.
+    static func formAbove(_ n: DPNode) -> DPNode? {
+        var p = n.parent
+        while let x = p { if x.kind == "form" { return x }; if x.kind == "collection" { return nil }; p = x.parent }
+        return nil
+    }
+    /// A form's field by name, wherever it sits in the form.
+    static func formField(_ form: DPNode, named name: String) -> DPNode? {
+        for c in form.children {
+            if c.kind == "field", c.attrs["name"] == name { return c }
+            if c.kind != "collection", let f = formField(c, named: name) { return f }
+        }
+        return nil
+    }
+
     /// Run an action: on one record (`for="item"`), or on every record of its
-    /// collection its `where` holds for. One gesture, one undo step.
+    /// collection shown now that its `where` holds for. One gesture, one undo step.
     func run(_ action: DPNode, on item: DPItem? = nil) {
         // 2.3: an action that names the person asks who they are first, once.
         let words = [action.attrs["set"], action.attrs["with"], action.attrs["where"]].compactMap { $0 }.joined(separator: " ")
@@ -541,11 +562,29 @@ final class DPDocument {
             waitingForMe = DPWaitingForMe(action: action, item: item)
             return
         }
+        // An action in a form sets that form's fields by name, in set's grammar (as the web).
+        if item == nil, action.parent?.kind != "collection", action.attrs["of"] == nil, action.attrs["data-marble-run"] == nil,
+           let set = action.attrs["set"], let form = Self.formAbove(action) {
+            var ops: [DPOp] = []
+            for term in Self.setTerms(set) {
+                let off = term.hasPrefix("!")
+                let kv = (off ? String(term.dropFirst()) : term).split(separator: "=", maxSplits: 1).map(String.init)
+                guard let f = Self.formField(form, named: kv[0]) else { continue }
+                var v: String? = off ? nil : (kv.count > 1 ? kv[1] : "")
+                if let w = v, w.count > 1, w.hasPrefix("\""), w.hasSuffix("\"") { v = String(w.dropFirst().dropLast()) }
+                if let w = v { v = Self.nowValue(w) }
+                if f.attrs["value"] != v { ops.append(.setAttr(id: f.id, name: "value", value: v)) }
+            }
+            if !ops.isEmpty { _ = perform(ops) }
+            return
+        }
         if let brief = action.attrs["data-marble-run"] ?? action.attrs["run"] { handOn(brief) }
         let collection: DPNode? = item.flatMap { owners[$0.id] } ?? (action.parent?.kind == "collection" ? action.parent : collection(action.attrs["of"]))
         let targets: [DPItem]
         if let item { targets = [item] }
-        else if let c = collection, action.attrs["set"] != nil || action.attrs["remove"] != nil || (action.attrs["add"] != nil && action.attrs["for"] == "item") { targets = c.items.filter { holds(action.attrs["where"], for: $0) } }
+        // A bulk action acts on the records shown now that its where holds for,
+        // one new record each when it adds (as the web, SPEC §11).
+        else if let c = collection, action.attrs["set"] != nil || action.attrs["remove"] != nil || action.attrs["add"] != nil { targets = shown(c).filter { holds(action.attrs["where"], for: $0) } }
         else { targets = [] }
         let label = action.attrs["label"] ?? "Do it"
         let removing = action.attrs["remove"] != nil
@@ -1085,16 +1124,6 @@ final class DPDocument {
 
     // MARK: keys
 
-    /// A collection other records refer to gives each new record a key.
-    func needsKeys(_ collection: DPNode) -> Bool {
-        if collection.items.contains(where: { $0.key != nil }) { return true }
-        guard let h = collection.attrs["id"] else { return false }
-        var refers = false
-        func scan(_ fields: [DPField]) { for f in fields { if (f.type == "ref" || f.type == "refs") && f.attrs["of"] == "#\(h)" { refers = true }; scan(f.fields) } }
-        for c in allNodes("collection") { scan(c.fields) }
-        return refers
-    }
-
     func newKey(in collection: DPNode) -> String {
         let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
         while true {
@@ -1109,12 +1138,18 @@ final class DPDocument {
     func addItem(to collection: DPNode, group: (field: String, value: String)? = nil, attrs extra: [(String, String)] = [], words: String? = nil) -> DPItem? {
         let id = newID()
         var e = DPElement(tag: "dp-item", attrs: [("data-marble-id", id)])
-        if needsKeys(collection) { e.attrs.append(("key", newKey(in: collection))) }
+        // Every new record gets a key no other record of its collection holds,
+        // as the web kit gives it, so both write the same bytes (SPEC §3.4).
+        e.attrs.append(("key", newKey(in: collection)))
         for f in collection.fields where f.type == "choice" && !f.isCalc {
             let v = (group?.field == f.name ? group?.value : nil) ?? extra.first(where: { $0.0 == f.name })?.1 ?? f.options.first?.value ?? ""
             e.attrs.append((f.name, v))
         }
-        if let group, collection.field(named: group.field)?.type != "choice" { e.attrs.append((group.field, group.value)) }
+        // A toggle's groups are on and off, written as the attribute present or absent (as the web writes them).
+        if let group, collection.field(named: group.field)?.type != "choice" {
+            if collection.field(named: group.field)?.type == "toggle" { if group.value == "on" { e.attrs.append((group.field, "")) } }
+            else { e.attrs.append((group.field, group.value)) }
+        }
         for (k, v) in extra where !e.attrs.contains(where: { $0.0 == k }) { e.attrs.append((k, v)) }
         for (k, v) in whereDefaults(collection) {
             if let i = e.attrs.firstIndex(where: { $0.0 == k }) { if group?.field != k, !extra.contains(where: { $0.0 == k }) { e.attrs[i].1 = v } }

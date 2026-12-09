@@ -1,0 +1,231 @@
+{
+ "dpml": "2.3",
+ "title": "Parity",
+ "root": {
+  "k": "doc",
+  "id": "bd000000",
+  "c": [
+   {
+    "k": "form",
+    "id": "bd000001",
+    "a": {
+     "id": "prefs",
+     "data-marble-id": "bd000001"
+    },
+    "c": [
+     {
+      "id": "bd000002",
+      "name": "digest",
+      "type": "choice",
+      "label": "Digest",
+      "a": {
+       "name": "digest",
+       "type": "choice",
+       "label": "Digest",
+       "value": "daily",
+       "data-marble-id": "bd000002"
+      },
+      "options": [
+       {
+        "id": "bd000003",
+        "value": "daily",
+        "label": "Daily"
+       },
+       {
+        "id": "bd000004",
+        "value": "weekly",
+        "label": "Weekly"
+       }
+      ],
+      "k": "field"
+     },
+     {
+      "id": "bd000005",
+      "name": "note",
+      "type": "text",
+      "label": "Note",
+      "a": {
+       "name": "note",
+       "type": "text",
+       "label": "Note",
+       "data-marble-id": "bd000005"
+      },
+      "k": "field"
+     },
+     {
+      "id": "bd000006",
+      "name": "paused",
+      "type": "toggle",
+      "label": "Paused",
+      "a": {
+       "name": "paused",
+       "type": "toggle",
+       "label": "Paused",
+       "value": "",
+       "data-marble-id": "bd000006"
+      },
+      "k": "field"
+     },
+     {
+      "id": "bd000007",
+      "name": "topics",
+      "type": "tags",
+      "label": "Topics",
+      "a": {
+       "name": "topics",
+       "type": "tags",
+       "label": "Topics",
+       "data-marble-id": "bd000007"
+      },
+      "options": [
+       {
+        "id": "bd000008",
+        "value": "news",
+        "label": "News"
+       },
+       {
+        "id": "bd000009",
+        "value": "tips",
+        "label": "Tips"
+       }
+      ],
+      "k": "field"
+     },
+     {
+      "id": "bd00000a",
+      "name": "stars",
+      "type": "rating",
+      "label": "How useful",
+      "a": {
+       "name": "stars",
+       "type": "rating",
+       "label": "How useful",
+       "max": "5",
+       "data-marble-id": "bd00000a"
+      },
+      "k": "field"
+     },
+     {
+      "k": "action",
+      "id": "bd00000b",
+      "a": {
+       "label": "Quiet week",
+       "set": "digest=weekly note=\"Back on Monday\" !paused",
+       "data-marble-id": "bd00000b"
+      },
+      "c": []
+     }
+    ]
+   },
+   {
+    "k": "collection",
+    "id": "bd00000c",
+    "a": {
+     "id": "jobs",
+     "view": "task-list",
+     "group-by": "done",
+     "add": "New job",
+     "filter": "owner",
+     "data-marble-id": "bd00000c"
+    },
+    "fields": [
+     {
+      "id": "bd00000d",
+      "name": "title",
+      "type": "text",
+      "label": "Job",
+      "a": {
+       "name": "title",
+       "type": "text",
+       "label": "Job",
+       "data-marble-id": "bd00000d"
+      }
+     },
+     {
+      "id": "bd00000e",
+      "name": "done",
+      "type": "toggle",
+      "label": "Done",
+      "a": {
+       "name": "done",
+       "type": "toggle",
+       "label": "Done",
+       "data-marble-id": "bd00000e"
+      }
+     },
+     {
+      "id": "bd00000f",
+      "name": "owner",
+      "type": "person",
+      "label": "Owner",
+      "a": {
+       "name": "owner",
+       "type": "person",
+       "label": "Owner",
+       "data-marble-id": "bd00000f"
+      }
+     }
+    ],
+    "items": [
+     {
+      "id": "bd00000h",
+      "a": {
+       "owner": "Ada Kim"
+      },
+      "t": {
+       "title": {
+        "id": "bd00000i",
+        "text": "Pack the lamps",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     },
+     {
+      "id": "bd00000j",
+      "a": {
+       "owner": "Jun Lee"
+      },
+      "t": {
+       "title": {
+        "id": "bd00000k",
+        "text": "Label the boxes",
+        "tag": "span"
+       }
+      },
+      "img": {}
+     }
+    ],
+    "c": [
+     {
+      "k": "action",
+      "id": "bd00000g",
+      "a": {
+       "label": "Mark all done",
+       "set": "done",
+       "data-marble-id": "bd00000g"
+      },
+      "c": []
+     }
+    ],
+    "actions": [
+     {
+      "k": "action",
+      "id": "bd00000g",
+      "a": {
+       "label": "Mark all done",
+       "set": "done",
+       "data-marble-id": "bd00000g"
+      },
+      "c": []
+     }
+    ],
+    "rules": []
+   }
+  ]
+ },
+ "ids": [
+  "prefs",
+  "jobs"
+ ]
+}

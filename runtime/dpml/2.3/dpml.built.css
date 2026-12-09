@@ -29,6 +29,8 @@ dp-item [field] { margin: 0; font: inherit; color: inherit; }
 dp-item [field][data-dp-r="title"] { font-weight: 500; }
 dp-item [field][data-dp-show="0"] { display: none; }
 dp-item [field]:empty::before { content: attr(data-dp-ph); color: var(--placeholder, #767676); font-weight: 400; }
+/* A form's words field shows its placeholder while it is empty. */
+.dp-text[data-dp-ph]:empty::before { content: attr(data-dp-ph); color: var(--placeholder, #767676); }
 
 /* Editable words: the soft tint under the pointer and a ring at the caret,
    as every editable word in the drive does. */
