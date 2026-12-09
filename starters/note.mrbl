@@ -706,6 +706,12 @@ __ICON__
   .note > .tt { white-space: normal; margin-top: 1rem; font: 13.5px/1.45 var(--ui); }
   .note > .tt + * { margin-top: 1rem; }
 
+  /* An embed chosen whole, by a click, an arrow, or a selection that runs
+     across it, is ringed rather than washed: the selection's own colour on a
+     picture or a table reads as damage, and a ring reads as "this one". */
+  .note > [data-embed].marble-chosen { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: var(--r-sm); }
+  .note > [data-embed].marble-chosen ::selection { background: transparent; }
+
   /* The bar: a filter, the columns, and the things you add. */
   .tt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .55rem; }
   .tt-find {
@@ -2367,10 +2373,10 @@ __ICON__
 
       // --------------------------------------------------------- the clipboard
       //
-      // A contenteditable will take whole documents if you let it. Plain text is
-      // what a note wants anyway, and it is the only paste that cannot put
-      // something in the file that nothing here can edit — but plain text has
-      // lines in it, and they arrive as lines.
+      // A contenteditable will take whole documents if you let it, so nothing
+      // pasted goes in as the browser would put it. Formatting is read into the
+      // note's own vocabulary further down; plain text has lines in it, and
+      // they arrive as lines.
       //
       // The addresses in it arrive as links.
       function pasteText(text) {
@@ -3638,14 +3644,776 @@ __ICON__
         pasteText(whole ? '```\n' + text.replace(/\n+$/, '') + '\n```' : text);
       }, true);
 
+      // ------------------------------------------------------ copying it out
+      //
+      // What a note puts on the clipboard is the note: its lines in their
+      // styles, its lists at their depths, its marks and links, and anything an
+      // agent or a script put in it, whole. The HTML is plain enough for any
+      // other app to read as headings, lists, quotes and code, and each line
+      // carries the attributes it has here, so a paste back into a note puts
+      // back exactly what was copied. The plain text is the same lines in the
+      // markers a note takes as you type: # a heading, - a bullet, > a quote.
+
+      const NOTE = 'data-marble-note';
+      const NOTE_TYPE = 'application/x-marble-note';
+      const LINE_ATTRS = ['data-list', 'data-indent', 'data-done', 'data-red', 'data-lang'];
+      const isStamp = (el) => Boolean(el?.classList?.contains('stamp'));
+
+      // The blocks a range reaches, each cut to the part of it inside the
+      // range. An embed goes whole; the stamp is the note's own and stays.
+      function copied(range) {
+        const parts = [];
+        for (const el of blocks()) {
+          if (!range.intersectsNode(el) || isStamp(el)) continue;
+          if (isEmbed(el)) parts.push({ el, embed: true });
+          else if (el.tagName === 'HR') parts.push({ el, hr: true });
+          else parts.push({ el, frag: bite(el, range).cloneContents() });
+        }
+        // A range that stops at the very edge of a line has not reached into it.
+        const edge = (part) => part?.frag && !part.frag.textContent && marble.text(part.el).length > 0;
+        if (parts.length > 1 && edge(parts[0])) parts.shift();
+        if (parts.length > 1 && edge(parts.at(-1))) parts.pop();
+        return parts;
+      }
+
+      // One line as it goes out: its tag and the attributes it keeps, and its
+      // words in the marks the note allows, with nothing of the page's.
+      function lineOut(part) {
+        const out = document.createElement(part.el.tagName.toLowerCase());
+        for (const name of LINE_ATTRS) if (part.el.hasAttribute(name)) out.setAttribute(name, part.el.getAttribute(name));
+        out.append(part.frag.cloneNode(true));
+        for (const node of [...out.querySelectorAll('[data-marble-transient]')]) node.remove();
+        for (const node of out.querySelectorAll('*')) {
+          for (const name of node.getAttributeNames()) if (!(CARRY[node.tagName] ?? []).includes(name)) node.removeAttribute(name);
+        }
+        return out;
+      }
+
+      function embedOut(el) {
+        const slot = document.createElement('template');
+        slot.innerHTML = marble.source.outer(el);
+        return slot.content.firstElementChild ?? el.cloneNode(true);
+      }
+
+      // Lines with data-list become real lists, nested by depth, so a mail or
+      // a document elsewhere gets bullets and numbers rather than paragraphs.
+      function htmlOut(parts) {
+        const root = document.createElement('div');
+        root.setAttribute(NOTE, '');
+        let open = [];
+        for (const part of parts) {
+          const type = part.embed || part.hr ? null : part.el.getAttribute('data-list');
+          if (!type) {
+            open = [];
+            root.append(part.embed ? embedOut(part.el) : part.hr ? document.createElement('hr') : lineOut(part));
+            continue;
+          }
+          const depth = Math.min(3, Number(part.el.getAttribute('data-indent') ?? 0) || 0);
+          const tag = type === 'number' ? 'OL' : 'UL';
+          // A checklist is a list of its own, beside bullets at the same depth.
+          while (open.length && (open.at(-1).depth > depth || (open.at(-1).depth === depth && open.at(-1).type !== type))) open.pop();
+          if (!open.length) {
+            const list = document.createElement(tag);
+            root.append(list);
+            open.push({ list, depth, type });
+          }
+          while (open.at(-1).depth < depth) {
+            const top = open.at(-1);
+            const holder = top.list.lastElementChild ?? top.list.appendChild(document.createElement('li'));
+            const list = document.createElement(top.depth + 1 === depth ? tag : 'UL');
+            holder.append(list);
+            open.push({ list, depth: top.depth + 1, type: top.depth + 1 === depth ? type : 'bullet' });
+          }
+          const li = document.createElement('li');
+          for (const name of LINE_ATTRS) if (part.el.hasAttribute(name)) li.setAttribute(name, part.el.getAttribute(name));
+          if (type === 'check') {
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            if (part.el.hasAttribute('data-done')) box.setAttribute('checked', '');
+            li.append(box, ' ');
+          }
+          li.append(...lineOut(part).childNodes);
+          open.at(-1).list.append(li);
+        }
+        return root.outerHTML;
+      }
+
+      const wordsOf = (frag) => {
+        const box = document.createElement('div');
+        box.append(frag.cloneNode(true));
+        for (const br of box.querySelectorAll('br')) br.replaceWith('\n');
+        return box.textContent;
+      };
+
+      function textOut(parts) {
+        const counts = [];
+        return parts.map((part) => {
+          if (part.embed) return (part.el.innerText ?? part.el.textContent).trim().replace(/\n\s*\n+/g, '\n');
+          if (part.hr) return '---';
+          const el = part.el;
+          const words = wordsOf(part.frag);
+          const key = styleOf(el);
+          const list = el.getAttribute('data-list');
+          const depth = Number(el.getAttribute('data-indent') ?? 0) || 0;
+          if (list !== 'number') counts.length = 0;
+          if (key === 'code') return '```' + (el.getAttribute('data-lang') ?? '') + '\n' + words + '\n```';
+          if (/^h\d$/.test(key)) return '#'.repeat(Number(key.slice(1))) + ' ' + words;
+          if (key === 'quote') return '> ' + words;
+          const pad = '  '.repeat(depth);
+          if (list === 'bullet') return pad + '- ' + words;
+          if (list === 'check') return pad + (el.hasAttribute('data-done') ? '[x] ' : '[ ] ') + words;
+          if (list === 'number') {
+            counts.length = depth + 1;
+            counts[depth] = (counts[depth] ?? 0) + 1;
+            return pad + counts[depth] + '. ' + words;
+          }
+          return words;
+        }).join('\n');
+      }
+
+      // The selection, if the note's copy is the one to make: inside the open
+      // note, not collapsed, and not the words inside one embed, which are the
+      // embed's and the browser's to copy.
+      function copyRange() {
+        if (!flow || isView(flow)) return null;
+        const sel = getSelection();
+        if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+        const range = sel.getRangeAt(0);
+        const common = range.commonAncestorContainer;
+        if (common !== flow && !flow.contains(common)) return null;
+        if (inEmbed(common)) return null;
+        return range;
+      }
+
+      function copyOut(event, cut) {
+        const range = copyRange();
+        if (!range || !event.clipboardData) return;
+        const parts = copied(range);
+        if (!parts.length) return;
+        event.preventDefault();
+        const html = htmlOut(parts);
+        event.clipboardData.setData('text/html', html);
+        event.clipboardData.setData('text/plain', textOut(parts));
+        try {
+          event.clipboardData.setData(NOTE_TYPE, html);
+        } catch {
+          // A browser that keeps to the standard types still has the HTML.
+        }
+        if (cut) change(() => cutOut('before'));
+      }
+
+      notes.addEventListener('copy', (event) => copyOut(event, false));
+      notes.addEventListener('cut', (event) => copyOut(event, true));
+
+      // ---------------------------------------------- reading what is pasted
+      //
+      // A paste with formatting in it keeps the formatting the note has words
+      // for, and only that: headings, lists and their depths, ticked boxes,
+      // quotes, code, rules, bold, italic, underline, strikethrough, code and
+      // links. Everything else a page or a document dresses its words in goes,
+      // and the words stay. From another note, or this one, an embed comes
+      // back whole, with names of its own. Ctrl+Shift+V pastes the words alone.
+
+      const SKIP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'TEMPLATE', 'NOSCRIPT', 'IFRAME',
+        'OBJECT', 'EMBED', 'SVG', 'CANVAS', 'VIDEO', 'AUDIO', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'IMG', 'PICTURE']);
+      const BLOCKY = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV', 'FIGURE',
+        'FIGCAPTION', 'ADDRESS', 'DL', 'DT', 'DD', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'HR', 'UL',
+        'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'CAPTION', 'DETAILS', 'SUMMARY', 'FORM',
+        'FIELDSET', 'CENTER']);
+      const BLOCK_SELECTOR = [...BLOCKY].map((t) => t.toLowerCase()).join(', ') + ', [data-embed]';
+      const hiddenEl = (el) =>
+        el.hasAttribute('hidden') || el.hasAttribute('data-marble-transient') ||
+        /(^|;)\s*display\s*:\s*none/i.test(el.getAttribute('style') ?? '');
+
+      // The marks an element stands for, whatever it is called: <b>, <strong>
+      // and a span set in bold are all bold. A <b> set back to normal weight,
+      // which is how Google Docs wraps a whole paste, is nothing.
+      function marksOf(el, inLink) {
+        const tag = el.tagName;
+        const style = el.getAttribute('style') ?? '';
+        const out = [];
+        const heavy = /font-weight\s*:\s*(bold|bolder|[6-9]00)/i.test(style);
+        const light = /font-weight\s*:\s*(normal|lighter|[1-4]00)/i.test(style);
+        if (tag === 'B' || tag === 'STRONG' ? !light : heavy) out.push(['b']);
+        if (tag === 'I' || tag === 'EM' || /font-style\s*:\s*italic/i.test(style)) out.push(['i']);
+        if (!inLink && (tag === 'U' || /text-decoration[^;]*underline/i.test(style))) out.push(['u']);
+        if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || /text-decoration[^;]*line-through/i.test(style)) out.push(['s']);
+        if (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP' || tag === 'TT') out.push(['code']);
+        const href = tag === 'A' ? el.getAttribute('href') : null;
+        if (href && !unsafe(href)) out.push(['a', href]);
+        return out;
+      }
+
+      // An element's words, in the note's marks.
+      function inlineOf(nodes, inLink = false) {
+        const out = document.createDocumentFragment();
+        for (const node of nodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            out.append(node.data.replace(/[\t\n\r ]+/g, ' '));
+            continue;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE || SKIP.has(node.tagName) || hiddenEl(node)) continue;
+          if (node.tagName === 'BR') {
+            out.append(document.createElement('br'));
+            continue;
+          }
+          const marks = marksOf(node, inLink);
+          let inner = inlineOf(node.childNodes, inLink || node.tagName === 'A');
+          if (BLOCKY.has(node.tagName) && out.childNodes.length) out.append(' ');
+          for (const [tag, href] of marks.reverse()) {
+            const wrap = document.createElement(tag);
+            if (href) wrap.setAttribute('href', href);
+            wrap.append(inner);
+            inner = wrap;
+          }
+          out.append(inner);
+        }
+        return out;
+      }
+
+      // Space a browser would not draw: at either end of a line, and twice.
+      function trimmed(frag) {
+        const box = document.createElement('div');
+        box.append(frag);
+        const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+        const texts = [];
+        let node = null;
+        while ((node = walk.nextNode())) texts.push(node);
+        if (texts.length) {
+          texts[0].data = texts[0].data.replace(/^ +/, '');
+          texts.at(-1).data = texts.at(-1).data.replace(/ +$/, '');
+        }
+        while (box.lastChild?.nodeName === 'BR') box.lastChild.remove();
+        const out = document.createDocumentFragment();
+        out.append(...box.childNodes);
+        return out;
+      }
+
+      const hasWords = (frag) => Boolean(frag.textContent.trim());
+
+      // An embed from the clipboard is markup from outside the page: it keeps
+      // its shape and loses anything that could run.
+      const RUNS = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'FRAME', 'FRAMESET', 'LINK', 'META', 'BASE', 'FORM']);
+      function defused(el) {
+        for (const node of [...el.querySelectorAll('*')]) if (RUNS.has(node.tagName.toUpperCase())) node.remove();
+        for (const node of [el, ...el.querySelectorAll('*')]) {
+          for (const name of node.getAttributeNames()) {
+            const value = node.getAttribute(name) ?? '';
+            if (/^on/i.test(name) || name === 'srcdoc') node.removeAttribute(name);
+            else if (/^(href|src|xlink:href|action|formaction|poster|background)$/i.test(name) &&
+              /^\s*(javascript|vbscript):/i.test(value)) node.removeAttribute(name);
+            else if (/^(href|src)$/i.test(name) && /^\s*data:/i.test(value) && !/^\s*data:image\//i.test(value)) node.removeAttribute(name);
+          }
+        }
+        return el;
+      }
+
+      // The clipboard's HTML, read into lines the note has: [{ key, inner,
+      // attrs }, { code, lang }, { hr }, { embed }]. Null when it holds nothing
+      // plain text would not say as well.
+      function readPaste(data) {
+        const html = data?.getData(NOTE_TYPE) || data?.getData('text/html');
+        if (!html) return null;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const mine = doc.querySelector(`[${NOTE}]`);
+        const root = mine ?? doc.body;
+        const ours = Boolean(mine);
+        const made = [];
+        let loose = null;
+
+        const line = (key, inner, attrs = {}) => {
+          const words = trimmed(inner);
+          if (hasWords(words) || attrs['data-list']) made.push({ key, inner: words, attrs });
+        };
+        const flush = (quote) => {
+          if (loose) line(quote ? 'quote' : 'body', loose);
+          loose = null;
+        };
+        const kept = (el) => {
+          const attrs = {};
+          if (ours) for (const name of LINE_ATTRS) if (el.hasAttribute(name)) attrs[name] = el.getAttribute(name);
+          return attrs;
+        };
+        const headingKey = (el) => {
+          const n = Number(el.tagName[1]);
+          if (!ours) return 'h' + Math.min(4, n);
+          if (n === 6) return el.hasAttribute('data-red') ? 'h6' : 'h5';
+          return 'h' + Math.max(1, n - 1);
+        };
+
+        function item(li, depth, type) {
+          let kind = type;
+          let done = false;
+          const level = Number(li.getAttribute('aria-level'));
+          if (!ours && level > 0) depth = level - 1;
+          if (ours && li.hasAttribute('data-list')) {
+            kind = li.getAttribute('data-list');
+            depth = Number(li.getAttribute('data-indent') ?? depth) || 0;
+            done = li.hasAttribute('data-done');
+          }
+          const box = li.querySelector(':scope > input[type="checkbox"], :scope > p > input[type="checkbox"]');
+          if (box) {
+            kind = 'check';
+            done = done || box.checked || box.hasAttribute('checked');
+          }
+          const words = document.createDocumentFragment();
+          const nested = [];
+          for (const child of li.childNodes) {
+            if (child.nodeType === Node.ELEMENT_NODE && (child.tagName === 'UL' || child.tagName === 'OL')) nested.push(child);
+            else if (child.nodeType === Node.ELEMENT_NODE && BLOCKY.has(child.tagName)) {
+              if (hasWords(words)) words.append(document.createElement('br'));
+              words.append(inlineOf(child.childNodes));
+            } else words.append(inlineOf([child]));
+          }
+          let inner = trimmed(words);
+          const glyph = /^\s*([☐☑✓✔]|\[[ xX]\])\s*/.exec(inner.firstChild?.nodeType === Node.TEXT_NODE ? inner.firstChild.data : '');
+          if (glyph) {
+            kind = 'check';
+            done = done || /[☑✓✔xX]/.test(glyph[1]);
+            inner.firstChild.data = inner.firstChild.data.slice(glyph[0].length);
+          }
+          const attrs = { 'data-list': kind };
+          if (depth > 0) attrs['data-indent'] = String(Math.min(3, depth));
+          if (kind === 'check' && done) attrs['data-done'] = '';
+          made.push({ key: 'body', inner, attrs });
+          for (const list of nested) items(list, depth + 1);
+        }
+        function items(list, depth) {
+          const type = list.tagName === 'OL' ? 'number' : 'bullet';
+          for (const child of list.children) {
+            if (child.tagName === 'LI') item(child, depth, type);
+            else if (child.tagName === 'UL' || child.tagName === 'OL') items(child, depth + 1);
+          }
+        }
+        function table(el) {
+          for (const tr of el.querySelectorAll('tr')) {
+            const cells = [...tr.children].filter((c) => c.tagName === 'TD' || c.tagName === 'TH');
+            const inner = document.createDocumentFragment();
+            cells.forEach((cell, i) => {
+              if (i) inner.append('\t');
+              inner.append(trimmed(inlineOf(cell.childNodes)));
+            });
+            line('body', inner);
+          }
+        }
+
+        function walk(node, quote) {
+          for (const child of [...node.childNodes]) {
+            if (child.nodeType === Node.TEXT_NODE) {
+              if (child.data.trim() || loose) (loose ??= document.createDocumentFragment()).append(inlineOf([child]));
+              continue;
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE) continue;
+            const tag = child.tagName;
+            if (child.hasAttribute('data-embed')) {
+              flush(quote);
+              if (ours && !isStamp(child)) made.push({ embed: child });
+              continue;
+            }
+            if (SKIP.has(tag) || hiddenEl(child)) continue;
+            // An inline element round whole blocks, as Google Docs puts a <b>
+            // round everything it copies, is a container, not a mark.
+            if (!BLOCKY.has(tag) && !child.querySelector(BLOCK_SELECTOR)) {
+              (loose ??= document.createDocumentFragment()).append(inlineOf([child]));
+              continue;
+            }
+            if (!BLOCKY.has(tag)) {
+              walk(child, quote);
+              continue;
+            }
+            flush(quote);
+            if (tag === 'HR') made.push({ hr: true });
+            else if (tag === 'PRE') {
+              const lang = child.getAttribute('data-lang') ??
+                /(?:^|\s)(?:language|lang)-([\w#+.-]+)/.exec(`${child.className} ${child.querySelector('code')?.className ?? ''}`)?.[1] ?? '';
+              made.push({ code: child.textContent.replace(/\n$/, ''), lang });
+            } else if (tag === 'UL' || tag === 'OL') items(child, 0);
+            else if (tag === 'LI') item(child, 0, 'bullet');
+            else if (tag === 'BLOCKQUOTE') {
+              walk(child, true);
+              flush(true);
+            } else if (tag === 'TABLE') table(child);
+            else if (/^H[1-6]$/.test(tag)) line(headingKey(child), inlineOf(child.childNodes), kept(child));
+            else if ([...child.children].some((c) => BLOCKY.has(c.tagName) || c.hasAttribute('data-embed'))) {
+              walk(child, quote);
+              flush(quote);
+            } else line(quote ? 'quote' : 'body', inlineOf(child.childNodes), kept(child));
+          }
+        }
+        walk(root, false);
+        flush(false);
+
+        if (!made.length) return null;
+        // Words and nothing else, from anywhere but a note: the plain paste
+        // says it as well, and turns addresses into links on the way.
+        const plain = made.every((m) => m.key === 'body' && !m.attrs?.['data-list'] &&
+          ![...m.inner.querySelectorAll?.('b, i, u, s, code, br') ?? []].length);
+        if (plain && !ours) return null;
+        return made;
+      }
+
+      // The lines read, made into blocks of this note with names of their own.
+      function makeBlocks(made) {
+        return made.map((m) => {
+          if (m.hr) {
+            const hr = document.createElement('hr');
+            hr.setAttribute(ID, marble.newId());
+            return hr;
+          }
+          if (m.embed) {
+            const el = defused(document.importNode(m.embed, true));
+            for (const node of [el, ...el.querySelectorAll(`[${ID}]`)]) node.setAttribute(ID, marble.newId());
+            if (!el.hasAttribute(ID)) el.setAttribute(ID, marble.newId());
+            el.setAttribute('contenteditable', 'false');
+            return el;
+          }
+          if ('code' in m) {
+            const pre = codeBlock(null, m.lang);
+            setCode(pre, m.code);
+            return pre;
+          }
+          const el = shape(null, m.key, m.inner);
+          for (const [name, value] of Object.entries(m.attrs ?? {})) el.setAttribute(name, value);
+          return el;
+        });
+      }
+
+      // A line of words, in the note or just made for it.
+      const wordsIn = (el) => Boolean(el?.hasAttribute?.(RICH)) && el.tagName !== 'PRE';
+
+      // What was pasted goes in at the caret. One line of words joins the line
+      // the caret is in; several cut it in two, the first joining its head and
+      // the rest of it following the last. An empty line takes on the first
+      // pasted line's style, and an embed stands between lines of its own.
+      function pasteBlocks(made) {
+        let nodes = makeBlocks(made);
+        if (!nodes.length) return;
+        let after = null;
+        change(() => {
+          if (!getSelection()?.isCollapsed) putRange(cutOut('line'));
+          const range = getSelection().getRangeAt(0);
+          const el = blockOf(range.startContainer);
+          const mark = markRange();
+          if (!el || !mark) return null;
+          const title = el === flow.firstElementChild;
+          const empty = !marble.text(el).length;
+
+          if (nodes.length === 1 && wordsIn(nodes[0]) && (!empty || title)) {
+            const length = marble.text(nodes[0]).length;
+            const words = document.createDocumentFragment();
+            words.append(...nodes[0].childNodes);
+            range.insertNode(words);
+            nodes = [];
+            const offset = mark.a.offset + length;
+            return { a: { at: mark.a.at, offset }, b: { at: mark.a.at, offset } };
+          }
+
+          const tail = range.cloneRange();
+          tail.setEnd(el, el.childNodes.length);
+          const rest = tail.extractContents();
+          const placed = [...nodes];
+          if (wordsIn(placed[0]) && (!empty || title)) el.append(...placed.shift().childNodes);
+          // The stamp stays under the name, so lines pasted into the name
+          // go in below it.
+          const anchor = title && isStamp(el.nextElementSibling) ? el.nextElementSibling : el;
+          if (placed.length && empty && !title) el.replaceWith(...placed);
+          else if (placed.length) anchor.after(...placed);
+          const last = placed.at(-1) ?? el;
+          if (rest.textContent || rest.querySelector('br')) {
+            if (wordsIn(last)) {
+              const offset = marble.text(last).length;
+              last.append(rest);
+              return { a: { at: at(last), offset }, b: { at: at(last), offset } };
+            }
+            const next = shape(el, 'body', rest);
+            last.after(next);
+            return { a: { at: at(next), offset: 0 }, b: { at: at(next), offset: 0 } };
+          }
+          if (isEmbed(last)) {
+            after = last;
+            return null;
+          }
+          const offset = last.tagName === 'PRE' ? codeText(last).length : marble.text(last).length;
+          return { a: { at: at(last), offset }, b: { at: at(last), offset } };
+        });
+        // An embed's own script finds it the way it finds one an agent put in.
+        for (const node of nodes) if (isEmbed(node) && node.isConnected) marble.adopt?.(node);
+        if (after?.isConnected) pick(after);
+      }
+
+      // Ctrl+Shift+V pastes the words alone, as every editor's "paste and
+      // match style" does.
+      let plainNext = false;
+      addEventListener('keydown', (event) => {
+        plainNext = (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v';
+      }, true);
+
       notes.addEventListener('paste', (event) => {
         if (inEmbed(event.target)) return;
         event.preventDefault();
+        const plain = plainNext;
+        plainNext = false;
         const text = event.clipboardData?.getData('text/plain') ?? '';
         const href = soleUrl(text);
         if (href && !inCode(getSelection()?.anchorNode)) return pasteLink(href, text.trim());
+        const made = plain || inCode(getSelection()?.anchorNode) ? null : readPaste(event.clipboardData);
+        if (made) return pasteBlocks(made);
+        if (embedsIn(selRange()).length) change(() => cutOut('line'));
         pasteText(text);
       });
+
+      // ------------------------------------------------ embeds under the caret
+      //
+      // Whatever is in a note answers the text cursor the way a line of words
+      // does, including a table, a picture, or a figure an agent drew. A click
+      // on one, an arrow into it, or Backspace or Delete beside it chooses it
+      // whole, drawn with a ring; then Backspace or Delete takes it out,
+      // typing puts words in its place, Enter opens a line after it, and
+      // Ctrl+C, Ctrl+X and a drag across it carry it with the lines around it.
+      // Its own fields, buttons and links are still its own.
+
+      const RING = 'marble-chosen';
+      const FIELDS = 'a[href], button, input, textarea, select, label, summary, [contenteditable="true"], [contenteditable="plaintext-only"], [data-marble-editable]';
+      const choosable = (el) => isEmbed(el) && el.parentElement === flow && !isStamp(el);
+
+      function pick(el) {
+        if (!choosable(el)) return;
+        const range = document.createRange();
+        range.setStartBefore(el);
+        range.setEndAfter(el);
+        flow.focus({ preventScroll: true });
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+
+      // The embeds the selection holds, if it holds any whole.
+      function embedsIn(range) {
+        if (!range || range.collapsed || !flow) return [];
+        const common = range.commonAncestorContainer;
+        if (common !== flow && !flow.contains(common)) return [];
+        if (inEmbed(common)) return [];
+        return blocks().filter((el) => choosable(el) && range.intersectsNode(el));
+      }
+      const selRange = () => {
+        const sel = getSelection();
+        return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      };
+      // Exactly one embed and nothing else: what a click or an arrow chooses.
+      function pickedOne() {
+        const range = selRange();
+        const held = embedsIn(range);
+        if (held.length !== 1) return null;
+        for (const el of blocks()) {
+          if (isText(el) && range.intersectsNode(el) && bite(el, range).toString().length) return null;
+        }
+        return held[0];
+      }
+
+      // Take out what is selected, embeds and lines alike, and say where the
+      // caret goes: the line the selection began in, cut short and joined to
+      // the line it ended in. With only whole embeds chosen there is no such
+      // line, so `leave` says where it goes: 'before' (Backspace), 'after'
+      // (Delete), or 'line', a new empty line in their place (typing, a paste).
+      function cutOut(leave) {
+        const range = selRange();
+        if (!range || !flow) return null;
+        const all = blocks();
+        const blockAtEnd = (node, offset, start) => {
+          if (node === flow) return { index: start ? offset : offset - 1, el: null };
+          let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+          while (el && el.parentElement !== flow) el = el.parentElement;
+          if (!el || !isText(el)) return { index: all.indexOf(el), el: null };
+          return { index: all.indexOf(el), el };
+        };
+        const s = blockAtEnd(range.startContainer, range.startOffset, true);
+        const e = blockAtEnd(range.endContainer, range.endOffset, false);
+        const sOff = s.el ? spot(range.startContainer, range.startOffset)?.offset ?? 0 : 0;
+        const eOff = e.el ? spot(range.endContainer, range.endOffset)?.offset ?? 0 : 0;
+
+        if (s.el && s.el === e.el) {
+          rangeIn(s.el, sOff, eOff).deleteContents();
+          return { a: { at: at(s.el), offset: sOff }, b: { at: at(s.el), offset: sOff } };
+        }
+        const from = s.el ? s.index + 1 : s.index;
+        const to = e.el ? e.index - 1 : e.index;
+        for (const el of all.slice(Math.max(0, from), to + 1)) {
+          if (isStamp(el)) continue;
+          if (el === flow.firstElementChild) el.replaceChildren();
+          else el.remove();
+        }
+        if (s.el) rangeIn(s.el, sOff, marble.text(s.el).length).deleteContents();
+        if (e.el) rangeIn(e.el, 0, eOff).deleteContents();
+        if (s.el && e.el) {
+          s.el.append(...e.el.childNodes);
+          e.el.remove();
+        }
+        if (s.el) return { a: { at: at(s.el), offset: sOff }, b: { at: at(s.el), offset: sOff } };
+        if (e.el) return { a: { at: at(e.el), offset: 0 }, b: { at: at(e.el), offset: 0 } };
+
+        // Only whole embeds were chosen.
+        const now = blocks();
+        const index = Math.max(0, Math.min(from, now.length));
+        const before = now[index - 1];
+        const next = now[index];
+        const end = (el) => ({ a: { at: at(el), offset: marble.text(el).length }, b: { at: at(el), offset: marble.text(el).length } });
+        const head = (el) => ({ a: { at: at(el), offset: 0 }, b: { at: at(el), offset: 0 } });
+        if (leave === 'before' && wordsIn(before)) return end(before);
+        if (leave === 'after' && wordsIn(next)) return head(next);
+        if (leave !== 'line' && wordsIn(next)) return head(next);
+        if (leave !== 'line' && wordsIn(before)) return end(before);
+        const line = shape(null, 'body', '');
+        if (next) next.before(line);
+        else flow.append(line);
+        return head(line);
+      }
+
+      // A new line just after an embed, for Enter.
+      function lineAfter(el) {
+        let made = null;
+        change(() => {
+          made = shape(null, 'body', '');
+          el.after(made);
+          return null;
+        });
+        if (made) place(made, 0);
+      }
+
+      const caretAtEdge = (end) => {
+        const sel = getSelection();
+        if (!sel?.isCollapsed) return null;
+        const el = blockOf(sel.anchorNode);
+        const mark = markRange();
+        if (!el || !mark) return null;
+        const length = el.tagName === 'PRE' ? codeText(el).length : marble.text(el).length;
+        if (end ? mark.a.offset < length : mark.a.offset > 0) return null;
+        return el;
+      };
+
+      notes.addEventListener('keydown', (event) => {
+        if (!flow || isView(flow) || event.isComposing || inEmbed(event.target)) return;
+        const mod = event.metaKey || event.ctrlKey;
+        if (mod || event.altKey) return;
+        const key = event.key;
+        const one = pickedOne();
+        const held = embedsIn(selRange());
+
+        if ((key === 'Backspace' || key === 'Delete') && held.length) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          change(() => cutOut(key === 'Backspace' ? 'before' : 'after'));
+          return;
+        }
+        if (one) {
+          if (key === 'Enter') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return lineAfter(one);
+          }
+          if (key === 'Escape') {
+            event.preventDefault();
+            const next = one.nextElementSibling;
+            if (wordsIn(next)) place(next, 0);
+            return;
+          }
+          if (!event.shiftKey && (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'ArrowRight' || key === 'ArrowDown')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const back = key === 'ArrowLeft' || key === 'ArrowUp';
+            const to = back ? one.previousElementSibling : one.nextElementSibling;
+            if (choosable(to)) return pick(to);
+            if (wordsIn(to)) return place(to, back ? marble.text(to).length : 0);
+            if (to?.tagName === 'PRE') return place(to, back ? codeText(to).length : 0);
+            return;
+          }
+        }
+        if (event.shiftKey) return;
+
+        // Beside an embed, the first key chooses it; an empty line it would
+        // join goes first, as Backspace on an empty line always takes it.
+        if (key === 'Backspace' || key === 'ArrowLeft') {
+          const el = caretAtEdge(false);
+          const prev = el?.previousElementSibling;
+          if (!el || !choosable(prev)) return;
+          // A list line's head gives back its marker first, as it always has.
+          if (key === 'Backspace' && (el.hasAttribute('data-list') || el.hasAttribute('data-indent'))) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (key === 'Backspace' && !marble.text(el).length && el !== flow.firstElementChild) {
+            change(() => {
+              el.remove();
+              return null;
+            });
+          }
+          return pick(prev);
+        }
+        if (key === 'Delete' || key === 'ArrowRight') {
+          const el = caretAtEdge(true);
+          const next = el?.nextElementSibling;
+          if (!el || !choosable(next)) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (key === 'Delete' && !marble.text(el).length && el !== flow.firstElementChild) {
+            change(() => {
+              el.remove();
+              return null;
+            });
+          }
+          return pick(next);
+        }
+      }, true);
+
+      // Typing over a chosen embed puts the words in its place.
+      notes.addEventListener('beforeinput', (event) => {
+        if (!flow || isView(flow) || inEmbed(event.target)) return;
+        if (!embedsIn(selRange()).length) return;
+        const type = event.inputType;
+        if (type === 'insertText' || type === 'insertReplacementText') {
+          event.preventDefault();
+          change(() => cutOut('line'));
+          const range = selRange();
+          const el = blockOf(range?.startContainer);
+          const mark = markRange();
+          if (!event.data || !range || !el || !mark) return;
+          range.insertNode(document.createTextNode(event.data));
+          el.normalize();
+          place(el, mark.a.offset + event.data.length);
+          tidyUp();
+          file(true);
+        } else if (type.startsWith('delete')) {
+          event.preventDefault();
+          change(() => cutOut(type.endsWith('Backward') ? 'before' : 'after'));
+        } else if (type === 'insertParagraph' || type === 'insertLineBreak') {
+          event.preventDefault();
+          const one = pickedOne();
+          if (one) lineAfter(one);
+          else change(() => cutOut('line'));
+        }
+      }, true);
+
+      // A click on an embed, anywhere that is not one of its own controls or
+      // fields, chooses it. A drag across its words still selects them.
+      notes.addEventListener('click', (event) => {
+        if (!flow || isView(flow) || event.button !== 0) return;
+        const el = event.target.closest?.('[data-embed]');
+        if (!el || !choosable(el)) return;
+        const field = event.target.closest?.(FIELDS);
+        if (field && el.contains(field)) return;
+        const sel = getSelection();
+        if (sel && !sel.isCollapsed && el.contains(sel.anchorNode) && sel.toString()) return;
+        pick(el);
+      });
+
+      // The ring on what the selection holds whole.
+      let ringed = [];
+      document.addEventListener('selectionchange', () => {
+        const now = embedsIn(selRange());
+        for (const el of ringed) if (!now.includes(el)) el.classList.remove(RING);
+        for (const el of now) el.classList.add(RING);
+        ringed = now;
+      });
+
 
       // Typing just after a link goes on after it, not into it.
       notes.addEventListener('beforeinput', (event) => {
