@@ -166,8 +166,9 @@ export const TOOL_SCHEMAS = [
   {
     name: 'create_document',
     description:
-      'Create a new document from a starter (doc, sheet, slides, board, canvas, or dpml: an app written in DPML, ' +
-      'a task board with records, a stat and an add, whose kit Marble serves). It becomes editable in this turn.',
+      'Create a new document from a starter (note, sheet, slides, board, canvas, or dpml: an app written in DPML, ' +
+      'a task board with records, a stat and an add, whose kit Marble serves). It becomes editable in this turn. ' +
+      'A note is what a person means by a doc, a note or the notes app; from "doc" makes one.',
     inputSchema: {
       type: 'object',
       required: ['path'],
@@ -786,7 +787,10 @@ export function createTools({ store, writeOps, createDocument, buildStarter, com
       const docPath = parsePath(String(input.path ?? ''), { allowRoot: false });
       if (await store.has(docPath)) return { error: `"${docPath}" already exists` };
       // Its own mark, from the drive's space, the same as one made with New.
-      const from = String(input.from ?? 'doc');
+      // The Document starter is out of the gallery for now (server/gallery.js),
+      // so a doc is a note, which is what people mean by either word.
+      const asked = String(input.from ?? 'note');
+      const from = asked === 'doc' ? 'note' : asked;
       const source = await buildStarter(from, { name: splitPath(docPath).name, mark: await markFor(store, docPath, from) });
       await createDocument(docPath, source, { label: `agent:${turn.conversationId}` });
       turn.writable.add(docPath);

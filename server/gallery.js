@@ -112,6 +112,11 @@ export const STARTERS = [
     ideas: [],
   },
   {
+    // Not in the gallery for now. The owner reaches for the Note for nearly
+    // everything, and two writing templates side by side made "a doc" mean
+    // two things; `doc` asked of create_document makes a note (agent/tools.js).
+    // The starter stays buildable so documents already made from it, and the
+    // tests that build it, keep working; take `listed` out to bring it back.
     id: 'doc',
     title: 'Document',
     blurb: 'Notes on a page. Select words and the toolbar acts on them; the toolbar is in the file.',
@@ -126,6 +131,7 @@ export const STARTERS = [
     // edits them with setInner, which is the whole reason that attribute
     // exists rather than reusing this one.
     parts: ['editable', 'history', 'status'],
+    listed: false,
     accent: '#3d6b8a',
     hint: 'A weekly research log, with a heading a week and room for links',
     ideas: [

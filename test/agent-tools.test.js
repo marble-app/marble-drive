@@ -204,6 +204,19 @@ test('only the target and what the turn created are writable', async () => {
   assert.ok(turn.writable.has(`made-${n}`));
 });
 
+test('a doc an agent makes is a note, asked for by that name or by none', async () => {
+  const turn = await freshTurn();
+  for (const [name, from] of [[`as-doc-${n}`, 'doc'], [`unsaid-${n}`, undefined], [`as-note-${n}`, 'note']]) {
+    assert.deepEqual(await tools.call('create_document', { path: name, from }, turn), { path: name });
+    const source = await drive.store.read(name);
+    assert.match(source, /<body class="app"/, `${from ?? 'nothing'} made a note`);
+    assert.doesNotMatch(source, /<body class="doc"/);
+  }
+  // A sheet is still a sheet.
+  await tools.call('create_document', { path: `sheet-${n}`, from: 'sheet' }, turn);
+  assert.doesNotMatch(await drive.store.read(`sheet-${n}`), /<body class="app"/);
+});
+
 test('a batch the checks reject comes back as a reason, not a crash', async () => {
   const turn = await freshTurn();
   const result = await tools.call('apply_ops', { path: turn.target, note: 'x', ops: [] }, turn);
