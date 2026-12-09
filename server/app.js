@@ -30,7 +30,7 @@ import { ownStrings } from './own-strings.js';
 import { byOf, createVersions } from './versions.js';
 import { dataUri as iconUri, markFor, refreshed, svg as iconSvg } from './favicon.js';
 import { blobsIn, extract, flatten, PLACEHOLDER } from './flatten.js';
-import { inlineKit as withDpmlCopy, kitPath as dpmlKitPath, withKit as withDpmlKit } from './dpml.js';
+import { fingerprint as dpmlFingerprint, inlineKit as withDpmlCopy, kitPath as dpmlKitPath, withKit as withDpmlKit } from './dpml.js';
 import { attachment, exportEntries, exportName } from './export.js';
 import { zipStream } from './zip-write.js';
 import { createTouched } from './touched.js';
@@ -272,6 +272,23 @@ const runtimeUrl = (file) => {
   return version ? `/runtime/${file}?v=${version}` : `/runtime/${file}`;
 };
 
+// What a page runs, as one name: every runtime file and DPML kit the host
+// serves, hashed together. A page is stamped with it (tab-rest.js's tag) and
+// told the live one at each POST /tab/alive, so a tab left open across a
+// release reloads itself onto the new code once nobody is using it
+// (runtime/tab-rest.js). Only page code counts: a release that changes the
+// host alone leaves every open tab as it is. Kept a second: the files are
+// statted, not read, unless one changed.
+let pageReleaseKept = { at: 0, value: '' };
+export function pageRelease() {
+  const now = Date.now();
+  if (now - pageReleaseKept.at < 1000 && pageReleaseKept.value) return pageReleaseKept.value;
+  const parts = Object.keys(RUNTIME).sort().map((file) => `${file}:${runtimeVersion(file) ?? '-'}`);
+  parts.push(dpmlFingerprint());
+  pageReleaseKept = { at: now, value: hashOf(parts.join('\n')) };
+  return pageReleaseKept.value;
+}
+
 /** The ids a document's html, head and body carry. */
 const rootIds = (source) => {
   const ids = new Set();
@@ -312,7 +329,7 @@ export function callbackOrigin(address) {
   return `http://${host.includes(':') ? `[${host}]` : host}:${address.port}`;
 }
 
-export async function createDrive(config, { log = console, agentProviders = null, agents: withAgents = true, usage = null, usageHistory = null, typesafe: typesafeOpts = null, genui: genuiOpts = null, agentSandbox = null, drawSummary = null, deepHealth: deepHealthOpts = null } = {}) {
+export async function createDrive(config, { log = console, agentProviders = null, agents: withAgents = true, usage = null, usageHistory = null, typesafe: typesafeOpts = null, genui: genuiOpts = null, agentSandbox = null, drawSummary = null, deepHealth: deepHealthOpts = null, pageRelease: releaseOf = pageRelease } = {}) {
   const store = createStore({ root: config.root });
   await store.ready();
 
@@ -598,7 +615,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     const source = withPhone(withDpmlKit(raw));
     // tab-rest.js first: it stands in for EventSource before any stream opens.
     let tags =
-      `<script src="${runtimeUrl('tab-rest.js')}" data-hidden-ms="${config.tabHiddenSeconds * 1000}" data-idle-ms="${config.tabIdleMinutes * 60_000}" data-marble-transient></script>\n` +
+      `<script src="${runtimeUrl('tab-rest.js')}" data-hidden-ms="${config.tabHiddenSeconds * 1000}" data-idle-ms="${config.tabIdleMinutes * 60_000}" data-release="${escapeHtml(releaseOf())}" data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('marble.js')}" data-marble-app="${escapeHtml(docPath)}" data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('drive.js')}" data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('affords.js')}" data-marble-transient></script>\n` +
@@ -1411,7 +1428,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // a cookie.
       // `release` is the one a drive on the owner's PC was started from
       // (run-guest; docs/HOSTING.md, "Other people's drives on the PC").
-      if (route === '/health') return json(res, 200, { ok: true, docs: channels.counts, streams: streams.count, streamsMostInOneTab: streams.mostInOneTab, sockets: sockets.counts, working: work().length, memory: memoryGuard?.reading() ?? null, release: process.env.MARBLE_GUEST_RELEASE ?? null });
+      if (route === '/health') return json(res, 200, { ok: true, docs: channels.counts, streams: streams.count, streamsMostInOneTab: streams.mostInOneTab, tabs: streams.tabCounts(releaseOf()), sockets: sockets.counts, working: work().length, memory: memoryGuard?.reading() ?? null, release: process.env.MARBLE_GUEST_RELEASE ?? null });
       // The mark, for the two pages that cannot carry it in their own head: a
       // document written before this host had one, and the gate. Everything
       // made here has it inline and never asks — which is why this is a
@@ -1628,12 +1645,23 @@ export async function createDrive(config, { log = console, agentProviders = null
         return json(res, 200, { lines: await ledger.read(Number(url.searchParams.get('since')) || 0) });
       }
 
+      // A tab says it is used, which code it runs and where it is; it is told
+      // which code is live, and a tab on older code reloads itself once
+      // nobody is using it (runtime/tab-rest.js).
       if (route === '/tab/alive' && req.method === 'POST') {
-        const body = await readJson(req, 1024).catch(() => ({}));
-        streams.alive(body?.tab);
+        const body = await readJson(req, 4096).catch(() => ({}));
+        streams.alive(body?.tab, { release: body?.release, page: body?.page, visitor: Boolean(visit) });
         hold.used();
-        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        res.writeHead(204, { 'Cache-Control': 'no-store', 'X-Marble-Release': releaseOf() });
         return res.end();
+      }
+
+      // Every tab this host has heard from in the last day: where it is, when
+      // it was loaded, the code it runs (stale: not the live code), when it
+      // was last used, and how many streams it holds, has opened, and had
+      // closed for leaking (server/streams.js). A tab at rest holds none.
+      if (route === '/tabs' && req.method === 'GET') {
+        return json(res, 200, { release: releaseOf(), tabs: streams.tabs(releaseOf()) });
       }
 
       if (route === '/events') {

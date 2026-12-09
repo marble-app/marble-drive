@@ -32,6 +32,19 @@
 // door Worker, the Worker's daily quota ran out, and the drive answered
 // Cloudflare's 1027 until midnight UTC.
 //
+// A tab left open across a release keeps the code it was loaded with: on
+// 2026-12-08 tabs loaded days before still ran a stream leak fixed that
+// morning, and one of them sent 6,500 requests in two minutes and took the
+// drive down. So the page is stamped with the code it runs (this tag's
+// data-release, server/app.js pageRelease) and every ping is answered with
+// the code the host serves now (X-Marble-Release). A tab that finds itself
+// behind reloads itself when nobody is using it: as it rests (hidden for a
+// minute, or idle), or when it is shown again after resting, before it
+// reopens anything. Never while a person is using it, never with an edit not
+// yet saved or words typed and not sent (`unsaved` below; a page adds its own
+// with marbleTabRest.hold), and once per release, so a host still serving the
+// old page cannot make it reload over and over.
+//
 // Underneath, a stream rides the tab's one socket when the carrier offers it
 // (`marble.stream`, @bdhmin/marble's runtime/marble.js: every stream of the
 // tab over one WebSocket, server/socket.js), and is a native EventSource
@@ -51,6 +64,11 @@
   const RETRY_MAX_MS = 5 * 60_000;
   const STEADY_MS = 60_000;
   const TAB = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  // The page code this tab runs, and the code the host last said it serves.
+  const RELEASE = tag.release || '';
+  const FOLLOWED = 'marble-tab-followed';
+  let live = '';
+  const holds = new Set();
 
   const all = new Set();
   let resting = false;
@@ -69,10 +87,84 @@
     return fetch('/tab/alive', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tab: TAB }),
+      body: JSON.stringify({ tab: TAB, release: RELEASE, page: location.pathname }),
       keepalive: true,
       credentials: 'same-origin',
+    }).then((res) => {
+      const serving = res.headers.get('X-Marble-Release');
+      if (serving) live = serving;
     }).catch(() => {});
+  }
+
+  const stale = () => Boolean(RELEASE && live && live !== RELEASE);
+
+  // The element that has the focus, inside any shadow root it is in.
+  const focused = () => {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    return at;
+  };
+  // Part of the document, which the carrier saves as it is edited: under an
+  // element of it other than <html>, <head> and <body> (which carry ids too),
+  // and not in what the runtime adds and never saves. Nothing in a shadow root
+  // is: closest() stops at its edge.
+  const inDocument = (el) => {
+    if (el.closest('[data-marble-transient]')) return false;
+    const owner = el.closest('[data-marble-id]');
+    return Boolean(owner && !/^(?:HTML|HEAD|BODY)$/.test(owner.tagName));
+  };
+  const TYPED = /^(?:|text|search|email|url|tel|number|password)$/;
+  // Words typed and not sent, here or in an open shadow root: a textarea or
+  // text input whose value is not the one the page gave it (a document's own
+  // form too: its value is the page's, not the file's), or a box written
+  // in (a contenteditable textbox: a chat's message, a mark's note, a reply)
+  // that is on screen, holds words, and is not the document's own.
+  const typed = (root) => {
+    for (const field of root.querySelectorAll('textarea, input')) {
+      if (field.tagName === 'INPUT' && !TYPED.test(field.getAttribute('type') ?? '')) continue;
+      if (field.value.trim() && field.value !== field.defaultValue) return true;
+    }
+    for (const box of root.querySelectorAll('[contenteditable][role="textbox"]')) {
+      if (box.isContentEditable && box.textContent.trim() && !box.closest('[hidden]') && !inDocument(box)) return true;
+    }
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot && typed(el.shadowRoot)) return true;
+    return false;
+  };
+
+  /** Would reloading lose anything? An edit the carrier has not saved, a
+   *  check a page added (marbleTabRest.hold), words typed and not sent, or a
+   *  field outside the document being written in. The document's own text
+   *  is the carrier's to save, so being in it holds nothing once saved. */
+  function unsaved() {
+    const status = window.marble?.status;
+    if (status && ((status.sync ? status.sync !== 'saved' : status.state !== 'saved') || status.pending > 0)) return true;
+    for (const check of holds) {
+      try {
+        if (check()) return true;
+      } catch {
+        return true;
+      }
+    }
+    const at = focused();
+    if (at && (at.isContentEditable || /^(?:TEXTAREA|INPUT)$/.test(at.tagName)) && !inDocument(at)) return true;
+    return typed(document);
+  }
+
+  /** Reload onto the code the host serves now, if this tab is behind and
+   *  reloading loses nothing. Once per release (sessionStorage is the tab's
+   *  own and outlives the reload). True when the reload has begun. */
+  function follow() {
+    if (!stale() || unsaved()) return false;
+    try {
+      if (sessionStorage.getItem(FOLLOWED) === live) return false;
+      sessionStorage.setItem(FOLLOWED, live);
+    } catch {
+      // No storage: still once, for this load.
+      if (follow.done) return false;
+      follow.done = true;
+    }
+    location.reload();
+    return true;
   }
 
   // Is this address one this script made (it names this tab)? Then it is
@@ -191,6 +283,8 @@
   function rest() {
     if (resting) return;
     resting = true;
+    // Nobody is using it: the moment to catch up with a release.
+    if (follow()) return;
     for (const source of all) source._rest();
     // The carrier's socket is not one of ours to close: it is asked.
     try {
@@ -233,6 +327,13 @@
     if (!resting) return;
     resting = false;
     gap = 0;
+    // Shown again after resting: a tab that has fallen behind reloads now,
+    // before it reopens anything. The host says which code it serves at the
+    // ping; a tab woken by input instead waits for its next rest.
+    if (!fromIdle && RELEASE) {
+      await ping();
+      if (follow()) return;
+    }
     await reopen();
     if (resting) return;
     // After the ping, so the host lets the tab's streams back in.
@@ -288,8 +389,20 @@
 
   window.marbleTabRest = {
     tab: TAB,
+    release: RELEASE,
     get resting() {
       return resting;
+    },
+    /** Is the host serving newer page code than this tab runs? */
+    get stale() {
+      return stale();
+    },
+    /** A page's own "reloading now would lose something": `check` returns
+     *  true while it does. Returns a function that takes it back. */
+    hold(check) {
+      if (typeof check !== 'function') return () => {};
+      holds.add(check);
+      return () => holds.delete(check);
     },
   };
   ping();

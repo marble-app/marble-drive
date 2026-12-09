@@ -111,3 +111,61 @@ test('streams over the tab\'s socket take no room in the browser and are not cou
   assert.equal(carried.some((c) => c.res.ended), false);
   assert.equal(streams.mostInOneTab, 0);
 });
+
+// The tabs the host has heard from (GET /tabs): a tab says which page code it
+// runs and where it is at each ping, so one left open across a release shows
+// as stale until it reloads itself (runtime/tab-rest.js).
+
+test('a tab is listed with its page, load time, code and streams; one on other code is stale', () => {
+  const { clock, streams, open } = setup();
+  // An id ends with its page's load time in base 36, as tab-rest.js makes it.
+  const loaded = Date.UTC(2026, 11, 8, 21, 21);
+  const tab = `d2lvwoea${loaded.toString(36)}`;
+  streams.alive(tab, { release: 'r1', page: '/a/Ai2%2FAstaUI%2FAstaUI%20HAIC%20Paper' });
+  open(`app=Ai2%2FAstaUI%2FAstaUI+HAIC+Paper&tab=${tab}`);
+  open(`drive=1&tab=${tab}`);
+  clock.t += 1000;
+  streams.alive('zzz', { release: 'r2', page: '/a/Agents' });
+
+  const [first, second] = streams.tabs('r2');
+  assert.equal(first.tab, 'zzz');
+  assert.equal(first.stale, false);
+  assert.equal(first.streams, 0, 'a tab that opened nothing holds nothing');
+  assert.equal(first.page, 'Agents');
+  assert.equal(first.loaded, null, 'an id without a time has no load time');
+
+  assert.equal(second.tab, tab);
+  assert.equal(second.page, 'Ai2/AstaUI/AstaUI HAIC Paper');
+  assert.equal(second.loaded, new Date(loaded).toISOString());
+  assert.equal(second.release, 'r1');
+  assert.equal(second.stale, true);
+  assert.equal(second.streams, 2);
+  assert.equal(second.opened, 2);
+  assert.deepEqual(streams.tabCounts('r2'), { known: 2, open: 1, stale: 1 });
+  assert.deepEqual(streams.tabCounts('r1'), { known: 2, open: 1, stale: 1 }, 'zzz runs r2, not r1');
+
+  // A tab that never said which code it runs is not called stale.
+  streams.alive('quiet');
+  assert.equal(streams.tabs('r2').find((t) => t.tab === 'quiet').stale, false);
+});
+
+test('a leaking tab shows the copies it was made to close, and its page from its streams', () => {
+  const { streams, open } = setup();
+  for (let i = 0; i < 5; i += 1) open('app=Notes&since=1&tab=leaky');
+  const [leaky] = streams.tabs('r');
+  assert.equal(leaky.page, 'Notes', 'a tab that never pinged is placed by what it opened');
+  assert.equal(leaky.opened, 5);
+  assert.equal(leaky.closed, 2);
+  assert.equal(leaky.streams, 3);
+});
+
+test('a tab not heard from in a day is dropped from the list', () => {
+  const { clock, streams } = setup();
+  streams.alive('old', { release: 'r' });
+  clock.t += 23 * 60 * MIN;
+  streams.sweep();
+  assert.equal(streams.tabs().length, 1);
+  clock.t += 2 * 60 * MIN;
+  streams.sweep();
+  assert.equal(streams.tabs().length, 0);
+});

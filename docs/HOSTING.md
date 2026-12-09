@@ -128,7 +128,14 @@ The service's environment is the release script's defaults
     60 s, or shown with no input for 10 min, closes its live streams, and
     reopens them and catches up on the next input. The host closes the streams
     of a tab that has not reported use (`POST /tab/alive`) in 15 min and answers
-    its reconnect 204 (`server/streams.js`).
+    its reconnect 204 (`server/streams.js`). A page is stamped with the page
+    code it runs (`pageRelease` in `server/app.js`: every runtime file and
+    DPML kit, hashed), and each ping is answered with the code served now
+    (`X-Marble-Release`). A tab that finds itself behind reloads itself as it
+    rests, or when it is shown after resting, never with an edit unsaved or
+    words typed and not sent. `GET /tabs` lists every tab heard from in a day:
+    page, load time, code, `stale`, streams held, opened and closed for
+    leaking; `/health` counts them (`tabs`).
   - **Work.** While a turn or a stem split is getting somewhere, the host holds
     a Sprites task (`server/keep-awake.js`) so it outlives its tab. The task is
     taken the moment work starts (every agent event, and a split being asked

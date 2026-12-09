@@ -4411,6 +4411,12 @@
     return INLINE_TEXT.has(node.tagName) ? inner : ` ${inner} `;
   };
 
+  // A message being written and not sent is lost if the page reloads, so a
+  // tab holding one does not reload itself onto a new release
+  // (runtime/tab-rest.js, marbleTabRest.hold).
+  const writing = new Set();
+  window.marbleTabRest?.hold?.(() => [...writing].some((c) => c.input && (!c.input.hasAttribute('data-empty') || c.attachments?.length)));
+
   class MarbleConversation extends HTMLElement {
     static get observedAttributes() {
       // The chrome is the page's word for how much room this conversation
@@ -4881,6 +4887,7 @@
     }
 
     connectedCallback() {
+      writing.add(this);
       // In a callout the document is not "this document" but the region you
       // selected, and the placeholder says so.
       // A page that hosts a conversation for one purpose says what it is for
@@ -4929,6 +4936,7 @@
     }
 
     disconnectedCallback() {
+      writing.delete(this);
       this.tickWatch?.disconnect();
       this.tickWatch = null;
       cancelAnimationFrame(this.tickFrame ?? 0);
