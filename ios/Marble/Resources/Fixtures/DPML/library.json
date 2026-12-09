@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Library loans",
  "root": {
   "k": "doc",
@@ -158,7 +158,7 @@
          "label": "Returned",
          "for": "item",
          "set": "returned",
-         "key": "r",
+         "shortcut": "r",
          "data-marble-id": "ad00000b"
         },
         "c": []
@@ -183,7 +183,7 @@
          "label": "Returned",
          "for": "item",
          "set": "returned",
-         "key": "r",
+         "shortcut": "r",
          "data-marble-id": "ad00000b"
         },
         "c": []

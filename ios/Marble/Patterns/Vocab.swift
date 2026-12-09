@@ -10,7 +10,7 @@ struct DPDimension { let values: [String]; let defaultValue: String; let names: 
 struct DPPatternVocab { let atlas: String?; let tag: String; let dims: [String: DPDimension]; let attrs: [String] }
 
 enum DPVocab {
-    static let version = "2.3"
+    static let version = "2.4"
     /// A pattern is compact under this many points of its own width.
     static let compactBelow: Double = 600
     static let boardColumn: Double = 236
@@ -102,7 +102,7 @@ enum DPVocab {
             "reorder": DPDimension(values: ["manual", "none"], defaultValue: "manual", names: ["manual": "By hand", "none": "Fixed"], fits: [
                     "manual": [DPFit(drawnAs: "manual", needs: .points(0))],
                     "none": [DPFit(drawnAs: "none", needs: .points(0))]]),
-        ], attrs: ["group-by", "sort-by", "show", "add", "removable", "empty", "field", "where", "filter", "filtered", "search", "highlight", "cover", "numbered", "date-by", "end-by", "color-by", "start-by", "x", "y", "bucket", "parent-by", "author-by", "time-by", "me", "by", "days", "x-by", "y-by", "w-by", "h-by", "unit", "width", "height", "background", "rows-by", "cols-by", "value", "summary", "unique", "derive", "log", "limit", "page-size", "page", "picked", "links-by", "context", "window", "advance", "reply-by", "resolve-by", "on-by", "run", "at-by", "tiles", "credit", "center", "zoom", "src-by", "now-by"]),
+        ], attrs: ["group-by", "sort-by", "show", "add", "removable", "empty", "field", "where", "filter", "filtered", "search", "highlight", "cover", "numbered", "date-by", "end-by", "color-by", "start-by", "bucket", "parent-by", "author-by", "time-by", "me", "days", "x-by", "y-by", "w-by", "h-by", "unit", "width", "height", "background", "rows-by", "cols-by", "summary", "unique", "derive", "log", "limit", "page-size", "page", "picked", "links-by", "context", "window", "advance", "reply-by", "resolve-by", "on-by", "run", "at-by", "tiles", "credit", "center", "zoom", "src-by", "now-by", "measure", "value-by"]),
         "stat": DPPatternVocab(atlas: "stat-tile", tag: "dp-stat", dims: [
             "as": DPDimension(values: ["tile", "bar", "ring"], defaultValue: "tile", names: ["tile": "Number", "bar": "Bar", "ring": "Ring"], fits: [
                     "tile": [DPFit(drawnAs: "tile", needs: .points(0))],
@@ -120,7 +120,7 @@ enum DPVocab {
         ], attrs: ["of"]),
         "action": DPPatternVocab(atlas: "bulk-actions", tag: "dp-action", dims: [
             :
-        ], attrs: ["label", "set", "remove", "confirm", "key", "for", "where", "run", "of", "add", "with", "says"]),
+        ], attrs: ["label", "set", "remove", "confirm", "shortcut", "for", "where", "run", "of", "add", "with", "says"]),
         "steps": DPPatternVocab(atlas: "wizard", tag: "dp-steps", dims: [
             "style": DPDimension(values: ["numbered", "bar"], defaultValue: "numbered", names: ["numbered": "Numbered", "bar": "Bar"], fits: [
                     "numbered": [DPFit(drawnAs: "numbered", needs: .points(480)), DPFit(drawnAs: "bar", needs: .points(0))],
@@ -131,7 +131,7 @@ enum DPVocab {
                     "small": [DPFit(drawnAs: "small", needs: .points(0))],
                     "standard": [DPFit(drawnAs: "standard", needs: .points(0))],
                     "large": [DPFit(drawnAs: "large", needs: .points(0))]]),
-            "measure": DPDimension(values: ["narrow", "standard", "wide"], defaultValue: "standard", names: ["narrow": "Narrow", "standard": "Standard", "wide": "Wide"], fits: [
+            "line": DPDimension(values: ["narrow", "standard", "wide"], defaultValue: "standard", names: ["narrow": "Narrow", "standard": "Standard", "wide": "Wide"], fits: [
                     "narrow": [DPFit(drawnAs: "narrow", needs: .points(0))],
                     "standard": [DPFit(drawnAs: "standard", needs: .points(0))],
                     "wide": [DPFit(drawnAs: "wide", needs: .points(640)), DPFit(drawnAs: "standard", needs: .points(0))]]),

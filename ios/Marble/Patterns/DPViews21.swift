@@ -270,7 +270,7 @@ struct DPChartView: View {
         var filter: String? = nil
     }
 
-    private var xField: DPField? { reading.attrs["x"].flatMap { node.field(named: $0) } }
+    private var xField: DPField? { reading.attrs["x-by"].flatMap { node.field(named: $0) } }
 
     private func key(_ it: DPItem) -> (String, String)? {
         guard let f = xField else { return nil }
@@ -306,7 +306,7 @@ struct DPChartView: View {
     }
 
     private var points: [Point] {
-        let parts = (reading.attrs["y"] ?? "count").split(separator: ":").map(String.init)
+        let parts = (reading.attrs["measure"] ?? "count").split(separator: ":").map(String.init)
         let kind = parts[0]
         let yField = parts.count > 1 ? node.field(named: parts[1]) : nil
         let series = reading.groupField
@@ -364,7 +364,7 @@ struct DPChartView: View {
     }
 
     private var money: Bool {
-        let parts = (reading.attrs["y"] ?? "").split(separator: ":").map(String.init)
+        let parts = (reading.attrs["measure"] ?? "").split(separator: ":").map(String.init)
         return parts.count > 1 && node.field(named: parts[1])?.type == "money"
     }
 
@@ -631,7 +631,7 @@ struct DPFocusView: View {
                 HStack(spacing: 10) {
                     let acts = reading.itemActions.filter { doc.offers($0, on: it) }
                     ForEach(Array(acts.enumerated()), id: \.element.id) { j, a in
-                        let key = a.attrs["key"]
+                        let key = a.attrs["shortcut"]
                         // The first action is the one filled button; the rest are outlined.
                         Button { doc.run(a, on: it) } label: {
                             HStack(spacing: 6) {
@@ -660,7 +660,7 @@ struct DPMatrixView: View {
     var onOpen: ((DPItem) -> Void)?
     @Environment(DPDocument.self) private var doc
 
-    private var byField: String { reading.attrs["by"] ?? node.fields.first { $0.type == "dates" }?.name ?? "done" }
+    private var byField: String { reading.attrs["date-by"] ?? node.fields.first { $0.type == "dates" }?.name ?? "done" }
     private var days: Int { reading.drawn == "matrix-week" ? 7 : (Int(reading.attrs["days"] ?? "") ?? 14) }
     private var window: [Int] { let t = DPExpr.todayDay(); return (0..<days).map { t - days + 1 + $0 } }
     private var extra: [DPField] { reading.showFields.filter { $0.name != byField } }
@@ -1093,7 +1093,7 @@ struct DPPivotView: View {
 
     private var rowsBy: String? { reading.attrs["rows-by"] }
     private var colsBy: String? { reading.attrs["cols-by"] }
-    private var valueField: DPField? { reading.attrs["value"].flatMap { node.field(named: $0) } }
+    private var valueField: DPField? { reading.attrs["value-by"].flatMap { node.field(named: $0) } }
     private var summary: String? { reading.attrs["summary"] }
 
     private func key(_ it: DPItem, _ f: String?) -> String { guard let f else { return "" }; return it.attrs[f] ?? it.words(f) }

@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Trip costs, settled",
  "root": {
   "k": "doc",
@@ -354,8 +354,8 @@
      "id": "bypayer",
      "derive": "group(#costs, payer)",
      "view": "chart",
-     "x": "title",
-     "y": "sum:total",
+     "x-by": "title",
+     "measure": "sum:total",
      "data-marble-id": "cb00000y"
     },
     "fields": [

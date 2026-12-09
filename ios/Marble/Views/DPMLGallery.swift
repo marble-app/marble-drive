@@ -179,7 +179,7 @@ struct DPMLGallery: View {
                 doc.setAttr(c.id, "filtered", "\(fv[0])=\(fv[1])", look: true)
             }
         case "day":
-            if let c = collections.first(where: { $0.attrs["view"] == "matrix" }), let it = c.items.last, let by = c.attrs["by"] {
+            if let c = collections.first(where: { $0.attrs["view"] == "matrix" }), let it = c.items.last, let by = c.attrs["date-by"] {
                 doc.toggleDate(it, by, DPExpr.isoOf(DPExpr.todayDay()))
             }
         case "drag":
@@ -199,9 +199,9 @@ struct DPMLGallery: View {
         case "bar":
             // The first chart: a collection drawn as one, or a dp-view of one.
             guard kv.count > 1 else { return }
-            if let c = collections.first(where: { $0.attrs["view"] == "chart" && $0.attrs["x"] != nil }), let x = c.attrs["x"] {
+            if let c = collections.first(where: { $0.attrs["view"] == "chart" && $0.attrs["x-by"] != nil }), let x = c.attrs["x-by"] {
                 doc.toggleFilter(c, x, kv[1])
-            } else if let v = doc.allNodes("view").first(where: { $0.attrs["view"] == "chart" && $0.attrs["x"] != nil }), let c = doc.collection((v.attrs["of"] ?? "").split(separator: ".").first.map(String.init)), let x = v.attrs["x"] {
+            } else if let v = doc.allNodes("view").first(where: { $0.attrs["view"] == "chart" && $0.attrs["x-by"] != nil }), let c = doc.collection((v.attrs["of"] ?? "").split(separator: ".").first.map(String.init)), let x = v.attrs["x-by"] {
                 doc.toggleFilter(c, x, kv[1])
             }
         case "dupe":

@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Purchase approvals",
  "root": {
   "k": "doc",
@@ -263,7 +263,7 @@
          "for": "item",
          "where": "status = submitted",
          "set": "status=approved decider=(me) decided=now",
-         "key": "a",
+         "shortcut": "a",
          "says": "Approved",
          "data-marble-id": "fb00000j"
         },
@@ -305,7 +305,7 @@
          "for": "item",
          "where": "status = submitted",
          "set": "status=approved decider=(me) decided=now",
-         "key": "a",
+         "shortcut": "a",
          "says": "Approved",
          "data-marble-id": "fb00000j"
         },

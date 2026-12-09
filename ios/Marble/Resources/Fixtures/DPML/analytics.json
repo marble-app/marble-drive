@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Sales",
  "root": {
   "k": "doc",
@@ -61,9 +61,9 @@
     "a": {
      "id": "sales",
      "view": "chart",
-     "x": "month",
+     "x-by": "month",
      "bucket": "month",
-     "y": "sum:amount",
+     "measure": "sum:amount",
      "mark": "bar",
      "filter": "region",
      "choose": "mark:bar,line view:chart,data-table",
@@ -288,8 +288,8 @@
     "a": {
      "of": "#sales",
      "view": "chart",
-     "x": "customer",
-     "y": "sum:amount",
+     "x-by": "customer",
+     "measure": "sum:amount",
      "mark": "table",
      "data-marble-id": "db00000x"
     },

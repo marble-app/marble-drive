@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="marble:capabilities" content="storage; net=none">
-<meta name="dpml" content="2.3">
+<meta name="dpml" content="2.4">
 <title>__TITLE__</title>
 __ICON__
 <style>
   /* ------------------------------------------------------------------ DPML
 
-     An app written in DPML 2.3: the pattern elements below say what each
+     An app written in DPML 2.4: the pattern elements below say what each
      part of the screen is, the records in them are the app's state, and a
      kit draws them. Marble serves the kit for the version the meta above
      declares, so this file carries none of it; a copy goes in when the file
