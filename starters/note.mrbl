@@ -2096,6 +2096,128 @@ __ICON__
         return true;
       }
 
+      // ----------------------------------------------- moving and copying lines
+      //
+      // Alt+Up and Alt+Down (Option on a Mac) move the lines chosen past the
+      // line above or below them; with Shift they are written again, and the
+      // caret goes with the copy the way the arrow points. A table or any other
+      // embed is one line to go past. The name and the stamp under it are the
+      // head of the note: nothing moves past them, and they do not move.
+
+      const pinned = (el) => el === flow?.firstElementChild || el.classList.contains('stamp');
+
+      // The lines chosen, and every line between them.
+      function lineRun() {
+        const els = chosen();
+        const all = blocks();
+        const from = all.indexOf(els[0]);
+        const to = all.indexOf(els.at(-1));
+        if (from < 0 || to < 0) return null;
+        const run = all.slice(from, to + 1);
+        if (run.some(pinned)) return null;
+        return { all, els, from, to, run };
+      }
+
+      // The selection, held by the blocks its ends are in, so it can be put
+      // back wherever they go. An end that only touches the edge of a line
+      // outside the run is drawn back to the run.
+      function holdMark({ run, els }) {
+        const mark = markRange();
+        if (!mark) return null;
+        const all = blocks();
+        const end = (p, head) =>
+          run.includes(all[p.at]) ? { el: all[p.at], offset: p.offset }
+          : head ? { el: els[0], offset: 0 }
+          : { el: els.at(-1), offset: marble.text(els.at(-1)).length };
+        return { a: end(mark.a, true), b: end(mark.b, false) };
+      }
+      const markOf = (held, to = (el) => el) =>
+        held && {
+          a: { at: at(to(held.a.el)), offset: held.a.offset },
+          b: { at: at(to(held.b.el)), offset: held.b.offset },
+        };
+
+      function moveLines(dir) {
+        const line = lineRun();
+        if (!line) return;
+        const { all, from, to, run } = line;
+        const k = dir < 0 ? from - 1 : to + 1;
+        if (!all[k] || pinned(all[k])) return;
+        const held = holdMark(line);
+        change(() => {
+          if (dir < 0) all[k].before(...run);
+          else all[k].after(...run);
+          return markOf(held);
+        });
+      }
+
+      // The copy goes in under the lines it copies, so they keep their
+      // place in the file; Down takes the caret to it and Up leaves it.
+      // A table is its own script's, ids and all, so it is not copied.
+      function copyLines(dir) {
+        const line = lineRun();
+        if (!line) return;
+        const held = holdMark(line);
+        const copies = new Map();
+        change(() => {
+          let last = line.run.at(-1);
+          for (const el of line.run) {
+            if (isEmbed(el)) continue;
+            let copy;
+            if (isText(el)) copy = shape(el, styleOf(el), marble.source.inner(el));
+            else {
+              copy = el.cloneNode(false);
+              copy.setAttribute(ID, marble.newId());
+            }
+            last.after(copy);
+            last = copy;
+            copies.set(el, copy);
+          }
+          return markOf(held, dir > 0 ? (el) => copies.get(el) ?? el : undefined);
+        });
+      }
+
+      // In a block of code the caret's own lines move and copy, inside the
+      // block. At its top or bottom edge there is no line left to go past, so
+      // the block goes instead.
+      function codeLines(dir, copy) {
+        const mark = markRange();
+        if (!mark || mark.a.at !== mark.b.at) return false;
+        const el = blockAt(mark.a.at);
+        if (el?.tagName !== 'PRE') return false;
+        const text = codeText(el);
+        const lines = text.split('\n');
+        const lineAt = (offset) => text.slice(0, offset).split('\n').length - 1;
+        const first = lineAt(mark.a.offset);
+        const last = lineAt(mark.b.offset);
+        const run = lines.slice(first, last + 1);
+        let by = 0;
+        if (copy) {
+          lines.splice(last + 1, 0, ...run);
+          if (dir > 0) by = run.join('\n').length + 1;
+        } else {
+          if (dir < 0 ? first === 0 : last === lines.length - 1) return false;
+          const [other] = lines.splice(dir < 0 ? first - 1 : last + 1, 1);
+          lines.splice(dir < 0 ? last : first, 0, other);
+          by = dir * (other.length + 1);
+        }
+        change(() => {
+          setCode(el, lines.join('\n'));
+          return {
+            a: { at: mark.a.at, offset: mark.a.offset + by },
+            b: { at: mark.b.at, offset: mark.b.offset + by },
+          };
+        });
+        return true;
+      }
+
+      // The line the caret went with, scrolled to if it went off screen.
+      function reveal() {
+        const node = getSelection()?.focusNode;
+        const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+        el?.scrollIntoView({ block: 'nearest' });
+      }
+
       // ------------------------------------------------ character commands
       //
       // These act on what is selected, which is the whole point of them, and the
@@ -3621,6 +3743,15 @@ __ICON__
         // Undo is the note's everywhere; every other key inside an embed is
         // the embed's.
         if (inEmbed(event.target)) return;
+
+        // Alt+Up and Alt+Down move the line; with Shift, they copy it.
+        if (event.altKey && !mod && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+          if (!flow || isView(flow)) return;
+          event.preventDefault();
+          const dir = event.key === 'ArrowUp' ? -1 : 1;
+          if (!codeLines(dir, event.shiftKey)) (event.shiftKey ? copyLines : moveLines)(dir);
+          return reveal();
+        }
 
         if (event.key === 'Backspace' && !mod && !event.altKey && unarrow()) {
           event.preventDefault();

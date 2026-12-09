@@ -1174,6 +1174,38 @@ test('backticks make a word code, and a fence and Enter make a block of code tha
   assert.deepEqual(errors, []);
 });
 
+test('Alt+Up and Alt+Down move the line, Shift copies it, and the name stays at the head', async () => {
+  const { page, errors } = await open();
+  const before = (await blocks(page)).map((block) => block.id);
+  await caretToEndOf(page, 2);
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.waitForTimeout(200);
+  assert.deepEqual((await blocks(page)).map((block) => block.id), [before[0], before[2], before[1], ...before.slice(3)], 'the line went up one, id and all');
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.waitForTimeout(200);
+  assert.equal((await blocks(page))[1].id, before[2], 'nothing goes above the name');
+  const source = await filed(page);
+  assert.ok(source.indexOf(before[2]) < source.indexOf(before[1]), 'the move reached the file');
+
+  const line = (await blocks(page))[1];
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await page.waitForTimeout(200);
+  const copied = await blocks(page);
+  assert.equal(copied.length, before.length + 1);
+  assert.equal(copied[2].text, line.text, 'the copy says the same');
+  assert.notEqual(copied[2].id, line.id, 'and is a line of its own');
+  const caretIn = await page.evaluate(() => getSelection().focusNode?.parentElement?.closest('[data-marble-id]')?.getAttribute('data-marble-id'));
+  assert.equal(caretIn, copied[2].id, 'Down takes the caret to the copy');
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForTimeout(250);
+  assert.equal((await blocks(page)).length, before.length, 'undo takes the copy back');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForTimeout(250);
+  assert.deepEqual((await blocks(page)).map((block) => block.id), before, 'and then the move');
+  assert.deepEqual(errors, []);
+});
+
 test('a picture takes a figure caption: numbered, filed once it has words, and gone when emptied', async () => {
   const { page, errors } = await open();
   await caretToEndOf(page, 1);
