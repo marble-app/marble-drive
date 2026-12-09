@@ -48,6 +48,8 @@ export const UNKNOWN_PAST = Object.freeze({
   changes: Object.freeze([Object.freeze({ op: 0, id: '\u0000unknown', kind: 'attr', name: 'data-marble-unknown-past', before: null })]),
 });
 const RING_BYTES = 64 * 1024 * 1024;
+// Catch-ups read from the op log at once, at most.
+const LOG_READS = 2;
 
 const envNumber = (name, fallback) => {
   const n = Number(process.env[name]);
@@ -197,6 +199,42 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
    *  when it reaches back that far, else from the op log. `{ v, batches }`,
    *  or `{ v, reset: true }` when the host can no longer produce them (or
    *  one of them was a whole-document reset, which has no ops to replay). */
+  // A catch-up from the op log reads up to 64 MB of it and parses every line.
+  // A page that leaks its streams reopens them by the thousand from the same
+  // few versions: on 2026-12-08 one tab reopened its document's stream 6,500
+  // times in two minutes, just after a restart had emptied the ring, and the
+  // reads at once ran the host out of heap within a minute of every start.
+  // So reads of the same stretch share one, and at most LOG_READS run at once.
+  const reading = new Map(); // docPath, since, upTo → the read under way
+  const waiting = [];
+  let reads = 0;
+  const logReads = () => envNumber('MARBLE_SYNC_LOG_READS', LOG_READS);
+
+  async function readLog(docPath, since, upTo) {
+    if (reads < logReads()) reads += 1;
+    else await new Promise((resolve) => waiting.push(resolve));
+    try {
+      return await oplog.versionsSince(docPath, since, { upTo });
+    } finally {
+      // The slot passes to the next read waiting, if there is one.
+      const next = waiting.shift();
+      if (next) next();
+      else reads -= 1;
+    }
+  }
+
+  function versionsFromLog(docPath, since, upTo) {
+    const key = JSON.stringify([docPath, since, upTo]);
+    let read = reading.get(key);
+    if (!read) {
+      read = readLog(docPath, since, upTo).finally(() => {
+        if (reading.get(key) === read) reading.delete(key);
+      });
+      reading.set(key, read);
+    }
+    return read;
+  }
+
   async function since(docPath, since) {
     const state = await stateOf(docPath);
     const v = state.v;
@@ -206,7 +244,8 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
     if (since >= state.floor) {
       batches = state.ring.filter((entry) => entry.v > since).map(({ v: at, client, batch, by, ops, reset, reload }) => ({ v: at, client, batch, by, ops, ...(reset || reload ? { reset: true } : {}) }));
     } else {
-      batches = await oplog.versionsSince(docPath, since, { upTo: v }).catch((err) => {
+      // Shared with every catch-up asking for the same stretch: read, never changed.
+      batches = await versionsFromLog(docPath, since, v).catch((err) => {
         log.error?.(`[versions] catch-up for ${docPath} from the op log failed: ${err.message}`);
         return null;
       });
