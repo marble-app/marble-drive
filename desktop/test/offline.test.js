@@ -41,6 +41,46 @@ test('a page you opened reads from this Mac when the PC stops answering', async 
   }
 });
 
+// The PC has a few seconds to answer before the page is answered from this
+// Mac. That is a wait for its answer, not a limit on how long the answer may
+// run: a page's live stream (an agent at work, the drive's changes) is one
+// answer that goes on for as long as the page is open.
+test('a page’s live stream keeps coming once the PC has answered, however long it runs', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await app.evaluate(() => {
+      globalThis.marbleDesktop.offline.wait.read = 1000;
+    });
+    const page = await tabPage(app, '/a/Home');
+    await page.evaluate(() => {
+      window.ticks = [];
+      window.streamErrors = 0;
+      const es = (window.stream = new EventSource('/events'));
+      es.onmessage = (e) => window.ticks.push(e.data);
+      es.onerror = () => window.streamErrors++;
+    });
+    // Three times the wait, at a tick every 200 ms.
+    await until(() => page.evaluate(() => window.ticks.length >= 15), 'three seconds of the stream', 8000);
+    assert.equal(await page.evaluate(() => window.streamErrors), 0);
+    assert.equal(drive.seen.filter((r) => r.url === '/events').length, 1, 'one stream, never cut and opened again');
+    // And it ends at the PC when the page lets it go, or goes itself.
+    await page.evaluate(() => window.stream.close());
+    await until(() => drive.streaming === 0, 'the stream the page closed to end at the PC');
+    await page.evaluate(() => {
+      window.stream = new EventSource('/events');
+    });
+    await until(() => drive.streaming === 1, 'a second stream');
+    await reload(app);
+    await until(() => drive.streaming === 0, 'the stream of the page that went to end at the PC');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
 test('a page kept offline opens with no connection though it was never opened', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });

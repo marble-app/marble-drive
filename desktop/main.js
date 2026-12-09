@@ -39,10 +39,15 @@ class Controller {
     this.session = session.fromPartition('persist:marble');
     this.session.setUserAgent(`${this.session.getUserAgent()} MarbleDesktop/${app.getVersion()}`);
     // The key a passkey sign-in gave this Mac goes on every request to the
-    // drive, the way the iPhone app's does; nowhere else.
+    // drive, the way the iPhone app's does; nowhere else. That includes a
+    // page's WebSocket, which goes to the drive's wss: address and carries
+    // every live update the page gets (an agent at work, the drive's
+    // changes): without the key the drive turns it away, and the page falls
+    // back to an event stream for each.
     this.session.webRequest.onBeforeSendHeaders((details, done) => {
       const key = this.store.key();
-      if (key && this.isDrive(details.url)) details.requestHeaders.Authorization = `Bearer ${key}`;
+      const url = details.url.replace(/^ws(s?):/, 'http$1:');
+      if (key && this.isDrive(url)) details.requestHeaders.Authorization = `Bearer ${key}`;
       done({ requestHeaders: details.requestHeaders });
     });
     this.session.setPermissionRequestHandler((_wc, permission, allow) => {

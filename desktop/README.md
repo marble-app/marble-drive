@@ -61,7 +61,10 @@ answered from what was kept, and the strip says **Offline**.
 - Every change a page sends goes on with the drive's `Origin`, because the
   drive takes changes only from its own pages (`server/sessions.js`).
 - WebSockets don't pass through the app: a page's live updates go straight to
-  the PC.
+  the PC, on the tab's one socket, with the key like every other request.
+  Where a page falls back to an event stream, it does pass through, and the
+  PC's few seconds to answer end once it begins to: the stream then runs for
+  as long as the page keeps it.
 
 The PC keeps the records it rebases against in its op log (pull request
 #109), so an edit made offline days ago, or across a PC restart, is fitted

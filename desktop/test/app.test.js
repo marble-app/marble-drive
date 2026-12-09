@@ -140,6 +140,33 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
   }
 });
 
+// A page's live updates ride one WebSocket (the carrier's marble.stream, to
+// /sync/ws), at the drive's wss: address. The drive takes it from its owner
+// only, so the key goes on it as on every other request.
+test('the key goes on the page’s WebSocket too, which carries its live updates', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await app.evaluate(() => globalThis.marbleDesktop.store.setKey('mdk_test'));
+    const page = await tabPage(app, '/a/Home');
+    const opened = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/sync/ws?tab=t');
+          ws.onopen = () => resolve(true);
+          ws.onerror = () => resolve(false);
+        }),
+    );
+    assert.equal(opened, true);
+    assert.deepEqual(drive.sockets.map((s) => [s.url, s.auth, s.origin]), [['/sync/ws?tab=t', 'Bearer mdk_test', drive.origin]]);
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
 // Sends the open tab to the drive's sign-in page. Not waited on: a load still
 // under way there (Home's) can end it as aborted; tabPage waits for the page.
 const openGate = (app, drive) =>

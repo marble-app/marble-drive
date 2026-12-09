@@ -2,7 +2,10 @@
 // redirect from / to the home page, a folder tree, a runtime script and a
 // picture each page names, edits posted to /ops, and a record of what was
 // asked. `drive.down = true` answers as a tunnel does for a PC that is off
-// (530), and `drive.refuse` names batches it turns down (422).
+// (530), and `drive.refuse` names batches it turns down (422). Its live
+// stream, /events, ticks every 200 ms (`drive.streaming` counts those open); the tab's WebSocket, /sync/ws, opens
+// and is recorded with the key it came with.
+const crypto = require('node:crypto');
 const http = require('node:http');
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#738698"/></svg>';
@@ -41,7 +44,7 @@ function page(name, version) {
 async function fakeDrive() {
   const seen = [];
   const ops = [];
-  const drive = { seen, ops, down: false, refuse: new Set(), version: 3 };
+  const drive = { seen, ops, down: false, refuse: new Set(), version: 3, sockets: [], streaming: 0 };
   const server = http.createServer(async (req, res) => {
     seen.push({ url: req.url, auth: req.headers.authorization ?? null, dest: req.headers['sec-fetch-dest'] ?? null });
     if (drive.down) return res.writeHead(530, { 'Content-Type': 'text/plain' }).end('The origin is not reachable');
@@ -71,6 +74,17 @@ async function fakeDrive() {
       if ((req.headers.accept ?? '').includes('text/html')) return res.writeHead(302, { Location: '/a/Home' }).end();
       return res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"sign in"}');
     }
+    if (url.pathname === '/events') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      let n = 0;
+      drive.streaming += 1;
+      const tick = setInterval(() => res.write(`id: ${++n}\ndata: tick ${n}\n\n`), 200);
+      res.on('close', () => {
+        clearInterval(tick);
+        drive.streaming -= 1;
+      });
+      return;
+    }
     if (url.pathname === '/health') return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
     if (req.url === '/icon.svg') return res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(ICON);
     if (url.pathname.startsWith('/runtime/')) return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ranRuntime = true;');
@@ -93,6 +107,12 @@ async function fakeDrive() {
       return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Marble-Version': String(drive.version) }).end(page(name, drive.version));
     }
     res.writeHead(404).end('not found');
+  });
+  server.on('upgrade', (req, socket) => {
+    drive.sockets.push({ url: req.url, auth: req.headers.authorization ?? null, origin: req.headers.origin ?? null });
+    const accept = crypto.createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.on('error', () => socket.destroy());
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   drive.server = server;

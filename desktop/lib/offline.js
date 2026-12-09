@@ -48,6 +48,9 @@ class Offline extends EventEmitter {
     this.flushing = null;
     this.refreshing = null;
     this.fromCache = new Set(); // page keys served from a kept copy since the PC went quiet
+    // How long the PC has to answer before a page is answered from this Mac:
+    // opening a page, any other read, and a change.
+    this.wait = { page: 8000, read: 15000, change: 120000 };
   }
 
   start() {
@@ -119,17 +122,26 @@ class Offline extends EventEmitter {
     }
 
     const page = url.pathname.startsWith('/a/');
-    const timeout = page ? 8000 : request.method === 'GET' ? 15000 : 120000;
+    const timeout = page ? this.wait.page : request.method === 'GET' ? this.wait.read : this.wait.change;
+    // The wait is for the PC's answer to begin, and ends when it does. An
+    // answer can run on for as long as the page reads it: a live stream (an
+    // agent at work, the drive's changes) is one answer that lasts as long as
+    // the page is open. A limit on the whole of it cut every stream at the
+    // wait, and the page was not told: it went on showing what it had.
+    const late = new AbortController();
+    const timer = setTimeout(() => late.abort(new DOMException('The PC did not answer in time.', 'TimeoutError')), timeout);
     let res;
     try {
       const [input, init = {}] = await this.forwarded(request);
-      res = await this.fetch(input, { ...init, redirect: 'manual', signal: AbortSignal.timeout(timeout) });
+      res = await this.fetch(input, { ...init, redirect: 'manual', signal: late.signal });
     } catch (error) {
       if (/redirect/i.test(error.message)) {
         this.heard();
         return this.redirectOf(request.url, request.method, request.headers).catch(() => this.fallback(key, keep, error));
       }
       return this.fallback(key, keep, error);
+    } finally {
+      clearTimeout(timer);
     }
     if (DOWN.has(res.status)) return this.fallback(key, keep, null, res);
     this.heard();
