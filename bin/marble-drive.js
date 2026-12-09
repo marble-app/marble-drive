@@ -341,14 +341,14 @@ async function serve() {
 
 async function make() {
   const wanted = args[0];
-  if (!wanted) fail('usage: marble-drive new <path> [--from=doc|sheet|slides|board|canvas]');
+  if (!wanted) fail('usage: marble-drive new <path> [--from=note|sheet|slides|board|canvas]');
   const docPath = parsePath(wanted, { allowRoot: false });
 
   const store = createStore({ root: config.root });
   await store.ready();
   if (await store.has(docPath)) fail(`"${docPath}" already exists`);
 
-  const from = typeof flags.from === 'string' ? flags.from : 'doc';
+  const from = typeof flags.from === 'string' ? flags.from : 'note';
   const source = await buildStarter(from, { name: splitPath(docPath).name });
   await store.write(docPath, source, { label: 'created' });
   console.log(`${docPath}.mrbl — ${from}`);

@@ -98,13 +98,15 @@ test('a template from New is named, made in the folder you are in, and opened', 
   await page.keyboard.press('Control+\\');
   await shell.locator('.bar .new').click();
   const pop = shell.locator('.making');
-  await pop.locator('.tpl[data-id="doc"]').click();
+  // The Document template is out of New for now; the Note is the writing one.
+  assert.equal(await pop.locator('.tpl[data-id="doc"]').count(), 0);
+  await pop.locator('.tpl[data-id="note"]').click();
   await pop.locator('.brief').waitFor({ state: 'visible' });
-  assert.equal(await pop.locator('.brief h3').textContent(), 'Document');
+  assert.equal(await pop.locator('.brief h3').textContent(), 'Note');
   // Escape from the form goes back to the list, not out.
   await page.keyboard.press('Escape');
   await pop.locator('.start').waitFor({ state: 'visible' });
-  await pop.locator('.tpl[data-id="doc"]').click();
+  await pop.locator('.tpl[data-id="note"]').click();
   await pop.locator('.brief .name').fill('Reading log');
   await page.keyboard.press('Enter');
   await page.waitForURL((url) => decodeURIComponent(url.pathname) === '/a/Research/Reading log');

@@ -34,13 +34,14 @@ async function openTemplates() {
 // every one of them. It is the point of the feature, not a fault in it.
 const real = (errors) => errors.filter((message) => !/sandbox/i.test(message));
 
-test('the gallery shows ten documents, not ten descriptions', async () => {
+test('the gallery shows nine documents, not nine descriptions', async () => {
   const { page, errors } = await openTemplates();
   const cards = page.locator('#items .tgrid .tcard');
-  assert.equal(await cards.count(), 10);
+  assert.equal(await cards.count(), 9);
+  // No Document: the Note is the one writing template for now (server/gallery.js).
   assert.deepEqual(
     await cards.evaluateAll((els) => els.map((el) => el.dataset.id)),
-    ['doc', 'note', 'chat', 'whiteboard', 'sheet', 'board', 'canvas', 'slides', 'paper', 'latex'],
+    ['note', 'chat', 'whiteboard', 'sheet', 'board', 'canvas', 'slides', 'paper', 'latex'],
   );
 
   // Each card is a picture of its own starter.
@@ -54,10 +55,10 @@ test('the gallery shows ten documents, not ten descriptions', async () => {
   // Nothing on the card has to be read but the name.
   assert.equal((await page.locator('.tcard[data-id="sheet"]').innerText()).trim(), 'Sheet');
 
-  // Nine colours over ten templates — paper and latex are one family and say so.
+  // Eight colours over nine templates — paper and latex are one family and say so.
   const accents = await cards.evaluateAll((els) => els.map((el) => el.dataset.accent));
-  assert.equal(new Set(accents).size, 9);
-  assert.deepEqual([accents[8], accents[9]], [accents[9], accents[8]]);
+  assert.equal(new Set(accents).size, 8);
+  assert.equal(accents[7], accents[8]);
 
   assert.deepEqual(real(errors), []);
 });
@@ -152,7 +153,7 @@ test('the New popover offers the same cards, two at a time', async () => {
   await page.locator('#nav .nav-item[data-nav="drive"]').click();
   await page.locator('#new').click();
   await page.locator('#sheet[data-open="1"] .tgrid[data-compact] .tcard').first().waitFor();
-  assert.equal(await page.locator('#sheet .tcard').count(), 10);
+  assert.equal(await page.locator('#sheet .tcard').count(), 9);
 
   // And the way out of the menu into the room it is a corner of.
   assert.equal((await page.locator('#all-templates').innerText()).trim(), 'All templates');
