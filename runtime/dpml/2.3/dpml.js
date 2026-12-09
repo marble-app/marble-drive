@@ -1,6 +1,6 @@
-/* DPML 2 kit, web half. Source; build.mjs inlines the vocabulary and the
-   derive functions into dpml.js, so a document carries one script and links
-   nothing.
+/* DPML 2 kit, web half. Source; build.mjs inlines the vocabulary, fitFor,
+   expr.mjs, tree.mjs's deriving part and the kit/23 modules into dpml.js, so
+   a document carries one script and links nothing.
 
    What it does: reads pattern elements and records, draws each pattern in the
    form its room allows (page-only data-dp-fit), and turns every gesture into
@@ -637,8 +637,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
   const FIELD_KINDS = {};     // type -> { html(f, v, item), control(f, id, lab, bad), sync(el, f, item, ctx) }
   const FIELD_AS = {};        // as -> the same, for a field's drawn form (stages, bar, ring)
   const COLLECTION_HOOKS = []; // fn(ctx) after a collection is painted
-  const GUARDS = [];          // fn(ops) -> words when the change must not be made
-  const AFTER = [];           // fn(ops, opts) after a change a person made is filed
+  const GUARDS = [];          // fn(ops, opts) -> words when the change must not be made
+  const AFTER = [];           // { before(ops), after(ops, saved, opts) } around a change a person made
   const EXTEND = [];          // fn(ops) -> more ops filed in the same step (a log entry)
   const PRE_HOOKS = [];       // fn(col) before a collection is painted (derived records)
   const PAGE_KINDS = {};      // 2.3 hook: tag -> fn(el, page) answering #id in an expression (a sheet: { sheet })
@@ -1085,7 +1085,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       let v = m[1] ? null : m[3] === undefined ? '' : m[3];
       if (v && v.length > 1 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
       // A value in parentheses is worked out on the record: due=(today + 3).
-      if (v && v.startsWith('(')) { let r = evalIn(item, v); if (r && typeof r === 'object' && 'iso' in r) r = r.iso; v = r === null || r === undefined ? null : typeof r === 'number' ? String(Math.round(r * 1000) / 1000) : String(r); }
+      if (v && v.startsWith('(')) { let r = evalIn(item, v); if (r && typeof r === 'object' && 'iso' in r) r = r.iso; v = r === null || r === undefined || r === false ? null : r === true ? '' : typeof r === 'number' ? String(Math.round(r * 1000) / 1000) : String(r); }
       if (v === 'today') v = nowIso().slice(0, 10);
       if (v === 'now') v = nowIso();
       if ((item.getAttribute(m[2]) ?? null) !== v) ops.push({ type: 'setAttr', id, name: m[2], value: v });
@@ -1199,7 +1199,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (!m || m[1]) continue;
       let v = m[3] === undefined ? '' : m[3];
       if (v.length > 1 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
-      if (v.startsWith('(')) { let r = on.localName === 'dp-item' ? evalIn(on, v) : (() => { try { return evaluate(v, scopeOf(null, { page: PAGE })); } catch (e) { return null; } })(); if (r && typeof r === 'object' && 'iso' in r) r = r.iso; v = r === null || r === undefined ? null : typeof r === 'number' ? String(Math.round(r * 1000) / 1000) : String(r); }
+      if (v.startsWith('(')) { let r = on.localName === 'dp-item' ? evalIn(on, v) : (() => { try { return evaluate(v, scopeOf(null, { page: PAGE })); } catch (e) { return null; } })(); if (r && typeof r === 'object' && 'iso' in r) r = r.iso; v = r === null || r === undefined || r === false ? null : r === true ? '' : typeof r === 'number' ? String(Math.round(r * 1000) / 1000) : String(r); }
       else if (v === 'today' || v === 'now') v = v === 'today' ? nowIso().slice(0, 10) : nowIso();
       if (v !== null) out[m[2]] = v;
     }
@@ -1286,7 +1286,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
     setA(col, 'data-dp-numbered', hasAttr(col, 'numbered') ? '' : null);
     const od = col.parentElement?.localName === 'dp-overview-detail' ? col.parentElement : null;
     const editableInline = !od && !derived;
-    const toggle = fields.find((f) => f.type === 'toggle' && f.a?.calc === undefined);
+    // The toggle a task-list ticks: one that is not a pick-one (`one`), else any; never a worked-out one.
+    const toggle = fields.find((f) => f.type === 'toggle' && f.a?.calc === undefined && f.a?.one === undefined) || fields.find((f) => f.type === 'toggle' && f.a?.calc === undefined);
     const removable = hasAttr(col, 'removable') && !derived;
     const reorder = (A('reorder') || 'manual') === 'manual' && !sortBy && !derived;
     const acts = actionsOf(col);
@@ -1488,7 +1489,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
         setA(fe, 'data-dp-r', isTitle ? 'title' : 'word');
         const shownF = isTitle || show.includes(f?.name);
         setA(fe, 'data-dp-show', shownF ? null : '0');
-        if (isTitle) setA(fe, 'data-dp-ph', f?.label || '');
+        if (isTitle) setA(fe, 'data-dp-ph', f?.a?.placeholder ?? f?.label ?? '');
         const edit = editableInline && f && isWord(f.type) && shownF && fit !== 'thread';
         setA(fe, 'contenteditable', edit ? 'plaintext-only' : null);
         if (edit) wireText(fe);
@@ -1649,7 +1650,9 @@ function formatValue(v, format = 'number', currency = 'USD') {
       try { v = derive(model, { measure: kind === 'count' ? 'count' : `${kind}:${yname}` }, page) || 0; } catch (e) { v = 0; }
       // A bar whose records all hold one value of x can stand for that value.
       const raws = new Set(groups.get(k).map((r) => (xf ? r.el.getAttribute(xf.name) : null)));
-      return { key: k, label: labelFor(k), value: v, raw: raws.size === 1 && xf && !['tags', 'refs'].includes(xf.type) ? [...raws][0] : null };
+      // Only a value a filter can hold: one word, not a toggle's empty value (as the phone).
+      const one = raws.size === 1 ? [...raws][0] : null;
+      return { key: k, label: labelFor(k), value: v, raw: one && !/\s/.test(one) && xf && !['tags', 'refs', 'toggle'].includes(xf.type) ? one : null };
     });
     const yf = byName.get(yname);
     return { rows, money: yf?.type === 'money', currency: yf?.currency || 'USD', ylabel: kind === 'count' ? 'Count' : `${kind === 'sum' ? 'Total' : kind === 'avg' ? 'Average' : kind} ${yf?.label?.toLowerCase() || ''}`.trim() };
@@ -1976,7 +1979,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
   };
   function addWithWords(col, fields, extra, words) {
     const tf = titleField(fields);
-    const attrs = [`key="${'r' + Math.random().toString(36).slice(2, 7)}"`];
+    const attrs = [`key="${mintKey(col)}"`];
     for (const [k, v] of Object.entries(extra)) attrs.push(v === '' ? k : `${k}="${esc(v)}"`);
     const tag = tf?.type === 'long-text' ? 'p' : 'span';
     commit([{ type: 'insert', parentId: idOf(col), beforeId: null, html: `<dp-item data-marble-id="${newId()}" ${attrs.join(' ')}><${tag} data-marble-id="${newId()}" field="${esc(tf?.name || 'title')}">${esc(words)}</${tag}></dp-item>` }]);
@@ -2282,21 +2285,35 @@ function formatValue(v, format = 'number', currency = 'USD') {
   }
 
   // ------------------------------------------------------------ word fields
+  // Words holding markup (b, i, a, code) are filed whole as the element's
+  // inner HTML, without the ids Marble gave the inline parts, so typing keeps
+  // them, as the phone does (SPEC §7). Plain words are filed as setText.
+  const INLINE_TAGS = /^(b|strong|i|em|a|code)$/;
+  const hasMarkup = (el) => [...el.children].some((c) => INLINE_TAGS.test(c.localName));
+  function inlineHTML(el) {
+    const c = el.cloneNode(true);
+    for (const x of c.querySelectorAll('[data-marble-transient]')) x.remove();
+    for (const x of c.querySelectorAll('*')) { x.removeAttribute('data-marble-id'); x.removeAttribute('data-dp-tmp'); }
+    return c.innerHTML;
+  }
+  const wordsOf = (el) => (hasMarkup(el) ? { rich: true, v: inlineHTML(el) } : { rich: false, v: el.textContent });
+  const wordsOp = (id, w) => (w.rich ? { type: 'setInner', id, html: w.v } : { type: 'setText', id, text: w.v });
   function wireText(fe) {
     if (fe.__dpText) return;
     fe.__dpText = true;
     let before = null; let timer = null;
     const file = (final) => {
-      const now = fe.textContent;
-      if (before === null || now === before) return;
+      if (before === null) return;
+      const now = wordsOf(fe);
+      if (now.rich === before.rich && now.v === before.v) return;
       const id = idOf(fe);
       const was = before;
       // Filed through commit, so a rule can refuse it and a log can keep it.
-      const ok = commit([{ type: 'setText', id, text: now }], { applied: true, undo: [{ type: 'setText', id, text: was }] });
-      if (ok === false) { fe.textContent = was; before = final ? null : was; return; }
+      const ok = commit([wordsOp(id, now)], { applied: true, undo: [wordsOp(id, was)] });
+      if (ok === false) { if (was.rich) fe.innerHTML = was.v; else fe.textContent = was.v; before = final ? null : was; return; }
       before = final ? null : now;
     };
-    fe.addEventListener('focus', () => { before = fe.textContent; });
+    fe.addEventListener('focus', () => { before = wordsOf(fe); });
     fe.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => file(false), 900); });
     fe.addEventListener('blur', () => { clearTimeout(timer); file(true); });
     fe.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && fe.closest('dp-item') && fe.getAttribute('data-dp-r') === 'title') { e.preventDefault(); fe.blur(); } });
@@ -2308,7 +2325,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const title = titleField(fields);
     const attrs = [];
     // A record others may point at gets a key it can be pointed at by.
-    attrs.push(`key="${'r' + Math.random().toString(36).slice(2, 7)}"`);
+    attrs.push(`key="${mintKey(col)}"`);
     if (groupBy && page !== null && page !== undefined && groupBy.type !== 'choice') {
       const op = groupOps(groupBy, document.createElement('i'), page)[0];
       if (op.value !== null) attrs.push(`${groupBy.name}="${esc(op.value)}"`);
@@ -2328,7 +2345,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (f.name in extra) continue;
       // Every choice starts at its first option (the open column's, on a paged
       // board), as the Swift kit does, so a new record is the same bytes on both.
-      if (f.type === 'choice' && f.options.length) {
+      if (f.type === 'choice' && f.options.length && f.a?.calc === undefined) {
         const v = f === groupBy && page ? page : f.options[0].value;
         attrs.push(`${f.name}="${esc(v)}"`);
       }
@@ -2625,7 +2642,11 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (el.contains(document.activeElement)) continue;
       if (f.a?.calc !== undefined || f.type === 'referrers') { html(el, scalarHTML(f, null, item) || '–'); continue; }
       const v = item.getAttribute(f.name) || '';
-      if (isWord(f.type)) { const fe = fieldEl(item, f.name); const s = fe ? fe.textContent.trim() : ''; if (el.textContent !== s) el.textContent = s; }
+      if (isWord(f.type)) {
+        const fe = fieldEl(item, f.name);
+        if (fe && hasMarkup(fe)) { const h = inlineHTML(fe); if (el.innerHTML !== h) el.innerHTML = h; }
+        else { const s = fe ? fe.textContent.trim() : ''; if (el.textContent !== s) el.textContent = s; }
+      }
       else if (f.type === 'toggle') el.setAttribute('aria-checked', String(item.hasAttribute(f.name)));
       else if (f.type === 'choice' && el.classList.contains('dp-seg')) {
         const groups = f.options.map((o) => ({ value: o.value, label: o.label, limit: o.limit, to: o.to }));
@@ -2675,7 +2696,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (kk?.control) { const h = kk.control(f, id, lab, bad); if (h) return h; }
     if (f.a?.calc !== undefined || f.type === 'referrers') return lab() + `<div id="${id}" class="dp-calc" data-f="${esc(f.name)}"></div>`;
     if (f.type === 'records') return `<label class="dp-wide">${esc(f.label)}</label><div class="dp-nested dp-wide" data-f="${esc(f.name)}"></div>`;
-    if (isWord(f.type)) return lab(f.type === 'long-text') + `<div id="${id}" class="dp-text${f.type === 'long-text' ? ' dp-long dp-wide' : ''}" contenteditable="plaintext-only" data-f="${esc(f.name)}" aria-label="${esc(f.label)}"></div>` + bad;
+    if (isWord(f.type)) return lab(f.type === 'long-text') + `<div id="${id}" class="dp-text${f.type === 'long-text' ? ' dp-long dp-wide' : ''}" contenteditable="plaintext-only" data-f="${esc(f.name)}" aria-label="${esc(f.label)}"${f.a?.placeholder ? ` data-dp-ph="${esc(f.a.placeholder)}"` : ''}></div>` + bad;
     if (f.type === 'toggle') return lab() + `<button id="${id}" type="button" class="dp-switch" role="switch" data-f="${esc(f.name)}" aria-checked="false"></button>`;
     if (f.type === 'choice') {
       if (f.options.length <= 4) return `<label>${esc(f.label)}</label><div class="dp-seg" role="group" aria-label="${esc(f.label)}" data-f="${esc(f.name)}">${f.options.map((o) => `<button type="button" data-v="${esc(o.value)}" aria-pressed="false">${esc(o.label)}</button>`).join('')}</div>`;
@@ -2689,7 +2710,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
     if (f.type === 'dates') return lab() + `<div id="${id}" class="dp-calc" data-f="${esc(f.name)}"></div>`;
     const type = { date: 'date', datetime: 'datetime-local', time: 'time', month: 'month', number: 'number', money: 'number', url: 'url', email: 'email', color: 'color' }[f.type] || 'text';
     const extra = type === 'number' ? ` step="${esc(f.a?.step ?? 'any')}" inputmode="decimal"${f.a?.min !== undefined ? ` min="${esc(f.a.min)}"` : ''}${f.a?.max !== undefined ? ` max="${esc(f.a.max)}"` : ''}` : type === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : '';
-    return lab() + `<input id="${id}" class="dp-in" type="${type}"${extra} data-f="${esc(f.name)}" enterkeyhint="done"${f.a?.required !== undefined ? ' required' : ''}>` + bad;
+    return lab() + `<input id="${id}" class="dp-in" type="${type}"${extra} data-f="${esc(f.name)}" enterkeyhint="done"${f.a?.placeholder ? ` placeholder="${esc(f.a.placeholder)}"` : ''}${f.a?.required !== undefined ? ' required' : ''}>` + bad;
   }
 
   // ------------------------------------------------------------ nested records in a detail
@@ -2780,7 +2801,7 @@ function formatValue(v, format = 'number', currency = 'USD') {
   function addNested(item, f, extra = {}, words = '') {
     const sub = f.fields || [];
     const tf = titleField(sub);
-    const attrs = [`key="${'r' + Math.random().toString(36).slice(2, 7)}"`];
+    const attrs = [`key="${mintKey(nestedOf(item, f.name))}"`];
     for (const [k, v] of Object.entries(extra)) attrs.push(v === '' ? k : `${k}="${esc(v)}"`);
     for (const x of sub) if (x.type === 'choice' && x.options.length && !(x.name in extra)) attrs.push(`${x.name}="${esc(x.options[0].value)}"`);
     const tag = tf?.type === 'long-text' ? 'p' : 'span';
@@ -2802,17 +2823,17 @@ function formatValue(v, format = 'number', currency = 'USD') {
     const name = ed.dataset.f;
     const f = fields.find((x) => x.name === name);
     const file = () => {
-      const now = ed.textContent;
+      const now = wordsOf(ed);
       const fe = fieldEl(item, name);
-      const was = fe ? fe.textContent : '';
-      if (now === was) return;
-      if (fe) commit([{ type: 'setText', id: idOf(fe), text: now }], { undo: [{ type: 'setText', id: idOf(fe), text: before ?? was }] });
+      const was = fe ? wordsOf(fe) : { rich: false, v: '' };
+      if (now.rich === was.rich && now.v === was.v) return;
+      if (fe) commit([wordsOp(idOf(fe), now)], { undo: [wordsOp(idOf(fe), before ?? was)] });
       else {
         const tag = f?.type === 'long-text' ? 'p' : 'span';
-        commit([{ type: 'insert', parentId: idOf(item), beforeId: null, html: `<${tag} data-marble-id="${newId()}" field="${esc(name)}">${esc(now)}</${tag}>` }]);
+        commit([{ type: 'insert', parentId: idOf(item), beforeId: null, html: `<${tag} data-marble-id="${newId()}" field="${esc(name)}">${now.rich ? now.v : esc(now.v)}</${tag}>` }]);
       }
     };
-    ed.addEventListener('focus', () => { before = fieldEl(item, name)?.textContent ?? ''; });
+    ed.addEventListener('focus', () => { const fe = fieldEl(item, name); before = fe ? wordsOf(fe) : { rich: false, v: '' }; });
     ed.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(file, 900); });
     ed.addEventListener('blur', () => { clearTimeout(timer); file(); before = null; });
     ed.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && ed.classList.contains('dp-dtitle')) { e.preventDefault(); ed.blur(); } });
@@ -2854,6 +2875,15 @@ function formatValue(v, format = 'number', currency = 'USD') {
           const b = e.target.closest('.dp-seg button');
           if (b) setAttr(fe, 'value', b.dataset.v);
           if (e.target.closest('.dp-switch')) setAttr(fe, 'value', fe.hasAttribute('value') ? null : '');
+          // Stars and tag chips file the form's value as they do a record's (as the phone does).
+          const star = e.target.closest('.dp-rate button');
+          if (star) setAttr(fe, 'value', fe.getAttribute('value') === star.dataset.v ? null : star.dataset.v);
+          const chip = e.target.closest('.dp-tagpick button');
+          if (chip) {
+            const now = (fe.getAttribute('value') || '').split(/\s+/).filter(Boolean);
+            const next = now.includes(chip.dataset.v) ? now.filter((x) => x !== chip.dataset.v) : [...now, chip.dataset.v];
+            setAttr(fe, 'value', next.length ? next.join(' ') : null);
+          }
         };
         if ('value' in c && c.localName !== 'button') c.onchange = () => setAttr(fe, 'value', c.value);
         // A slider sits in a box with its number; it files from the input.
@@ -2875,6 +2905,8 @@ function formatValue(v, format = 'number', currency = 'USD') {
       else if (c.classList.contains('dp-seg')) for (const b of c.children) { b.setAttribute('aria-pressed', String(b.dataset.v === val)); b.disabled = b.dataset.v !== val && !optionOffered(f, b.dataset.v, fe); }
       else if (c.localName === 'select' && f.type === 'choice') { for (const o of c.options) if (o.value) o.disabled = o.value !== val && !optionOffered(f, o.value, fe); if (c.value !== (val || '')) c.value = val || ''; }
       else if (c.isContentEditable) { if (c.textContent !== (val || '')) c.textContent = val || ''; }
+      else if (c.classList.contains('dp-rate')) for (const b of c.children) b.setAttribute('aria-pressed', String(+b.dataset.v <= +(val || 0)));
+      else if (c.classList.contains('dp-tagpick')) for (const b of c.children) b.setAttribute('aria-pressed', String((val || '').split(/\s+/).includes(b.dataset.v)));
       else if ('value' in c && c.value !== (val || '')) c.value = val || '';
       else { const rng = c.querySelector?.('input[type="range"]'); if (rng && rng.value !== (val || '')) { rng.value = val || ''; const o = c.querySelector('output'); if (o) o.textContent = val || ''; } }
       // A field kind 2.3 added fills its own control in a form too.
@@ -3066,10 +3098,14 @@ function formatValue(v, format = 'number', currency = 'USD') {
       if (form && a.hasAttribute('set') && !a.hasAttribute('data-marble-run')) {
         if (a.hasAttribute('confirm') && !(await confirmBox(a.getAttribute('confirm'), label))) return;
         const ops = [];
-        for (const term of a.getAttribute('set').trim().split(/\s+/)) {
+        // set's grammar, as on a record: quoted words, today and now.
+        for (const term of setTerms(a.getAttribute('set'))) {
           const m = term.match(/^(!?)([\w-]+)(?:=(.+))?$/); if (!m) continue;
           const f = [...form.querySelectorAll('dp-field')].find((x) => x.getAttribute('name') === m[2]);
-          if (f) ops.push({ type: 'setAttr', id: idOf(f), name: 'value', value: m[1] ? null : m[3] ?? '' });
+          let v = m[1] ? null : m[3] ?? '';
+          if (v && v.length > 1 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
+          if (v === 'today') v = nowIso().slice(0, 10); else if (v === 'now') v = nowIso();
+          if (f && (f.getAttribute('value') ?? null) !== v) ops.push({ type: 'setAttr', id: idOf(f), name: 'value', value: v });
         }
         if (ops.length) commit(ops);
         return;

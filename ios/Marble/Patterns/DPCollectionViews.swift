@@ -41,7 +41,8 @@ struct DPCollectionReading {
     var view: String { value("view") }
     var density: String { value("density") }
     var groupField: DPField? { attrs["group-by"].flatMap { node.field(named: $0) } }
-    var tickField: DPField? { node.fields.first { $0.type == "toggle" && !$0.isOne } ?? node.fields.first { $0.type == "toggle" } }
+    // The toggle a task-list ticks: not a pick-one if there is another, never a worked-out one (as the web).
+    var tickField: DPField? { node.fields.first { $0.type == "toggle" && !$0.isOne && !$0.isCalc } ?? node.fields.first { $0.type == "toggle" && !$0.isCalc } }
     var titleField: DPField? { node.titleField }
     var showFields: [DPField] { names("show").compactMap { node.field(named: $0) } }
     /// 2.3: records worked out from the page: drawn, never edited.

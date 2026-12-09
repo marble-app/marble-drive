@@ -196,7 +196,7 @@ struct DPRecordEditor: View {
         } else if field.gauge != nil, field.type != "range" {
             HStack(spacing: 10) {
                 DPFieldGauge(field: field, item: item, large: true)
-                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label).frame(maxWidth: 120)
+                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.attrs["placeholder"] ?? field.label).frame(maxWidth: 120)
             }
         } else {
             switch field.type {
@@ -252,7 +252,7 @@ struct DPRecordEditor: View {
             case "reactions": DPReactionChips(field: field, item: item)
             case "anchor": DPAnchorChip(id: item.attrs[field.name])
             default:
-                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.label)
+                DPScalarField(id: item.id, name: field.name, value: item.attrs[field.name], type: field.type, placeholder: field.attrs["placeholder"] ?? field.label)
             }
         }
     }
@@ -973,7 +973,7 @@ struct DPFormFieldView: View {
                 doc.setAttr(node.id, "value", list.isEmpty ? nil : list.joined(separator: " "))
             }
         default:
-            DPScalarField(id: node.id, name: "value", value: node.attrs["value"], type: f.type, placeholder: f.label)
+            DPScalarField(id: node.id, name: "value", value: node.attrs["value"], type: f.type, placeholder: f.attrs["placeholder"] ?? f.label)
         }
     }
 }

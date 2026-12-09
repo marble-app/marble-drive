@@ -260,6 +260,8 @@ export const OTHER_ATTRS = {
     'as', 'suggest', 'lang', 'reply-by', 'resolve-by', 'on-by', 'links-by', 'limit'],
   'dp-form': ['search'],
   'dp-step': ['label', 'badge'],
+  // Kept in the file, not as a look: how far the work has got (SPEC §4).
+  'dp-steps': ['current'],
   'dp-stat': ['calc', 'shown'],
   'dp-value': ['calc', 'shown'],
 };

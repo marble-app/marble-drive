@@ -1,7 +1,8 @@
 // Read a DPML 2 document into the JSON tree that the Swift kit draws and the
 // validator checks. It works on a browser DOM or, in Node, on parse5 through
-// a small adapter (`parseHTML`), so the page, the phone and the tests all read
-// a file the same way.
+// a small adapter (`parseHTML`), so the phone (dpml-read.js is generated from
+// the reading part below), the validator and the tests read a file the same
+// way. The web kit reads the DOM itself; only the deriving part is inlined in it.
 import { PATTERNS, OTHER_ATTRS, COMMON_ATTRS, FIELD_TYPES, MEASURES, FORMATS, isWordType, isScalarType, GROUPABLE, OPTION_ATTRS, VERSION, patternByTag, MEDIA_TYPES } from './vocab.mjs';
 import { parse as parseExpr, evaluate, scopeOf, truthy, ExprError, dayOf, isoOf, minOf, nowIso, CELL, RANGE } from './expr.mjs';
 

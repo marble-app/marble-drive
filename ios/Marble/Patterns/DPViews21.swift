@@ -100,12 +100,14 @@ struct DPCalendarView: View {
 
     private func add(on d: Int) {
         guard reading.addLabel != nil else { return }
-        if let it = doc.addItem(to: node, attrs: [(dateField, DPExpr.isoOf(d))]) { onOpen?(it) }
+        // A datetime is written whole (SPEC §13): the day pressed, at 09:00, as the web writes it.
+        let day = DPExpr.isoOf(d) + (node.field(named: dateField)?.type == "datetime" ? "T09:00" : "")
+        if let it = doc.addItem(to: node, attrs: [(dateField, day)]) { onOpen?(it) }
     }
 
     private func move(_ id: String, to d: Int) -> Bool {
         guard let it = doc.item(id), let old = it.attrs[dateField] else { return false }
-        let v = old.count > 10 ? DPExpr.isoOf(d) + old.dropFirst(10) : DPExpr.isoOf(d)
+        let v = old.count > 10 ? DPExpr.isoOf(d) + old.dropFirst(10) : DPExpr.isoOf(d) + (node.field(named: dateField)?.type == "datetime" ? "T09:00" : "")
         doc.setAttr(it.id, dateField, v)
         return true
     }
