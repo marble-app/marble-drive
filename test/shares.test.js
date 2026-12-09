@@ -115,7 +115,7 @@ test('a link opens its one page, and nothing else in the drive', async (t) => {
 
   // The rest of the drive is still the owner's.
   assert.match((await ask('/a/Private', { cookie, html: true })).headers.get('location'), /^\/gate/);
-  for (const p of ['/drive/tree', '/docs', '/history?app=Potluck', '/drive/shares?path=Potluck', '/agent/conversations', '/events?drive=1&client=tab1']) {
+  for (const p of ['/drive/tree', '/docs', '/history?app=Potluck', '/drive/shares?path=Potluck', '/agent/conversations', '/events?drive=1&client=tab1', '/tabs']) {
     assert.equal((await ask(p, { cookie })).status, 403, p);
   }
   assert.equal((await ask('/events?app=Private&client=tab1', { cookie })).status, 403);

@@ -60,7 +60,7 @@ export const usageHistoryStub = (weeks = 26) => {
 // `launchOptions` reach Chromium as they are: a voice test launches it with a
 // fake microphone. `keys` are written to the drive's key file before it
 // starts, as Settings would have kept them.
-export async function startDrive({ scripts = {}, agents = true, documents = { garden: GARDEN }, genui = null, providers = [], signedOut = [], detect = {}, env = {}, launchOptions = {}, keys = null } = {}) {
+export async function startDrive({ scripts = {}, agents = true, documents = { garden: GARDEN }, genui = null, providers = [], signedOut = [], detect = {}, env = {}, launchOptions = {}, keys = null, pageRelease = null } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-browser-drive-'));
   const workdir = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-browser-work-'));
   const keysFile = path.join(workdir, 'agent-keys.local');
@@ -97,6 +97,9 @@ export async function startDrive({ scripts = {}, agents = true, documents = { ga
       return [id, provider];
     })),
     genui,
+    // The page code the host says it serves (server/app.js pageRelease), for
+    // a test of a tab left open across a release.
+    ...(pageRelease ? { pageRelease } : {}),
     usageHistory: async ({ weeks = 26 } = {}) => usageHistoryStub(weeks),
     usage: async () => ({
       meters: [

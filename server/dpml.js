@@ -99,6 +99,22 @@ function read(version, file) {
   return now;
 }
 
+/** Every kit this host serves, as one hash: part of what a page runs, so a
+ *  change to any kit is a new page release (server/app.js, pageRelease). */
+export function fingerprint() {
+  const parts = [];
+  for (const version of versions()) {
+    for (const file of [...SERVED].sort()) {
+      try {
+        parts.push(`${version}/${file}:${read(version, file).hash}`);
+      } catch {
+        parts.push(`${version}/${file}:-`);
+      }
+    }
+  }
+  return parts.join('\n');
+}
+
 /** The address a page names a kit file at: kept for good, since new bytes are
  *  a new address. */
 export const kitUrl = (version, file) => `/runtime/dpml/${version}/${file}?v=${read(version, file).hash}`;

@@ -13,7 +13,7 @@ const { loadConfig } = await import('../server/config.js');
 
 const { createFakeProvider } = await import('./fixtures/fake-provider.js');
 
-async function host({ agents = false } = {}) {
+async function host({ agents = false, pageRelease = undefined } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-tab-alive-'));
   // 0.005 minutes: a tab is forgotten after 300 ms.
   const config = loadConfig({
@@ -29,6 +29,7 @@ async function host({ agents = false } = {}) {
   });
   const drive = await createDrive(config, {
     log: { log() {}, error() {}, info() {} },
+    ...(pageRelease ? { pageRelease } : {}),
     ...(agents ? { agentProviders: new Map([['claude-subscription', createFakeProvider({ id: 'claude-subscription' })]]) } : {}),
   });
   const port = await new Promise((resolve) => drive.server.listen(0, '127.0.0.1', () => resolve(drive.server.address().port)));
@@ -76,4 +77,44 @@ test('the agent stream follows the same rule', async (t) => {
   while (!ended && Date.now() < deadline) ended = (await reader.read()).done;
   assert.equal(ended, true, 'the stream was closed');
   assert.equal((await fetch(`${base}/agent/events?all=1&tab=t2`)).status, 204);
+});
+
+// A tab left open across a release keeps its old code, so the page says which
+// code it runs, the host answers every ping with the code it serves, and the
+// tab reloads itself once nobody is using it (runtime/tab-rest.js). GET /tabs
+// lists what the host has heard from.
+test('a page names its code; a ping is told the live code; /tabs lists the tab, stale after a release', async (t) => {
+  let serving = 'r1';
+  const { drive, base } = await host({ pageRelease: () => serving });
+  t.after(() => drive.close());
+  await drive.createDocument('Notes', '<!DOCTYPE html><html><head><title>Notes</title></head><body><h1>Notes</h1></body></html>', { label: 'test' });
+
+  const page = await (await fetch(`${base}/a/Notes`)).text();
+  assert.match(page, /<script src="\/runtime\/tab-rest\.js[^"]*"[^>]* data-release="r1"/);
+
+  const ping = (body) => fetch(`${base}/tab/alive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const said = await ping({ tab: 'tab1', release: 'r1', page: '/a/Notes' });
+  assert.equal(said.status, 204);
+  assert.equal(said.headers.get('x-marble-release'), 'r1');
+
+  const listed = await (await fetch(`${base}/tabs`)).json();
+  assert.equal(listed.release, 'r1');
+  assert.equal(listed.tabs.length, 1);
+  assert.equal(listed.tabs[0].tab, 'tab1');
+  assert.equal(listed.tabs[0].page, 'Notes');
+  assert.equal(listed.tabs[0].stale, false);
+
+  serving = 'r2';
+  assert.equal((await ping({ tab: 'tab1', release: 'r1', page: '/a/Notes' })).headers.get('x-marble-release'), 'r2');
+  const after = await (await fetch(`${base}/tabs`)).json();
+  assert.equal(after.tabs[0].stale, true);
+  const health = await (await fetch(`${base}/health`)).json();
+  assert.deepEqual(health.tabs, { known: 1, open: 0, stale: 1 });
+});
+
+test('the live code is the same name every time, and a hash of what pages run', async () => {
+  const { pageRelease } = await import('../server/app.js');
+  const first = pageRelease();
+  assert.match(first, /^[0-9a-f]{12}$/);
+  assert.equal(pageRelease(), first);
 });
