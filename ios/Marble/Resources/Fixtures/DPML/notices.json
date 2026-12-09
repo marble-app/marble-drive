@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Notifications",
  "root": {
   "k": "doc",
@@ -239,7 +239,7 @@
            "for": "item",
            "where": "!seen",
            "set": "seen",
-           "key": "s",
+           "shortcut": "s",
            "data-marble-id": "ec00000e"
           },
           "c": []
@@ -278,7 +278,7 @@
            "for": "item",
            "where": "!seen",
            "set": "seen",
-           "key": "s",
+           "shortcut": "s",
            "data-marble-id": "ec00000e"
           },
           "c": []

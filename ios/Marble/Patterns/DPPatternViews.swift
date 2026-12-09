@@ -160,7 +160,7 @@ struct DPDetailForm: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(DPStyle.ink)
-                        .modifier(DPKey(key: a.attrs["key"]))
+                        .modifier(DPKey(key: a.attrs["shortcut"]))
                     }
                 }
             }

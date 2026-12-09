@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Freezer boxes",
  "root": {
   "k": "doc",
@@ -112,7 +112,7 @@
      "view": "pivot",
      "rows-by": "row",
      "cols-by": "col",
-     "value": "title",
+     "value-by": "title",
      "where": "box = #boxes.open.key",
      "unique": "box row col",
      "search": "title",

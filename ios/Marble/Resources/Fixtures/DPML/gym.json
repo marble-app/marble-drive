@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Workout log",
  "root": {
   "k": "doc",
@@ -324,8 +324,8 @@
     "a": {
      "of": "#workouts.exercises",
      "view": "chart",
-     "x": "lift",
-     "y": "max:weight",
+     "x-by": "lift",
+     "measure": "max:weight",
      "mark": "table",
      "data-marble-id": "df00000x"
     },

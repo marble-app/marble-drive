@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "How the public library came to be",
  "root": {
   "k": "doc",
@@ -20,7 +20,7 @@
     "a": {
      "id": "essay",
      "read": "",
-     "choose": "size measure",
+     "choose": "size line",
      "data-marble-id": "bf000002"
     },
     "c": [

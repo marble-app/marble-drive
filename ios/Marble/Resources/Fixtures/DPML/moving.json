@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Moving the studio",
  "root": {
   "k": "doc",
@@ -307,8 +307,8 @@
         "a": {
          "of": "#boxes",
          "view": "chart",
-         "x": "room",
-         "y": "count",
+         "x-by": "room",
+         "measure": "count",
          "mark": "bar",
          "data-marble-id": "ea000011"
         },

@@ -283,7 +283,7 @@ struct DPReaderView: View {
     @Environment(DPDocument.self) private var doc
 
     private var size: String { node.attrs["size"] ?? DPVocab.defaultValue("document", "size") }
-    private var measure: String { node.attrs["measure"] ?? DPVocab.defaultValue("document", "measure") }
+    private var measure: String { node.attrs["line"] ?? DPVocab.defaultValue("document", "line") }
     private var font: Font { size == "small" ? .callout : size == "large" ? .title3 : .body }
     private var width: CGFloat { measure == "narrow" ? 460 : measure == "wide" ? 760 : 600 }
 

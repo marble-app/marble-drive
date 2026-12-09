@@ -1,5 +1,5 @@
 {
- "dpml": "2.3",
+ "dpml": "2.4",
  "title": "Review screenshots",
  "root": {
   "k": "doc",
@@ -208,7 +208,7 @@
        "label": "Keep",
        "for": "item",
        "set": "verdict=keep",
-       "key": "k",
+       "shortcut": "k",
        "data-marble-id": "eb00000g"
       },
       "c": []
@@ -220,7 +220,7 @@
        "label": "Drop",
        "for": "item",
        "set": "verdict=drop",
-       "key": "d",
+       "shortcut": "d",
        "data-marble-id": "eb00000h"
       },
       "c": []
@@ -234,7 +234,7 @@
        "label": "Keep",
        "for": "item",
        "set": "verdict=keep",
-       "key": "k",
+       "shortcut": "k",
        "data-marble-id": "eb00000g"
       },
       "c": []
@@ -246,7 +246,7 @@
        "label": "Drop",
        "for": "item",
        "set": "verdict=drop",
-       "key": "d",
+       "shortcut": "d",
        "data-marble-id": "eb00000h"
       },
       "c": []

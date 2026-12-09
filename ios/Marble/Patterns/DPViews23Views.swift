@@ -1783,7 +1783,7 @@ struct DPStoryView: View {
             ForEach(Array(acts.enumerated()), id: \.element.id) { j, a in
                 Button(a.attrs["label"] ?? "") { doc.run(a, on: it) }
                     .modifier(DPActionStyle(primary: j == 0))
-                    .modifier(DPKey(key: a.attrs["key"]))
+                    .modifier(DPKey(key: a.attrs["shortcut"]))
             }
             Button("Skip") {
                 guard let i = order.firstIndex(of: it.id), !order.isEmpty else { return }
