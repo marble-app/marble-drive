@@ -104,7 +104,11 @@ export function topLevelIds(source) {
   return top;
 }
 
-export const idsIn = (html) => [...String(html).matchAll(/data-marble-id="([^"]+)"/g)].map((m) => m[1]);
+// An id may be written in either quote: an agent's insert keeps the quotes it
+// was sent with, and a single-quoted id the ledger can't see is one no read can
+// make editable and no undo can take back out.
+export const idsIn = (html) =>
+  [...String(html).matchAll(/data-marble-id=(?:"([^"]+)"|'([^']+)')/g)].map((m) => m[1] ?? m[2]);
 
 /** Each list of ids with every addressed element at or inside them, from one
  *  parse: `parts` is id → { tag, html, hash } (the hash is `hashesOf`'s);

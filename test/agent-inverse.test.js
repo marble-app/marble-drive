@@ -69,6 +69,13 @@ test('insert is undone by removing what it inserted', () => {
   assert.deepEqual(order(undo(run(SOURCE, ops), steps)), order(SOURCE));
 });
 
+test('an insert written with single-quoted ids is undone too', () => {
+  const ops = [{ type: 'insert', html: "<li data-marble-id='i5'>Five</li>", parentId: 'u', beforeId: null }];
+  const steps = inverseSteps(SOURCE, ops);
+  assert.deepEqual(steps[0].inverse, { type: 'remove', id: 'i5' });
+  assert.deepEqual(order(undo(run(SOURCE, ops), steps)), order(SOURCE));
+});
+
 test('each step expects the element as that op left it, not as the batch did', () => {
   const ops = [
     { type: 'setText', id: 'i3', text: 'Tres' },
