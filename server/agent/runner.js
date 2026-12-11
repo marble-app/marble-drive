@@ -19,6 +19,7 @@ import { createDrawer } from './drawer.js';
 import { glanceOf } from './glance.js';
 import '../../runtime/agent-words.js';
 import { collectSlices, shaOf } from '../engine.js';
+import { answerInstructions, answerPrompt, fitsAnswer } from './answer.js';
 import { effectiveCapability } from './capability.js';
 import { pickEnv } from './env.js';
 import { MAX_HOP, MAX_SENDS, clampSeconds, pickTarget, renderMessages, validateText } from './messages.js';
@@ -70,7 +71,7 @@ const STEER_NOTE = 'While you were working I added this note. Treat it as course
 const SPOKEN_NOTE = "They said this aloud, and your reply will be read aloud to them. Start your reply at once. Keep it to one to three short sentences that sound right spoken: no lists, headings, tables, code, links, file paths or ids. Say what you did or found and anything you need from them; the page and the chat already show the work, so don't walk through it. A transcription can mishear a name: if a word doesn't fit, take the nearest document or term that does.";
 const DISPATCH = new Set(['queue', 'steer', 'interrupt']);
 
-export function createRunner({ store, tools, providers, workdir, origin, bridgePath, connectors = null, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress() }) {
+export function createRunner({ store, tools, providers, workdir, origin, bridgePath, connectors = null, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress(), zone = 'America/Los_Angeles', about = null }) {
   const live = new Map(); // turnId → live turn
   const order = []; // turnIds, in the order they were sent
   const tokens = new Map(); // token → live turn
@@ -267,6 +268,20 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       : turn.prompt;
     if (turn.dispatch === 'steer' && turn.behind) {
       body = `${STEER_NOTE}\n\n${body}`;
+    }
+    if (turn.answer) {
+      // An answer turn is told when, not where: the system prompt says what
+      // it is for (server/agent/answer.js).
+      const arrived = await takeFor(turn, 'inbox');
+      turn.arrived = arrived;
+      let said = answerPrompt(body, { zone });
+      if (context.spoken) said += `\n${SPOKEN_NOTE}`;
+      if (arrived.length) said += `\n\nMessages that arrived while you were away:\n\n${renderMessages(arrived, await titlesOf(arrived.map((m) => m.from)))}`;
+      if (meta.handoffFrom && turn.n === 1) {
+        const brief = await handoffBrief(meta.handoffFrom);
+        if (brief) said = `This continues an earlier conversation. What happened there:\n\n${brief}\n\n---\n\n${said}`;
+      }
+      return said;
     }
     const lines = [body, '', '---'];
     if (context.surface === 'chat') {
@@ -465,7 +480,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
             .then(() => store.saveUndo(turn.id, record))
             .catch((err) => log.error(`[agents] ${err.message}`));
         }
-        drawer?.note(turn, event);
+        // An answer is over in seconds; its steps are the progress.
+        if (!turn.answer) drawer?.note(turn, event);
         tell(turn, event);
         // The end of a long result is for the drawer, which reads a test
         // run's counts there; the transcript keeps its short summary.
@@ -613,9 +629,13 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     }
   }
 
-  async function start(turn) {
-    await mergeQueued(turn.conversationId);
-    if (!live.has(turn.id) || turn.status !== 'queued') return;
+  async function start(turn, { relaunch = false } = {}) {
+    if (!relaunch) {
+      await mergeQueued(turn.conversationId);
+      if (!live.has(turn.id) || turn.status !== 'queued') return;
+    } else if (!live.has(turn.id) || turn.cancelled) {
+      return safeFinish(turn, turn.cancelled ?? { status: 'cancelled', error: 'stopped' });
+    }
     turn.status = 'running';
     // The moment the turn's base is taken: a person's edits before it are
     // history the turn reads; edits after it are concurrent with its writes.
@@ -653,13 +673,25 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       const project = await resolveProject(meta);
       turn.project = project;
       const kind = project.id === 'drive' ? 'drive' : 'project';
+      // A question typed into the Chat app is answered, not worked on
+      // (server/agent/answer.js): a lean Claude in the same conversation.
+      if (capability === 'full' && kind === 'drive' && !turn.handedOff) {
+        const earlier = turn.n > 1 ? (await store.turns(turn.conversationId).catch(() => [])).filter((t) => t.n < turn.n).at(-1) ?? null : null;
+        turn.answer = fitsAnswer({ provider, turn, settings, previous: earlier });
+      } else {
+        turn.answer = false;
+      }
+      if (turn.answer) {
+        await store.updateTurn(turn.id, { answer: true });
+        await emit(turn, { type: 'turn.answering' });
+      }
       const mcp = {
         command: process.execPath,
         args: [bridgePath],
         env: { MARBLE_DRIVE_URL: origin(), MARBLE_AGENT_TOKEN: turn.token },
       };
       const profile = path.join(workspace, 'browser-profile');
-      const browser = capability === 'full' && browserPath
+      const browser = capability === 'full' && browserPath && !turn.answer
         ? {
             command: process.execPath,
             args: [browserPath],
@@ -674,7 +706,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       // The owner's connected accounts (server/connections), each its own
       // server reached through the drive with this turn's token. A full turn
       // only: a documents turn has Marble's tools and nothing else.
-      const connected = capability === 'full' && connectors
+      const connected = capability === 'full' && connectors && !turn.answer
         ? await connectors({ origin: origin() }).catch((err) => {
           log.warn?.(`[agents] connections: ${err.message}`);
           return [];
@@ -712,6 +744,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         accounts: settings.claudeAccounts,
         account: meta.account ?? null,
         accountsOut: accountsOut(),
+        answer: turn.answer ? { instructions: answerInstructions({ zone, about: (await Promise.resolve(about?.()).catch(() => '')) ?? '' }) } : null,
       });
 
       // The runner builds the environment, not the provider: a provider that
@@ -822,6 +855,12 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         turn.stderr = err.message;
       });
       child.on('close', (code) => {
+        // The answer agent handed the message on: the same turn starts again
+        // as the full agent, in the same conversation and session.
+        if (turn.handoff && turn.answer && !turn.cancelled && !closed) {
+          relaunchFull(turn).catch((err) => safeFinish(turn, { status: 'failed', error: err.message }));
+          return;
+        }
         // A process the runner stopped because it would not leave after its
         // own result did not fail; it had already delivered the turn.
         const ok = (code === 0 || turn.lingered) && turn.done?.ok !== false;
@@ -835,6 +874,22 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     } catch (err) {
       return safeFinish(turn, { status: 'failed', error: err.message });
     }
+  }
+
+  /** Start a handed-off answer turn again as the full agent. The process that
+   *  handed it on has left; what it set up for itself goes with it. */
+  async function relaunchFull(turn) {
+    for (const clear of turn.timers.splice(0)) clear();
+    clearTimeout(turn.settle);
+    tokens.delete(turn.token);
+    await voidAsks(turn, 'handed on', { deny: false });
+    Object.assign(turn, { child: null, done: null, background: 0, lingered: false, stderr: '', stderrHead: '', endingIdle: false });
+    turn.calls.clear();
+    turn.answer = false;
+    turn.handedOff = true;
+    await store.updateTurn(turn.id, { answer: false, handedOff: true });
+    await emit(turn, { type: 'turn.handoff', why: turn.handoff?.why ?? '' });
+    return start(turn, { relaunch: true });
   }
 
   /** The CLI's own list of skills, kept per provider so the composer's `/`
@@ -914,6 +969,9 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         return;
       }
       case 'text.delta':
+        // What an answer says after handing the message on is about the
+        // hand-off, and the full agent is about to say the real thing.
+        if (turn.handoff && turn.answer) return;
         chained(turn.conversationId, () => {
           publish(turn.conversationId, { turn: turn.id, ...event });
         });
@@ -927,6 +985,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         turn.onEvent(event);
         return;
       case 'text':
+        if (turn.handoff && turn.answer) return;
         turn.onEvent(event);
         return;
       case 'usage':
@@ -935,6 +994,11 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         return;
       case 'done':
         turn.done = event;
+        if (turn.handoff && turn.answer) {
+          turn.calls.clear();
+          endInput(turn);
+          return;
+        }
         // Nothing is in flight once the CLI has printed a result; a call
         // whose result never came cannot hold the end off.
         turn.calls.clear();
@@ -1611,6 +1675,11 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     async callTool(token, name, input) {
       const turn = tokens.get(token);
       if (!turn || turn.finishing) return null;
+      if (name === 'hand_off') {
+        if (!turn.answer) return { error: 'this turn already has every tool' };
+        turn.handoff = { why: String(input?.why ?? '').slice(0, 200) };
+        return { ok: true, note: 'Handed on. The agent will take it from here; say nothing more.' };
+      }
       const call = tools.call(name, input, turn);
       turn.inflight.add(call);
       try {

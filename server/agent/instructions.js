@@ -15,6 +15,11 @@
  *  works the same on every provider. */
 const VISUALS = `Answering with a visual: a fenced block tagged \`marble-visual\` is the one part of a reply the chat does not show as text. Its body is plain HTML — markup, an optional <style>, an optional <script> — and the chat renders it as an interactive card in the open document's own palette, sized to its content and responsive to the width it is read at. A \`data-answer="…"\` button inside it sends that text as the person's next reply, and \`marble.answer(text)\` / \`marble.draft(text)\` do the same from script. Use it to offer options to choose between, to draw a structure, or to ask something the person can answer by pointing — not to repeat a paragraph. The \`marble-drive:visuals-in-chat\` skill has the rules and four recipes to copy.`;
 
+/** Pictures in a reply (server/agent/images.js, pictures.js). Named in all
+ *  three texts: without it an agent asked to "show me" curls an image API and
+ *  reads the chat's source to learn whether a picture can be shown at all. */
+const PICTURES = `Showing pictures: find_images finds pictures of a thing by its name, or takes them from pages you found. Put the ones you choose in a reply as markdown images, each on a line of its own — ![what it shows](url) — and the chat shows them as a row. The chat loads only pictures find_images found.`;
+
 const AUTOMATIONS = `Making something automatic: a document cannot fetch or run anything on its own, so an automation is an element that carries its own brief, and the Drive runs it. Put data-marble-run="<the brief an agent should be given each time>" on a button, with data-marble-scope="<the data-marble-id it acts on>" and data-marble-on="press", labelled with what it does ("Fill"). Pressing it starts an agent with that brief, aimed at this document and that element; the agent does any looking-up, and its changes land like any other, with Undo. Build this instead of a script whenever you are asked to make something fill, fetch or update itself. To make it run by itself as well (keep it up to date, gather what is new), set data-marble-on to a schedule instead of "press": hourly, every 6h, every 2d, daily 07:00 or weekly mon 07:00, in the drive's time zone. The Drive then runs the brief on that schedule with no page open, and a press still runs it now. Say beside it, in words, how often it runs and when it last did, and add a Pause button with data-marble-pause="<the trigger's data-marble-id>".`;
 
 /** How a change shows while it runs (v6): drawn by the page from what the
@@ -49,6 +54,8 @@ ${STYLE_DOCUMENTS}
 ${MARKS_DOCUMENTS}
 
 ${VISUALS}
+
+${PICTURES}
 
 ${AUTOMATIONS}
 
@@ -88,6 +95,8 @@ ${MARKS_DRIVE}
 
 ${VISUALS}
 
+${PICTURES}
+
 ${AUTOMATIONS}
 
 When you finish, reply with a short plain-language summary of what you changed.`;
@@ -97,6 +106,8 @@ export const PROJECT_INSTRUCTIONS = `You are the person's usual coding agent, wo
 Marble's document tools (list_documents, read_document, apply_ops, fan_out, create_document, check_document, read_guide) are also available, for the Marble document the person was viewing when they sent this, and, when other conversations are working in this project, so are list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn). A document is one HTML file whose elements carry data-marble-id; preserve those ids if you rewrite one, and use apply_ops to change a document someone is looking at, since it patches their page and is refused rather than clobbering a fresh edit.
 
 ${VISUALS}
+
+${PICTURES}
 
 When you finish, reply with a short plain-language summary of what you did.`;
 

@@ -27,6 +27,7 @@ import { creditView } from './credit.js';
 import { createClaudeSignIn } from './claude-signin.js';
 import { createCodexSignIn } from './codex-signin.js';
 import { PERSONAL, describeLogin, listClaudeAccounts, publicAccount, sharesSessions } from './claude-accounts.js';
+import { ANSWER_TOOLS, HAND_OFF_SCHEMA } from './answer.js';
 import { pickEnv } from './env.js';
 import { runCommand } from './providers/exec.js';
 import { checkAnthropicKey, checkOpenAIKey } from './key-check.js';
@@ -41,7 +42,9 @@ import { patchVoice, voiceSettings } from './voice/settings.js';
 
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 const FORWARDED = ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host'];
-const DETECT_TIMEOUT = 5_000;
+// Past the CLI's own five-second bound on asking Windows for policy under
+// WSL (see detectAll), so a slow Windows does not read as no Claude at all.
+const DETECT_TIMEOUT = 12_000;
 const DETECT_CACHE = 60_000;
 
 const LEAD_TYPES = new Set(['text', 'tool.call']);
@@ -136,7 +139,7 @@ const publicMeter = (meter) => {
 // Who a login is signed in as changes rarely, and asking spawns the CLI.
 const LOGIN_TTL_MS = 10 * 60_000;
 
-export function createAgentRoutes({ store, runner, tools, hub, providers, writeOps, restore, maxBody, gated = false, keys = null, credit = null, anthropicBase = 'https://api.anthropic.com', openaiBase = 'https://api.openai.com', skills = [], usage = null, usageHistory = null, root = null, streams = null, offer = null, intent = null, readSource = null, onLook = null, voice = null, voiceUsage = null, voiceTitles = null, voiceMaxSeconds = 120, claudeSignIn = null, codexSignIn = null, hostOwner = null, guest = false, onAgentsChanged = null, log = console }) {
+export function createAgentRoutes({ store, runner, tools, hub, providers, writeOps, restore, maxBody, gated = false, keys = null, credit = null, anthropicBase = 'https://api.anthropic.com', openaiBase = 'https://api.openai.com', skills = [], usage = null, usageHistory = null, root = null, streams = null, offer = null, intent = null, readSource = null, onLook = null, voice = null, voiceUsage = null, voiceTitles = null, voiceMaxSeconds = 120, claudeSignIn = null, codexSignIn = null, hostOwner = null, guest = false, onAgentsChanged = null, pictures = null, log = console }) {
   const loginCache = new Map();
   let detected = null;
   // What can run changed (a key, a sign-in, a sign-out): the next look at the
@@ -310,6 +313,8 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
     return [200, { ...(await setupState()), checked: verdict === 'ok' }];
   }
 
+  // provider id → what its last check that finished found.
+  const lastFound = new Map();
   async function detectAll() {
     if (detected && Date.now() - detected.at < DETECT_CACHE) return detected.list;
     const list = await Promise.all(
@@ -317,7 +322,14 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
         const timeout = new Promise((resolve) =>
           setTimeout(() => resolve({ installed: false, signedIn: false, detail: 'detection timed out' }), DETECT_TIMEOUT).unref?.(),
         );
-        const found = await Promise.race([provider.detect().catch((err) => ({ installed: false, signedIn: false, detail: err.message })), timeout]);
+        let found = await Promise.race([provider.detect().catch((err) => ({ installed: false, signedIn: false, detail: err.message })), timeout]);
+        // A check that ran out of time says nothing about the CLI. On WSL the
+        // CLI asks Windows for policy first (reg.exe), and that alone can take
+        // the whole five seconds; the chat then said "Connect an agent" and
+        // refused to send. What was found last time stands until a check
+        // answers.
+        if (found.detail === 'detection timed out' && lastFound.has(provider.id)) found = lastFound.get(provider.id);
+        else if (found.detail !== 'detection timed out') lastFound.set(provider.id, found);
         const listed = typeof provider.listModels === 'function'
           ? await provider.listModels().catch(() => [])
           : Array.isArray(provider.models) ? provider.models : [];
@@ -335,9 +347,15 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
   async function handleTools(req, res, url) {
     if (!isLoopback(req) || isProxied(req)) return json(res, 403, { error: 'agent tools answer only on this machine' });
     const token = bearer(req);
-    if (!runner.turnForToken(token)) return json(res, 401, { error: 'no running turn holds that token' });
+    const turn = runner.turnForToken(token);
+    if (!turn) return json(res, 401, { error: 'no running turn holds that token' });
 
-    if (url.pathname === '/agent/tools' && req.method === 'GET') return json(res, 200, { tools: tools.schemas });
+    // An answer turn is offered the few tools that look things up, and the
+    // one that hands the message on (server/agent/answer.js).
+    if (url.pathname === '/agent/tools' && req.method === 'GET') {
+      const listed = turn.answer ? [...tools.schemas.filter((tool) => ANSWER_TOOLS.has(tool.name)), HAND_OFF_SCHEMA] : tools.schemas;
+      return json(res, 200, { tools: listed });
+    }
     const match = TOOL.exec(url.pathname);
     if (match && req.method === 'POST') {
       const body = await readJson(req, maxBody);
@@ -566,6 +584,14 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
     if (buildRoutes && (route.startsWith('/agent/builds') || route.startsWith('/agent/pieces'))) {
       const answered = await buildRoutes.handle(req, res, url);
       if (answered !== null) return answered;
+    }
+
+    // A picture in a reply, fetched by the drive, and only one find_images
+    // found (pictures.js says why).
+    if (route === '/agent/picture' && method === 'GET') {
+      const u = url.searchParams.get('u') ?? '';
+      if (!pictures || !/^https:\/\//.test(u)) return json(res, 404, { error: 'no such picture' });
+      return pictures.serve(res, u, { go: url.searchParams.get('go') });
     }
 
     if (route === '/agent/providers' && method === 'GET') {

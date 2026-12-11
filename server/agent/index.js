@@ -34,6 +34,8 @@ import { readIntent } from '../change/intent.js';
 import { createRunner } from './runner.js';
 import { createSideModel } from './side-model.js';
 import { listSkills, skillDirs } from './skills.js';
+import { readAbout } from './answer.js';
+import { createPictures } from './pictures.js';
 import { createAgentStore } from './store.js';
 import { createTools } from './tools.js';
 import { builtInProviders } from './providers/index.js';
@@ -163,6 +165,8 @@ export async function createAgents({ config, store, oplog = null, snapshot = nul
 async function boot({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass, providers, log, dir, lock, usage, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null }) {
   const agentStore = createAgentStore({ dir, defaultProvider: config.agentProvider, log });
   await agentStore.ready();
+  // The pictures answers found, which are the only ones a chat loads.
+  const pictures = createPictures({ file: path.join(dir, 'pictures.json'), log });
   const keys = createKeyStore({ file: config.agentKeysFile });
   // Settings › Connectors (server/connections). Not on a drive hosted for
   // someone else: the owner's accounts are the owner's.
@@ -233,6 +237,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     building,
     side,
     snapshot,
+    pictures,
     log,
   });
   const projects = { find: async (id) => findProject({ settings: await agentStore.settings(), root: config.root }, id) };
@@ -247,6 +252,9 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     sandbox,
     origin,
     bridgePath: BRIDGE,
+    // Answers are told the day in the drive's own zone (server/agent/answer.js).
+    zone: config.dayZone ?? 'America/Los_Angeles',
+    about: () => readAbout(dir),
     connectors: connections ? (input) => connections.forTurn(input) : null,
     browserPath: BROWSER,
     browserPass,
@@ -365,6 +373,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     store: agentStore,
     runner,
     tools,
+    pictures,
     hub,
     providers: liveProviders,
     writeOps,

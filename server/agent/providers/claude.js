@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { ANSWER_ALLOWED, ANSWER_CLI_TOOLS } from '../answer.js';
 import { CLAUDE_MODES } from '../catalog.js';
 import { claudeLoginFor } from '../claude-accounts.js';
 import { pickEnv } from '../env.js';
@@ -301,6 +302,8 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
     models: CLAUDE_MODELS,
     efforts: CLAUDE_EFFORTS,
     modes: CLAUDE_MODES,
+    // Questions in the Chat app can run as answers (server/agent/answer.js).
+    answers: true,
 
     async prepare({ workspace, mcp, browser = null, capability = 'documents', connections = [] }) {
       const config = { mcpServers: { marble: { command: mcp.command, args: mcp.args, env: mcp.env } } };
@@ -315,7 +318,7 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
       await writePrivateFile(path.join(workspace, 'mcp.json'), JSON.stringify(config, null, 2));
     },
 
-    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, target = null, accounts = null, account = null, accountsOut = null }) {
+    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, target = null, accounts = null, account = null, accountsOut = null, answer = null }) {
       const current = live();
       // Only the login has a folder of its own; a key or starter credit pays the same everywhere.
       const login = !api && !credit ? claudeLoginFor({ target, entries: accounts, choice: account, out: accountsOut }) : null;
@@ -323,7 +326,23 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
       const full = capability === 'full';
       // A conversation from before modes had `auto` stored `default`.
       const permission = !mode || mode === 'default' ? 'auto' : mode;
-      const args = full
+      const args = full && answer
+        ? [
+            // An answer: the same CLI and login, without the person's
+            // settings, skills, plugins, memory or connected accounts. Its own
+            // system prompt is never snapshotted into the session, so a
+            // conversation goes from answers to work and back, each turn on
+            // its own instructions (checked with 2.1.321).
+            '-p', '--output-format', 'stream-json', '--input-format', 'stream-json', '--verbose', '--include-partial-messages',
+            '--permission-mode', permission,
+            '--permission-prompts', 'host', '--permission-prompt-tool', 'stdio',
+            '--system-prompt', answer.instructions, '--system-prompt-snapshot', 'off',
+            '--tools', ANSWER_CLI_TOOLS.join(','),
+            '--allowedTools', ...ANSWER_ALLOWED,
+            '--strict-mcp-config', '--mcp-config', path.join(workspace, 'mcp.json'),
+            '--setting-sources', 'project', '--disable-slash-commands',
+          ]
+        : full
         ? [
             '-p', '--output-format', 'stream-json', '--input-format', 'stream-json', '--verbose', '--include-partial-messages',
             // The person's own mode; whatever it would prompt for comes to us on stdout.
@@ -373,6 +392,9 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
           // outlasts the CLI's ten-minute ceiling on one command. Its default
           // per command is unchanged.
           ...(full ? { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_TIMEOUT_MS) } : {}),
+          // An answer reads nothing of the agent's memory: twelve thousand
+          // tokens of someone's work notes do not help find a recipe.
+          ...(answer ? { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } : {}),
           ...(api ? { ANTHROPIC_API_KEY: current.ANTHROPIC_API_KEY } : {}),
           // The drive's own token, never the owner's key: the proxy holds that.
           ...(onCredit ? { ANTHROPIC_BASE_URL: onCredit.url, ANTHROPIC_API_KEY: onCredit.token } : {}),

@@ -27,6 +27,7 @@ import { partsOf, parseStep } from '../change/parts.js';
 import { dpmlFindings } from '../dpml.js';
 import { markFor } from '../favicon.js';
 import { parsePath, splitPath } from '../paths.js';
+import { FIND_IMAGES_SCHEMA, findImages } from './images.js';
 import { inverseSteps } from './inverse.js';
 import { MAX_HOP, MAX_SENDS, MAX_TEXT, WAIT_DEFAULT, WAIT_MAX, WAIT_MIN } from './messages.js';
 import { hashesOf, idsIn, indexOf, topLevelIds } from './source.js';
@@ -288,13 +289,14 @@ export const TOOL_SCHEMAS = [
       properties: { seconds: { type: 'integer', minimum: WAIT_MIN, maximum: WAIT_MAX } },
     },
   },
+  FIND_IMAGES_SCHEMA,
 ];
 
 // The five small interactions are one part of the library, `state`; an agent
 // names them by the attribute it wrote, not by where they are kept.
 const STATE_KINDS = new Set(['toggle', 'choose', 'expand', 'step', 'note']);
 
-export function createTools({ store, writeOps, createDocument, buildStarter, composeAffordances, guidePath, examine, onLook, messaging = null, building = null, exec, side = null, snapshot = null, log = console }) {
+export function createTools({ store, writeOps, createDocument, buildStarter, composeAffordances, guidePath, examine, onLook, messaging = null, building = null, exec, side = null, snapshot = null, pictures = null, log = console }) {
   // conversationId → docPath → Map<id, hash>
   const ledgers = new Map();
   // conversationId → docPath → { read, wrote, start }: the versions this
@@ -865,6 +867,13 @@ export function createTools({ store, writeOps, createDocument, buildStarter, com
     async wait_for_reply(input, turn) {
       if (!messaging?.wait) return { error: 'messaging is not available on this host' };
       return messaging.wait(turn, input.seconds);
+    },
+    async find_images(input) {
+      const found = await findImages(input);
+      // Only what this tool found is a picture the chat will load (pictures.js).
+      await pictures?.remember(found);
+      if (!found.length) return { images: [], note: 'No pictures found. Try other words, or pages from a web search.' };
+      return { images: found.map(({ image, title, page, width, height }) => ({ image, title, page, ...(width ? { width, height } : {}) })) };
     },
   };
 

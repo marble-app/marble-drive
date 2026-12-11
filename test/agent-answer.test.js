@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { ANSWER_ALLOWED, ANSWER_TOOLS, answerInstructions, answerPrompt, fitsAnswer, readAbout, readsAsQuestion } from '../server/agent/answer.js';
+
+const ROOT = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-answer-root-'));
+const WORK = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-answer-work-'));
+process.env.MARBLE_DRIVE_ROOT = ROOT;
+process.env.MARBLE_APPS = ROOT;
+process.env.MARBLE_DRIVE_BACKUP_DIR = '';
+process.env.MARBLE_DRIVE_BACKUP_CMD = '';
+
+const { createDrive } = await import('../server/app.js');
+const { loadConfig } = await import('../server/config.js');
+const { createFakeProvider } = await import('./fixtures/fake-provider.js');
+
+const quiet = { log() {}, error() {}, warn() {} };
+const SOURCE = '<!doctype html>\n<html><body data-marble-id="b"><h1 data-marble-id="h">Hi</h1></body></html>\n';
+
+// What the person typed into the Chat app, from its own history.
+test('questions read as questions, and work reads as work', () => {
+  for (const q of [
+    'what can i make with san marzano tomatoes and a steak? any thing?',
+    'show me pics',
+    'how do you bake or airfry 고구마',
+    'give me links to those citations please',
+    'find me the doc with all the favicon updates and stuff',
+    'is it safe to just keep my pc on forever?',
+    'An Insight-Based Methodology for Evaluating Bioinformatics Visualizations  tell me more about this and link the paper',
+    'so i have a caldigit ts5 plus, and when i connect my belkin wireless charging dock, it sometimes doesn\'t charge my phone',
+  ]) assert.equal(readsAsQuestion(q), true, q);
+  for (const q of [
+    'make me a new note for the meeting',
+    'can you fix the sidebar on ipad',
+    'please add this to my calendar',
+    'yea let\'s just get everything in and merged to main',
+    'remind me tomorrow to download the papers',
+    'push astaui commits please',
+    'what\'s on my calendar tomorrow?',
+    'Compile my projects.',
+    '<pasted-slides index="1" name="Deck" slides="3"></pasted-slides> turn these into slides',
+    'okay, also then can you update the skill so it uses more colors',
+  ]) assert.equal(readsAsQuestion(q), false, q);
+});
+
+test('only a Chat app message on a provider that answers runs as an answer', () => {
+  const provider = { answers: true };
+  const turn = (prompt, context = { surface: 'chat', target: 'Chat' }, extra = {}) => ({ prompt, context, ...extra });
+  assert.equal(fitsAnswer({ provider, turn: turn('how tall is the eiffel tower?') }), true);
+  assert.equal(fitsAnswer({ provider, turn: turn('how tall is the eiffel tower?', { target: 'Notes' }) }), false, 'the drawer on a document');
+  assert.equal(fitsAnswer({ provider: {}, turn: turn('how tall is the eiffel tower?') }), false, 'a provider that cannot');
+  assert.equal(fitsAnswer({ provider, settings: { answers: false }, turn: turn('how tall?') }), false, 'turned off');
+  assert.equal(fitsAnswer({ provider, turn: turn('how tall?', undefined, { handedOff: true }) }), false, 'the turn an answer handed on');
+  assert.equal(fitsAnswer({ provider, turn: turn('how tall?', undefined, { from: { conversation: 'x' } }) }), false, 'a message from another agent');
+  assert.equal(fitsAnswer({ provider, turn: turn('how tall?', { surface: 'chat', target: 'Chat', brief: 'Build mode' }) }), false, 'a brief');
+  // A bare go-ahead answers whatever came before it.
+  assert.equal(fitsAnswer({ provider, turn: turn('yes go ahead'), previous: { answer: false } }), false);
+  assert.equal(fitsAnswer({ provider, turn: turn('yes'), previous: { answer: true } }), true);
+});
+
+test('the instructions say the day in the drive\'s zone, who is asking, and how to link a document', () => {
+  // 23:30 on the 10th in Los Angeles is already the 11th in UTC.
+  const now = Date.UTC(2026, 11, 11, 7, 30);
+  const text = answerInstructions({ now, zone: 'America/Los_Angeles', about: 'Lives in San Diego.' });
+  assert.match(text, /Today is Thursday, December 10, 2026, in their time zone, America\/Los_Angeles\./);
+  assert.match(text, /About them: Lives in San Diego\./);
+  assert.match(text, /\[Title\]\(\/a\/</, 'a drive link that works on any address');
+  assert.match(text, /call hand_off straight away/);
+  assert.doesNotMatch(answerInstructions({ now }), /About them/);
+  assert.match(answerPrompt('how tall?', { now, zone: 'America/Los_Angeles' }), /^how tall\?\n\n---\nSent Thu 11:30 PM\.$/);
+});
+
+test('about.md beside the chats is read, headings and all whitespace folded', async () => {
+  const dir = await fsp.mkdtemp(path.join(WORK, 'about-'));
+  assert.equal(await readAbout(dir), '');
+  await fsp.writeFile(path.join(dir, 'about.md'), '# About me\n\nI live in San Diego.\n\nI use a MacBook Pro.\n');
+  assert.equal(await readAbout(dir), 'I live in San Diego. I use a MacBook Pro.');
+});
+
+test('an answer may use the lookups, the two document reads and hand_off, and nothing that writes', () => {
+  assert.deepEqual([...ANSWER_TOOLS].sort(), ['find_images', 'hand_off', 'list_documents', 'read_document']);
+  assert.ok(!ANSWER_ALLOWED.includes('Bash'), 'Bash is left to the person\'s mode');
+  assert.ok(!ANSWER_ALLOWED.some((t) => /apply_ops|Write|Edit/.test(t)));
+});
+
+const until = async (check, ms = 8_000) => {
+  for (let waited = 0; waited < ms; waited += 40) {
+    const value = await check();
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  throw new Error('timed out');
+};
+
+async function host() {
+  const root = await fsp.mkdtemp(path.join(ROOT, 'd-'));
+  const scripts = {};
+  const spawned = [];
+  const prepared = [];
+  const provider = createFakeProvider({ scripts });
+  provider.capability = 'full';
+  provider.answers = true;
+  const spawn = provider.spawn.bind(provider);
+  provider.spawn = (opts) => {
+    spawned.push({ answer: opts.answer, prompt: opts.prompt, mcp: opts.mcp, cwd: opts.cwd });
+    return spawn(opts);
+  };
+  provider.prepare = async (opts) => { prepared.push({ browser: opts.browser ?? null, connections: opts.connections ?? [] }); };
+  const config = loadConfig({
+    ...process.env,
+    MARBLE_DRIVE_ROOT: root,
+    MARBLE_DRIVE_AGENTS: '1',
+    MARBLE_DRIVE_AGENT_NAMING: '0',
+    MARBLE_DRIVE_AGENT_PROVIDER: 'fake',
+    MARBLE_DRIVE_AGENT_WORKDIR: await fsp.mkdtemp(path.join(WORK, 'w-')),
+    HOST: '127.0.0.1',
+  });
+  const drive = await createDrive(config, { log: quiet, agentProviders: new Map([['fake', provider]]) });
+  await new Promise((resolve) => drive.server.listen(0, '127.0.0.1', resolve));
+  await drive.createDocument('Chat', SOURCE);
+  return { drive, scripts, spawned, prepared, port: drive.server.address().port };
+}
+
+async function chat(h, script, { surface = 'chat', words = '' } = {}) {
+  const name = `s${Math.random().toString(36).slice(2, 10)}`;
+  h.scripts[name] = script;
+  const conversation = await h.drive.agents.store.createConversation({ provider: 'fake' });
+  const { turnId } = await h.drive.agents.runner.send(conversation.id, {
+    prompt: `script:${name}${words}`,
+    context: { target: 'Chat', viewing: 'Chat', selection: [], ...(surface ? { surface } : {}) },
+  });
+  const turn = await until(async () => {
+    const t = await h.drive.agents.store.turn(turnId);
+    return t && !['queued', 'running'].includes(t.status) ? t : null;
+  });
+  return { conversationId: conversation.id, turn, events: await h.drive.agents.store.events(conversation.id) };
+}
+
+test('a question in the Chat app runs as an answer: its own instructions, no browser, the answer tools', async () => {
+  const h = await host();
+  try {
+    let listed = null;
+    // While the turn runs, ask the drive for its tools with the turn's token, as the bridge would.
+    const name = 'listing';
+    h.scripts[name] = [{ sleep: 400 }, { say: 'It is 330 m.' }];
+    const conversation = await h.drive.agents.store.createConversation({ provider: 'fake' });
+    const { turnId } = await h.drive.agents.runner.send(conversation.id, {
+      prompt: `script:${name} how tall is the eiffel tower?`,
+      context: { target: 'Chat', viewing: 'Chat', selection: [], surface: 'chat' },
+    });
+    await until(() => h.spawned.length === 1);
+    const token = h.spawned[0].mcp.env.MARBLE_AGENT_TOKEN;
+    const res = await fetch(`http://127.0.0.1:${h.port}/agent/tools`, { headers: { Authorization: `Bearer ${token}` } });
+    listed = (await res.json()).tools.map((t) => t.name).sort();
+    await until(async () => (await h.drive.agents.store.turn(turnId))?.status === 'completed');
+    assert.deepEqual(listed, ['find_images', 'hand_off', 'list_documents', 'read_document']);
+    assert.match(h.spawned[0].answer.instructions, /You answer one person's questions/);
+    assert.match(h.spawned[0].prompt, /how tall is the eiffel tower\?\n\n---\nSent /);
+    assert.doesNotMatch(h.spawned[0].prompt, /Context from Marble Drive/);
+    assert.equal(h.prepared[0].browser, null);
+    assert.equal((await h.drive.agents.store.turn(turnId)).answer, true);
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('the same words from a document\'s drawer run the full agent', async () => {
+  const h = await host();
+  try {
+    await chat(h, [{ say: 'ok' }], { surface: null, words: ' how tall is the eiffel tower?' });
+    assert.equal(h.spawned[0].answer, null);
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('hand_off starts the same turn again as the full agent, in the same conversation', async () => {
+  const h = await host();
+  try {
+    // The answer agent hands it on; the full agent (same script, second run)
+    // is refused hand_off and does the work.
+    const { turn, events } = await chat(h, [{ call: 'hand_off', args: { why: 'add it to the calendar' } }, { say: 'Added.' }], { words: ' when is my dentist appointment' });
+    // The answer agent's own words after handing off are not shown: only the full agent's "Added." is.
+    assert.equal(turn.status, 'completed');
+    assert.equal(h.spawned.length, 2);
+    assert.ok(h.spawned[0].answer, 'first as an answer');
+    assert.equal(h.spawned[1].answer, null, 'then as the full agent');
+    assert.match(h.spawned[1].prompt, /Context from Marble Drive/);
+    assert.equal(turn.handedOff, true);
+    const types = events.map((e) => e.type);
+    assert.ok(types.includes('turn.answering'));
+    const handoff = events.find((e) => e.type === 'turn.handoff');
+    assert.equal(handoff?.why, 'add it to the calendar');
+    assert.equal(types.filter((t) => t === 'turn.completed').length, 1, 'one turn, one end');
+    assert.equal(events.filter((e) => e.type === 'text' && e.text === 'Added.').length, 1);
+  } finally {
+    await h.drive.close();
+  }
+});

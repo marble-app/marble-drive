@@ -154,7 +154,9 @@
 
   // ------------------------------------------------------------ safe text
 
-  const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(~~[^~\n]+~~)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))/g;
+  // An image in a sentence (group 5) reads as a link to it; a picture worth
+  // showing stands on its own line, and pictureRow draws it.
+  const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(~~[^~\n]+~~)|(!\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\))|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+|\/a\/[^\s)]+)\))/g;
 
   /** Inline marks, and — when a `chip` hook is given — the `[image n]` /
    *  `[pasted text n]` tokens a sent message carries, as the chips they name. */
@@ -197,10 +199,16 @@
       } else if (match[4]) {
         node = document.createElement('del');
         inlineMarks(node, whole.slice(2, -2));
+      } else if (match[5]) {
+        node = document.createElement('a');
+        node.textContent = /^!\[([^\]]*)\]/.exec(whole)[1] || siteOf(match[6]);
+        node.href = match[6];
+        node.target = '_blank';
+        node.rel = 'noopener noreferrer';
       } else {
         node = document.createElement('a');
         inlineMarks(node, /^\[([^\]]+)\]/.exec(whole)[1]);
-        node.href = match[6];
+        node.href = match[8];
         node.target = '_blank';
         node.rel = 'noopener noreferrer';
       }
@@ -251,6 +259,79 @@
   const startsBlock = (lines, i) => FENCE.test(lines[i]) || HEADING.test(lines[i])
     || RULE.test(lines[i]) || QUOTE.test(lines[i]) || LIST_ITEM.test(lines[i]) || isTableStart(lines, i);
 
+  // A picture on a line of its own: ![what it shows](https://…). Lines of
+  // them, blank lines between allowed, are one row of pictures.
+  const IMAGE_LINE = /^\s*!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)\s*$/;
+  // The line an answer ends on: "Sources:" and the pages it used, on the line
+  // or as a list under it.
+  const SOURCES_HEAD = /^\s{0,3}(?:#{1,6}\s+)?(?:\*\*|__)?(?:sources?|references)(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*(.*)$/i;
+  const LINKS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  const siteOf = (href) => {
+    try { return new URL(href).hostname.replace(/^www\./, ''); } catch { return href; }
+  };
+  // The chat never loads a picture from its own address: the drive fetches
+  // it, and only one an answer's find_images found (server/agent/pictures.js).
+  const pictureUrl = (href, go = '') => `/agent/picture?u=${encodeURIComponent(href)}${go ? `&go=${go}` : ''}`;
+
+  function pictureRow(items) {
+    const row = document.createElement('div');
+    row.className = 'md-pics';
+    row.dataset.count = String(items.length);
+    // Inline so a page that styles replies itself (the Chat app) draws it too.
+    row.style.cssText = 'display:flex;gap:6px;overflow-x:auto;margin:.3em 0 .8em;padding-bottom:2px;scrollbar-width:thin';
+    const one = items.length === 1;
+    for (const { alt, href } of items) {
+      const link = document.createElement('a');
+      link.className = 'md-pic';
+      link.href = pictureUrl(href, 'page');
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = alt ? `${alt} · ${siteOf(href)}` : siteOf(href);
+      link.style.cssText = 'flex:0 0 auto;display:block;min-width:96px;border-radius:12px;overflow:hidden;'
+        + 'border:1px solid var(--line, rgba(127,127,127,.25));background:var(--paper-2, rgba(127,127,127,.1))';
+      const img = document.createElement('img');
+      img.alt = alt;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.src = pictureUrl(href);
+      img.style.cssText = `display:block;height:${one ? 260 : 168}px;width:auto;max-width:${one ? '100%' : '300px'};object-fit:cover`;
+      // Not one the drive found, or gone: the words, as a link, in its place.
+      img.addEventListener('error', () => {
+        const words = document.createElement('a');
+        words.href = href;
+        words.target = '_blank';
+        words.rel = 'noopener noreferrer';
+        words.textContent = alt || siteOf(href);
+        words.style.cssText = 'align-self:center;font-size:13px';
+        link.replaceWith(words);
+      }, { once: true });
+      link.append(img);
+      row.append(link);
+    }
+    return row;
+  }
+
+  function sourcesLine(links) {
+    const line = document.createElement('p');
+    line.className = 'md-sources';
+    line.style.cssText = 'font-size:13px;line-height:1.55;color:var(--muted, inherit)';
+    const label = document.createElement('span');
+    label.textContent = 'Sources';
+    line.append(label);
+    for (const [text, href] of links) {
+      line.append(' · ');
+      const a = document.createElement('a');
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = siteOf(href);
+      a.textContent = /^https?:\/\//.test(text) ? siteOf(text) : text;
+      line.append(a);
+    }
+    return line;
+  }
+
   function renderText(text, { chip = null, visual = null } = {}) {
     const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
     return renderBlocks(lines, { chip, visual });
@@ -285,6 +366,38 @@
       if (!line.trim()) {
         i += 1;
         continue;
+      }
+      if (IMAGE_LINE.test(line)) {
+        const items = [];
+        while (i < lines.length && (IMAGE_LINE.test(lines[i]) || (!lines[i].trim() && IMAGE_LINE.test(lines[i + 1] ?? '')))) {
+          const m = IMAGE_LINE.exec(lines[i]);
+          if (m) items.push({ alt: m[1].trim(), href: m[2] });
+          i += 1;
+        }
+        out.append(pictureRow(items));
+        continue;
+      }
+      const sources = SOURCES_HEAD.exec(line);
+      if (sources) {
+        // The head's own line, then a list of links under it.
+        const links = [...sources[1].matchAll(LINKS)].map((m) => [m[1], m[2]]);
+        let j = i + 1;
+        while (j < lines.length) {
+          if (!lines[j].trim()) {
+            if (LIST_ITEM.test(lines[j + 1] ?? '')) { j += 1; continue; }
+            break;
+          }
+          const item = LIST_ITEM.exec(lines[j]);
+          const found = [...(item ? item[3] : lines[j]).matchAll(LINKS)];
+          if (!found.length || (!item && !/^\s*\[/.test(lines[j]))) break;
+          for (const m of found) links.push([m[1], m[2]]);
+          j += 1;
+        }
+        if (links.length && (sources[1].replace(LINKS, '').replace(/[\s,;·|•\-–—]+/g, '') === '')) {
+          out.append(sourcesLine(links));
+          i = j;
+          continue;
+        }
       }
       // A heading in a chat is a section of one reply, not a page title: `#`
       // and `##` both land on the reply's largest step, and the rest step down
