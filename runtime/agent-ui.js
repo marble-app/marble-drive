@@ -9576,7 +9576,7 @@
     ['connectors', 'connectors', 'Connectors', 'mcp integrations accounts services'],
     ...[['google', 'Google', 'gmail calendar drive'], ['slack', 'Slack', 'workspace'], ['notion', 'Notion', ''], ['github', 'GitHub', 'repositories'],
       ['linear', 'Linear', ''], ['atlassian', 'Jira and Confluence', 'atlassian'], ['asana', 'Asana', ''], ['granola', 'Granola', 'meetings'],
-      ['airtable', 'Airtable', ''], ['todoist', 'Todoist', 'tasks'], ['custom', 'Another MCP server', 'mcp custom']]
+      ['airtable', 'Airtable', ''], ['todoist', 'Todoist', 'tasks'], ['spotify', 'Spotify', 'music playlists playback'], ['custom', 'Another MCP server', 'mcp custom']]
       .map(([id, name, more]) => ['connectors', `svc-${id}`, name, `${more} connector`]),
     ['projects', 'projects', 'Projects', 'repository repo folder path code workspace'],
     ['accounts', 'accounts', 'Claude accounts', 'login personal ai2 folder plan'],
@@ -9621,7 +9621,7 @@
   const CONNECT_ANOTHER = {
     google: 'Google account', slack: 'Slack workspace', notion: 'Notion workspace', github: 'GitHub account',
     linear: 'Linear workspace', atlassian: 'Atlassian site', asana: 'Asana account', granola: 'Granola account',
-    airtable: 'Airtable account', todoist: 'Todoist account', custom: 'MCP server',
+    airtable: 'Airtable account', todoist: 'Todoist account', spotify: 'Spotify account', custom: 'MCP server',
   };
 
   const sentence = (text) => {

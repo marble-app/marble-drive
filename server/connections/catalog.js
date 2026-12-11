@@ -1,7 +1,7 @@
 // The services Settings › Connectors offers by name. Each is one of:
 //
 //   - a service's own MCP servers signed in with an OAuth client the owner
-//     made there (`oauth.needsClient`): Google, Asana;
+//     made there (`oauth.needsClient`): Google, Asana, Spotify;
 //   - a remote MCP server that signs clients up on its own (`auth: 'oauth'`,
 //     discovered from the server, nothing for the owner to make first);
 //   - a remote MCP server that takes a pasted token (`auth: 'token'`);
@@ -148,6 +148,23 @@ export const KINDS = [
     auth: 'oauth',
   },
   {
+    id: 'spotify',
+    name: 'Spotify',
+    about: 'What is playing, your saved music and playlists',
+    // Spotify's own MCP server, still a pilot (found 2026-12-11). It signs in
+    // at accounts.spotify.com, which signs no one up on its own, so the owner
+    // makes an app in Spotify's developer dashboard. Spotify takes an http
+    // redirect only at 127.0.0.1, never at localhost.
+    server: 'https://mcp-gateway-external-pilot.spotify.net/mcp',
+    auth: 'oauth',
+    oauth: {
+      needsClient: true,
+      clientHelp: 'In Spotify\u2019s developer dashboard, make an app that uses the Web API and add the redirect address below. Spotify refuses localhost, so on this computer open the drive at 127.0.0.1 first. Paste the app\u2019s client ID; the secret can stay empty.',
+      clientLink: 'https://developer.spotify.com/dashboard/create',
+      clientLinkText: 'Open Spotify\u2019s dashboard',
+    },
+  },
+  {
     id: 'custom',
     name: 'Another MCP server',
     about: 'Any remote MCP server, by its address',
@@ -160,7 +177,7 @@ const BY_ID = new Map(KINDS.map((kind) => [kind.id, kind]));
 export const kindOf = (id) => BY_ID.get(String(id ?? '')) ?? null;
 
 // Each service's mark, in logos/ (its README says where they came from).
-const LOGOS = { google: 'svg', slack: 'svg', notion: 'svg', github: 'svg', linear: 'svg', atlassian: 'svg', asana: 'svg', airtable: 'svg', todoist: 'svg', granola: 'png' };
+const LOGOS = { google: 'svg', slack: 'svg', notion: 'svg', github: 'svg', linear: 'svg', atlassian: 'svg', asana: 'svg', airtable: 'svg', todoist: 'svg', spotify: 'svg', granola: 'png' };
 export const logoFile = (name) => {
   const match = /^([a-z]+)\.(svg|png)$/.exec(String(name ?? ''));
   return match && LOGOS[match[1]] === match[2] ? match[0] : null;
