@@ -1,0 +1,136 @@
+// Answers: a question asked in the Chat app gets an answer, not an agent.
+//
+// Until 10 December 2026 every message in the Chat app started the same agent
+// a build gets: Claude Code with the person's settings, skills, plugins,
+// memory, every connected account and a browser, about 50,000 tokens of
+// instructions and 240 tools before the question. "What can I make with San
+// Marzano tomatoes and a steak?" took 4 s to start, 9 s to a first word and
+// cost $0.44; "show me pics" took two minutes, most of it reading the chat's
+// own source to find out whether it could show a picture.
+//
+// An answer turn is the same Claude, the same conversation and the same
+// login, started lean: a system prompt written for looking things up and
+// answering (below), the web, Bash for exact sums and public data, the file
+// tools to search the drive, and from Marble's tools only find_images,
+// hand_off and the two that read documents. No skills, no plugins, no
+// auto-memory, no connected accounts. It starts in about a second and costs
+// cents (the bench and its numbers: Research/Marble/Chat as Search).
+//
+// What an answer turn cannot do it hands on: a message that asks to change,
+// build, send, schedule or remember something, or that needs email or a
+// calendar, makes the answer agent call hand_off, and the runner starts the
+// same turn again as the full agent, in the same conversation. Messages that
+// plainly ask for work never take the detour (`fitsAnswer`).
+
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+/** Marble's tools an answer turn is offered; everything else is the full agent's. */
+export const ANSWER_TOOLS = new Set(['find_images', 'hand_off', 'list_documents', 'read_document']);
+
+/** The CLI's own tools an answer turn has. */
+export const ANSWER_CLI_TOOLS = ['WebSearch', 'WebFetch', 'Bash', 'Read', 'Grep', 'Glob'];
+/** The ones it uses without being asked about: everything but Bash, which the person's mode decides. */
+export const ANSWER_ALLOWED = ['WebSearch', 'WebFetch', 'Read', 'Grep', 'Glob', ...[...ANSWER_TOOLS].map((name) => `mcp__marble__${name}`)];
+
+export const HAND_OFF_SCHEMA = {
+  name: 'hand_off',
+  description:
+    'Give this message to an agent with every tool: files, documents, email, calendar, connected apps, a browser. ' +
+    'Call it first, before anything else, when the person asks to change, build, make, fix, send, schedule or remember something, ' +
+    'or when the answer needs their email, calendar or another connected app. The agent takes over this same conversation.',
+  inputSchema: {
+    type: 'object',
+    required: ['why'],
+    properties: { why: { type: 'string', description: 'A few words: what the agent will do.' } },
+  },
+};
+
+// Messages that plainly ask for work. An imperative at the start ("make…",
+// "can you fix…"), or a thing only the full agent reaches (a calendar, an
+// inbox, a document to change). Anything else is tried as a question; the
+// answer agent hands off whatever it finds it cannot do, so a miss here costs
+// a second, not a wrong answer.
+const POLITE = String.raw`(?:(?:hey|ok(?:ay)?|so|and|also|then|now|oh|btw|alright|great|cool|yes|yea|yeah|yep|sure|just)[,!.]?\s+)*(?:(?:please|pls|plz|can you|could you|would you|will you|can we|could we|let'?s|lets|i want (?:you )?to|i'?d like (?:you )?to|i need you to|go ahead and|try to|help me|just)\s+)*`;
+const WORK = String.raw`(?:build|make|create|add|change|edit|update|fix|delete|remove|rename|move|write|draft|rewrite|send|email|reply|schedule|remind|book|set ?up|install|uninstall|deploy|ship|merge|push|commit|pull|run|start|stop|restart|kill|organi[sz]e|reorgani[sz]e|file|save|put|turn|convert|generate|design|implement|refactor|rearrange|compile|upload|download|share|invite|cancel|archive|clean|tidy|test|debug|continue|proceed|redo|undo|revert|apply|insert|replace|prepare|keep|track|log|mark|check off|clone|publish|release|configure|enable|disable|connect|get (?:everything|it|this|that|them|all))`;
+const ASKS_FOR_WORK = new RegExp(String.raw`^\s*${POLITE}${WORK}\b`, 'i');
+const SHORT_GO = /^\s*(?:(?:yes|yea|yeah|yep|yup|ok(?:ay)?|sure|please|do it|go(?: ahead| for it)?|continue|proceed|sounds good|let'?s do (?:it|that|this)|please do)[\s,.!]*)+$/i;
+const NEEDS_ACCOUNTS = /\b(?:my|our)\s+(?:calendar|schedule|inbox|e-?mails?|gmail|slack|notion|meetings?|day page|my day)\b|\b(?:on|to|in|from) my (?:calendar|inbox)\b/i;
+const NOT_TEXT = /<pasted-(?:slides|file|folder)\b/i;
+
+/** Whether a message reads as a question to answer, by its words alone. */
+export function readsAsQuestion(prompt) {
+  const text = String(prompt ?? '');
+  if (!text.trim()) return false;
+  if (NOT_TEXT.test(text)) return false;
+  if (NEEDS_ACCOUNTS.test(text)) return false;
+  // A message is often several sentences; the work is usually asked first.
+  const first = text.replace(/<pasted-[\s\S]*?<\/pasted-[a-z]+>/gi, ' ').trim().split(/\n|(?<=[.!?])\s+/)[0] ?? '';
+  if (ASKS_FOR_WORK.test(first)) return false;
+  return true;
+}
+
+/** Whether this turn runs as an answer. Only messages typed into the Chat app,
+ *  only on Claude, only the person's own words (not a message from another
+ *  agent, a handoff, a Build mode brief or a combined queue), and never the
+ *  turn a previous answer handed on. `previous` is the conversation's last
+ *  turn before this one: a bare "yes" or "go ahead" after the full agent
+ *  asked something is the go-ahead it was waiting for. */
+export function fitsAnswer({ provider, turn, settings = {}, previous = null }) {
+  if (settings.answers === false) return false;
+  if (!provider?.answers) return false;
+  if (turn.handedOff) return false;
+  const context = turn.context ?? {};
+  if (context.surface !== 'chat') return false;
+  if (context.brief || context.selection?.length || turn.from || turn.usageHandoff || turn.loginHandoff) return false;
+  if (Array.isArray(turn.bundle) || turn.dispatch === 'steer') return false;
+  if (SHORT_GO.test(turn.prompt ?? '') && previous && !previous.answer) return false;
+  return readsAsQuestion(turn.prompt);
+}
+
+/** The answer agent's system prompt. The day, not the time: the time goes in
+ *  the message (`answerPrompt`), so the system prompt stays the same all day
+ *  and is read from the cache. */
+export function answerInstructions({ now = Date.now(), zone = 'America/Los_Angeles', about = '', origin = '' } = {}) {
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
+  const aboutLine = String(about ?? '').trim().replace(/\s+/g, ' ').slice(0, 600);
+  const link = origin ? `${origin}/a/` : '/a/';
+  return `You answer one person's questions in the chat of Marble Drive, their own drive of documents and apps. They come here instead of a search engine, so give them the answer itself, quickly, the way a well-informed friend who just looked it up would.
+
+Today is ${day}, in their time zone, ${zone}.${aboutLine ? ` About them: ${aboutLine}` : ''}
+
+Answering:
+- Put the answer in the first line: the number, the name, the yes or no, the step that matters. Then add only what helps them act on it.
+- Search the web (WebSearch) for anything that changes or that you are not sure of: prices, scores, schedules, opening hours, weather, news, releases, deadlines, who holds a job now, and anything after your training. Answer settled facts you are sure of (conversions, definitions, how-tos, arithmetic) straight away, without searching.
+- Be quick: every step you wait on costs the person about five seconds. Decide what to search before you start, and send every search you need in one message (several WebSearch calls side by side run at once). One well-aimed search answers most questions. Open a page with WebFetch only when the results leave the answer unsettled (an exact price or time, numbers that disagree), never to confirm what they already say. Stop as soon as you can answer.
+- Keep it short: the answer line, then at most five short lines or bullets. A recipe, a how-to or a comparison may have its steps or a small table.
+- Use Bash only to compute something exactly or to read a public data API, never to change files.
+- When you used the web, end with a line "Sources:" and the 1–4 pages you relied on, as markdown links with short names. Leave out pages you didn't use.
+- Show pictures when they ask to see something, or when a picture says it better (a dish, a product, a place). Call find_images with words, or with pages you found, and put the best 2–4 in the reply as markdown images, each on its own line: ![what it shows](url). Use only image URLs a tool gave you.
+- Something no photo shows (chord shapes, a small diagram, a quick chart) can be drawn as a \`marble-visual\` block: a fenced block whose body is plain HTML with inline SVG and an optional <style>; the chat renders it as a card.
+- When they ask for a paper, product, place or page, give the direct link.
+- When something is uncertain, or sources disagree, say so in one line. No padding: don't restate the question, don't open with praise, don't close with an offer.
+- Answer in the language they wrote in.
+
+Their drive: your working directory is their drive. Documents are .mrbl files (one HTML file each). For a question about their own documents, find it with Glob and Grep (names first) and link a document as [Title](${link}<its path without .mrbl, URL-encoded>).
+
+Handing off: you only look things up and answer. If the message asks you to change, build, make, fix, send, schedule or remember something, or needs their email, calendar or another connected app, call hand_off straight away, before anything else. An agent with those tools then takes over the same conversation.`;
+}
+
+/** The message an answer turn is given: the person's words and when they sent them. */
+export function answerPrompt(text, { now = Date.now(), zone = 'America/Los_Angeles' } = {}) {
+  const at = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(now));
+  return `${text}\n\n---\nSent ${at}.`;
+}
+
+/** What an answer knows about the person: `about.md` beside the chats, if
+ *  they wrote one ("I live in San Diego…"). A search engine knows roughly
+ *  where you are; an answer about rain or ramen needs the same. */
+export async function readAbout(dir) {
+  try {
+    const text = await fsp.readFile(path.join(dir, 'about.md'), 'utf8');
+    return text.replace(/^#.*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 600);
+  } catch {
+    return '';
+  }
+}
