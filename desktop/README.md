@@ -15,7 +15,19 @@ The app adds the frame around them:
   beside the page it came from; a link out of the drive opens in your browser.
   The open tab wears the colour of the drive's own bar on its page, so the
   two read as one surface.
-- **Windows** come back at launch where they were, with their tabs.
+- **Tabs between windows**, as in Safari and Chrome (`lib/drag.js`). Pull a
+  tab down out of the strip and it leaves for a window of its own that
+  follows the pointer; let go and the window stays there. Hold it over
+  another window's strip (or back over its own) and that strip makes room
+  where it would land; let go and it joins that window. The only tab of a
+  window carries the whole window, so a window drops into another by its
+  tab. Escape puts the tab back. The page is never reloaded on the way: its
+  view moves between windows as it is, with its scroll, typing and live
+  updates. A tab's menu also has Move to New Window, Move to Window and
+  Close Tabs to the Right; the Window menu has Move Tab to New Window and
+  Merge All Windows.
+- **Windows** come back at launch where they were, with their tabs, every
+  window that was open when you quit.
 - **Signing in.** A first launch asks for the drive's address. "Sign in with
   a passkey", there or on the drive's own sign-in page, opens the drive's
   `/gate/app` page in the Mac's sign-in sheet (ASWebAuthenticationSession,

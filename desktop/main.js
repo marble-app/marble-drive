@@ -15,6 +15,7 @@ const { app, clipboard, Menu, ipcMain, nativeTheme, powerMonitor, session, shell
 const { Store } = require('./lib/store');
 const { Offline } = require('./lib/offline');
 const { DriveWindow } = require('./lib/window');
+const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
 const { buildMenu } = require('./lib/menu');
 
@@ -27,7 +28,12 @@ class Controller {
     this.store = null;
     this.session = null;
     this.windows = new Set();
+    // The windows front to back, as far as the app can tell: by when each was
+    // last brought forward.
+    this.order = [];
     this.focused = null;
+    // A tab being dragged between windows (lib/drag.js), or null.
+    this.drag = null;
     this.quitting = false;
     this.saveTimer = null;
   }
@@ -123,13 +129,23 @@ class Controller {
     }
     for (const w of saved) {
       const tabs = w.tabs.filter((url) => this.isDrive(url));
-      this.windows.add(new DriveWindow(this, { bounds: w.bounds, tabs: tabs.length ? tabs : [this.home()], active: w.active }));
+      this.addWindow(new DriveWindow(this, { bounds: w.bounds, tabs: tabs.length ? tabs : [this.home()], active: w.active }));
     }
   }
 
-  newWindow({ welcome = false, url = null } = {}) {
-    const w = new DriveWindow(this, {});
+  addWindow(w) {
     this.windows.add(w);
+    this.syncMenu();
+    return w;
+  }
+
+  /** A window came forward. */
+  raised(w) {
+    this.order = [w, ...this.order.filter((o) => o !== w)];
+  }
+
+  newWindow({ welcome = false, url = null } = {}) {
+    const w = this.addWindow(new DriveWindow(this, {}));
     if (welcome || !this.origin) w.open(null, { local: 'welcome' });
     else w.open(url ?? this.home());
     return w;
@@ -153,15 +169,90 @@ class Controller {
   }
 
   windowClosing() {
-    this.saveNow();
+    // Quitting closes the windows one by one; what was open when it began
+    // (before-quit) is what comes back, not the last window to close.
+    if (!this.quitting) this.saveNow();
   }
 
   windowClosed(w) {
     this.windows.delete(w);
+    this.order = this.order.filter((o) => o !== w);
     if (this.focused === w) this.focused = null;
+    this.syncMenu();
     // Closing the last window leaves the app open, as Mac apps do; what is
     // saved is the last window, so the next launch opens it again.
     if (!this.quitting && this.windows.size) this.saveSoon();
+  }
+
+  // ---- moving tabs between windows
+
+  /** A tab pulled out of its strip (ui/strip.js): it goes where the pointer
+   *  takes it (lib/drag.js). Not from a window in full screen, which can't
+   *  be carried and has no room beside it for another. */
+  dragStart(win, tab, from) {
+    this.drag?.cancel();
+    if (win.fullScreen || !win.tabs.includes(tab)) return null;
+    this.drag = new TabDrag(this, win, tab, from);
+    return this.drag;
+  }
+
+  /**
+   * The window whose strip is at a point on the screen, front to back; null
+   * if none is, or if the window in front there covers it. `keep` is the one
+   * a held tab is over already, which holds it a little further out.
+   */
+  stripAt(point, { except = null, keep = null } = {}) {
+    // Not a window in full screen: it may be on another of the Mac's Spaces.
+    const open = (w) => w !== except && this.windows.has(w) && !w.win.isDestroyed() && w.win.isVisible() && !w.win.isMinimized() && !w.fullScreen;
+    const front = [...this.order.filter((w) => this.windows.has(w)), ...[...this.windows].filter((w) => !this.order.includes(w))].filter(open);
+    for (const w of front) {
+      if (overStrip(w, point, w === keep ? NEAR.stay : NEAR.enter)) return w;
+      if (overWindow(w, point)) return null;
+    }
+    return null;
+  }
+
+  /** Tab › Move to New Window, and Window › Move Tab to New Window: beside
+   *  the window it leaves, a step down and right. */
+  moveToNewWindow(from, tab) {
+    if (!from || !tab || from.tabs.length < 2) return null;
+    const b = from.fullScreen ? { width: 1280, height: 820 } : from.win.getNormalBounds();
+    const [x, y] = from.win.getPosition();
+    from.detach(tab, { focus: false });
+    const w = this.addWindow(new DriveWindow(this, { bounds: { x: x + 28, y: y + 28, width: b.width, height: b.height } }));
+    w.adopt(tab);
+    w.win.focus();
+    this.saveSoon();
+    return w;
+  }
+
+  /** Tab › Move to Window: to the end of another window's tabs. A window
+   *  left with none closes. */
+  moveToWindow(from, tab, to) {
+    if (!from || !tab || !to || from === to || to.win.isDestroyed()) return;
+    from.detach(tab, { focus: false });
+    to.adopt(tab, to.tabs.length, { focus: false });
+    if (!from.tabs.length) from.win.close();
+    to.win.focus();
+    tab.view.webContents.focus();
+    this.saveSoon();
+  }
+
+  /** Window › Merge All Windows: every tab into the window in front, in the
+   *  order the windows came, and the others close. */
+  mergeAll() {
+    const into = this.current();
+    if (!into) return;
+    for (const w of [...this.windows]) {
+      if (w === into || w.win.isDestroyed()) continue;
+      for (const tab of [...w.tabs]) {
+        w.detach(tab, { focus: false });
+        into.adopt(tab, into.tabs.length, { activate: false });
+      }
+      w.win.close();
+    }
+    into.win.focus();
+    this.saveSoon();
   }
 
   saveSoon() {
@@ -214,11 +305,19 @@ class Controller {
   }
 
   syncMenu() {
-    const item = Menu.getApplicationMenu()?.getMenuItemById('keep-page');
+    const menu = Menu.getApplicationMenu();
+    const item = menu?.getMenuItemById('keep-page');
     if (!item) return;
-    const doc = this.current()?.active()?.doc;
+    const w = this.current();
+    const doc = w?.active()?.doc;
     item.enabled = Boolean(doc);
     item.checked = Boolean(doc && this.offline.cache.isKeptDoc(doc));
+    // A tab can go to a window of its own only from a window with others;
+    // windows merge only when there are two.
+    const moveTab = menu.getMenuItemById('move-tab');
+    if (moveTab) moveTab.enabled = Boolean(w && w.tabs.length > 1);
+    const merge = menu.getMenuItemById('merge-all');
+    if (merge) merge.enabled = [...this.windows].filter((o) => !o.win.isDestroyed() && o.tabs.length).length > 1;
   }
 
   // ---- signing in
@@ -379,6 +478,18 @@ ipcMain.on('tab:new', (e) => {
 });
 ipcMain.on('tab:move', (e, id, to) => windowOf(e.sender)?.move(id, to));
 ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
+// A tab pulled out of its strip, and where the pointer takes it, in screen
+// points; only from the strip the drag began in.
+const point = (p) => ({ x: Number(p?.x), y: Number(p?.y) });
+const dragOf = (sender) => (controller.drag?.source.strip.webContents === sender ? controller.drag : null);
+ipcMain.on('tab:drag-start', (e, id, from) => {
+  const w = windowOf(e.sender);
+  const tab = w?.tabs.find((t) => t.id === id);
+  if (tab) controller.dragStart(w, tab, { ...from, ...point(from) });
+});
+ipcMain.on('tab:drag-move', (e, p) => dragOf(e.sender)?.move(point(p)));
+ipcMain.on('tab:drag-end', (e, p) => dragOf(e.sender)?.end(point(p)));
+ipcMain.on('tab:drag-cancel', (e) => dragOf(e.sender)?.cancel());
 ipcMain.handle('welcome:open', (e, address) => controller.useDrive(address, e.sender));
 ipcMain.handle('welcome:passkey', (e, address) => controller.passkey(address, e.sender));
 ipcMain.handle('welcome:drive', () => controller.origin);

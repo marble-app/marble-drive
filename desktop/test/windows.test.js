@@ -1,0 +1,326 @@
+// Tabs between windows: pulled out of the strip into a window of their own,
+// dropped onto another window's strip, the only tab carrying its window, Escape
+// putting a tab back, and the menus that do the same. The page a tab shows is
+// never reloaded on the way: each test marks it and finds the mark after.
+
+const assert = require('node:assert/strict');
+const { fakeDrive } = require('./fake-drive');
+const { launch, until, strip, close, within: test } = require('./helpers');
+
+// Every window front to back as the app sees it: its tabs, where it is, and
+// whether it shows.
+const windows = (app) =>
+  app.evaluate(() =>
+    [...globalThis.marbleDesktop.windows].map((w) => ({
+      tabs: w.tabs.map((t) => t.name),
+      active: w.active()?.name ?? null,
+      bounds: w.win.getContentBounds(),
+      visible: w.win.isVisible(),
+    })),
+  );
+
+const names = async (app) => (await windows(app)).map((w) => w.tabs.join('+')).sort();
+
+/** Two windows side by side, A with Home and Garden and B with Plan, each
+ *  page marked so a reload would show. */
+async function twoWindows(app, drive) {
+  await until(async () => (await windows(app))[0]?.tabs[0] === 'Home', 'the Home tab');
+  await app.evaluate(
+    (_, { garden, plan }) => {
+      const c = globalThis.marbleDesktop;
+      const a = c.current();
+      a.win.setContentBounds({ x: 40, y: 60, width: 640, height: 480 });
+      a.open(garden);
+      const b = c.newWindow({ url: plan });
+      b.win.setContentBounds({ x: 760, y: 60, width: 640, height: 480 });
+    },
+    { garden: `${drive.origin}/a/Garden`, plan: `${drive.origin}/a/Plan` },
+  );
+  await until(async () => (await names(app)).join() === 'Home+Garden,Plan', 'two windows');
+  await until(() => mark(app), 'every page marked');
+}
+
+/** Marks every page with its own name; true once all are marked. */
+const mark = (app) =>
+  app.evaluate(async () => {
+    const all = [...globalThis.marbleDesktop.windows].flatMap((w) => w.tabs);
+    if (all.some((t) => t.loading || !t.title)) return false;
+    await Promise.all(all.map((t) => t.view.webContents.executeJavaScript(`window.mark = ${JSON.stringify(t.title)}`)));
+    return true;
+  });
+
+/** Whether every page still carries the mark it was given. */
+const unreloaded = (app) =>
+  app.evaluate(async () => {
+    const all = [...globalThis.marbleDesktop.windows].flatMap((w) => w.tabs);
+    const marks = await Promise.all(all.map((t) => t.view.webContents.executeJavaScript('window.mark || null')));
+    return all.every((t, i) => marks[i] === t.title);
+  });
+
+/** Where a window's strip is on the screen, and a point on it. */
+const stripOf = (app, i) => app.evaluate((_, i) => [...globalThis.marbleDesktop.windows][i].stripBounds(), i);
+
+test('a tab pulled down out of the strip opens in a window of its own, where it is let go', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const s = await strip(app);
+    const garden = s.locator('.tab', { hasText: 'Garden' });
+    const box = await garden.boundingBox();
+    const a = await stripOf(app, 0);
+    await s.mouse.move(box.x + 30, box.y + 15);
+    await s.mouse.down();
+    // Within the strip's reach it is still only reordering.
+    await s.mouse.move(box.x + 30, box.y + 45, { steps: 3 });
+    assert.equal((await windows(app)).length, 2, 'still in its strip');
+    await s.mouse.move(box.x + 60, box.y + 200, { steps: 6 });
+    await until(async () => (await windows(app)).length === 3, 'a window for the tab');
+    await s.mouse.move(box.x + 120, box.y + 260, { steps: 3 });
+    await s.mouse.up();
+
+    await until(async () => (await names(app)).join() === 'Garden,Home,Plan', 'Garden on its own');
+    const all = await windows(app);
+    const own = all.find((w) => w.tabs.join() === 'Garden');
+    assert.equal(own.visible, true);
+    // The tab sits under the pointer, where it was held (30 px into it).
+    const at = { x: a.x + box.x + 120, y: a.y + box.y + 260 };
+    assert.equal(own.bounds.x + 84 + 30, at.x);
+    assert.equal(own.bounds.y + box.y + 15, at.y);
+    assert.equal(all.find((w) => w.tabs.join() === 'Home').active, 'Home');
+    assert.equal(await unreloaded(app), true, 'the page came as it was');
+    // Its strip draws it.
+    await until(async () => {
+      for (const p of app.windows().filter((p) => p.url().endsWith('/ui/strip.html'))) {
+        if ((await p.locator('.tab .title').allTextContents()).join() === 'Garden') return true;
+      }
+      return false;
+    }, 'the new window’s strip naming Garden');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('a tab pulled out and brought back to its own strip lands in the slot it is let go over', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const s = await strip(app);
+    const home = await s.locator('.tab', { hasText: 'Home' }).boundingBox();
+    const garden = await s.locator('.tab', { hasText: 'Garden' }).boundingBox();
+    await s.mouse.move(home.x + 30, home.y + 15);
+    await s.mouse.down();
+    await s.mouse.move(home.x + 30, home.y + 220, { steps: 8 });
+    await until(async () => (await names(app)).join() === 'Garden,Home,Plan', 'Home carried out');
+    await until(async () => (await s.locator('.tab .title').allTextContents()).join() === 'Garden', 'A’s strip closed up');
+    // Back up into A's strip, past Garden: the strip makes room after it.
+    await s.mouse.move(garden.x + 120, home.y + 15, { steps: 8 });
+    await until(async () => (await s.locator('.tab.incoming').count()) === 1, 'room made in A');
+    assert.deepEqual(await s.evaluate(() => [...document.querySelectorAll('.tabs > .tab')].map((t) => t.textContent)), ['Garden', 'Home']);
+    await s.mouse.up();
+    await until(async () => (await names(app)).join() === 'Garden+Home,Plan', 'Home back in A, after Garden');
+    await until(async () => (await s.locator('.tab.incoming').count()) === 0 && (await s.locator('.tab .title').allTextContents()).join() === 'Garden,Home', 'A’s strip at rest');
+    assert.equal(await unreloaded(app), true);
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('a tab held over another window’s strip makes room there, and let go it joins that window', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const a = await stripOf(app, 0);
+    const b = await stripOf(app, 1);
+    // Take Garden by its strip, 30 px into it, and pull it down out of A.
+    await app.evaluate(
+      (_, p) => {
+        const c = globalThis.marbleDesktop;
+        const w = [...c.windows][0];
+        c.dragStart(w, w.tabs[1], { grabX: 30, grabY: 18, width: 220, ...p });
+      },
+      { x: a.x + 340, y: a.y + 120 },
+    );
+    await until(async () => (await names(app)).join() === 'Garden,Home,Plan', 'Garden carried in a window of its own');
+
+    // Over B's strip, past the middle of its Plan tab: the carried window goes
+    // out of sight and B's strip makes room after Plan.
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.move(p), { x: b.x + 84 + 200 + 30, y: b.y + 20 });
+    await until(async () => (await windows(app)).find((w) => w.tabs.join() === 'Garden')?.visible === false, 'the carried window out of sight');
+    const pages = app.windows().filter((p) => p.url().endsWith('/ui/strip.html'));
+    const bStrip = await until(async () => {
+      for (const p of pages) if ((await p.locator('.tab:not(.incoming) .title').allTextContents()).join() === 'Plan') return p;
+      return null;
+    }, 'B’s strip');
+    await until(async () => (await bStrip.locator('.tab.incoming .title').textContent()) === 'Garden', 'room made for Garden');
+    assert.deepEqual(await bStrip.evaluate(() => [...document.querySelectorAll('.tabs > .tab')].map((t) => t.textContent)), ['Plan', 'Garden']);
+
+    // Back over the open desk, the window shows again; then let go over B.
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.move(p), { x: b.x + 200, y: b.y + 300 });
+    await until(async () => (await bStrip.locator('.tab.incoming').count()) === 0, 'the room closed');
+    assert.equal((await windows(app)).find((w) => w.tabs.join() === 'Garden').visible, true);
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.move(p), { x: b.x + 84 + 200 + 30, y: b.y + 20 });
+    await until(async () => (await bStrip.locator('.tab.incoming').count()) === 1, 'room made again');
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.end(p), { x: b.x + 84 + 200 + 30, y: b.y + 20 });
+
+    await until(async () => (await names(app)).join() === 'Home,Plan+Garden', 'Garden in B after Plan');
+    const all = await windows(app);
+    assert.equal(all.find((w) => w.tabs.includes('Plan')).active, 'Garden', 'the dropped tab is the open one');
+    await until(async () => (await bStrip.locator('.tab.incoming').count()) === 0 && (await bStrip.locator('.tab .title').allTextContents()).join() === 'Plan,Garden', 'B’s strip with both');
+    assert.equal(await unreloaded(app), true, 'the page came as it was');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('the only tab of a window carries the window, and drops into another', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const b = await stripOf(app, 1);
+    const before = (await windows(app))[1].bounds;
+    // Plan is B's only tab: B comes with it.
+    await app.evaluate(
+      (_, p) => {
+        const c = globalThis.marbleDesktop;
+        const w = [...c.windows][1];
+        c.dragStart(w, w.tabs[0], { grabX: 40, grabY: 20, width: 220, ...p });
+      },
+      { x: b.x + 124, y: b.y + 20 },
+    );
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.move(p), { x: b.x + 124 - 50, y: b.y + 20 + 300 });
+    const moved = (await windows(app))[1].bounds;
+    assert.deepEqual([moved.x - before.x, moved.y - before.y], [-50, 300]);
+    assert.equal((await windows(app)).length, 2, 'no new window for a window’s only tab');
+
+    // Onto A's strip, before Home.
+    const a = await stripOf(app, 0);
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.move(p), { x: a.x + 84 + 30, y: a.y + 16 });
+    assert.equal(await app.evaluate(() => globalThis.marbleDesktop.drag.hidden), true, 'B out of sight');
+    await app.evaluate((_, p) => globalThis.marbleDesktop.drag.end(p), { x: a.x + 84 + 30, y: a.y + 16 });
+    await until(async () => (await names(app)).join() === 'Plan+Home+Garden', 'one window, Plan first');
+    assert.equal(await unreloaded(app), true, 'the page came as it was');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('Escape puts a pulled-out tab back where it was', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const s = await strip(app);
+    const home = s.locator('.tab', { hasText: 'Home' });
+    const box = await home.boundingBox();
+    await s.mouse.move(box.x + 30, box.y + 15);
+    await s.mouse.down();
+    await s.mouse.move(box.x + 30, box.y + 220, { steps: 8 });
+    await until(async () => (await names(app)).join() === 'Garden,Home,Plan', 'Home carried out');
+    // The keyboard is wherever it was; the app hears Escape there.
+    await app.evaluate(() => {
+      const w = [...globalThis.marbleDesktop.windows][0];
+      w.strip.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+    });
+    await until(async () => (await names(app)).join() === 'Home+Garden,Plan', 'Home back in A');
+    assert.deepEqual((await windows(app))[0].tabs, ['Home', 'Garden'], 'in its place');
+    assert.equal(await app.evaluate(() => globalThis.marbleDesktop.drag), null);
+    // The button coming up after is nothing.
+    await s.mouse.up();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await names(app)).join(), 'Home+Garden,Plan');
+    assert.equal(await unreloaded(app), true);
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('a tab moves to a new window or another window from its menu, and Merge All Windows gathers them', async () => {
+  const drive = await fakeDrive();
+  const { app } = await launch({ drive: drive.origin });
+  try {
+    await twoWindows(app, drive);
+    const press = (path) =>
+      app.evaluate((_, path) => {
+        const c = globalThis.marbleDesktop;
+        const [win, tab, ...labels] = path;
+        const w = [...c.windows][win];
+        let items = w.tabMenuItems(w.tabs.find((t) => t.name === tab).id);
+        let item;
+        for (const label of labels) {
+          item = items.find((i) => i.label === label);
+          items = item.submenu;
+        }
+        if (item.enabled === false) return 'disabled';
+        item.click(item);
+        return 'pressed';
+      }, path);
+
+    assert.equal(await press([0, 'Garden', 'Move to New Window']), 'pressed');
+    await until(async () => (await names(app)).join() === 'Garden,Home,Plan', 'Garden in a new window');
+    // A window's only tab has nowhere new to go.
+    assert.equal(await press([0, 'Home', 'Move to New Window']), 'disabled');
+
+    // Garden's menu names the other windows by their open tab.
+    const others = await app.evaluate(() => {
+      const c = globalThis.marbleDesktop;
+      const w = [...c.windows].find((w) => w.tabs[0]?.name === 'Garden');
+      return w.tabMenuItems(w.tabs[0].id).find((i) => i.label === 'Move to Window').submenu.map((i) => i.label).sort();
+    });
+    assert.deepEqual(others, ['Home', 'Plan']);
+    const gardenAt = await app.evaluate(() => [...globalThis.marbleDesktop.windows].findIndex((w) => w.tabs[0]?.name === 'Garden'));
+    assert.equal(await press([gardenAt, 'Garden', 'Move to Window', 'Plan']), 'pressed');
+    await until(async () => (await names(app)).join() === 'Home,Plan+Garden', 'Garden after Plan, its window gone');
+
+    await app.evaluate(() => {
+      const c = globalThis.marbleDesktop;
+      [...c.windows][0].win.focus();
+      c.focused = [...c.windows][0];
+      c.mergeAll();
+    });
+    await until(async () => (await names(app)).join() === 'Home+Plan+Garden', 'one window with every tab');
+    assert.equal(await unreloaded(app), true);
+
+    // Close Tabs to the Right.
+    assert.equal(await press([0, 'Home', 'Close Tabs to the Right']), 'pressed');
+    await until(async () => (await names(app)).join() === 'Home', 'Home alone');
+  } finally {
+    await close(app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});
+
+test('windows made by moving tabs come back at the next launch', async () => {
+  const drive = await fakeDrive();
+  const first = await launch({ drive: drive.origin });
+  await twoWindows(first.app, drive);
+  await first.app.evaluate(() => {
+    const c = globalThis.marbleDesktop;
+    const w = [...c.windows][0];
+    c.moveToNewWindow(w, w.tabs[1]);
+  });
+  await until(async () => (await names(first.app)).join() === 'Garden,Home,Plan', 'three windows');
+  await close(first.app);
+  const again = await launch({ drive: drive.origin, data: first.data });
+  try {
+    await until(async () => (await names(again.app)).join() === 'Garden,Home,Plan', 'the three windows back');
+  } finally {
+    await close(again.app);
+    drive.server.close();
+    drive.server.closeAllConnections?.();
+  }
+});

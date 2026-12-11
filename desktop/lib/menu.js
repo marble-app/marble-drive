@@ -105,6 +105,12 @@ function buildMenu(c) {
         ...tabKeys,
         { label: 'Last Tab', accelerator: 'CmdOrCtrl+9', visible: false, click: () => c.current()?.selectIndex(-1) },
         { type: 'separator' },
+        { id: 'move-tab', label: 'Move Tab to New Window', enabled: false, click: () => {
+          const w = c.current();
+          c.moveToNewWindow(w, w?.active());
+        } },
+        { id: 'merge-all', label: 'Merge All Windows', enabled: false, click: () => c.mergeAll() },
+        { type: 'separator' },
         { role: 'front' },
       ],
     },

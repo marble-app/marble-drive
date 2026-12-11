@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/offline.test.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/windows.test.js test/offline.test.js",
     "native": "bash native/build.sh",
     "dist": "bash native/build.sh && electron-builder --mac --publish never"
   },
