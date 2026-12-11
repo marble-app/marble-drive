@@ -34,6 +34,7 @@ test('top-level ids are the addressed elements nothing addressed contains', () =
 
 test('ids in a fragment, in order', () => {
   assert.deepEqual(idsIn('<li data-marble-id="x"><b data-marble-id="y">z</b></li>'), ['x', 'y']);
+  assert.deepEqual(idsIn(`<li data-marble-id='x'><b data-marble-id="y">z</b><i data-marble-id='w'></i></li>`), ['x', 'y', 'w']);
 });
 
 test('tags by id', () => {
