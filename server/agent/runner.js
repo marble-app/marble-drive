@@ -744,7 +744,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         accounts: settings.claudeAccounts,
         account: meta.account ?? null,
         accountsOut: accountsOut(),
-        answer: turn.answer ? { instructions: answerInstructions({ zone, about: (await Promise.resolve(about?.()).catch(() => '')) ?? '', origin: origin() }) } : null,
+        answer: turn.answer ? { instructions: answerInstructions({ zone, about: (await Promise.resolve(about?.()).catch(() => '')) ?? '' }) } : null,
       });
 
       // The runner builds the environment, not the provider: a provider that
@@ -969,6 +969,9 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         return;
       }
       case 'text.delta':
+        // What an answer says after handing the message on is about the
+        // hand-off, and the full agent is about to say the real thing.
+        if (turn.handoff && turn.answer) return;
         chained(turn.conversationId, () => {
           publish(turn.conversationId, { turn: turn.id, ...event });
         });
@@ -982,6 +985,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         turn.onEvent(event);
         return;
       case 'text':
+        if (turn.handoff && turn.answer) return;
         turn.onEvent(event);
         return;
       case 'usage':

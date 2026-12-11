@@ -175,7 +175,7 @@ test('pictures on lines of their own are a row, loaded through the drive; a sour
       '![Steak pizzaiola](https://upload.wikimedia.org/a.jpg)',
       '![Eggs in purgatory](https://live.staticflickr.com/b.jpg)',
       '',
-      'An inline ![picture](https://example.com/c.jpg) stays a link.',
+      'An inline ![picture](https://example.com/c.jpg) stays a link, and [a note](/a/Research/Notes) opens in the drive.',
       '',
       'Sources: [Serious Eats](https://www.seriouseats.com/steak-pizzaiola), [Wikipedia](https://en.wikipedia.org/wiki/Pizzaiola)',
     ].join('\n')));
@@ -203,6 +203,7 @@ test('pictures on lines of their own are a row, loaded through the drive; a sour
   assert.equal(shape.referrer, 'no-referrer');
   assert.equal(shape.imgs, 2, 'the inline one is not loaded');
   assert.ok(shape.inline.some(([text, href]) => text === 'picture' && href === 'https://example.com/c.jpg'));
+  assert.ok(shape.inline.some(([text, href]) => text === 'a note' && href === '/a/Research/Notes'));
   assert.equal(shape.sources, 'Sources · Serious Eats · Wikipedia');
   assert.deepEqual(shape.sourceLinks, ['seriouseats.com', 'en.wikipedia.org']);
 });

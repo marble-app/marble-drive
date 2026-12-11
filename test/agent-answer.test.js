@@ -64,10 +64,10 @@ test('only a Chat app message on a provider that answers runs as an answer', () 
 test('the instructions say the day in the drive\'s zone, who is asking, and how to link a document', () => {
   // 23:30 on the 10th in Los Angeles is already the 11th in UTC.
   const now = Date.UTC(2026, 11, 11, 7, 30);
-  const text = answerInstructions({ now, zone: 'America/Los_Angeles', about: 'Lives in San Diego.', origin: 'http://127.0.0.1:4401' });
+  const text = answerInstructions({ now, zone: 'America/Los_Angeles', about: 'Lives in San Diego.' });
   assert.match(text, /Today is Thursday, December 10, 2026, in their time zone, America\/Los_Angeles\./);
   assert.match(text, /About them: Lives in San Diego\./);
-  assert.match(text, /\(http:\/\/127\.0\.0\.1:4401\/a\/</);
+  assert.match(text, /\[Title\]\(\/a\/</, 'a drive link that works on any address');
   assert.match(text, /call hand_off straight away/);
   assert.doesNotMatch(answerInstructions({ now }), /About them/);
   assert.match(answerPrompt('how tall?', { now, zone: 'America/Los_Angeles' }), /^how tall\?\n\n---\nSent Thu 11:30 PM\.$/);
@@ -183,6 +183,7 @@ test('hand_off starts the same turn again as the full agent, in the same convers
     // The answer agent hands it on; the full agent (same script, second run)
     // is refused hand_off and does the work.
     const { turn, events } = await chat(h, [{ call: 'hand_off', args: { why: 'add it to the calendar' } }, { say: 'Added.' }], { words: ' when is my dentist appointment' });
+    // The answer agent's own words after handing off are not shown: only the full agent's "Added." is.
     assert.equal(turn.status, 'completed');
     assert.equal(h.spawned.length, 2);
     assert.ok(h.spawned[0].answer, 'first as an answer');
@@ -194,7 +195,7 @@ test('hand_off starts the same turn again as the full agent, in the same convers
     const handoff = events.find((e) => e.type === 'turn.handoff');
     assert.equal(handoff?.why, 'add it to the calendar');
     assert.equal(types.filter((t) => t === 'turn.completed').length, 1, 'one turn, one end');
-    assert.ok(events.some((e) => e.type === 'text' && e.text === 'Added.'));
+    assert.equal(events.filter((e) => e.type === 'text' && e.text === 'Added.').length, 1);
   } finally {
     await h.drive.close();
   }

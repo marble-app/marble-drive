@@ -156,7 +156,7 @@
 
   // An image in a sentence (group 5) reads as a link to it; a picture worth
   // showing stands on its own line, and pictureRow draws it.
-  const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(~~[^~\n]+~~)|(!\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\))|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))/g;
+  const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(~~[^~\n]+~~)|(!\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\))|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+|\/a\/[^\s)]+)\))/g;
 
   /** Inline marks, and — when a `chip` hook is given — the `[image n]` /
    *  `[pasted text n]` tokens a sent message carries, as the chips they name. */

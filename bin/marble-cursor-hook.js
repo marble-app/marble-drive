@@ -28,6 +28,7 @@ const MARBLE = new Set([
   'MCP:send_message',
   'MCP:wait_for_reply',
   'MCP:build_plan',
+  'MCP:find_images',
 ]);
 
 const BROWSER = new Set(BROWSER_TOOLS.map((name) => `MCP:${name}`));
@@ -58,7 +59,7 @@ process.stdin.on('end', () => {
           : 'Marble agents can only use Marble tools',
         agent_message: full
           ? 'Cursor\'s own tools, Marble\'s tools, and Marble\'s browser are available here. Another MCP server is not.'
-          : 'Only the marble tools are available here: list_documents, read_document, apply_ops, fan_out, create_document, check_document, affordance_script, read_guide, list_agents, send_message, wait_for_reply and build_plan.',
+          : 'Only the marble tools are available here: list_documents, read_document, apply_ops, fan_out, create_document, check_document, affordance_script, read_guide, list_agents, send_message, wait_for_reply, build_plan and find_images.',
       };
   process.stdout.write(JSON.stringify(answer));
 });
