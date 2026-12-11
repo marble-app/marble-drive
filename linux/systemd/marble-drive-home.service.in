@@ -32,8 +32,9 @@ Environment="MARBLE_SERVE_CRASH_DIR=@STATE@/home-@NAME@-crash"
 # watch_folder): a host whose release folder was pruned moves to current.
 Environment="MARBLE_SERVE_SUPERVISED=1"
 # Room past V8's ~2 GB default: a drive of thousands of documents holds them
-# in memory (tools/sprite/serve.sh).
-Environment="MARBLE_SERVE_HEAP_MB=4096"
+# in memory (tools/sprite/serve.sh). The PC has 32 GB, 24 of them WSL's
+# (.wslconfig), so a third of that still leaves 16 for agents' turns.
+Environment="MARBLE_SERVE_HEAP_MB=8192"
 # The drive's disk is WSL's virtual disk, a file on C: that grows: C: is
 # what runs out, so the Drive's storage meter counts it (server/storage.js).
 Environment="MARBLE_DRIVE_STORAGE_VOLUME=/mnt/c"
