@@ -70,7 +70,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   color: var(--muted);
   container-type: inline-size;
-  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+  /* Transform: a tab sliding to where it now belongs when another opens,
+     closes, leaves or arrives (ui/strip.js flip). */
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), transform var(--t) var(--ease-out);
 }
 .tab::before {
   content: '';
@@ -131,6 +133,19 @@ svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-wi
 .tabs[data-dragging] .tab.lifted { transition: none; z-index: 3; }
 .tab.lifted:not([aria-selected="true"]) { background: var(--card); box-shadow: var(--shadow-lift); }
 .tab.settling { transition: transform var(--t) var(--ease-out); }
+
+/* A tab from another window held over this strip: a real slot among the tabs,
+   so they make room with the numbers it will land with, drawn lifted under
+   the pointer, which it follows one to one. */
+.tab.incoming {
+  z-index: 3;
+  pointer-events: none;
+  transition: none;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow-lift);
+}
+.tab.incoming::before, .tab.incoming::after, .tab.incoming + .tab::after { display: none; }
 
 .add {
   -webkit-app-region: no-drag;
