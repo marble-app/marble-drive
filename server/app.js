@@ -56,6 +56,7 @@ import { createAwakeClock, createProgress } from './awake.js';
 import { createHold } from './hold.js';
 import { createKeepAwake } from './keep-awake.js';
 import { createLedger } from './ledger.js';
+import { createMachineNow } from './machine-now.js';
 import { createMemoryGuard } from './memory-guard.js';
 import { createActivity, createDeepHealth } from './health-deep.js';
 import { signOutClis } from './health-logout.js';
@@ -451,6 +452,17 @@ export async function createDrive(config, { log = console, agentProviders = null
   // Before the machine runs out of memory and stalls, stop the heaviest thing
   // an agent is running (server/memory-guard.js). Inert where there is no /proc.
   const memoryGuard = config.memoryGuard ? createMemoryGuard({ log, onRelief: () => ledger.count('relieved') }) : null;
+  // The machine this moment, for a tab that watches it live (GET /usage/now).
+  const machineNow = createMachineNow({
+    disk: config.root,
+    pressure: () => memoryGuard?.reading()?.pressure ?? null,
+    processes: () => memoryGuard?.snapshot() ?? null,
+    why: () => {
+      const items = work();
+      const asks = items.filter((i) => i.pausedSince !== null && i.pausedSince !== undefined).length;
+      return { tabs: streams.count, looking: streams.looking(60_000), work: items.length - asks, asks };
+    },
+  });
   // What marble-host and the owner's Console ask a drive on the PC: its
   // release, its agent CLIs and whether one can run, and how much it has
   // been used, from the agents' turns and the ledger (server/health-deep.js).
@@ -1641,8 +1653,15 @@ export async function createDrive(config, { log = console, agentProviders = null
       // unattended work starts again (server/streams.js, server/hold.js).
       // This drive's ledger since a moment (unix seconds): what it used, minute
       // by minute, while awake (server/ledger.js).
+      // `every` thins it to one line per that many minutes, for a chart of days.
       if (route === '/usage' && req.method === 'GET') {
-        return json(res, 200, { lines: await ledger.read(Number(url.searchParams.get('since')) || 0) });
+        const every = Math.min(1440, Math.max(1, Math.floor(Number(url.searchParams.get('every')) || 1)));
+        return json(res, 200, { lines: await ledger.read(Number(url.searchParams.get('since')) || 0, every) });
+      }
+      // The machine this moment: the host's heap and its limit, memory, swap,
+      // processors, disk, who holds the memory (server/machine-now.js).
+      if (route === '/usage/now' && req.method === 'GET') {
+        return json(res, 200, machineNow());
       }
 
       // A tab says it is used, which code it runs and where it is; it is told

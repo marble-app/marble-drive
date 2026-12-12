@@ -7,17 +7,17 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { createLedger, systemReaders } from '../server/ledger.js';
+import { createLedger, systemReaders, thinLines } from '../server/ledger.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 8, 25, 12, 0, 0);
 
-async function world({ boot = 'boot-1', stored = undefined, uptime = 9999, cpu = 100, files = {}, processes = undefined } = {}) {
+async function world({ boot = 'boot-1', stored = undefined, uptime = 9999, cpu = 100, files = {}, processes = undefined, heap = undefined } = {}) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ledger-'));
   if (stored !== undefined) await fsp.writeFile(path.join(dir, '.boot'), stored);
   for (const [name, text] of Object.entries(files)) await fsp.writeFile(path.join(dir, name), text);
   let wall = T0;
-  const r = { cpu, mem: 2, used: 1, disk: 5, boot, uptime };
+  const r = { cpu, mem: 2, used: 1, disk: 5, boot, uptime, heap };
   const readers = {
     cpuSeconds: () => r.cpu,
     memGB: () => r.mem,
@@ -25,6 +25,7 @@ async function world({ boot = 'boot-1', stored = undefined, uptime = 9999, cpu =
     diskGB: () => r.disk,
     bootId: () => r.boot,
     uptimeSeconds: () => r.uptime,
+    ...(heap ? { heapMB: () => r.heap } : {}),
   };
   const why = { tabs: 0, looking: 0, work: 0, asks: 0 };
   const logged = [];
@@ -222,6 +223,17 @@ test('a drive answers its ledger at /usage, behind the gate, and counts a docume
   const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0];
   const body = await (await fetch(`${base}/usage?since=150`, { headers: { cookie } })).json();
   assert.deepEqual(body.lines.map((l) => l.t), [200]);
+  const thin = await (await fetch(`${base}/usage?since=0&every=60`, { headers: { cookie } })).json();
+  assert.deepEqual(thin.lines.map((l) => [l.t, l.dt]), [[200, 120]], 'one line an hour adds the minutes up');
+
+  // The machine this moment, behind the same gate.
+  assert.equal((await fetch(`${base}/usage/now`)).status, 401);
+  const now = await (await fetch(`${base}/usage/now`, { headers: { cookie } })).json();
+  assert.ok(now.t > 0);
+  assert.ok(now.host.heap.limit > now.host.heap.used, "the host's heap and its limit");
+  assert.ok(now.host.rss > 0);
+  assert.ok('memory' in now && 'cpu' in now && 'disk' in now && 'procs' in now);
+  assert.deepEqual(Object.keys(now.why).sort(), ['asks', 'looking', 'tabs', 'work']);
 });
 
 test('a document counts as opened when it is visited, not when the Drive previews it in a frame', async (t) => {
@@ -239,4 +251,45 @@ test('a document counts as opened when it is visited, not when the Drive preview
   await fetch(`http://127.0.0.1:${port}/a/note`, { headers: { 'Sec-Fetch-Dest': 'iframe' } });
   await fetch(`http://127.0.0.1:${port}/a/note`);
   assert.deepEqual(counted, ['opens', 'opens']);
+});
+
+test("the host's heap is kept at its most in the minute, with its limit and rss", async () => {
+  const w = await world({ heap: { used: 900.4, limit: 8192, rss: 1500 } });
+  await w.step(15_000);
+  w.r.heap = { used: 3100.6, limit: 8192, rss: 4200 };
+  await w.step(15_000);
+  w.r.heap = { used: 1200, limit: 8192, rss: 4000 };
+  await w.step(15_000);
+  await w.step(15_000);
+  const [line] = await w.lines();
+  assert.deepEqual(line.heap, { used: 3101, limit: 8192, rss: 4200 });
+
+  const none = await world();
+  for (let i = 0; i < 4; i += 1) await none.step(15_000);
+  assert.equal((await none.lines())[0].heap, null, 'a reader that cannot say leaves it null');
+});
+
+test('thinned lines add up what was spent, keep the most of what was held, and keep a wake', () => {
+  const line = (t, o = {}) => ({ t, dt: 60, cpu: 2, mem: 3, used: 4, total: 24, procs: { host: 100, agents: 10, browsers: 0, other: 5 }, disk: 50, heap: { used: 500, limit: 8192, rss: 900 }, why: { tabs: 1, looking: 0, work: 0, asks: 0 }, turns: 0, opens: 1, relieved: 0, wake: null, ...o });
+  const lines = [
+    line(660),
+    line(720, { used: 9, heap: { used: 3000, limit: 8192, rss: 3500 }, wake: 'restart', why: { tabs: 1, looking: 0, work: 3, asks: 0 } }),
+    line(780, { disk: 51 }),
+    line(840),
+  ];
+  assert.equal(thinLines(lines, 1), lines, 'one minute is the lines as they are');
+  const [a, b] = thinLines(lines, 2);
+  assert.equal(a.t, 720);
+  assert.equal(a.dt, 120);
+  assert.equal(a.cpu, 4);
+  assert.equal(a.opens, 2);
+  assert.equal(a.used, 9);
+  assert.deepEqual(a.heap, { used: 3000, limit: 8192, rss: 3500 });
+  assert.equal(a.why.work, 3);
+  assert.equal(a.wake, 'restart');
+  assert.equal(b.t, 840);
+  assert.equal(b.disk, 50, "the bucket's last disk reading");
+  assert.equal(lines[0].dt, 60, 'the lines read are not changed');
+  const old = [{ t: 660, dt: 60, cpu: 1, used: 2, procs: null, why: null, wake: null }, { t: 720, dt: 60, cpu: 1, used: 3, procs: null, why: null, wake: null }];
+  assert.equal(thinLines(old, 2)[0].heap, null, 'lines from before the heap was kept thin to a null heap');
 });
