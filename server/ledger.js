@@ -7,7 +7,7 @@
 // the machine used and why it was up, and the Console gathers the lines later
 // (docs/superpowers/specs/2026-09-25-console-dashboard-design.md).
 //
-// A line: { t, dt, cpu, mem, used, total, procs, disk, why, turns, opens, relieved, wake }
+// A line: { t, dt, cpu, mem, used, total, procs, disk, heap, why, turns, opens, relieved, wake }
 //   t      end of the minute, unix seconds
 //   dt     awake seconds it covers (a freeze ends a minute early and adds nothing)
 //   cpu    CPU-seconds the whole machine used (cgroup cpu.stat)
@@ -22,6 +22,11 @@
 // (less the cache the kernel can drop), and total is its limit.
 //   procs  MB held at the minute's end by the host, the agents' turns, the
 //          browsers among those, and everything else (server/memory-guard.js)
+//   heap   the host process itself, in MB: the most of its JavaScript heap in
+//          use at any look in the minute, the heap's limit, and the most it
+//          held in all (rss). A host that reaches its limit dies ("JavaScript
+//          heap out of memory") and takes every open turn with it, and its rss
+//          says little about that: V8 lets a big heap fill before it collects.
 //   disk   GB used on the drive's filesystem
 //   why    the most seen in the minute of: tabs with live streams, tabs someone
 //          used, work holding the sprite up, work waiting on a question
@@ -36,10 +41,12 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import v8 from 'node:v8';
 
 import { cgroupMemory, ownCgroup } from './cgroup.js';
 
 const GiB = 2 ** 30;
+const MiB = 2 ** 20;
 const DAY = 24 * 60 * 60 * 1000;
 const FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 // A machine up for less than this when the host starts has just booted.
@@ -86,7 +93,56 @@ export function systemReaders({ cgroup = null, proc = '/proc', disk = '/', read 
     }),
     bootId: () => attempt(() => read(path.join(proc, 'sys', 'kernel', 'random', 'boot_id')).trim() || null),
     uptimeSeconds: () => attempt(() => Number(read(path.join(proc, 'uptime')).split(/\s+/)[0])),
+    heapMB: () => attempt(() => hostHeapMB()),
   };
+}
+
+/** This process's own memory in MB: its JavaScript heap in use, the most
+ *  that heap may grow to (--max-old-space-size), and all it holds (rss). */
+export function hostHeapMB() {
+  const h = v8.getHeapStatistics();
+  return { used: h.used_heap_size / MiB, limit: h.heap_size_limit / MiB, rss: process.memoryUsage.rss() / MiB };
+}
+
+/** Lines thinned to one per `every` minutes, for a chart over days: amounts
+ *  the machine spent add up (dt, cpu, turns, opens, relieved), what it held
+ *  keeps its most (used, procs, heap, why), and the rest is the bucket's last.
+ *  A wake inside the bucket is kept, so a restart is never thinned away. */
+export function thinLines(lines, every = 1) {
+  const span = Math.max(1, Math.floor(every)) * 60;
+  if (span === 60) return lines;
+  const out = [];
+  let bucket = null;
+  let key = null;
+  const add = (a, b) => (a === null || a === undefined ? b ?? null : b === null || b === undefined ? a : a + b);
+  const most = (a, b) => (a === null || a === undefined ? b ?? null : b === null || b === undefined ? a : Math.max(a, b));
+  const mostOf = (a, b) => {
+    if (!a) return b ? { ...b } : b ?? null;
+    if (!b) return a;
+    const m = { ...a };
+    for (const [k, v] of Object.entries(b)) m[k] = k === 'limit' ? v : most(a[k], v);
+    return m;
+  };
+  for (const line of lines) {
+    const k = Math.floor((line.t - 1) / span);
+    if (!bucket || k !== key) {
+      if (bucket) out.push(bucket);
+      bucket = { ...line, procs: line.procs ? { ...line.procs } : line.procs ?? null, heap: line.heap ? { ...line.heap } : line.heap ?? null, why: line.why ? { ...line.why } : line.why ?? null };
+      key = k;
+      continue;
+    }
+    bucket.t = line.t;
+    for (const f of ['dt', 'cpu', 'turns', 'opens', 'relieved']) bucket[f] = add(bucket[f], line[f]);
+    bucket.used = most(bucket.used, line.used);
+    bucket.mem = most(bucket.mem, line.mem);
+    for (const f of ['total', 'disk']) bucket[f] = line[f] ?? bucket[f];
+    bucket.procs = mostOf(bucket.procs, line.procs);
+    bucket.heap = mostOf(bucket.heap, line.heap);
+    bucket.why = mostOf(bucket.why, line.why);
+    bucket.wake = bucket.wake ?? line.wake ?? null;
+  }
+  if (bucket) out.push(bucket);
+  return out;
 }
 
 export function createLedger({
@@ -107,7 +163,14 @@ export function createLedger({
   let failed = false;
   let writes = Promise.resolve();
   const counts = { turns: 0, opens: 0, relieved: 0 };
-  const fresh = () => ({ dt: 0, mem: [], used: [], why: { tabs: 0, looking: 0, work: 0, asks: 0 } });
+  const fresh = () => ({ dt: 0, mem: [], used: [], heap: null, why: { tabs: 0, looking: 0, work: 0, asks: 0 } });
+  // The heap at each look, kept at its most: what decides a crash is the peak.
+  const lookAtHeap = () => {
+    const h = readers.heapMB?.() ?? null;
+    if (!h) return;
+    const m = minute.heap;
+    minute.heap = m ? { used: Math.max(m.used, h.used), limit: h.limit, rss: Math.max(m.rss, h.rss) } : { ...h };
+  };
   let minute = fresh();
 
   const fail = (err) => {
@@ -162,6 +225,7 @@ export function createLedger({
       total: round(procs?.totalGB ?? null),
       procs: procs ? { host: procs.host, agents: procs.agents, browsers: procs.browsers, other: procs.other } : null,
       disk: round(readers.diskGB(), 2),
+      heap: minute.heap ? { used: Math.round(minute.heap.used), limit: Math.round(minute.heap.limit), rss: Math.round(minute.heap.rss) } : null,
       why: minute.why,
       turns: counts.turns,
       opens: counts.opens,
@@ -197,6 +261,7 @@ export function createLedger({
     if (mem !== null) minute.mem.push(mem);
     const used = readers.usedGB();
     if (used !== null) minute.used.push(used);
+    lookAtHeap();
     try {
       const w = why() ?? {};
       for (const key of Object.keys(minute.why)) minute.why[key] = Math.max(minute.why[key], Number(w[key]) || 0);
@@ -207,8 +272,13 @@ export function createLedger({
   const timer = schedule ? schedule(tick, tickMs) : null;
   timer?.unref?.();
 
-  /** Every line after `since` (unix seconds), oldest first. */
-  async function read(since = 0) {
+  /** Every line after `since` (unix seconds), oldest first; with `every`,
+   *  one line per that many minutes (thinLines). */
+  async function read(since = 0, every = 1) {
+    return thinLines(await readAll(since), every);
+  }
+
+  async function readAll(since) {
     let names;
     try {
       names = (await fsp.readdir(dir)).filter((n) => FILE.test(n)).sort();
