@@ -49,6 +49,7 @@
     read: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H4z"/><path d="M20 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6z"/></svg>',
     describe: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M7.5 15c2.2-4.6 3.8-6.9 4.8-6.9 1.5 0 .3 6.9 1.8 6.9 1 0 1.9-1.4 2.6-4.2"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></svg>',
     folder: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   };
 
@@ -1373,13 +1374,20 @@
           const r = M.elementOf(id)?.getBoundingClientRect();
           return r?.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : null;
         },
-        // On parts picked with Select, it can also keep them as a piece.
+        // On parts picked with Select, it can also keep them as a piece, or
+        // copy them as they are, working, to paste into a note or another
+        // app (runtime/parts.js).
         more: mark.ids?.length ? [{
           name: 'Save as piece',
           icon: ICON.pieces,
           tip: 'Keep this part to put on other apps',
           run: () => dispatchEvent(new CustomEvent('marble-marks:save-piece', { detail: { ids: [...mark.ids] } })),
-        }] : null,
+        }, ...(window.marbleDriveParts ? [{
+          name: 'Copy',
+          icon: ICON.copy,
+          tip: 'Copy this part as it is, working, to paste into a note or another app',
+          run: () => dispatchEvent(new CustomEvent('marble-parts:copy', { detail: { ids: [...mark.ids] } })),
+        }] : [])] : null,
         take: async (text) => {
           if (lineFor === id) lineFor = null;
           if (!text.trim()) { M.dropDraft(id); return; }

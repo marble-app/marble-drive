@@ -9521,6 +9521,9 @@
     // Off unless asked for: dragging one part to change every part like it is
     // a power tool, not something every page offers (change-rules.js).
     { key: 'marble-reshape', byDefault: false, label: 'Reshape by hand', detail: 'Reshape in the chat button’s menu: drag a part’s corner or edge and every part like it follows.' },
+    // A part copied in this drive goes back in as it was; on, it is checked
+    // like a part from anyone else (runtime/parts.js keeps the tools' key).
+    { key: 'marble-check-own-parts', byDefault: false, label: 'Check parts I copy myself', detail: 'A part you copied in this drive pastes as it was. On, its scripts and agent buttons wait for you to allow them, like a part from anyone else.' },
   ];
   const prefOn = (pref) => {
     try {

@@ -3628,6 +3628,8 @@ __ICON__
         const data = event.clipboardData;
         const text = (data?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n');
         if (!text) return;
+        // A part copied out of an app is the note's paste further down, whole.
+        if (window.marbleDriveParts?.isPartMarkup(text)) return;
         const inPre = blockOf(getSelection()?.anchorNode)?.tagName === 'PRE';
         const fenced = /^\s*```/m.test(text);
         let whole = false;
@@ -4060,6 +4062,16 @@ __ICON__
             hr.setAttribute(ID, marble.newId());
             return hr;
           }
+          // A part copied out of any app, already checked by the drive's
+          // tools (runtime/parts.js): kept whole, its schema and scripts too.
+          if (m.part) {
+            const el = document.importNode(m.part, true);
+            for (const node of [el, ...el.querySelectorAll(`[${ID}]`)]) node.setAttribute(ID, marble.newId());
+            if (!el.hasAttribute(ID)) el.setAttribute(ID, marble.newId());
+            el.setAttribute(EMBED, '');
+            el.setAttribute('contenteditable', 'false');
+            return el;
+          }
           if (m.embed) {
             const el = defused(document.importNode(m.embed, true));
             for (const node of [el, ...el.querySelectorAll(`[${ID}]`)]) node.setAttribute(ID, marble.newId());
@@ -4148,12 +4160,25 @@ __ICON__
         plainNext = (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v';
       }, true);
 
+      // A part copied out of any app in the drive (data-marble-part) goes in
+      // whole, as one of the note's blocks: checked by the drive's tools, not
+      // cut down to the note's words, and still working.
+      const partIn = (text) => (window.marbleDriveParts?.isPartMarkup(text) ? text.trim() : null);
+      async function pastePart(html) {
+        const made = await window.marbleDriveParts.prepare(html).catch(() => null);
+        if (!made || made.refused || !made.el) return;
+        pasteBlocks([{ part: made.el }]);
+        window.marbleDriveParts.pasted(made);
+      }
+
       notes.addEventListener('paste', (event) => {
         if (inEmbed(event.target)) return;
         event.preventDefault();
         const plain = plainNext;
         plainNext = false;
         const text = event.clipboardData?.getData('text/plain') ?? '';
+        const part = plain || inCode(getSelection()?.anchorNode) ? null : partIn(text);
+        if (part) return void pastePart(part);
         const href = soleUrl(text);
         if (href && !inCode(getSelection()?.anchorNode)) return pasteLink(href, text.trim());
         const made = plain || inCode(getSelection()?.anchorNode) ? null : readPaste(event.clipboardData);
