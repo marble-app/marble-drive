@@ -417,6 +417,12 @@ test('each service carries its mark, served from the drive', async () => {
   const slack = kinds.find((k) => k.id === 'slack');
   assert.equal(slack.logo, '/connections/logos/slack.svg');
   assert.equal(kinds.find((k) => k.id === 'granola').logo, '/connections/logos/granola.png');
+  // Spotify signs no one up on its own: the owner's app, with its mark.
+  const spotify = kinds.find((k) => k.id === 'spotify');
+  assert.equal(spotify.logo, '/connections/logos/spotify.svg');
+  assert.equal(spotify.needsClient, true);
+  assert.equal(spotify.server, 'https://mcp-gateway-external-pilot.spotify.net/mcp');
+  assert.equal((await fetch(`${base}${spotify.logo}`)).status, 200);
   assert.equal(kinds.find((k) => k.id === 'custom').logo, null);
   const res = await fetch(`${base}${slack.logo}`);
   assert.equal(res.status, 200);
