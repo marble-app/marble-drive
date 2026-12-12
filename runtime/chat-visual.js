@@ -15,13 +15,20 @@
 // ------------------------------------------------------------------ the fence
 
 const INFO = /^marble-visual\b\s*/i;
+// `marble-visual page`: the answer itself, set as a page (talk and parts
+// together), not a card under the talk. Lowercase only, so a caption that
+// starts with the word ("Page layouts") is still a caption.
+const PAGE_WORD = /^page(?:\s+|$)/;
 
-/** `marble-visual Three ways to lay it out` → { caption }. null when the info
+/** `marble-visual Three ways to lay it out` → { caption }, and
+ *  `marble-visual page` → { caption: '', page: true }. null when the info
  *  string names something else, which is an ordinary code block. */
 export function readVisualInfo(info) {
   const line = String(info ?? '').trim();
   if (!INFO.test(line)) return null;
-  return { caption: line.replace(INFO, '').trim() };
+  const rest = line.replace(INFO, '').trim();
+  if (PAGE_WORD.test(rest)) return { caption: rest.replace(PAGE_WORD, '').trim(), page: true };
+  return { caption: rest };
 }
 
 /** What the live message shows while a visual is still arriving: the text
@@ -256,6 +263,132 @@ export function visualDocument({ source = '', tokens = {}, dark = false, flush =
 </body></html>`;
 }
 
+// ------------------------------------------------------------------ the page
+
+/** What a page answer is set in: the reading column and the layout parts the
+ *  answer guidance names (server/agent/answer-looks.js) — beside, round, wide,
+ *  margin notes, inline, rows, steps, a walk, the ask and Show it as. */
+export const PAGE_CSS = `
+/* The answer page: what a marble-page block (and a placed card) is set in.
+   The frame's base sheet is the chat's; this adds the reading column and the
+   layout parts the spec names: beside, round, wide, margin notes, inline,
+   rows, steps, a walk, the ask and Show it as. */
+.marble-fit { display: block !important; padding: 0 !important; }
+.marble-fit::after { content: ''; display: block; clear: both; }
+body { line-height: 1.6; }
+.marble-fit > :first-child { margin-top: 0; }
+p { margin: 0 0 .8em; }
+h1 { font-size: 1.35em; font-weight: 500; letter-spacing: -.015em; line-height: 1.25; margin: 0 0 .45em; }
+h2 { font-size: 1.02em; font-weight: 600; color: var(--ink); margin: 1.3em 0 .4em; }
+h3 { font-size: .92em; font-weight: 600; color: var(--muted); margin: 1em 0 .3em; }
+ul, ol { margin: 0 0 .8em; padding-left: 1.25em; }
+li + li { margin-top: .25em; }
+strong, b { font-weight: 600; }
+figure { margin: 0; }
+figure > svg, figure > img { display: block; width: 100%; height: auto; }
+figcaption { font-size: .82em; line-height: 1.45; color: var(--muted); margin-top: .45em; }
+figure.beside { float: right; width: 46%; margin: .25em 0 .9em 1.5em; }
+figure.beside.left { float: left; margin: .25em 1.5em .9em 0; }
+figure.round { shape-outside: circle(50%); shape-margin: .6em; }
+figure.wide { clear: both; margin: .5em 0 1.1em; }
+aside.note {
+  float: right; clear: right; width: 31%; margin: .2em 0 .7em 1.3em; padding-top: .4em;
+  border-top: 1px solid var(--line); font-size: .8em; line-height: 1.45; color: var(--muted);
+}
+.inline { display: inline-flex; align-items: center; gap: .3em; vertical-align: -.2em; }
+.inline > svg { display: inline-block; height: 1.25em; width: auto; }
+input[type="range"] { vertical-align: middle; width: 7.5em; }
+input[type="number"] { width: 4.2em; padding: 1px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.row { clear: both; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); margin: .5em 0 1.1em; }
+ol.steps { list-style: none; padding: 0; counter-reset: step; display: grid; gap: .7em; margin: .3em 0 1em; }
+/* A step's words flow as one block beside its number, whatever they hold. */
+ol.steps > li { counter-increment: step; position: relative; padding-left: 2.3em; margin: 0; }
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: .15em; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--paper-2);
+  display: grid; place-items: center; font-size: .78em; font-weight: 600; color: var(--muted);
+}
+.walk { clear: both; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.4em; align-items: start; margin: .5em 0 1.1em; }
+.walk > figure { position: sticky; top: 0; }
+.ask { clear: both; margin: 1.1em 0 .4em; }
+.ask p { font-weight: 500; margin-bottom: .5em; }
+.ask button, nav.show-as button {
+  display: inline-flex; align-items: center; min-height: 32px; margin: 0 .4em .4em 0; padding: 0 .85em;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: .85em; font-weight: 500;
+  transition: background-color 110ms var(--snap), border-color 200ms var(--settle);
+}
+.ask button:hover, nav.show-as button:hover { background: var(--paper-2); }
+.ask button[aria-pressed="true"] { border-color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-ink); }
+nav.show-as { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 1.3em; font-size: .85em; color: var(--faint); }
+nav.show-as::before { content: 'Show it as'; margin: 0 .6em .4em 0; }
+nav.show-as button { min-height: 28px; font-size: 1em; color: var(--muted); background: none; }
+table { width: 100%; border-collapse: collapse; font-size: .92em; margin: .3em 0 1em; clear: both; }
+sup, sub { line-height: 0; }
+th, td { text-align: left; padding: .45em .6em .45em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .85em; font-weight: 600; color: var(--muted); }
+[data-marble-field][contenteditable] { outline: none; }
+/* A checklist's box is its marker. */
+ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-left: 0; }
+[data-marble-records] > li { display: flex; align-items: baseline; gap: .5em; }
+@media (min-width: 720px) {
+  /* With notes, the reading column leaves the margin they sit in. */
+  .marble-fit:has(> aside.note) > :not(aside.note):not(figure.wide):not(.row):not(.walk):not(table) { margin-right: 33%; }
+  .marble-fit:has(> aside.note) > aside.note { width: 29%; margin-left: 0; }
+  /* Beside a column that already gives a third to the margin, a figure takes
+     less of the frame, so the paragraph it explains keeps a readable measure. */
+  .marble-fit:has(> aside.note) > figure.beside { width: 30%; }
+}
+@media (max-width: 560px) {
+  figure.beside, figure.beside.left, aside.note { float: none; width: auto; margin: .4em 0 1em; }
+  aside.note { padding: .45em .7em; border: 0; border-radius: 8px; background: var(--paper-2); }
+  .walk { grid-template-columns: minmax(0, 1fr); }
+  .walk > figure { position: static; }
+  /* A table wider than a phone scrolls inside itself instead of crushing its columns. */
+  table { display: block; overflow-x: auto; font-size: .86em; }
+  th, td { min-width: 6.5em; }
+}
+`;
+
+// A drawing is never blown up past half again the size it was drawn at: a
+// timeline drawn 300 wide would otherwise set its labels at twice their size.
+const SVG_CAP = `for (const s of document.querySelectorAll('svg[viewBox]')) { if (s.closest('.inline') || s.getAttribute('width')) continue; const w = s.viewBox.baseVal && s.viewBox.baseVal.width; if (w) s.style.maxWidth = Math.round(w * 1.5) + 'px'; }`;
+
+/** A page answer's whole frame: the page sheet, the answer, and Marble's
+ *  records runtime, which is what makes its sliders, steps and checklists
+ *  work without a line of the agent's own script. */
+export function pageDocument({ source = '', records = '', tokens = {}, dark = false } = {}) {
+  const runtime = String(records ?? '').replace(/<\/script/gi, '<\\/script');
+  return visualDocument({
+    source: `<style>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>`,
+    tokens,
+    dark,
+    flush: true,
+  });
+}
+
+/** A page that opens with the paragraph the chat already showed above it
+ *  (an agent sometimes says its answer, then writes the page that starts
+ *  with the same words) drops its copy, so nothing is read twice. `before`
+ *  is the text just above the block. */
+export function withoutRepeat(source, before) {
+  const flat = (s) => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/[*_`]/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const said = flat(before);
+  if (said.length < 24) return source;
+  const m = /^\s*<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(String(source));
+  if (!m) return source;
+  const first = flat(m[1]);
+  const n = Math.min(said.length, first.length, 120);
+  if (n < 24 || said.slice(0, n) !== first.slice(0, n)) return source;
+  return String(source).slice(m[0].length);
+}
+
+// The records runtime, read once from the host that serves it to pages.
+let recordsText = null;
+const recordsRuntime = () => {
+  recordsText ??= fetch('/runtime/marble-records.js').then((r) => (r.ok ? r.text() : '')).catch(() => '');
+  return recordsText;
+};
+
 /** A message from a frame, or null. Shape and size are checked here so the
  *  caller only ever sees something it can act on. */
 export function readVisualMessage(data) {
@@ -304,6 +437,11 @@ export const VISUAL_CSS = `
     transition: height 300ms var(--settle);
   }
   .visual[data-wide] .visual-frame { max-height: 85vh; }
+  /* A page answer is the reply itself: no card, no caption, no cap. */
+  .visual[data-page] { margin: 2px 0 10px; }
+  .visual[data-page] .visual-head { display: none; }
+  .visual[data-page] .visual-frame { border: 0; border-radius: 0; background: transparent; max-height: none; }
+  .visual[data-page] .visual-pending { height: 64px; border: 0; background: none; place-items: center start; }
   .visual-code {
     display: none; margin: 6px 0 0; max-height: 320px; overflow: auto;
     background: var(--paper-2); border-radius: 8px; padding: 10px 12px;
@@ -411,7 +549,8 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     return;
   }
 
-  const caption = read.caption || 'Visual';
+  const caption = read.caption || (read.page ? 'Answer' : 'Visual');
+  if (read.page) card.dataset.page = '';
   card.setAttribute('aria-label', caption);
   const head = el('div', 'visual-head');
   const sent = el('span', 'visual-sent', 'Sent');
@@ -428,7 +567,14 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.setAttribute('title', caption);
   const tokens = tokensOf(view ?? card);
-  frame.srcdoc = visualDocument({ source, tokens, dark: isDark(tokens.paper) });
+  if (read.page) {
+    let above = card.previousElementSibling;
+    while (above && !above.textContent.trim()) above = above.previousElementSibling;
+    const page = withoutRepeat(source, above?.textContent ?? '');
+    recordsRuntime().then((records) => {
+      frame.srcdoc = pageDocument({ source: page, records, tokens, dark: isDark(tokens.paper) });
+    });
+  } else frame.srcdoc = visualDocument({ source, tokens, dark: isDark(tokens.paper) });
 
   const act = (label, title) => {
     const button = el('button', 'visual-act', label);

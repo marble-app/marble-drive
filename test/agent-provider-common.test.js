@@ -110,3 +110,12 @@ test('an agent is told the file is the state and the markers need the document\'
   assert.match(INSTRUCTIONS, /start a new document from a starter/);
   assert.match(INSTRUCTIONS, /window\.marble\.op/);
 });
+
+test('every agent answers in the chat with a page, and a reply is never treated as a build', () => {
+  for (const [capability, kind] of [['documents', 'drive'], ['full', 'drive'], ['full', 'project']]) {
+    const text = instructionsFor(capability, kind);
+    assert.match(text, /marble-visual page/, `${capability}/${kind}`);
+    assert.match(text, /A reply in the chat is not a build/, `${capability}/${kind}`);
+    assert.doesNotMatch(text, /a marble-visual card\)/, `${capability}/${kind}: a chat visual is not a build that needs the design pages read first`);
+  }
+});

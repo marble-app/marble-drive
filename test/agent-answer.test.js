@@ -200,3 +200,14 @@ test('hand_off starts the same turn again as the full agent, in the same convers
     await h.drive.close();
   }
 });
+
+test('an answer is written as a page: talk and parts together, a line kept a line', () => {
+  const text = answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z') });
+  assert.match(text, /marble-visual page/);
+  assert.match(text, /Answer first/);
+  assert.match(text, /Show it as/);
+  assert.match(text, /data-marble-part/, 'parts that change are Marble records, not script');
+  assert.match(text, /A reply is not a build/);
+  assert.match(text, /Sources line and any pictures/);
+  assert.doesNotMatch(text, /Keep it tight: most answers/);
+});
