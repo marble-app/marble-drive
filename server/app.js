@@ -162,6 +162,10 @@ const RUNTIME = {
   'parts.js': () => path.join(REPO, 'runtime', 'parts.js'),
   'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
   'marble-records.js': () => enginePath('lib/records/marble-records.js'),
+  // What a page answer in the chat can do with no script of the agent's:
+  // timers, live clocks, values sized to what they hold, margin notes level
+  // with their line (runtime/page-kit.js, loaded by runtime/chat-visual.js).
+  'page-kit.js': () => path.join(REPO, 'runtime', 'page-kit.js'),
   // Where each tab is looking is that tab's own: a view switched in one tab
   // is saved, and moves no other tab (runtime/looks.js).
   'looks.js': () => path.join(REPO, 'runtime', 'looks.js'),

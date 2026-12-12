@@ -221,6 +221,10 @@ const BRIDGE = `
     new ResizeObserver(measure).observe(fit);
     addEventListener('load', measure);
     addEventListener('click', (event) => {
+      // A link (a source in a margin note) opens in a new tab through the host:
+      // the frame itself may open nothing.
+      const link = event.target && event.target.closest && event.target.closest('a[href]');
+      if (link && /^https?:/i.test(link.href)) { event.preventDefault(); post({ what: 'open', href: link.href }); return; }
       const el = event.target && event.target.closest && event.target.closest('[data-answer], [data-draft]');
       if (!el) return;
       // aria-pressed is opt-in: an author who writes it gets the chosen look
@@ -333,14 +337,14 @@ ol.steps > li::before {
 nav.show-as { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 1.3em; font-size: .85em; color: var(--faint); }
 nav.show-as::before { content: 'Show it as'; margin: 0 .6em .4em 0; }
 nav.show-as button { min-height: 28px; font-size: 1em; color: var(--muted); background: none; }
-table { width: 100%; border-collapse: collapse; font-size: .92em; margin: .3em 0 1em; clear: both; }
+table { width: 100%; border-collapse: collapse; font-size: .92em; margin: .3em 0 1em; clear: both; font-variant-numeric: tabular-nums; }
 sup, sub { line-height: 0; }
 th, td { text-align: left; padding: .45em .6em .45em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: .85em; font-weight: 600; color: var(--muted); }
 [data-marble-field][contenteditable] { outline: none; }
 /* A checklist's box is its marker. */
 ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-left: 0; }
-[data-marble-records] > li { display: flex; align-items: baseline; gap: .5em; }
+[data-marble-records] > li { display: block; position: relative; padding-left: 1.65rem; }
 @media (min-width: 720px) {
   /* With notes, the reading column leaves the margin they sit in. */
   .marble-fit:has(> aside.note) > :not(aside.note):not(figure.wide):not(.row):not(.walk):not(table) { margin-right: 33%; }
@@ -348,6 +352,11 @@ ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-lef
   /* Beside a column that already gives a third to the margin, a figure takes
      less of the frame, so the paragraph it explains keeps a readable measure. */
   .marble-fit:has(> aside.note) > figure.beside { width: 30%; }
+  /* With the kit, notes may sit inside a part that wraps the whole page: the
+     reading column leaves the same margin there. */
+  .marble-fit[data-kit-notes] > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, div.kit-page, style, script),
+  .marble-fit[data-kit-notes] > div.kit-page > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, style, script) { margin-right: 33%; }
+  .marble-fit[data-kit-notes] figure.beside { width: 30%; }
 }
 @media (max-width: 560px) {
   figure.beside, figure.beside.left, aside.note { float: none; width: auto; margin: .4em 0 1em; }
@@ -359,17 +368,18 @@ ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-lef
   th, td { min-width: 6.5em; }
 }
 
-/* ======== v3: the mockups' look (Prompting Marble v2 gallery) ========
-   The agent's words read as a page (a serif reading voice); the parts use
-   the interface's sans with small quiet labels. */
-:root { --read: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --uix: var(--ui-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); }
+/* ======== v4: one serif throughout ========
+   The owner's answers carry no sans serif. The talk reads as a page; the parts
+   speak in the same face, a step smaller, with 13px labels at 600 and tabular
+   figures, so the type still says who is speaking. */
+:root { --read: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --uix: var(--read); }
 .marble-fit { font: 15px/1.6 var(--read); }
 .marble-fit > p, .marble-fit > ul, .marble-fit > ol:not(.steps), .marble-fit li, .marble-fit blockquote { font-family: var(--read); }
 p.say { margin: 0 0 1rem; font: 15.5px/1.55 var(--read); color: var(--ink); max-width: 42rem; }
 h1 { margin: 0 0 .3rem; font: 400 1.6rem/1.2 var(--read); letter-spacing: -.012em; text-wrap: balance; }
 p.dek { margin: -.05rem 0 1rem; font: 15px/1.5 var(--read); color: var(--muted); }
-h2 { font: 600 13px/1.3 var(--uix); color: var(--muted); margin: 1.4em 0 .45em; letter-spacing: 0; }
-.k { display: block; margin: 0 0 .4rem; font: 600 12.5px/1.3 var(--uix); color: var(--muted); }
+h2 { font: 600 14px/1.3 var(--uix); color: var(--ink); margin: 1.4em 0 .45em; letter-spacing: 0; }
+.k { display: block; margin: 0 0 .4rem; font: 600 13px/1.3 var(--uix); color: var(--muted); }
 figure, figcaption, table, .card, .pick, .row, .walk, ol.steps, aside.note, button, input, select, .chips, .checks, .ui { font-family: var(--uix); }
 figcaption { font-style: italic; font-family: var(--read); }
 ol.steps > li { font: 14px/1.5 var(--uix); }
@@ -379,14 +389,15 @@ aside.note b, aside.note strong { display: block; color: var(--ink); font-weight
 .pick { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line)); border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .card > :last-child, .pick > :last-child { margin-bottom: 0; }
 /* A value inside a sentence: reads as text, changes like a control. */
-input.token { display: inline-block; width: 4.2ch; min-width: 3ch; padding: 0 .2rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); text-align: center; -moz-appearance: textfield; }
+input.token { display: inline-block; width: 4.6ch; min-width: 2.6ch; max-width: 14ch; field-sizing: content; font-variant-numeric: tabular-nums; padding: 0 .2rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); text-align: center; -moz-appearance: textfield; }
 input.token::-webkit-inner-spin-button, input.token::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input.token:focus { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
-input.token.wide { width: 6ch; }
+input.token.wide { width: 7ch; }
+select.token { display: inline; width: auto; padding: 0 .15rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); }
 .swatch { display: inline-block; width: .95em; height: .95em; border-radius: 3px; vertical-align: -.12em; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
-.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: 999px; font: 600 12px var(--uix); color: var(--accent-ink); vertical-align: .05em; }
+.chip { padding: 0 .2em; border-radius: 3px; background: var(--paper-2); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 /* Buttons: outlined; the one main action filled. */
-button, .ask button, nav.show-as button { display: inline-flex; align-items: center; min-height: 30px; margin: 0 .35rem .35rem 0; padding: 0 .8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 500 12.5px var(--uix); cursor: pointer; }
+button, .ask button, nav.show-as button { display: inline-flex; align-items: center; gap: .4em; min-height: 32px; margin: 0 .35rem .35rem 0; padding: 0 .85rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 500 13.5px var(--uix); cursor: pointer; }
 button:hover { background: var(--paper-2); }
 button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 button.primary:hover { background: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
@@ -397,7 +408,9 @@ button[aria-pressed="true"], button.on { background: var(--ink); color: var(--pa
 .ask p { margin: 0 0 .55rem; font: 15px/1.5 var(--read); font-weight: 400; }
 /* A checklist: round marks, ticked in the accent. */
 .checks { list-style: none; padding: 0; margin: .2rem 0 1rem; }
-.checks > li { display: flex; gap: .55rem; align-items: flex-start; padding: .38rem 0; border-bottom: 1px solid var(--line); font: 13.5px/1.45 var(--uix); margin: 0; }
+.checks > li { display: block; position: relative; padding: .38rem 0 .38rem 1.65rem; border-bottom: 1px solid var(--line); font: 14px/1.45 var(--uix); margin: 0; }
+.checks > li > input[type="checkbox"]:first-child, [data-marble-records] > li > input[type="checkbox"]:first-child { position: absolute; left: 0; top: .5rem; margin: 0; }
+[data-marble-records]:not(.checks) > li > input[type="checkbox"]:first-child { top: .3rem; }
 .checks input[type="checkbox"], [data-marble-records] input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 16px; height: 16px; margin: 2px 0 0; border: 1.5px solid var(--faint); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
 .checks input[type="checkbox"]:checked, [data-marble-records] input[type="checkbox"]:checked { background: var(--accent-ink); border-color: var(--accent-ink); }
 .checks input[type="checkbox"]:checked::after, [data-marble-records] input[type="checkbox"]:checked::after { content: ''; width: 7px; height: 4px; margin-top: -2px; border: solid var(--card); border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg); }
@@ -407,6 +420,94 @@ pre { margin: .3rem 0 1rem; padding: .8rem .9rem; background: var(--paper-2); bo
 @media (max-width: 560px) {
   h1 { font-size: 1.35rem; }
 }
+
+a { color: var(--accent-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); }
+
+/* ======== The kit: parts that look like their subjects ========
+   Each is plain markup the agent writes; the frame's kit script runs the
+   timers and clocks and hands a part's values to its CSS as --field. */
+/* A timer: pressed, it counts down; pressed again, it pauses; at zero it says so. */
+button.timer { font-variant-numeric: tabular-nums; }
+button.timer::before { content: ''; flex: none; width: 1em; height: 1em; background: currentColor; -webkit-mask: var(--tm-icon) center / contain no-repeat; mask: var(--tm-icon) center / contain no-repeat; }
+:root { --tm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='9' r='5.6'/%3E%3Cpath d='M8 6.2V9l1.8 1.3M6.4 1.6h3.2'/%3E%3C/svg%3E"); }
+:is(p, li, dd, td) > button.timer { min-height: 1.75em; margin: 0 .12em; padding: 0 .55em; font-size: .9em; vertical-align: .04em; }
+button.timer.running { border-color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-ink); }
+button.timer.done { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+/* A live clock in a sentence. */
+time[data-clock] { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Keys, the way a keyboard draws them. */
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.7em; padding: 0 .45em; margin: 0 .08em; border: 1px solid var(--line); border-radius: 6px; background: var(--card); box-shadow: 0 1.5px 0 var(--line); font: 600 .82em var(--uix); color: var(--ink); vertical-align: .08em; white-space: nowrap; }
+/* A settings group, the way a phone draws one: rows, a chevron, a switch. */
+ul.settings { list-style: none; margin: .3rem 0 1rem; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: 14px/1.35 var(--uix); overflow: hidden; }
+ul.settings > li { display: flex; align-items: center; gap: .65rem; min-height: 44px; margin: 0; padding: .35rem .9rem; }
+ul.settings > li + li { box-shadow: inset 0 1px 0 var(--line); }
+ul.settings > li > :last-child:not(:first-child) { margin-left: auto; color: var(--muted); }
+ul.settings > li.go::after { content: ''; flex: none; width: .42em; height: .42em; margin-left: auto; border: solid var(--faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+ul.settings > li.go > :last-child:not(:first-child) { margin-left: auto; }
+ul.settings > li.go > :last-child:not(:first-child) + * { margin-left: 0; }
+ul.settings > li.here { background: var(--accent-soft); }
+input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0 0 0 auto; border-radius: 999px; background: var(--paper-3); cursor: pointer; transition: background-color 160ms var(--snap); }
+input.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform 200ms var(--settle); }
+input.switch:checked { background: #34c759; }
+input.switch:checked::after { transform: translateX(16px); }
+span.switch { display: inline-block; flex: none; position: relative; width: 40px; height: 24px; margin-left: auto; border-radius: 999px; background: var(--paper-3); vertical-align: middle; }
+span.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+span.switch.on { background: #34c759; }
+span.switch.on::after { left: 18px; }
+/* A month, the way a calendar draws one. --start on the .cal is the column of the 1st (1 = Sunday). */
+.cal { display: inline-block; width: min(100%, 16rem); margin: .2rem 0 1rem; font: 13px/1 var(--uix); font-variant-numeric: tabular-nums; vertical-align: top; }
+.cal > b { display: block; margin: 0 0 .5rem; font-weight: 600; }
+.cal ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 2px; text-align: center; }
+.cal li { margin: 0; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
+.cal li.wd { aspect-ratio: auto; padding-bottom: .3rem; font-size: 11.5px; color: var(--faint); }
+.cal li.wd + li:not(.wd) { grid-column-start: var(--start, 1); }
+.cal li.today { background: var(--ink); color: var(--paper); font-weight: 600; }
+.cal li.mark { box-shadow: inset 0 0 0 1.5px var(--accent-ink); color: var(--accent-ink); font-weight: 600; }
+.cal li.off { background: var(--accent-soft); color: var(--accent-ink); }
+.cal li.past { color: var(--faint); }
+/* A bill, the way a receipt sets one: names, dotted leaders, figures on the right. */
+dl.receipt { display: grid; grid-template-columns: minmax(0, 1fr) auto; max-width: 26rem; margin: .3rem 0 1rem; font: 14px/1.4 var(--uix); font-variant-numeric: tabular-nums; }
+dl.receipt dt { display: flex; align-items: baseline; gap: .4rem; margin: 0; padding: .22rem 0; }
+dl.receipt dt::after { content: ''; flex: 1; min-width: 1rem; border-bottom: 1px dotted var(--faint); }
+dl.receipt dd { margin: 0; padding: .22rem 0 .22rem .4rem; text-align: right; }
+dl.receipt dt.total, dl.receipt dt.total + dd { margin-top: .25rem; padding-top: .45rem; border-top: 1px solid var(--ink); font-weight: 600; }
+dl.receipt dt.total::after { border: 0; }
+/* A nutrition label, the way the label is ruled. */
+.facts { width: min(100%, 15.5rem); padding: .3rem .55rem .45rem; border: 1px solid var(--ink); background: var(--card); color: var(--ink); font: 13px/1.25 var(--uix); font-variant-numeric: tabular-nums; }
+figure.beside > .facts { margin-left: auto; }
+.facts > h4 { margin: 0 0 .1rem; font: 800 1.9em/1.05 var(--uix); letter-spacing: -.01em; }
+.facts > p { display: flex; justify-content: space-between; gap: .5rem; margin: 0; padding: .2rem 0; border-top: 1px solid var(--ink); }
+.facts > p.thick { border-top-width: 8px; }
+.facts > p.mid { border-top-width: 4px; }
+.facts > p.big { font: 800 1.55em/1.1 var(--uix); }
+.facts > p.sub { padding-left: 1em; }
+.facts > p.note { display: block; font-size: 11.5px; line-height: 1.35; }
+/* Dates in order: across the column on a desk, down it on a phone. */
+ol.line { list-style: none; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .9rem; margin: .6rem 0 1.2rem; padding: 0; font: 13.5px/1.4 var(--uix); clear: both; }
+ol.line::before { content: ''; position: absolute; top: .42rem; left: 0; right: 0; border-top: 1.5px solid var(--line); }
+ol.line > li { position: relative; margin: 0; padding-top: 1.3rem; }
+ol.line > li::before { content: ''; position: absolute; top: .08rem; left: 0; width: .72rem; height: .72rem; border-radius: 50%; border: 1.5px solid var(--faint); background: var(--card); box-sizing: border-box; }
+ol.line > li > b:first-child { display: block; font-weight: 600; }
+ol.line > li.past { color: var(--muted); }
+ol.line > li.past::before { background: var(--faint); }
+ol.line > li.now::before { border-color: var(--ink); background: var(--ink); }
+ol.line > li.mark::before { border-color: var(--accent-ink); background: var(--accent); }
+/* Amounts side by side as bars, labels kept as text so they read on a phone.
+   A bar's length is --v over the part's --max; --v can be a value of the part. */
+.bars { display: grid; grid-template-columns: max-content minmax(4rem, 1fr) max-content; gap: .5rem .75rem; align-items: center; margin: .5rem 0 1.1rem; font: 13.5px/1.3 var(--uix); font-variant-numeric: tabular-nums; clear: both; }
+.bars > i { display: block; height: .72rem; min-width: 2px; width: calc(min(var(--v, 0), var(--max, 100)) / var(--max, 100) * 100%); border-radius: 3px; background: var(--accent); transition: width 260ms var(--settle); }
+.bars > i.on { background: var(--accent-ink); }
+.bars > b { font-weight: 600; }
+@media (max-width: 560px) {
+  ol.line { grid-auto-flow: row; gap: .6rem; }
+  ol.line::before { top: .35rem; bottom: .35rem; left: .3rem; right: auto; border-top: 0; border-left: 1.5px solid var(--line); }
+  ol.line > li { padding: 0 0 0 1.5rem; }
+  ol.line > li::before { top: .3rem; }
+  .bars { grid-template-columns: minmax(3rem, 1fr) max-content; gap: .15rem .7rem; }
+  .bars > span { grid-column: 1 / -1; margin-top: .3rem; }
+  figure.beside > .facts { margin-left: 0; }
+}
+
 `;
 
 // A drawing is never blown up past half again the size it was drawn at: a
@@ -416,10 +517,11 @@ const SVG_CAP = `for (const s of document.querySelectorAll('svg[viewBox]')) { if
 /** A page answer's whole frame: the page sheet, the answer, and Marble's
  *  records runtime, which is what makes its sliders, steps and checklists
  *  work without a line of the agent's own script. */
-export function pageDocument({ source = '', records = '', tokens = {}, dark = false } = {}) {
+export function pageDocument({ source = '', records = '', kit = '', tokens = {}, dark = false } = {}) {
   const runtime = String(records ?? '').replace(/<\/script/gi, '<\\/script');
+  const kitScript = String(kit ?? '').replace(/<\/script/gi, '<\\/script');
   return visualDocument({
-    source: `<style>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>`,
+    source: `<style>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>${kitScript ? `<script>${kitScript}</script>` : ''}`,
     tokens,
     dark,
     flush: true,
@@ -449,6 +551,15 @@ const recordsRuntime = () => {
   return recordsText;
 };
 
+// The page kit (runtime/page-kit.js): timers, live clocks, values sized to
+// what they hold, a part's values as --field, margin notes level with their
+// line. Read once, like the records runtime.
+let kitText = null;
+const pageKit = () => {
+  kitText ??= fetch('/runtime/page-kit.js').then((r) => (r.ok ? r.text() : '')).catch(() => '');
+  return kitText;
+};
+
 /** A message from a frame, or null. Shape and size are checked here so the
  *  caller only ever sees something it can act on. */
 export function readVisualMessage(data) {
@@ -457,6 +568,12 @@ export function readVisualMessage(data) {
     const height = Number(data.height);
     if (!Number.isFinite(height) || height < 0) return null;
     return { what: 'size', height: Math.min(Math.round(height), 20_000) };
+  }
+  if (data.what === 'open') {
+    let url;
+    try { url = new URL(String(data.href ?? '')); } catch { return null; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return { what: 'open', href: url.href };
   }
   if (data.what === 'answer' || data.what === 'draft') {
     const text = String(data.text ?? '').trim().slice(0, LIMITS.answer);
@@ -631,8 +748,8 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     let above = card.previousElementSibling;
     while (above && !above.textContent.trim()) above = above.previousElementSibling;
     const page = withoutRepeat(source, above?.textContent ?? '');
-    recordsRuntime().then((records) => {
-      frame.srcdoc = pageDocument({ source: page, records, tokens, dark: isDark(tokens.paper) });
+    Promise.all([recordsRuntime(), pageKit()]).then(([records, kit]) => {
+      frame.srcdoc = pageDocument({ source: page, records, kit, tokens, dark: isDark(tokens.paper) });
     });
   } else frame.srcdoc = visualDocument({ source, tokens, dark: isDark(tokens.paper) });
 
@@ -734,6 +851,7 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
       syncExpand();
       return;
     }
+    if (message.what === 'open') { window.open(message.href, '_blank', 'noopener,noreferrer'); return; }
     answer(message.text, message.what === 'answer');
   };
 
@@ -780,6 +898,7 @@ export function mountDrawing(box, { html = '', view = null } = {}) {
       frame.style.height = `${message.height}px`;
       return;
     }
+    if (message.what === 'open') { window.open(message.href, '_blank', 'noopener,noreferrer'); return; }
     if (!view?.input) return;
     view.input.value = message.text;
     view.autosize?.();

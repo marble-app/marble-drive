@@ -15,6 +15,7 @@ import {
   withoutRepeat,
   readVisualMessage,
   visualDocument,
+  PAGE_CSS,
 } from '../runtime/chat-visual.js';
 
 test('the info string names a visual and carries its caption', () => {
@@ -160,4 +161,17 @@ test('a fence of four backticks is a fence, and closes only on four or more', ()
 test('the page is set the way the mockups are: reading voice, the answer as headline, values in sentences', () => {
   const doc = pageDocument({ source: '<p class="say">Hi.</p><h1>About 59 g</h1>' });
   for (const rule of ['p.say', 'h1 {', 'input.token', '.ask {', '.pick {', '.checks', 'button.primary']) assert.ok(doc.includes(rule), rule);
+});
+
+test('a page answer is set in one serif and runs the page kit', () => {
+  assert.doesNotMatch(PAGE_CSS.replace(/\/\*[\s\S]*?\*\//g, ''), /sans-serif/, 'no sans serif anywhere in a page answer');
+  const doc = pageDocument({ source: '<p>Boil for <button class="timer" data-timer="6:30">6:30</button>.</p>', kit: 'window.kit = "</script>";' });
+  assert.match(doc, /window\.kit = "<\\\/script>"/, 'the kit rides in the frame, its closing tags escaped');
+  assert.match(PAGE_CSS, /button\.timer/);
+});
+
+test('a link in a page opens through the host, and only on the web', () => {
+  assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'open', href: 'https://support.apple.com/120340' }), { what: 'open', href: 'https://support.apple.com/120340' });
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'open', href: 'javascript:alert(1)' }), null);
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'open', href: 'not a url' }), null);
 });
