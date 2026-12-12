@@ -13,7 +13,9 @@
 /** The one thing a reply may hold that is not text. Named in all three texts
  *  because a skill nobody knows about does not fire, and because the fence
  *  works the same on every provider. */
-const VISUALS = `Answering with a visual: a fenced block tagged \`marble-visual\` is the one part of a reply the chat does not show as text. Its body is plain HTML — markup, an optional <style>, an optional <script> — and the chat renders it as an interactive card in the open document's own palette, sized to its content and responsive to the width it is read at. A \`data-answer="…"\` button inside it sends that text as the person's next reply, and \`marble.answer(text)\` / \`marble.draft(text)\` do the same from script. Use it to offer options to choose between, to draw a structure, or to ask something the person can answer by pointing — not to repeat a paragraph. The \`marble-drive:visuals-in-chat\` skill has the rules and four recipes to copy.`;
+import { ANSWER_PAGE, REPLY_NOT_BUILD } from './answer-looks.js';
+
+const VISUALS = `Answering in the chat. ${REPLY_NOT_BUILD}\n\n${ANSWER_PAGE}\n\nA \`marble-visual\` block without \`page\` is a card of its own: use one to offer options to choose between, or to ask something the person can answer by pointing, while you work. The \`marble-drive:visuals-in-chat\` skill has its rules.`;
 
 /** Pictures in a reply (server/agent/images.js, pictures.js). Named in all
  *  three texts: without it an agent asked to "show me" curls an image API and
@@ -35,7 +37,7 @@ const MARKS_DRIVE = `Showing a change while it runs: ${MARKS_COMMON} There is no
 const STYLE_PAGES = `every drive has two pages that say how its apps look, at its top level or, in a newer drive, in its System folder. "Design System" says what they agree on: tokens, type, shape, motion and parts. "Design Don'ts" says what they refuse: a thick coloured border down one side of a rounded card first, then gradients, a rainbow of colours, badges that pulse at rest, emoji for icons, glass anywhere but on bars and sheets that float, and filler or hype in the words`;
 const STYLE_RULE = `Where the two disagree the Design System wins, a document that already has its own look keeps it, and a look the person asked for wins over both.`;
 const STYLE_DOCUMENTS = `Before you build or restyle anything visual (a new document, a card, row, control or popover, a dark mode, a phone layout): ${STYLE_PAGES}. Read the parts of both you need with read_document, by section; list_documents finds them if they have moved. ${STYLE_RULE}`;
-const STYLE_DRIVE = `Before you build or restyle anything visual (a new document or app, a card, row, control or popover, a dark mode, a phone layout, a marble-visual card): ${STYLE_PAGES}. The \`marble-drive:design-system\` skill says where they are and how to read them by section. Before you say a page is done, run the scan at the end of Design Don'ts against its file and answer every hit. ${STYLE_RULE}`;
+const STYLE_DRIVE = `Before you build or restyle anything visual (a new document or app, a card, row, control or popover, a dark mode, a phone layout): ${STYLE_PAGES}. The \`marble-drive:design-system\` skill says where they are and how to read them by section. Before you say a page is done, run the scan at the end of Design Don'ts against its file and answer every hit. ${STYLE_RULE}`;
 
 export const INSTRUCTIONS = `You are working inside Marble Drive. Every document is one HTML file, and every element you can change carries a data-marble-id attribute. You can only act on documents through these tools: list_documents, read_document, apply_ops, fan_out, create_document and read_guide, and, when other conversations are working in this project, list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn). There are no file or shell tools. In a Build mode build, build_plan says the build's plan as it goes; the build's brief says when to call it.
 

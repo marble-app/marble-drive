@@ -219,7 +219,9 @@
   }
 
   const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-  const FENCE = /^\s*```/;
+  // Three or more backticks or tildes open a fence; a bare run of the same mark
+  // at least as long closes it (runtime/chat-visual.js, closesFence).
+  const FENCE = /^\s*(`{3,}|~{3,})/;
   const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
   const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
   const QUOTE = /^\s{0,3}>\s?(.*)$/;
@@ -230,7 +232,7 @@
   // after it, and everything done with the block, is chat-visual.js's.
   const VISUAL_FENCE = /^marble-visual\b/i;
   // The same fence, found in a message that is still arriving.
-  const VISUAL_OPEN = /(^|\n)[ \t]*```[ \t]*marble-visual\b/i;
+  const VISUAL_OPEN = /(^|\n)[ \t]*(`{3,}|~{3,})[ \t]*marble-visual\b/i;
 
   const indentOf = (line) => /^\s*/.exec(line)[0].replace(/\t/g, '    ').length;
   /** The cells of one table row. A pipe inside backticks is the code's, and
@@ -344,9 +346,11 @@
     while (i < lines.length) {
       const line = lines[i];
       if (FENCE.test(line)) {
+        const opener = FENCE.exec(line)[1];
         const info = line.replace(FENCE, '').trim();
         const body = [];
-        for (i += 1; i < lines.length && !FENCE.test(lines[i]); i += 1) body.push(lines[i]);
+        const closes = (l) => { const m = /^\s*(`{3,}|~{3,})\s*$/.exec(l); return Boolean(m) && m[1][0] === opener[0] && m[1].length >= opener.length; };
+        for (i += 1; i < lines.length && !closes(lines[i]); i += 1) body.push(lines[i]);
         i += 1;
         // A fence the agent tagged `marble-visual` is the one piece of its text
         // that is not read as text. It is not read by this page either: the

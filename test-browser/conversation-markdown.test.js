@@ -112,6 +112,20 @@ test('a list that starts past one keeps its number', async () => {
   assert.equal(start, 3);
 });
 
+test('a fence of four backticks holds one of three, and a page in four is still a visual', async () => {
+  const page = await open();
+  const got = await page.evaluate(() => {
+    const box = document.createElement('div');
+    box.append(window.marbleAgentUI.renderText('````md\n```js\nlet a;\n```\n````\n\nafter'));
+    const seen = [];
+    window.marbleAgentUI.renderText('````marble-visual page\n<p>Hi</p>\n````', { visual: (info, body) => { seen.push([info, body]); return document.createElement('div'); } });
+    return { code: box.querySelector('pre')?.textContent, after: box.querySelector('p')?.textContent, seen };
+  });
+  assert.equal(got.code, '```js\nlet a;\n```');
+  assert.equal(got.after, 'after');
+  assert.deepEqual(got.seen, [['marble-visual page', '<p>Hi</p>']]);
+});
+
 test('quotes, rules, strike and nested marks', async () => {
   const page = await open();
   assert.deepEqual(await outline(page, '> quoted **with `code`**\n> still quoted\n\n---\n\n~~gone~~ and * * *'), [

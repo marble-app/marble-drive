@@ -1,9 +1,20 @@
 ---
 name: visuals-in-chat
-description: Use when a reply in a Marble Drive conversation would land better shown than described — offering layouts or components to choose between, explaining a structure or flow, comparing before and after, or asking a clarifying question the person could answer by pointing instead of writing. Renders an interactive, themed, responsive card in the transcript from a ```marble-visual block, and turns a click in it into the next message.
+description: Use when a reply in a Marble Drive conversation would land better shown than described — an answer set as a page (`marble-visual page`), or a card — offering layouts or components to choose between, explaining a structure or flow, comparing before and after, or asking a clarifying question the person could answer by pointing instead of writing. Renders an interactive, themed, responsive card in the transcript from a ```marble-visual block, and turns a click in it into the next message.
 ---
 
 # Visuals in the chat
+
+**An answer is a page.** A reply that answers something longer than a line is
+one ```` ```marble-visual page ```` block: the talk and its parts together, set
+in the chat as a page with figures beside the paragraphs they explain, notes in
+the margin and numbers to drag inside sentences. How to write one is in your
+instructions, under "How an answer looks" (server/agent/answer-looks.js). It is
+written in one go: a reply is not a build, so nothing here is rendered,
+screenshotted or checked before it is sent.
+
+The rest of this skill is about the other kind of visual: a **card**, a plain
+`marble-visual` block, for offering options or asking something while you work.
 
 The transcript can render one thing that is not text: a fenced block tagged
 `marble-visual`. The host puts its body in a sandboxed frame dressed in the
@@ -45,8 +56,9 @@ to imagine:
   spacing scale, a state machine, a set of icons.
 
 Do not draw a list of steps you took, a summary, a table of numbers that reads
-fine as text, or a picture of a box labelled "The Component". One or two per
-message, and never a visual that only repeats the paragraph next to it.
+fine as text, or a picture of a box labelled "The Component". One or two cards
+per message, and never a visual that only repeats the paragraph next to it.
+An answer is not a card: it is a page.
 
 ## What the host gives you
 
@@ -102,7 +114,7 @@ message, and never a visual that only repeats the paragraph next to it.
 
 ## Recipes
 
-[`recipes.md`](recipes.md) has four complete, working blocks to copy: **options**,
+[`recipes.md`](recipes.md) has four complete, working cards to copy: **options**,
 **diagram**, **amount**, **scope**. `node tools/visual-shots.mjs` (in the
-marble-drive repo) renders them at both widths in both schemes, which is how to
-check one before sending it.
+marble-drive repo) renders the recipes at both widths in both schemes, for
+whoever changes them; a card in a reply is not rendered first.

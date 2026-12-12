@@ -9,7 +9,10 @@ import {
   declarations,
   isDark,
   maskStreamingVisuals,
+  pageDocument,
+  closesFence,
   readVisualInfo,
+  withoutRepeat,
   readVisualMessage,
   visualDocument,
 } from '../runtime/chat-visual.js';
@@ -113,4 +116,48 @@ test('a frame cannot fill the composer with a novel, or the page with a mile', (
   const long = readVisualMessage({ marbleVisual: true, what: 'answer', text: 'x'.repeat(LIMITS.answer * 3) });
   assert.equal(long.text.length, LIMITS.answer);
   assert.equal(readVisualMessage({ marbleVisual: true, what: 'size', height: 1e9 }).height, 20_000);
+});
+
+test('a page answer is a visual that says so on its info line', () => {
+  assert.deepEqual(readVisualInfo('marble-visual page'), { caption: '', page: true });
+  assert.deepEqual(readVisualInfo('marble-visual page  The day '), { caption: 'The day', page: true });
+  // A caption that starts with the word is still a caption.
+  assert.deepEqual(readVisualInfo('marble-visual Page layouts'), { caption: 'Page layouts' });
+  assert.deepEqual(readVisualInfo('marble-visual pages to read'), { caption: 'pages to read' });
+});
+
+test('a page is set in the page sheet, flush, with the records runtime that runs its parts', () => {
+  const doc = pageDocument({ source: '<p>It is 2:41 am.</p><figure class="beside"><svg viewBox="0 0 10 10"></svg></figure>', records: 'window.marbleRecords = { says: "</script>" };', tokens: { ink: '#111111', paper: '#fafaf7' } });
+  assert.match(doc, /<p>It is 2:41 am\.<\/p>/);
+  assert.match(doc, /figure\.beside \{ float: right/);
+  assert.match(doc, /ol\.steps/);
+  assert.match(doc, /data-flush/);
+  assert.match(doc, /window\.marbleRecords = \{ says: "<\\\/script>" \}/, 'the runtime cannot close its own script early');
+  assert.match(doc, /svg\[viewBox\]/, 'drawings are kept near the size they were drawn at');
+  // Without a runtime the page is still a page: its words and drawings stand.
+  assert.doesNotMatch(pageDocument({ source: '<p>x</p>' }), /marbleRecords/);
+});
+
+test('a page that repeats the paragraph above it drops its copy, and nothing else', () => {
+  const page = '<p><b>Swap the cable first.</b> Many USB-C cables only charge.</p><ol class="steps"><li>One</li></ol>';
+  assert.equal(withoutRepeat(page, 'Swap the cable first. Many USB-C cables only charge.'), '<ol class="steps"><li>One</li></ol>');
+  assert.equal(withoutRepeat(page, 'Here is how to fix it, step by step, from the top.'), page);
+  assert.equal(withoutRepeat(page, ''), page);
+  assert.equal(withoutRepeat('<figure></figure><p>Swap the cable first. Many USB-C cables only charge.</p>', 'Swap the cable first. Many USB-C cables only charge.'), '<figure></figure><p>Swap the cable first. Many USB-C cables only charge.</p>', 'only an opening paragraph is a repeat');
+});
+
+test('a fence of four backticks is a fence, and closes only on four or more', () => {
+  const four = 'Here.\n````marble-visual page\n<p>Says ```x``` inside.</p>\n```\n<p>still the page</p>\n````\nAfter.';
+  assert.deepEqual(maskStreamingVisuals(four), { text: 'Here.\nAfter.', visuals: 1 });
+  assert.equal(closesFence('````', '````'), true);
+  assert.equal(closesFence('```', '````'), false, 'a shorter run is part of the block');
+  assert.equal(closesFence('`````', '````'), true);
+  assert.equal(closesFence('~~~', '```'), false, 'tildes do not close backticks');
+  assert.equal(closesFence('``` js', '```'), false, 'a closing fence carries no info');
+  assert.deepEqual(maskStreamingVisuals('~~~marble-visual\n<b>x</b>\n~~~'), { text: '', visuals: 1 });
+});
+
+test('the page is set the way the mockups are: reading voice, the answer as headline, values in sentences', () => {
+  const doc = pageDocument({ source: '<p class="say">Hi.</p><h1>About 59 g</h1>' });
+  for (const rule of ['p.say', 'h1 {', 'input.token', '.ask {', '.pick {', '.checks', 'button.primary']) assert.ok(doc.includes(rule), rule);
 });
