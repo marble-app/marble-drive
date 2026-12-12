@@ -73,6 +73,8 @@ const PAGE = `\`\`\`\`marble-visual page
   <script type="application/json" data-marble-schema>{"fields":{"km":{"type":"number","min":1,"max":42,"step":1},"pace":{"type":"number","min":3,"max":9,"step":0.25}}}<\/script>
   <input class="token" id="km" type="number" data-marble-bind="km" aria-label="Distance in km"> km takes <output id="mins" data-marble-calc="round(km * pace)"></output> minutes.
 </p>
+<aside class="note"><b>Where the pace comes from</b> <a id="src" href="https://example.com/pace">A pace chart</a></aside>
+<p>Walk between sets: <button class="timer" id="rest" data-timer="0:03">0:03</button>.</p>
 <div class="ask"><p>Plan the week around it?</p><button data-answer="Yes, plan the week.">Yes</button></div>
 \`\`\`\`
 
@@ -418,6 +420,15 @@ test('an answer written as a page is set flush, in the page sheet, and its parts
   await inside.locator('#km').fill('21');
   await inside.locator('#km').dispatchEvent('change');
   assert.equal(await poll(() => mins.textContent(), '116'), '116');
+  // One serif throughout: the parts too.
+  assert.doesNotMatch(await inside.locator('#rest').evaluate((el) => getComputedStyle(el).fontFamily), /sans-serif/i);
+  // The page kit: a timer counts down when pressed.
+  await inside.locator('#rest').click();
+  assert.equal(await poll(async () => /^0:0[0-2]$/.test((await inside.locator('#rest').textContent()).trim()), true), true);
+  // A source in a margin note opens through the host, in a new tab.
+  await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+  await inside.locator('#src').click();
+  assert.equal(await poll(() => page.evaluate(() => window.__opened[0] || ''), 'https://example.com/pace'), 'https://example.com/pace');
   // A four-backtick fence is a fence, and the Sources line after it is the chat's own.
   const message = view.locator('.msg.agent').last();
   assert.equal((await message.innerText()).includes('marble-visual'), false);

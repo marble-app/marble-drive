@@ -210,6 +210,8 @@ test('an answer is written as a page: talk and parts together, a line kept a lin
   assert.match(text, /question answered by a press/);
   assert.match(text, /data-marble-part/, 'parts that change are Marble records, not script');
   assert.match(text, /A reply is not a build/);
-  assert.match(text, /Sources line and any pictures/);
+  assert.match(text, /links inside the page, in the notes and captions that name them/, 'a page carries its sources beside what they back');
+  assert.match(text, /button class="timer" data-timer/, 'a wait is a real timer');
+  assert.match(text, /data-marble-schema="todo"/, 'a checklist schema carries the list name');
   assert.doesNotMatch(text, /Keep it tight: most answers/);
 });
