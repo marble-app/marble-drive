@@ -69,7 +69,10 @@ echo "$NAME" >>"$APP/history"
 # releases in a morning, none restarted, pruned the one the PC was serving).
 running_releases() {
   if [[ -d /proc/self ]]; then
-    for cwd in /proc/[0-9]*/cwd; do readlink "$cwd" 2>/dev/null; done
+    # `|| true`: a process this user cannot read (or one gone mid-loop) fails
+    # its readlink, and under pipefail the last one failing ended the whole
+    # release here, after `current` moved but before any restart (2026-12-11).
+    for cwd in /proc/[0-9]*/cwd; do readlink "$cwd" 2>/dev/null || true; done
   else
     lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'
   fi | sed -n "s|^$APP/releases/\([^/]*\).*|\1|p" | sort -u
