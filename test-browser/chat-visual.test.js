@@ -64,6 +64,20 @@ const TALL = `Long.
 <div style="height: 1400px; background: var(--paper-2); border-radius: 8px"></div>
 \`\`\``;
 
+// An answer written as a page: the opening line, the answer as headline, and a
+// value inside a sentence that the drive's records runtime keeps worked out.
+const PAGE = `\`\`\`\`marble-visual page
+<p class="say">I set it for 10 km; change it and the time follows.</p>
+<h1>About 55 minutes at 5:30 a kilometre</h1>
+<p data-marble-part="run" data-km="10" data-pace="5.5">
+  <script type="application/json" data-marble-schema>{"fields":{"km":{"type":"number","min":1,"max":42,"step":1},"pace":{"type":"number","min":3,"max":9,"step":0.25}}}<\/script>
+  <input class="token" id="km" type="number" data-marble-bind="km" aria-label="Distance in km"> km takes <output id="mins" data-marble-calc="round(km * pace)"></output> minutes.
+</p>
+<div class="ask"><p>Plan the week around it?</p><button data-answer="Yes, plan the week.">Yes</button></div>
+\`\`\`\`
+
+Sources · [A pace chart](https://example.com/pace)`;
+
 const half = OPTIONS.length - 60;
 
 const SCRIPTS = {
@@ -71,6 +85,7 @@ const SCRIPTS = {
   widget: [{ say: WIDGET }],
   hostile: [{ say: HOSTILE }],
   tall: [{ say: TALL }],
+  page: [{ say: PAGE }],
   // The same message, arriving in pieces, cut in the middle of the visual.
   stream: [{ stream: [OPTIONS.slice(0, 40), OPTIONS.slice(40, half)], every: 120 }, { sleep: 700 }, { say: OPTIONS }],
   code: [{ say: 'A diagram.\n\n```marble-visual Shape\n<svg viewBox="0 0 100 20"><rect x="1" y="1" width="98" height="18" rx="4" fill="none" stroke="var(--accent-ink)"/></svg>\n```' }],
@@ -380,4 +395,32 @@ test('two visuals in one message each answer for themselves', async () => {
   // The card that was not pressed does not claim to have been.
   const sent = await view.locator('.visual-sent').evaluateAll((els) => els.map((el) => !el.hidden));
   assert.deepEqual(sent, [false, true]);
+});
+
+test('an answer written as a page is set flush, in the page sheet, and its parts work', async () => {
+  const { page, view, errors } = await mount();
+  await sendFrom(view, 'script:page');
+  await view.locator('.turn-footer[data-status="completed"]').waitFor();
+  const card = view.locator('.visual[data-page]');
+  await card.waitFor();
+  // No card around it and no caption over it: the page is the reply.
+  const frame = view.locator('.visual-frame');
+  assert.equal(await frame.evaluate((el) => getComputedStyle(el).borderTopWidth), '0px');
+  assert.equal(await card.locator('.visual-head').isVisible(), false);
+  // The page sheet: the answer as a headline, the opening line in the reading voice.
+  const inside = frameOf(page);
+  await inside.locator('h1').waitFor();
+  assert.match(await inside.locator('h1').textContent(), /55 minutes/);
+  assert.match(await inside.locator('p.say').evaluate((el) => getComputedStyle(el).fontFamily), /serif/i);
+  // The records runtime is in the frame: the value in the sentence drives the sum.
+  const mins = inside.locator('#mins');
+  assert.equal(await poll(() => mins.textContent(), '55'), '55');
+  await inside.locator('#km').fill('21');
+  await inside.locator('#km').dispatchEvent('change');
+  assert.equal(await poll(() => mins.textContent(), '116'), '116');
+  // A four-backtick fence is a fence, and the Sources line after it is the chat's own.
+  const message = view.locator('.msg.agent').last();
+  assert.equal((await message.innerText()).includes('marble-visual'), false);
+  assert.equal(await message.locator('.md-sources').count(), 1);
+  assert.deepEqual(errors, []);
 });

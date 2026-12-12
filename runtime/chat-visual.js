@@ -31,6 +31,15 @@ export function readVisualInfo(info) {
   return { caption: rest };
 }
 
+// A fence is three or more backticks (or tildes), as in any markdown; an
+// agent that writes four so a block can hold three is writing a fence too. It
+// closes on a bare run of the same mark at least as long.
+export const FENCE_OPEN = /^\s*(`{3,}|~{3,})(.*)$/;
+export const closesFence = (line, opener) => {
+  const m = /^\s*(`{3,}|~{3,})\s*$/.exec(String(line));
+  return Boolean(m) && m[1][0] === opener[0] && m[1].length >= opener.length;
+};
+
 /** What the live message shows while a visual is still arriving: the text
  *  around the fences, and how many visuals are on their way. A half-written
  *  block must never reach the log as raw markup. */
@@ -39,13 +48,13 @@ export function maskStreamingVisuals(raw) {
   const kept = [];
   let visuals = 0;
   for (let i = 0; i < lines.length; i += 1) {
-    const fence = /^\s*```(.*)$/.exec(lines[i]);
-    if (!fence || !readVisualInfo(fence[1])) {
+    const fence = FENCE_OPEN.exec(lines[i]);
+    if (!fence || !readVisualInfo(fence[2])) {
       kept.push(lines[i]);
       continue;
     }
     visuals += 1;
-    for (i += 1; i < lines.length && !/^\s*```/.test(lines[i]); i += 1);
+    for (i += 1; i < lines.length && !closesFence(lines[i], fence[1]); i += 1);
   }
   return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), visuals };
 }
@@ -265,9 +274,11 @@ export function visualDocument({ source = '', tokens = {}, dark = false, flush =
 
 // ------------------------------------------------------------------ the page
 
-/** What a page answer is set in: the reading column and the layout parts the
- *  answer guidance names (server/agent/answer-looks.js) — beside, round, wide,
- *  margin notes, inline, rows, steps, a walk, the ask and Show it as. */
+/** What a page answer is set in: the mockups' look (the agent's words as
+ *  reading text, the parts in the interface's type) and the layout parts the
+ *  answer guidance names (server/agent/answer-looks.js): the opening line, the
+ *  answer as headline, beside, round, wide, margin notes, values inside
+ *  sentences, rows, steps, a walk, cards, the pick, chips, checklists, the ask. */
 export const PAGE_CSS = `
 /* The answer page: what a marble-page block (and a placed card) is set in.
    The frame's base sheet is the chat's; this adds the reading column and the
@@ -346,6 +357,55 @@ ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-lef
   /* A table wider than a phone scrolls inside itself instead of crushing its columns. */
   table { display: block; overflow-x: auto; font-size: .86em; }
   th, td { min-width: 6.5em; }
+}
+
+/* ======== v3: the mockups' look (Prompting Marble v2 gallery) ========
+   The agent's words read as a page (a serif reading voice); the parts use
+   the interface's sans with small quiet labels. */
+:root { --read: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --uix: var(--ui-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); }
+.marble-fit { font: 15px/1.6 var(--read); }
+.marble-fit > p, .marble-fit > ul, .marble-fit > ol:not(.steps), .marble-fit li, .marble-fit blockquote { font-family: var(--read); }
+p.say { margin: 0 0 1rem; font: 15.5px/1.55 var(--read); color: var(--ink); max-width: 42rem; }
+h1 { margin: 0 0 .3rem; font: 400 1.6rem/1.2 var(--read); letter-spacing: -.012em; text-wrap: balance; }
+p.dek { margin: -.05rem 0 1rem; font: 15px/1.5 var(--read); color: var(--muted); }
+h2 { font: 600 13px/1.3 var(--uix); color: var(--muted); margin: 1.4em 0 .45em; letter-spacing: 0; }
+.k { display: block; margin: 0 0 .4rem; font: 600 12.5px/1.3 var(--uix); color: var(--muted); }
+figure, figcaption, table, .card, .pick, .row, .walk, ol.steps, aside.note, button, input, select, .chips, .checks, .ui { font-family: var(--uix); }
+figcaption { font-style: italic; font-family: var(--read); }
+ol.steps > li { font: 14px/1.5 var(--uix); }
+aside.note { border-top: 0; padding-top: 0; font-size: 12.5px; }
+aside.note b, aside.note strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: .1rem; }
+.card { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.pick { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line)); border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.card > :last-child, .pick > :last-child { margin-bottom: 0; }
+/* A value inside a sentence: reads as text, changes like a control. */
+input.token { display: inline-block; width: 4.2ch; min-width: 3ch; padding: 0 .2rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); text-align: center; -moz-appearance: textfield; }
+input.token::-webkit-inner-spin-button, input.token::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input.token:focus { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+input.token.wide { width: 6ch; }
+.swatch { display: inline-block; width: .95em; height: .95em; border-radius: 3px; vertical-align: -.12em; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: 999px; font: 600 12px var(--uix); color: var(--accent-ink); vertical-align: .05em; }
+/* Buttons: outlined; the one main action filled. */
+button, .ask button, nav.show-as button { display: inline-flex; align-items: center; min-height: 30px; margin: 0 .35rem .35rem 0; padding: 0 .8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 500 12.5px var(--uix); cursor: pointer; }
+button:hover { background: var(--paper-2); }
+button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button.primary:hover { background: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
+button[aria-pressed="true"], button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .7rem; }
+.chips button { margin: 0; }
+.ask { margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+.ask p { margin: 0 0 .55rem; font: 15px/1.5 var(--read); font-weight: 400; }
+/* A checklist: round marks, ticked in the accent. */
+.checks { list-style: none; padding: 0; margin: .2rem 0 1rem; }
+.checks > li { display: flex; gap: .55rem; align-items: flex-start; padding: .38rem 0; border-bottom: 1px solid var(--line); font: 13.5px/1.45 var(--uix); margin: 0; }
+.checks input[type="checkbox"], [data-marble-records] input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 16px; height: 16px; margin: 2px 0 0; border: 1.5px solid var(--faint); border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
+.checks input[type="checkbox"]:checked, [data-marble-records] input[type="checkbox"]:checked { background: var(--accent-ink); border-color: var(--accent-ink); }
+.checks input[type="checkbox"]:checked::after, [data-marble-records] input[type="checkbox"]:checked::after { content: ''; width: 7px; height: 4px; margin-top: -2px; border: solid var(--card); border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg); }
+.checks li:has(input:checked) span, [data-marble-records] li:has(input:checked) [data-marble-field] { color: var(--muted); }
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+pre { margin: .3rem 0 1rem; padding: .8rem .9rem; background: var(--paper-2); border-radius: 12px; font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
+@media (max-width: 560px) {
+  h1 { font-size: 1.35rem; }
 }
 `;
 

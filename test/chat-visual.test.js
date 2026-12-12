@@ -10,6 +10,7 @@ import {
   isDark,
   maskStreamingVisuals,
   pageDocument,
+  closesFence,
   readVisualInfo,
   withoutRepeat,
   readVisualMessage,
@@ -143,4 +144,20 @@ test('a page that repeats the paragraph above it drops its copy, and nothing els
   assert.equal(withoutRepeat(page, 'Here is how to fix it, step by step, from the top.'), page);
   assert.equal(withoutRepeat(page, ''), page);
   assert.equal(withoutRepeat('<figure></figure><p>Swap the cable first. Many USB-C cables only charge.</p>', 'Swap the cable first. Many USB-C cables only charge.'), '<figure></figure><p>Swap the cable first. Many USB-C cables only charge.</p>', 'only an opening paragraph is a repeat');
+});
+
+test('a fence of four backticks is a fence, and closes only on four or more', () => {
+  const four = 'Here.\n````marble-visual page\n<p>Says ```x``` inside.</p>\n```\n<p>still the page</p>\n````\nAfter.';
+  assert.deepEqual(maskStreamingVisuals(four), { text: 'Here.\nAfter.', visuals: 1 });
+  assert.equal(closesFence('````', '````'), true);
+  assert.equal(closesFence('```', '````'), false, 'a shorter run is part of the block');
+  assert.equal(closesFence('`````', '````'), true);
+  assert.equal(closesFence('~~~', '```'), false, 'tildes do not close backticks');
+  assert.equal(closesFence('``` js', '```'), false, 'a closing fence carries no info');
+  assert.deepEqual(maskStreamingVisuals('~~~marble-visual\n<b>x</b>\n~~~'), { text: '', visuals: 1 });
+});
+
+test('the page is set the way the mockups are: reading voice, the answer as headline, values in sentences', () => {
+  const doc = pageDocument({ source: '<p class="say">Hi.</p><h1>About 59 g</h1>' });
+  for (const rule of ['p.say', 'h1 {', 'input.token', '.ask {', '.pick {', '.checks', 'button.primary']) assert.ok(doc.includes(rule), rule);
 });
