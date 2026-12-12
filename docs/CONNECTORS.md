@@ -65,7 +65,7 @@ public https address the sign-in server can fetch, and a drive behind its gate
 has none. Every server in the catalog that signs clients up
 still offers registration (checked 2026-12-04).
 
-**OAuth with a client the owner made.** Google and Asana do not sign clients
+**OAuth with a client the owner made.** Google, Asana and Spotify do not sign clients
 up. The owner makes an OAuth client there once and pastes its ID and secret
 into the form. It is kept under `client:<service>` and used for every account
 of that service. The form shows the redirect address to register. Register
@@ -136,6 +136,29 @@ OAuth & Permissions into the form.
 GitHub's remote server is `https://api.githubcopilot.com/mcp/`. Make a
 fine-grained personal access token with the repositories and permissions
 agents should have. Use one token per GitHub account.
+
+### Spotify
+
+Spotify's own MCP server is `https://mcp-gateway-external-pilot.spotify.net/mcp`.
+It is a pilot, with no developer page from Spotify yet (as of 2026-12-11). It
+signs in at accounts.spotify.com, which lets no app sign itself up and does
+not read Client ID Metadata Documents, so the owner makes an app first:
+
+1. At developer.spotify.com/dashboard, create an app that uses the Web API.
+2. Add the redirect address the form shows. Spotify takes plain http only
+   at a loopback IP, so on the PC that is
+   `http://127.0.0.1:4401/connections/callback`. It refuses `localhost`, so
+   open the drive at 127.0.0.1 to sign in.
+3. Paste the app's client ID into Settings › Connectors › Spotify. The
+   secret can stay empty: the sign-in uses PKCE.
+
+An app in Spotify's Development Mode lets in only the account that made it
+and the accounts listed under its User Management. To connect another
+Spotify account, add it there first. The sign-in asks for the scopes the
+server lists (playback state and control, library, follows, private
+playlists). The server may only take sign-ins from apps it knows. If the
+sign-in works but its tools are refused, that is the reason, and only
+Spotify can change it.
 
 ### Anything else
 
