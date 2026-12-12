@@ -155,6 +155,13 @@ const RUNTIME = {
   // The Drive's extension to it. Everything a Drive needs that a single
   // document does not — see docs/CARRIER-DRIVE.md.
   'drive.js': () => path.join(REPO, 'runtime', 'drive.js'),
+  // Copy and paste a part of any app (runtime/parts.js), and what it loads:
+  // Marble's parts tools, which wire nothing, and the records runtime, which
+  // a paste writes into the file it lands in when the part needs it. Neither
+  // bundle is injected; the file carries what it runs.
+  'parts.js': () => path.join(REPO, 'runtime', 'parts.js'),
+  'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
+  'marble-records.js': () => enginePath('lib/records/marble-records.js'),
   // Where each tab is looking is that tab's own: a view switched in one tab
   // is saved, and moves no other tab (runtime/looks.js).
   'looks.js': () => path.join(REPO, 'runtime', 'looks.js'),
@@ -635,6 +642,10 @@ export async function createDrive(config, { log = console, agentProviders = null
     // Someone who came by a share link gets the page and nothing of the
     // drive around it: no shell, no agents, no console. share.js says what
     // their link lets them do, and keeps a read-only page read-only.
+    // The owner's copy and paste of parts; not a share link's visitor's.
+    if (!visit) {
+      tags += `\n<script src="${runtimeUrl('parts.js')}" data-tools="${runtimeUrl('marble-parts.js')}" data-records="${runtimeUrl('marble-records.js')}" data-marble-transient></script>`;
+    }
     if (visit) {
       tags += `\n<script src="${runtimeUrl('sight.js')}" data-marble-transient></script>`;
       tags += `\n<script src="${runtimeUrl('collab.js')}" data-marble-transient></script>`;

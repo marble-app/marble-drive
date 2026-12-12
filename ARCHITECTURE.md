@@ -88,6 +88,15 @@ two hosts render the same file identically. The mark is not injected either — 
 is spliced into the document at build time, which is why a downloaded `.mrbl`
 opened from a file:// URL still has an icon in the tab.
 
+Copying a part of one app and pasting it into another keeps to this
+(`runtime/parts.js`, with Marble's `lib/records`). Copying is the Drive's tool,
+like Describe: it reads the page and writes nothing. A paste is an insert into
+the file it lands in, checked unless the owner copied it in this drive. When the
+part holds records and that file carries no records runtime, the paste writes
+the runtime into the file, so the file still carries everything it runs, and no
+page is given behaviour it did not ask for. A note takes a part as one of its
+blocks, through its own paste.
+
 One exception, asked for by the document: a page written in DPML says which
 version of DPML's kit it is drawn by (`<meta name="dpml" content="2.3">`), and
 when the host has that version it serves the kit at
