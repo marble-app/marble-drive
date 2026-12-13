@@ -254,6 +254,10 @@ const RUNTIME = {
   'build-history.js': () => path.join(REPO, 'runtime', 'build-history.js'),
   // Variations: the version pill and the compare surface for a <marble-alt>.
   'agent-variations.js': () => path.join(REPO, 'runtime', 'agent-variations.js'),
+  // A chat kept as a file (server/agent/chat-files.js): set as a chat for
+  // anyone, and opened on the live conversation for the owner.
+  'chat-file.css': () => path.join(REPO, 'runtime', 'chat-file.css'),
+  'chat-file.js': () => path.join(REPO, 'runtime', 'chat-file.js'),
   // The shell: ⌘J's tree, bar and chat around whatever document is open.
   'shell.js': () => path.join(REPO, 'runtime', 'shell.js'),
 };
@@ -650,6 +654,10 @@ export async function createDrive(config, { log = console, agentProviders = null
     if (!visit) {
       tags += `\n<script src="${runtimeUrl('parts.js')}" data-tools="${runtimeUrl('marble-parts.js')}" data-records="${runtimeUrl('marble-records.js')}" data-marble-transient></script>`;
     }
+    // A chat kept as a file (server/agent/chat-files.js) is set as a chat for
+    // anyone who opens it, a share link's visitor included.
+    const chatFile = /<meta\s+name="marble-conversation"/i.test(source);
+    if (chatFile) tags += `\n<link rel="stylesheet" href="${runtimeUrl('chat-file.css')}" data-marble-transient>`;
     if (visit) {
       tags += `\n<script src="${runtimeUrl('sight.js')}" data-marble-transient></script>`;
       tags += `\n<script src="${runtimeUrl('collab.js')}" data-marble-transient></script>`;
@@ -676,6 +684,8 @@ export async function createDrive(config, { log = console, agentProviders = null
       tags += `\n<script src="${runtimeUrl('agent-folders.js')}" data-marble-transient></script>`;
       tags += `\n<script src="${runtimeUrl('agent-phone.js')}" data-marble-transient></script>`;
       tags += `\n<script src="${runtimeUrl('agent-usage-charts.js')}" data-marble-transient></script>`;
+      // The owner's chat file opens on the live chat, where it goes on.
+      if (chatFile) tags += `\n<script src="${runtimeUrl('chat-file.js')}" data-marble-transient></script>`;
     }
     // Where a part can be seen, for every layer drawn over the page.
     tags += `\n<script src="${runtimeUrl('sight.js')}" data-marble-transient></script>`;

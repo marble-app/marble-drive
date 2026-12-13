@@ -251,6 +251,8 @@ export function createAlive({
           target: run.path,
           title: run.title,
           selection: [run.scope ?? run.id],
+          // A run nobody asked: it stays out of Chats/ (server/agent/chat-files.js).
+          run: true,
         });
         startedAt.set(tr.key, t);
         going.add(tr.key);

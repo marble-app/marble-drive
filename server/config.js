@@ -264,6 +264,10 @@ export function loadConfig(env = process.env) {
     // On, because the alternative is a board of prompt fragments; a switch,
     // because it spawns a CLI of its own and a test host wants none of that.
     agentNaming: bool('MARBLE_DRIVE_AGENT_NAMING', true),
+    // Whether every chat is also kept as a file in Chats/, its turns filed
+    // as they end (server/agent/chat-files.js). On; a switch, so a drive can
+    // keep its chats in the agent store alone.
+    chatFiles: bool('MARBLE_DRIVE_CHAT_FILES', true),
     // Which model writes those names. Small and fast on purpose.
     agentNamingModel: str('MARBLE_DRIVE_AGENT_NAMING_MODEL', 'haiku'),
     // Whether a small model draws each turn's progress widget while it runs

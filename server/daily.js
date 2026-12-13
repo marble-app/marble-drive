@@ -90,7 +90,8 @@ export function createDaily({
       done = date;
       return null;
     }
-    const { id } = await start({ prompt, target, title });
+    // A run nobody asked: it stays out of Chats/ (server/agent/chat-files.js).
+    const { id } = await start({ prompt, target, title, run: true });
     done = date;
     log.log?.(`[day] started ${prompt} → ${target} for ${date} (${id})`);
     return id;
