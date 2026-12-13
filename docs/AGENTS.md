@@ -608,6 +608,29 @@ the settings panel writes them to `.agent-keys.local` (gitignored) or
 `MARBLE_DRIVE_AGENT_KEYS`. `GET /agent/settings` says whether a key is set, never
 the value. Backups of `.marble/` therefore do not take them.
 
+### Every chat is also a file
+
+What a person reads of a chat is kept as a document of its own, in `Chats/`
+(`server/agent/chat-files.js`). The host makes `Chats/<title>.mrbl` at a
+chat's first message, never for one opened and closed unused, and files each
+turn into it when the turn ends: the prompt, and the agent's words, the last of
+them its answer. A turn is one insert from the conversation's own client
+(`agent:<id>`), so History lists it. The store above still runs the chat; the
+file is what it said.
+
+The conversation keeps the file's path in `meta.json` as `file`. A title from
+the namer or the person renames the file, archiving moves it to
+`Chats/Archived` and back, and a file the person moves or renames in the Drive
+takes the chat with it, its title included. A file put in the Trash is not made
+again. Scheduled runs get no file: `startRun({ run: true })`, which
+`server/daily.js` and `server/alive.js` pass, and any "Kept alive" title.
+
+Opened by its owner with agents on, a chat file shows the live chat, the same
+`<marble-conversation>` the drawer draws (`runtime/chat-file.js`). The page is
+aimed at the chat's target, so a reply sent there works on the app the chat is
+about, not on the file. Anyone else sees the filed turns, set as a chat
+(`runtime/chat-file.css`). `MARBLE_DRIVE_CHAT_FILES=0` turns it off.
+
 ## Providers
 
 | id | runs | boundary |

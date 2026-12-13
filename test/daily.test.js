@@ -49,7 +49,7 @@ test('nothing starts before the hour, and one run starts at it', async () => {
   assert.equal(state.started.length, 0);
   state.now = at('06:30');
   await daily.nudge();
-  assert.deepEqual(state.started, [{ prompt: '/my-day', target: "Bryan's Days/today", title: DAY_TITLE }]);
+  assert.deepEqual(state.started, [{ prompt: '/my-day', target: "Bryan's Days/today", title: DAY_TITLE, run: true }]);
   state.now = at('09:00');
   await daily.nudge();
   assert.equal(state.started.length, 1);

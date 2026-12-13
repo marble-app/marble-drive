@@ -448,13 +448,16 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
    *  default agent, named, and sent one prompt aimed at `target`. For work the
    *  host starts on its own (server/daily.js, server/alive.js), which may
    *  aim it at elements of the target as a selection would. */
-  async function startRun({ prompt, target, title = null, project = null, selection = [], surface = null }) {
+  async function startRun({ prompt, target, title = null, project = null, selection = [], surface = null, run = false }) {
     const settings = await store.settings();
     const made = await startConversation({ provider: await runnableDefault(settings), project });
     if (made.error) throw Object.assign(new Error(made.error), { status: made.status });
     const { id } = made.summary;
-    if (title) {
-      await store.updateConversation(id, { title, titleAuto: false });
+    // `run`: the host's own schedule started this, not a person, so it is
+    // kept in the store and never filed as a chat (chat-files.js). Marked
+    // before the first message, which is when a chat's file is made.
+    if (title || run) {
+      await store.updateConversation(id, { ...(title ? { title, titleAuto: false } : {}), ...(run ? { run: true } : {}) });
       hub.publish(id, { type: 'meta' }, await store.summary(id));
     }
     const turn = await runner.send(id, {

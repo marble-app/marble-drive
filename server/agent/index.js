@@ -27,6 +27,7 @@ import { runCommand } from './providers/exec.js';
 import { pickEnv } from './env.js';
 import { createCodexSignIn } from './codex-signin.js';
 import { nameConversation } from './namer.js';
+import { createChatFiles } from './chat-files.js';
 import { drawWithCli } from './drawer.js';
 import { shootSketches } from '../build/shots.js';
 import { writeOffer } from './offer.js';
@@ -344,6 +345,21 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
 
   await runner.boot();
 
+  // Every chat is also a file in Chats/ (chat-files.js): made at its first
+  // message, each turn filed as it ends, renamed and shelved with the chat.
+  // It hears what the agents publish, so nothing in the runner waits on it.
+  const chatFiles = config.chatFiles === false ? null : createChatFiles({
+    agentStore,
+    driveStore: store,
+    createDocument,
+    writeOps,
+    moveDocument,
+    freePath: freePath ?? (async (wanted) => wanted),
+    publish: (id, event, summary) => hub.publish(id, event, summary),
+    log,
+  });
+  if (chatFiles) hub.watch((summary, event) => chatFiles.hear(summary, event));
+
   // The ears and the voice (docs/AGENTS.md, "Voice"): OpenAI's, on the key
   // the drive keeps for Codex. A drive with no OpenAI key has no voice; one
   // whose agents run on the owner's login does not borrow the owner's.
@@ -505,9 +521,14 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
      *  where it went, so the next turn writes to the document and not to its
      *  old address. `at` maps an old path to its new one, or null. */
     builds,
+    /** Chats kept as files (chat-files.js), or null where they are not. */
+    chatFiles,
     async followMove(at) {
       await builds.move(at).catch((err) => log.error(`[builds] ${err.message}`));
-      for (const summary of [...await agentStore.conversations(), ...await agentStore.conversations({ archived: true })]) {
+      const every = [...await agentStore.conversations(), ...await agentStore.conversations({ archived: true })];
+      // A chat's own file moved: the chat goes with it.
+      await chatFiles?.followMove(at, every).catch((err) => log.error(`[chats] ${err.message}`));
+      for (const summary of every) {
         const next = at(summary.target);
         if (!next) continue;
         await agentStore.updateConversation(summary.id, { target: next });
@@ -517,6 +538,8 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     async close() {
       routes.close();
       await runner.close();
+      // The last turns' files are written before the host lets go of the drive.
+      await chatFiles?.idle().catch((err) => log.error(`[chats] ${err.message}`));
       hub.close();
       await lock.release();
     },
