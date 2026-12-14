@@ -7,6 +7,11 @@
 // app adds is the frame: tabs in the title bar, windows that come back where
 // they were, the Mac's menus and shortcuts, and signing in with your passkey.
 //
+// The tabs are the drive's own frame (runtime/frame.js, Marble around Home):
+// Home pinned first, back, forward and reload, and a dot on each tab whose
+// chat is working or waiting on you, read from one stream for the whole app
+// (lib/agents.js). They run along the top or down the side.
+//
 // Pages load from the drive's own address. Later phases put a cache and Keep
 // offline between them and the PC, on that same address.
 
@@ -15,6 +20,7 @@ const { app, clipboard, Menu, ipcMain, nativeTheme, powerMonitor, session, shell
 const { Store } = require('./lib/store');
 const { Offline } = require('./lib/offline');
 const { DriveWindow } = require('./lib/window');
+const { AgentWatch } = require('./lib/agents');
 const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
 const { buildMenu } = require('./lib/menu');
@@ -70,13 +76,43 @@ class Controller {
     this.offline.on('changed', () => this.offlineChanged());
     this.offline.on('online', (shown) => {
       // Tabs that were showing a kept copy load the PC's, now it answers.
-      for (const w of this.windows) for (const t of w.tabs) if (!t.local && t.fromKept(shown)) t.view.webContents.reload();
+      for (const w of this.windows) for (const t of w.all()) if (!t.local && !t.pending && t.fromKept(shown)) t.view.webContents.reload();
     });
     this.offline.start();
     powerMonitor.on('resume', () => this.offline.check());
 
+    // What the drive's chats are doing, for the dots on the tabs.
+    this.agents = new AgentWatch({
+      origin: () => this.origin,
+      fetch: (url, init = {}) => this.driveFetch(url, init),
+      idle: () => powerMonitor.getSystemIdleTime(),
+      log: (line) => console.log(line),
+    });
+    this.agents.homeDoc = () => this.launcherDoc();
+    let painting = null;
+    this.agents.on('changed', () => {
+      clearTimeout(painting);
+      painting = setTimeout(() => {
+        for (const w of this.windows) w.changed();
+      }, 60);
+    });
+    if (this.origin) this.agents.start();
+    powerMonitor.on('resume', () => this.agents.alive());
+
     Menu.setApplicationMenu(buildMenu(this));
     this.restore();
+  }
+
+  /** A request to the drive from the app itself, with this Mac's key, past
+   *  what it keeps offline (lib/offline.js): a live stream is never kept. */
+  driveFetch(url, init = {}) {
+    const key = this.store.key();
+    return this.session.fetch(url, {
+      ...init,
+      headers: { ...(init.headers ?? {}), ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+      credentials: 'include',
+      bypassCustomProtocolHandlers: true,
+    });
   }
 
   // ---- the drive
@@ -94,8 +130,61 @@ class Controller {
     }
   }
 
+  /** The Drive, at the drive's front door. */
   home() {
     return this.origin ? `${this.origin}/` : null;
+  }
+
+  /** Home, the drive's launcher (Marble around Home): the Chat page until it
+   *  is renamed Home in stage 5, after which its old address still lands. */
+  launcherDoc() {
+    return this.store.data.launcher || process.env.MARBLE_DESKTOP_HOME || 'Chat';
+  }
+
+  launcher() {
+    return this.origin ? `${this.origin}/a/${this.launcherDoc().split('/').map(encodeURIComponent).join('/')}` : null;
+  }
+
+  /** Whether a URL is Home's page (any hash, any query). */
+  isHome(url) {
+    const home = this.launcher();
+    if (!home) return false;
+    try {
+      const at = new URL(url);
+      return at.origin === this.origin && decodeURIComponent(at.pathname) === decodeURIComponent(new URL(home).pathname);
+    } catch {
+      return false;
+    }
+  }
+
+  /** The drive paths open in a tab in any window, Home's aside. */
+  openDocs() {
+    const open = new Set();
+    for (const w of this.windows) for (const t of w.tabs) if (t.doc) open.add(t.doc);
+    return open;
+  }
+
+  /** Tabs down the side or along the top, for every window on this Mac. */
+  tabsOnSide() {
+    return Boolean(this.store?.data.tabsOnSide);
+  }
+
+  setTabsOnSide(on) {
+    this.store.data.tabsOnSide = Boolean(on);
+    this.store.saveSoon();
+    for (const w of this.windows) {
+      w.layout();
+      w.changed();
+    }
+    const item = Menu.getApplicationMenu()?.getMenuItemById('tabs-side');
+    if (item) item.checked = Boolean(on);
+  }
+
+  /** The drive changed (another one, or signed in): every Home opens the new
+   *  one's, and the dots are read from it. */
+  driveChanged() {
+    for (const w of this.windows) w.resetHome();
+    this.agents?.restart();
   }
 
   /** A page's favicon as a data URL the strip can draw, fetched with the
@@ -122,14 +211,16 @@ class Controller {
       this.newWindow({ welcome: true });
       return;
     }
-    const saved = this.store.windows.filter((w) => w.tabs?.length);
+    const saved = this.store.windows.filter((w) => w.tabs?.length || w.home !== undefined);
     if (!saved.length) {
       this.newWindow();
       return;
     }
     for (const w of saved) {
-      const tabs = w.tabs.filter((url) => this.isDrive(url));
-      this.addWindow(new DriveWindow(this, { bounds: w.bounds, tabs: tabs.length ? tabs : [this.home()], active: w.active }));
+      // Home is every window's own; a tab saved on Home's page before Home
+      // was pinned is Home now.
+      const tabs = (w.tabs ?? []).filter((url) => this.isDrive(url) && !this.isHome(url));
+      this.addWindow(new DriveWindow(this, { bounds: w.bounds, tabs, active: w.active, home: Boolean(w.home) }));
     }
   }
 
@@ -144,10 +235,12 @@ class Controller {
     this.order = [w, ...this.order.filter((o) => o !== w)];
   }
 
+  /** A window: on Home, with the cursor in its box, or on `url` beside it. */
   newWindow({ welcome = false, url = null } = {}) {
     const w = this.addWindow(new DriveWindow(this, {}));
     if (welcome || !this.origin) w.open(null, { local: 'welcome' });
-    else w.open(url ?? this.home());
+    else if (url) w.open(url);
+    else w.goHome();
     return w;
   }
 
@@ -156,11 +249,33 @@ class Controller {
     return [...this.windows].at(-1) ?? null;
   }
 
+  /** A page in a new tab; with none, Home with the cursor in its box, where
+   *  anything starts (decision 5: + and ⌘T). */
   newTab(url = null) {
     const w = this.current();
     if (!w) return this.newWindow({ url });
     if (!this.origin) return w.open(null, { local: 'welcome' });
-    return w.open(url ?? this.home());
+    if (!url) return w.goHome();
+    return w.open(url);
+  }
+
+  /** Go › Home: Home, in the window in front. */
+  goHome() {
+    const w = this.current();
+    if (!w) return this.newWindow();
+    return w.goHome();
+  }
+
+  /** Go › Drive: the Drive in a new tab, or in place of the open one unless
+   *  that one is Home. */
+  goDrive() {
+    const w = this.current();
+    const home = this.home();
+    if (!home) return null;
+    if (!w) return this.newWindow({ url: home });
+    const open = w.active();
+    if (open && !open.home && !open.local) return open.view.webContents.loadURL(home);
+    return w.open(home);
   }
 
   reopenClosed() {
@@ -215,7 +330,7 @@ class Controller {
   /** Tab › Move to New Window, and Window › Move Tab to New Window: beside
    *  the window it leaves, a step down and right. */
   moveToNewWindow(from, tab) {
-    if (!from || !tab || from.tabs.length < 2) return null;
+    if (!from || !tab || !from.tabs.includes(tab)) return null;
     const b = from.fullScreen ? { width: 1280, height: 820 } : from.win.getNormalBounds();
     const [x, y] = from.win.getPosition();
     from.detach(tab, { focus: false });
@@ -263,7 +378,7 @@ class Controller {
   saveNow() {
     clearTimeout(this.saveTimer);
     if (!this.store) return;
-    const open = [...this.windows].filter((w) => !w.win.isDestroyed()).map((w) => w.snapshot()).filter((s) => s.tabs.length);
+    const open = [...this.windows].filter((w) => !w.win.isDestroyed() && w.homeTab).map((w) => w.snapshot());
     if (open.length) this.store.setWindows(open);
     this.store.saveNow();
   }
@@ -315,7 +430,7 @@ class Controller {
     // A tab can go to a window of its own only from a window with others;
     // windows merge only when there are two.
     const moveTab = menu.getMenuItemById('move-tab');
-    if (moveTab) moveTab.enabled = Boolean(w && w.tabs.length > 1);
+    if (moveTab) moveTab.enabled = Boolean(w && w.active() && w.tabs.includes(w.active()));
     const merge = menu.getMenuItemById('merge-all');
     if (merge) merge.enabled = [...this.windows].filter((o) => !o.win.isDestroyed() && o.tabs.length).length > 1;
   }
@@ -328,7 +443,8 @@ class Controller {
     const origin = signin.originFrom(typed);
     if (!origin) return { error: 'That isn’t a drive address.' };
     this.store.setDrive(origin);
-    this.replaceWelcome(sender, this.home());
+    this.driveChanged();
+    this.replaceWelcome(sender);
     return { ok: true };
   }
 
@@ -375,12 +491,13 @@ class Controller {
       const { origin, key } = await signin.finish(callback);
       this.store.setDrive(origin);
       this.store.setKey(key);
+      this.driveChanged();
       let replaced = false;
       for (const w of this.windows) {
         for (const t of [...w.tabs]) {
           if (t.local === 'welcome') {
-            w.open(this.home(), { after: t });
             w.close(t.id);
+            w.goHome();
             replaced = true;
           } else {
             const next = this.signedInTo(t.url);
@@ -388,6 +505,7 @@ class Controller {
             else t.view.webContents.reload();
           }
         }
+        if (w.homeTab && !w.homeTab.pending) w.homeTab.view.webContents.reload();
       }
       if (!replaced && !this.windows.size) this.newWindow();
       this.current()?.win.focus();
@@ -399,22 +517,24 @@ class Controller {
     }
   }
 
-  replaceWelcome(sender, url) {
+  /** The welcome tab gives way to Home, now there is a drive. */
+  replaceWelcome(sender) {
     for (const w of this.windows) {
       const tab = w.tabs.find((t) => t.view.webContents === sender);
       if (tab) {
-        w.open(url, { after: tab });
         w.close(tab.id);
+        w.goHome();
         return;
       }
     }
-    this.newTab(url);
+    this.newTab();
   }
 
   signOut() {
     this.store.setKey(null);
     this.session.clearStorageData({ storages: ['cookies'] }).catch(() => {});
-    for (const w of this.windows) for (const t of w.tabs) if (!t.local) t.view.webContents.reload();
+    for (const w of this.windows) for (const t of w.all()) if (!t.local && !t.pending) t.view.webContents.reload();
+    this.agents?.restart();
   }
 
   changeDrive() {
@@ -474,8 +594,16 @@ ipcMain.on('tab:select', (e, id) => windowOf(e.sender)?.select(id));
 ipcMain.on('tab:close', (e, id) => windowOf(e.sender)?.close(id));
 ipcMain.on('tab:new', (e) => {
   const w = windowOf(e.sender);
-  if (w && controller.origin) w.open(controller.home());
+  if (w && controller.origin) w.goHome();
 });
+ipcMain.on('tab:home', (e) => {
+  const w = windowOf(e.sender);
+  if (w?.homeTab) w.select(w.homeTab.id);
+});
+ipcMain.on('tab:nav', (e, which) => {
+  if (['back', 'forward', 'reload'].includes(which)) windowOf(e.sender)?.nav(which);
+});
+ipcMain.on('frame:menu', (e) => windowOf(e.sender)?.frameMenu());
 ipcMain.on('tab:move', (e, id, to) => windowOf(e.sender)?.move(id, to));
 ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
 // A tab pulled out of its strip, and where the pointer takes it, in screen

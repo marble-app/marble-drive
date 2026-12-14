@@ -8,13 +8,31 @@ engine the drive is built and tested in, so every page, the drive's sidebar
 and bar, and the agent drawer look and behave exactly as they do in Chrome.
 The app adds the frame around them:
 
-- **Tabs** in the title bar, beside the traffic lights. ⌘T opens the Drive,
-  ⌘W closes, ⌘⇧T brings back the last one closed, ⌘1 to ⌘9 and ⌃Tab move
-  between them, and a tab drags to a new place. A link to another page of
-  the drive that asks for a new window (or "Open in New Tab" on a link) opens
-  beside the page it came from; a link out of the drive opens in your browser.
-  The open tab wears the colour of the drive's own bar on its page, so the
-  two read as one surface.
+- **Tabs** in the title bar, beside the traffic lights, or down the side
+  (View › Tabs on the Side, kept for this Mac). The tabs are the drive's own
+  frame, `runtime/frame.js` and `frame.css` (Marble around Home, stage 3),
+  copied into `ui/` before the app starts, is tested or is built
+  (`scripts/copy-frame.js`), so they draw with no network.
+- **Home** is the first tab, pinned: the drive's launcher (its Chat page until
+  stage 5 renames it Home; `MARBLE_DESKTOP_HOME` names another page). It never
+  closes and never moves, and a link from it opens beside it. ⌘T, + and
+  Go › Home (⌘⇧H) show it with the cursor in its box, since anything starts
+  there; Go › Drive opens the Drive. Its page loads the first time it is shown.
+- **Back, forward and reload** are buttons before the tabs (at the top of the
+  column on the side), on the open tab, and still ⌘[, ⌘] and ⌘R.
+- **A dot on a tab** while its chat works, which breathes, and an amber ring
+  while it waits on you. A tab is a chat's when it shows its file in `Chats/`,
+  or the app the chat is changing. A reply you haven't read sets the tab's title
+  in ink until you look at it. Home counts the chats that wait on you and are
+  open in no tab. The app reads them from one stream of the drive's
+  (`lib/agents.js`: `/agent/conversations`, then `/agent/events?all=1` under a
+  tab id of its own, kept open while someone is at the Mac).
+- ⌘W closes, ⌘⇧T brings back the last one closed, ⌘1 to ⌘9 (⌘1 is Home)
+  and ⌃Tab move between them, and a tab drags to a new place. A link to
+  another page of the drive that asks for a new window (or "Open in New Tab"
+  on a link) opens beside the page it came from; a link out of the drive opens
+  in your browser. The open tab wears the colour of the drive's own bar on its
+  page, so the two read as one surface.
 - **Tabs between windows**, as in Safari and Chrome (`lib/drag.js`). Pull a
   tab down out of the strip and it leaves for a window of its own that
   follows the pointer; let go and the window stays there. Hold it over
@@ -27,7 +45,8 @@ The app adds the frame around them:
   Close Tabs to the Right; the Window menu has Move Tab to New Window and
   Merge All Windows.
 - **Windows** come back at launch where they were, with their tabs, every
-  window that was open when you quit.
+  window that was open when you quit. Each has a Home of its own, which a tab
+  dragged between windows leaves behind.
 - **Signing in.** A first launch asks for the drive's address. "Sign in with
   a passkey", there or on the drive's own sign-in page, opens the drive's
   `/gate/app` page in the Mac's sign-in sheet (ASWebAuthenticationSession,
@@ -101,8 +120,10 @@ another folder, so a test or a second copy doesn't touch yours.
 stand-in for the drive (`test/fake-drive.js`, which refuses a change that
 doesn't come from the drive's own pages, as the drive does): tabs, links,
 restoring, the first launch, the key, a drive that doesn't answer, kept pages
-and folders, edits made offline and sent later, and the Offline tab. On Linux
-run it under `xvfb-run`.
+and folders, edits made offline and sent later, and the Offline tab. Home, the
+buttons, the dots and the tabs on the side are in `test/frame.test.js`; the
+stand-in's chats change with `drive.chat()` and `drive.ask()`. On Linux run it
+under `xvfb-run`.
 
 ## Builds
 

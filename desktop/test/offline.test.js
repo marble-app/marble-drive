@@ -5,7 +5,7 @@
 
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
-const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
+const { launch, state, until, homeReady, strip, tabPage, close, within: test } = require('./helpers');
 
 const offline = (app) => app.evaluate(() => globalThis.marbleDesktop.offline.state());
 const text = async (app, suffix) => (await tabPage(app, suffix)).evaluate(() => document.querySelector('#text')?.textContent);
@@ -25,7 +25,7 @@ test('a page you opened reads from this Mac when the PC stops answering', async 
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     drive.down = true;
     await reload(app);
     await until(async () => (await text(app, '/a/Home')) === 'Written on the PC', 'the kept Home');
@@ -49,7 +49,7 @@ test('a page’s live stream keeps coming once the PC has answered, however long
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     await app.evaluate(() => {
       globalThis.marbleDesktop.offline.wait.read = 1000;
     });
@@ -85,7 +85,7 @@ test('a page kept offline opens with no connection though it was never opened', 
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     await app.evaluate(() => globalThis.marbleDesktop.offline.keepDoc('Notes/Plan', true));
     const kept = await offline(app);
     assert.deepEqual(kept.keptDocs.map((d) => [d.path, d.ready]), [['Notes/Plan', true]]);
@@ -107,7 +107,7 @@ test('a folder kept offline keeps every page in it, and in the folders inside it
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     await app.evaluate(() => globalThis.marbleDesktop.offline.keepFolder('Notes', true));
     const kept = await offline(app);
     assert.deepEqual(kept.keptFolders[0].docs.map((d) => [d.path, d.ready]), [['Notes/Plan', true], ['Notes/Deep/Idea', true]]);
@@ -125,7 +125,7 @@ test('an edit made offline is kept, is there after a reload, and reaches the PC 
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     drive.down = true;
     const page = await tabPage(app, '/a/Home');
     const answer = await post(page, 'b1', [{ type: 'setText', id: 'p1', text: 'Written on a plane' }]);
@@ -162,7 +162,7 @@ test('a page’s changes reach the PC as its own, online and when sent later', a
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     const page = await tabPage(app, '/a/Home');
     const online = await post(page, 'b9', [{ type: 'setText', id: 'p1', text: 'Online' }]);
     assert.equal(online.status, 200, JSON.stringify(online.body));
@@ -179,7 +179,7 @@ test('an edit the PC turns down is listed with its reason, and can be let go', a
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     drive.down = true;
     await post(await tabPage(app, '/a/Home'), 'b2', [{ type: 'setText', id: 'p1', text: 'Too late' }]);
     drive.refuse.add('b2');
@@ -202,7 +202,7 @@ test('the Offline tab lists what is kept and keeps more from the drive’s folde
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await homeReady(app);
     await app.evaluate(() => globalThis.marbleDesktop.openOffline());
     const page = await tabPage(app, '/ui/offline.html');
     await until(async () => (await page.locator('#tree .row').count()) === 3, 'the drive’s top level');

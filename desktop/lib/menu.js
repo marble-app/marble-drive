@@ -35,6 +35,7 @@ function buildMenu(c) {
     {
       label: 'File',
       submenu: [
+        // A new tab is Home, with the cursor in its box: anything starts there.
         { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => c.newTab() },
         { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => c.newWindow() },
         { label: 'Reopen Closed Tab', accelerator: 'CmdOrCtrl+Shift+T', click: () => c.reopenClosed() },
@@ -75,6 +76,8 @@ function buildMenu(c) {
         { label: 'Reload Page', accelerator: 'CmdOrCtrl+R', click: () => page()?.reload() },
         { label: 'Reload Ignoring Cache', accelerator: 'CmdOrCtrl+Shift+R', click: () => page()?.reloadIgnoringCache() },
         { type: 'separator' },
+        { id: 'tabs-side', label: 'Tabs on the Side', type: 'checkbox', checked: c.tabsOnSide(), click: (item) => c.setTabsOnSide(item.checked) },
+        { type: 'separator' },
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => page()?.setZoomLevel(0) },
         { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => page() && page().setZoomLevel(page().getZoomLevel() + 0.5) },
         { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => page() && page().setZoomLevel(page().getZoomLevel() - 0.5) },
@@ -89,7 +92,8 @@ function buildMenu(c) {
       submenu: [
         { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => page()?.navigationHistory.goBack() },
         { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => page()?.navigationHistory.goForward() },
-        { label: 'Drive', accelerator: 'CmdOrCtrl+Shift+H', click: () => c.home() && page()?.loadURL(c.home()) },
+        { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: () => c.goHome() },
+        { label: 'Drive', click: () => c.goDrive() },
       ],
     },
     {

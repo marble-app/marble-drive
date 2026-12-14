@@ -1,35 +1,66 @@
-// One Marble window: the tab strip across the title bar, and under it the page
-// of the tab you are on, exactly as it is on the web (the drive's own sidebar,
-// bar and drawer included). Each tab is a WebContentsView of its own, so a
-// tab you leave keeps its place, its scroll and its unsaved typing.
+// One Marble window: the frame (runtime/frame.js, in ui/strip.html) across
+// the title bar or down the side, and beside it the page of the tab you are
+// on, exactly as it is on the web (the drive's own sidebar, bar and drawer
+// included). Each tab is a WebContentsView of its own, so a tab you leave
+// keeps its place, its scroll and its unsaved typing.
+//
+// Home is the first tab, pinned (Marble around Home, stage 3): the drive's
+// launcher, which it never closes. It is kept apart from `tabs`, the ones you
+// opened, so moving, dragging and saving tabs never touch it. Its page loads
+// the first time it is shown, so a window made by pulling a tab out of
+// another doesn't load a Home nobody looked at.
 
 const path = require('node:path');
 const { BaseWindow, WebContentsView, Menu, nativeTheme } = require('electron');
 
 // The strip's height: the traffic lights sit centred in it.
 const STRIP = 40;
-// Where the first tab starts: after the traffic lights, or near the edge in
-// full screen, where they are hidden (ui/strip.css --inset).
+// The column's width, with the tabs down the side.
+const SIDE = 232;
+// Where the frame starts: after the traffic lights, or near the edge in full
+// screen, where they are hidden (frame.css --inset).
 const INSET = { normal: 84, full: 12 };
+// Where the first tab you opened sits in a new window's frame, past the
+// buttons (82 wide, then 6) and Home (40, then 2) (frame.css): along the strip
+// on top, where a tab stands 33 of its 40; down the column on the side, past
+// the buttons' row (40, then 4) and Home's (32, then 9). A tab pulled out into
+// a window of its own is placed by it, so it sits under the pointer.
+const FIRST = { top: { x: INSET.normal + 82 + 6 + 40 + 2, y: STRIP - 33 }, side: { x: 8, y: 40 + 4 + 32 + 9 } };
 const PAPER = { light: '#f3f1ea', dark: '#1e2124' };
 
 let seq = 0;
 
 class Tab {
-  constructor(win, { url, local = null }) {
+  constructor(win, { url, local = null, home = false, defer = false }) {
     this.win = win;
     this.id = ++seq;
     this.url = url;
     this.local = local;
+    this.home = home;
     this.title = '';
     this.icon = null;
-    this.loading = true;
+    this.loading = !defer;
     this.failed = null;
     this.tone = null;
+    // When this tab was last looked at: a reply that finished after it, while
+    // you were on another tab, is one you haven't read.
+    this.seenAt = 0;
+    // A page not loaded yet: it loads when the tab is first shown.
+    this.pending = defer ? url : null;
+    this.view = null;
+    if (!defer) this.makeView();
+    if (local) this.view.webContents.loadFile(path.join(__dirname, `../ui/${local}.html`));
+    else if (!defer) this.view.webContents.loadURL(url);
+  }
+
+  /** The tab's page, made when the tab is first shown for one that waits
+   *  (Home, in a window opened on another tab). */
+  makeView() {
+    const { local } = this;
     // A tab can move to another window (lib/drag.js), so everything below
     // asks for its window when it happens, as this.win, never the one it
     // was opened in.
-    const controller = win.controller;
+    const controller = this.win.controller;
     this.view = new WebContentsView({
       webPreferences: local
         ? { preload: path.join(__dirname, `../preload/${local}.js`), contextIsolation: true, sandbox: true }
@@ -48,13 +79,20 @@ class Tab {
     // opens in a new tab beside this one; anything else in your browser.
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (controller.isDrive(url)) {
-        this.win.open(url, { after: this, activate: disposition !== 'background-tab' });
+        this.win.open(url, { after: this.home ? null : this, activate: disposition !== 'background-tab' });
       } else if (/^(https?|mailto):/.test(url)) {
         controller.openExternal(url);
       }
       return { action: 'deny' };
     });
     wc.on('will-navigate', (event, url) => {
+      // Home stays Home: a link from it to another page opens in a tab of
+      // its own, and Home keeps its place.
+      if (this.home && controller.isDrive(url) && !controller.isHome(url)) {
+        event.preventDefault();
+        this.win.open(url);
+        return;
+      }
       if (controller.isDrive(url) || url.startsWith('file:') || url.startsWith('about:')) return;
       event.preventDefault();
       if (/^(https?|mailto):/.test(url)) controller.openExternal(url);
@@ -96,14 +134,22 @@ class Tab {
     wc.on('render-process-gone', () => wc.reload());
     wc.on('context-menu', (_event, params) => controller.pageMenu(this, params));
 
-    if (local) wc.loadFile(path.join(__dirname, `../ui/${local}.html`));
-    else wc.loadURL(url);
+  }
+
+  /** Loads a page held back until the tab was shown. */
+  wake() {
+    if (!this.pending) return;
+    const url = this.pending;
+    this.pending = null;
+    this.loading = true;
+    this.makeView();
+    this.view.webContents.loadURL(url);
   }
 
   /** The colour of the drive's own bar on this page, so the strip's tab for it
    *  reads as part of the same surface. Asked after every load. */
   async readTone() {
-    if (this.local) return;
+    if (this.local || !this.view) return;
     try {
       this.tone = await this.view.webContents.executeJavaScript(`(() => {
         const bar = document.querySelector('marble-shell')?.shadowRoot?.querySelector('.bar');
@@ -136,6 +182,7 @@ class Tab {
   }
 
   get name() {
+    if (this.home) return 'Home';
     if (this.local === 'welcome') return 'Open your drive';
     if (this.local === 'offline') return 'Offline';
     if (this.title) return this.title;
@@ -149,7 +196,7 @@ class Tab {
 
   destroy() {
     try {
-      this.view.webContents.close();
+      this.view?.webContents.close();
     } catch {
       // Already gone with its window.
     }
@@ -160,9 +207,10 @@ class DriveWindow {
   /** `show: false` makes it hidden and leaves the focus where it is: a window
    *  a dragged tab is pulled out into appears under the pointer, and the one
    *  it came from keeps the pointer (lib/drag.js). */
-  constructor(controller, { bounds = null, tabs = [], active = 0, show = true } = {}) {
+  constructor(controller, { bounds = null, tabs = [], active = 0, home = false, show = true } = {}) {
     this.controller = controller;
     this.tabs = [];
+    this.homeTab = null;
     this.activeId = null;
     this.fullScreen = false;
     const dark = nativeTheme.shouldUseDarkColors;
@@ -202,7 +250,7 @@ class DriveWindow {
     this.win.on('moved', () => controller.saveSoon());
     this.win.on('close', () => controller.windowClosing(this));
     this.win.on('closed', () => {
-      for (const tab of this.tabs) tab.destroy();
+      for (const tab of this.all()) tab.destroy();
       try {
         this.strip.webContents.close();
       } catch {
@@ -211,8 +259,9 @@ class DriveWindow {
       controller.windowClosed(this);
     });
 
+    this.makeHome();
     for (const url of tabs) this.open(url, { activate: false });
-    const first = this.tabs[Math.min(Math.max(0, active), this.tabs.length - 1)];
+    const first = home || !this.tabs.length ? this.homeTab : this.tabs[Math.min(Math.max(0, active), this.tabs.length - 1)];
     if (first) this.select(first.id, { focus: show });
     this.layout();
     if (show) {
@@ -221,8 +270,43 @@ class DriveWindow {
     }
   }
 
+  /** Home, while the drive is known: a drive's launcher, which this window
+   *  never closes. None on the first launch, before a drive is chosen. */
+  makeHome() {
+    const url = this.controller.launcher?.();
+    if (this.homeTab || !url) return this.homeTab;
+    this.homeTab = new Tab(this, { url, home: true, defer: true });
+    return this.homeTab;
+  }
+
+  /** The drive changed: Home opens the new one's launcher. */
+  resetHome() {
+    const url = this.controller.launcher?.();
+    const was = this.homeTab;
+    if (was && was.url === url) return;
+    const showing = was && this.activeId === was.id;
+    if (was) {
+      if (showing) this.win.contentView.removeChildView(was.view);
+      was.destroy();
+      this.homeTab = null;
+      if (showing) this.activeId = null;
+    }
+    this.makeHome();
+    if (showing && this.homeTab) this.select(this.homeTab.id);
+    else this.changed();
+  }
+
+  /** Home and then every tab, in the order the frame draws them. */
+  all() {
+    return this.homeTab ? [this.homeTab, ...this.tabs] : [...this.tabs];
+  }
+
+  tab(id) {
+    return this.all().find((t) => t.id === id) ?? null;
+  }
+
   active() {
-    return this.tabs.find((t) => t.id === this.activeId) ?? null;
+    return this.tab(this.activeId);
   }
 
   /** Opens a page in a new tab: after `after`, or at the end. */
@@ -239,10 +323,15 @@ class DriveWindow {
    *  window order) alone: giving a page the keyboard brings its window
    *  forward, which a window shown mid-drag must not do. */
   select(id, { focus = true } = {}) {
-    const next = this.tabs.find((t) => t.id === id);
+    const next = this.tab(id);
     if (!next) return;
     const prev = this.active();
-    if (prev && prev !== next) this.win.contentView.removeChildView(prev.view);
+    if (prev && prev !== next) {
+      prev.seenAt = Date.now();
+      this.win.contentView.removeChildView(prev.view);
+    }
+    next.wake();
+    next.seenAt = Date.now();
     this.activeId = id;
     this.win.contentView.addChildView(next.view);
     this.layout();
@@ -252,6 +341,11 @@ class DriveWindow {
   }
 
   close(id) {
+    // Home never closes; asked to, with nothing else open, its window does.
+    if (this.homeTab && id === this.homeTab.id) {
+      if (!this.tabs.length) this.win.close();
+      return;
+    }
     const i = this.tabs.findIndex((t) => t.id === id);
     if (i < 0) return;
     const [tab] = this.tabs.splice(i, 1);
@@ -259,12 +353,39 @@ class DriveWindow {
     if (this.activeId === id) {
       this.win.contentView.removeChildView(tab.view);
       this.activeId = null;
-      const next = this.tabs[Math.min(i, this.tabs.length - 1)];
+      const next = this.tabs[Math.min(i, this.tabs.length - 1)] ?? this.homeTab;
       if (next) this.select(next.id);
     }
     tab.destroy();
-    if (!this.tabs.length) this.win.close();
+    if (!this.tabs.length && !this.homeTab) this.win.close();
     else this.changed();
+  }
+
+  /** Home, shown, with the cursor in its box: where anything starts (+, ⌘T).
+   *  A chat left open on it goes back to the launcher first. */
+  goHome({ focus = true } = {}) {
+    const home = this.makeHome();
+    if (!home) return;
+    this.select(home.id, { focus });
+    if (!focus) return;
+    const wc = home.view.webContents;
+    const box = () => wc.executeJavaScript(`(() => {
+      if (/^#[0-9a-f]{12}$/.test(location.hash)) location.hash = '';
+      const box = document.querySelector('.dock .field textarea') || document.querySelector('main textarea, textarea');
+      box?.focus();
+      return Boolean(box);
+    })()`, true).catch(() => false);
+    if (wc.isLoading() || home.loading) wc.once('did-stop-loading', () => setTimeout(box, 50));
+    else box();
+  }
+
+  /** Back, forward or reload, on the open tab. */
+  nav(which) {
+    const wc = this.active()?.view.webContents;
+    if (!wc || wc.isDestroyed()) return;
+    if (which === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+    else if (which === 'forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+    else if (which === 'reload') wc.reload();
   }
 
   /**
@@ -280,8 +401,8 @@ class DriveWindow {
     if (this.activeId === tab.id) {
       if (!this.win.isDestroyed()) this.win.contentView.removeChildView(tab.view);
       this.activeId = null;
-      const next = this.tabs[Math.min(i, this.tabs.length - 1)];
-      if (next) this.select(next.id, { focus });
+      const next = this.tabs[Math.min(i, this.tabs.length - 1)] ?? this.homeTab;
+      if (next && !this.win.isDestroyed()) this.select(next.id, { focus });
     }
     this.changed();
     return i;
@@ -305,22 +426,35 @@ class DriveWindow {
     this.changed();
   }
 
+  /** The next or previous tab, Home among them. */
   step(by) {
-    if (this.tabs.length < 2) return;
-    const i = this.tabs.findIndex((t) => t.id === this.activeId);
-    this.select(this.tabs[(i + by + this.tabs.length) % this.tabs.length].id);
+    const all = this.all();
+    if (all.length < 2) return;
+    const i = all.findIndex((t) => t.id === this.activeId);
+    this.select(all[(i + by + all.length) % all.length].id);
   }
 
+  /** ⌘1 to ⌘9: Home is the first, as a pinned tab is; -1 is the last. */
   selectIndex(n) {
-    const tab = n === -1 ? this.tabs.at(-1) : this.tabs[n];
+    const all = this.all();
+    const tab = n === -1 ? all.at(-1) : all[n];
     if (tab) this.select(tab.id);
+  }
+
+  get side() {
+    return Boolean(this.controller.tabsOnSide?.());
   }
 
   layout() {
     const [width, height] = this.win.getContentSize();
-    this.strip.setBounds({ x: 0, y: 0, width, height: STRIP });
     const tab = this.active();
-    if (tab) tab.view.setBounds({ x: 0, y: STRIP, width, height: Math.max(0, height - STRIP) });
+    if (this.side) {
+      this.strip.setBounds({ x: 0, y: 0, width: SIDE, height });
+      if (tab) tab.view.setBounds({ x: SIDE, y: 0, width: Math.max(0, width - SIDE), height });
+    } else {
+      this.strip.setBounds({ x: 0, y: 0, width, height: STRIP });
+      if (tab) tab.view.setBounds({ x: 0, y: STRIP, width, height: Math.max(0, height - STRIP) });
+    }
     this.controller.saveSoon();
   }
 
@@ -330,22 +464,40 @@ class DriveWindow {
     const tab = this.active();
     this.win.setTitle(tab ? tab.name : 'Marble');
     const kept = this.controller.offline?.cache;
+    const agents = this.controller.agents;
+    const history = tab?.view.webContents.navigationHistory;
+    const home = this.homeTab;
     this.strip.webContents.send('tabs', {
       dark: nativeTheme.shouldUseDarkColors,
       status: this.controller.status?.() ?? null,
       inset: this.fullScreen ? INSET.full : INSET.normal,
       full: this.fullScreen,
-      tabs: this.tabs.map((t) => ({
-        id: t.id,
-        title: t.name,
-        icon: t.icon,
-        loading: t.loading,
-        failed: Boolean(t.failed),
-        local: t.local ?? null,
-        active: t.id === this.activeId,
-        tone: t.tone,
-        kept: Boolean(kept && t.doc && kept.isKeptDoc(t.doc)),
-      })),
+      side: this.side,
+      nav: {
+        back: Boolean(history?.canGoBack()),
+        forward: Boolean(history?.canGoForward()),
+        reload: Boolean(tab && !tab.local),
+      },
+      home: home
+        ? { id: home.id, active: home.id === this.activeId, tone: home.tone, loading: home.loading, waiting: agents ? agents.waitingElsewhere(this.controller.openDocs()) : 0 }
+        : null,
+      tabs: this.tabs.map((t) => {
+        const active = t.id === this.activeId;
+        const { mark, unread } = agents && t.doc ? agents.markFor(t.doc, { seenAt: t.seenAt, active }) : { mark: null, unread: false };
+        return {
+          id: t.id,
+          title: t.name,
+          icon: t.icon,
+          loading: t.loading,
+          failed: Boolean(t.failed),
+          local: t.local ?? null,
+          active,
+          tone: t.tone,
+          kept: Boolean(kept && t.doc && kept.isKeptDoc(t.doc)),
+          mark,
+          unread,
+        };
+      }),
     });
     this.controller.syncMenu?.();
     this.controller.saveSoon();
@@ -358,14 +510,21 @@ class DriveWindow {
 
   /** What a right-click on a tab offers (the tests press these directly). */
   tabMenuItems(id) {
+    const c = this.controller;
+    if (this.homeTab && id === this.homeTab.id) {
+      const home = this.homeTab;
+      return [
+        { label: 'Reload', click: () => (home.pending ? this.select(home.id) : home.view.webContents.reload()) },
+        { type: 'separator' },
+        ...this.frameMenuItems(),
+      ];
+    }
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab) return null;
-    const c = this.controller;
     const others = this.tabs.filter((t) => t !== tab);
     const right = this.tabs.slice(this.tabs.indexOf(tab) + 1);
     const windows = [...c.windows].filter((w) => w !== this && !w.win.isDestroyed() && w.tabs.length);
     return [
-      { label: 'New Tab to the Right', click: () => this.open(c.home(), { after: tab }) },
       { label: 'Reload', click: () => tab.view.webContents.reload() },
       { label: 'Duplicate', enabled: !tab.local, click: () => this.open(tab.url, { after: tab }) },
       {
@@ -389,6 +548,16 @@ class DriveWindow {
     ];
   }
 
+  /** What a right-click on the frame itself offers. */
+  frameMenuItems() {
+    const c = this.controller;
+    return [{ label: 'Tabs on the Side', type: 'checkbox', checked: this.side, click: (item) => c.setTabsOnSide(item.checked) }];
+  }
+
+  frameMenu() {
+    Menu.buildFromTemplate(this.frameMenuItems()).popup({ window: this.win });
+  }
+
   /** How a menu names this window: its open tab, and how many more it holds. */
   label() {
     const open = this.active() ?? this.tabs[0];
@@ -402,7 +571,7 @@ class DriveWindow {
   /** Where this window's strip is on the screen, in screen points. */
   stripBounds() {
     const b = this.win.getContentBounds();
-    return { x: b.x, y: b.y, width: b.width, height: STRIP };
+    return this.side ? { x: b.x, y: b.y, width: SIDE, height: b.height, side: true } : { x: b.x, y: b.y, width: b.width, height: STRIP, side: false };
   }
 
   /** A tab held over this strip: the strip makes room for it where it would
@@ -413,7 +582,9 @@ class DriveWindow {
     const t = drag.tab;
     this.strip.webContents.send('drag:over', {
       x: point.x - b.x,
+      y: point.y - b.y,
       grabX: drag.grab.x,
+      grabY: drag.grab.y,
       width: drag.width,
       tab: { id: t.id, title: t.name, icon: t.icon, tone: t.tone, loading: t.loading, failed: Boolean(t.failed), local: t.local ?? null },
     });
@@ -443,7 +614,7 @@ class DriveWindow {
     this.win.setBackgroundColor(dark ? PAPER.dark : PAPER.light);
     this.strip.setBackgroundColor(dark ? PAPER.dark : PAPER.light);
     this.changed();
-    for (const tab of this.tabs) tab.readTone();
+    for (const tab of this.all()) tab.readTone();
   }
 
   /** What is saved of this window between launches. */
@@ -453,8 +624,9 @@ class DriveWindow {
       bounds: this.win.isDestroyed() ? null : this.win.getNormalBounds(),
       tabs: kept.map((t) => t.url),
       active: Math.max(0, kept.findIndex((t) => t.id === this.activeId)),
+      home: Boolean(this.homeTab && this.activeId === this.homeTab.id),
     };
   }
 }
 
-module.exports = { DriveWindow, STRIP, INSET };
+module.exports = { DriveWindow, STRIP, SIDE, INSET, FIRST };

@@ -4,15 +4,23 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self'">
 <title>Tabs</title>
-<link rel="stylesheet" href="strip.css">
+<!-- The frame is the drive's own (runtime/frame.js, frame.css), copied in at
+     build by scripts/copy-frame.js so the tabs draw with no network. -->
+<link rel="stylesheet" href="frame.css">
 </head>
 <body>
 <div class="strip">
+  <div class="nav" role="group" aria-label="The open tab">
+    <button type="button" data-nav="back" title="Back (⌘[)" aria-label="Back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+    <button type="button" data-nav="forward" title="Forward (⌘])" aria-label="Forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    <button type="button" data-nav="reload" title="Reload (⌘R)" aria-label="Reload"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2"/><path d="M12.6 3v2.4h-2.4"/></svg></button>
+  </div>
+  <div class="home-tab" role="tab" tabindex="-1" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.2 8 3l5 4.2V13H9.6V9.6H6.4V13H3z"/></svg><span class="title">Home</span><span class="mk" aria-hidden="true" hidden></span><span class="n" aria-hidden="true"></span></div>
   <div class="tabs" role="tablist" aria-label="Tabs"></div>
-  <button class="add" type="button" title="New tab (⌘T)" aria-label="New tab"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+  <button class="add" type="button" title="Home (⌘T)" aria-label="Home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
   <div class="grow"></div>
   <button class="status" type="button" hidden title="What this Mac keeps, and what waits for your PC (⌥⌘O)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 11.5h6.9a2.9 2.9 0 0 0 .3-5.8 4 4 0 0 0-7.6 1.1 2.4 2.4 0 0 0 .4 4.7z"/><path d="M3 3l10 10"/></svg><span></span></button>
 </div>
-<script src="strip.js"></script>
+<script src="frame.js"></script>
 </body>
 </html>
