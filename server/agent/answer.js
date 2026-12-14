@@ -22,7 +22,7 @@
 // same turn again as the full agent, in the same conversation. Messages that
 // plainly ask for work never take the detour (`fitsAnswer`).
 
-import { ANSWER_PAGE } from './answer-looks.js';
+import { ANSWER_PAGE, ANSWER_WIDGET } from './answer-looks.js';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
@@ -91,8 +91,10 @@ export function fitsAnswer({ provider, turn, settings = {}, previous = null }) {
 
 /** The answer agent's system prompt. The day, not the time: the time goes in
  *  the message (`answerPrompt`), so the system prompt stays the same all day
- *  and is read from the cache. */
-export function answerInstructions({ now = Date.now(), zone = 'America/Los_Angeles', about = '' } = {}) {
+ *  and is read from the cache. `look` is where the answer is read
+ *  (answer-looks.js replyLook): a page in the Chat app, words under the turn's
+ *  widget when the phone's Agents tab asks. */
+export function answerInstructions({ now = Date.now(), zone = 'America/Los_Angeles', about = '', look = 'page' } = {}) {
   const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
   const aboutLine = String(about ?? '').trim().replace(/\s+/g, ' ').slice(0, 600);
   return `You answer one person's questions in the chat of Marble Drive, their own drive of documents and apps. They come here instead of a search engine, so give them the answer itself, quickly, the way a well-informed friend who just looked it up would.
@@ -114,7 +116,7 @@ Their drive: your working directory is their drive. Documents are .mrbl files (o
 
 Handing off: you only look things up and answer. If the message asks you to change, build, make, fix, send, schedule or remember something, or needs their email, calendar or another connected app, call hand_off straight away, before anything else. An agent with those tools then takes over the same conversation.
 
-${ANSWER_PAGE}`;
+${look === 'widget' ? ANSWER_WIDGET : ANSWER_PAGE}`;
 }
 
 /** The message an answer turn is given: the person's words and when they sent them. */

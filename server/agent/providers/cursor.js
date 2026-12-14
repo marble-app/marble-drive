@@ -210,7 +210,7 @@ export function createCursorProvider({
       };
     },
 
-    async prepare({ workspace, mcp, browser = null, capability = 'documents', kind = 'drive', connections = [] }) {
+    async prepare({ workspace, mcp, browser = null, capability = 'documents', kind = 'drive', connections = [], look = 'widget' }) {
       const servers = await userMcpServers(userDir);
       if (servers.length) {
         throw new Error(
@@ -246,7 +246,7 @@ export function createCursorProvider({
         },
       };
       await fsp.writeFile(path.join(dir, 'hooks.json'), JSON.stringify(hooks, null, 2));
-      await fsp.writeFile(path.join(workspace, 'AGENTS.md'), instructionsFor(capability, kind));
+      await fsp.writeFile(path.join(workspace, 'AGENTS.md'), instructionsFor(capability, kind, look));
     },
 
     spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', cwd = null }) {

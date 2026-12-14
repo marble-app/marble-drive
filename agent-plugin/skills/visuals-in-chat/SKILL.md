@@ -1,17 +1,24 @@
 ---
 name: visuals-in-chat
-description: Use when a reply in a Marble Drive conversation would land better shown than described — an answer set as a page (`marble-visual page`), or a card — offering layouts or components to choose between, explaining a structure or flow, comparing before and after, or asking a clarifying question the person could answer by pointing instead of writing. Renders an interactive, themed, responsive card in the transcript from a ```marble-visual block, and turns a click in it into the next message.
+description: Use when a reply in a Marble Drive conversation would land better shown than described — an answer set as a page in the Chat app (`marble-visual page`), or a card — offering layouts or components to choose between, explaining a structure or flow, comparing before and after, or asking a clarifying question the person could answer by pointing instead of writing. Renders an interactive, themed, responsive card in the transcript from a ```marble-visual block, and turns a click in it into the next message.
 ---
 
 # Visuals in the chat
 
-**An answer is a page.** A reply that answers something longer than a line is
-one ```` ```marble-visual page ```` block: the talk and its parts together, set
-in the chat as a page with figures beside the paragraphs they explain, notes in
-the margin and numbers to drag inside sentences. How to write one is in your
-instructions, under "How an answer looks" (server/agent/answer-looks.js). It is
-written in one go: a reply is not a build, so nothing here is rendered,
-screenshotted or checked before it is sent.
+**In the Chat app, an answer is a page.** There, a reply that answers
+something longer than a line is one ```` ```marble-visual page ```` block: the
+talk and its parts together, set in the chat as a page with figures beside the
+paragraphs they explain, notes in the margin and numbers to drag inside
+sentences. How to write one is in your instructions, under "How an answer
+looks" (server/agent/answer-looks.js). It is written in one go: a reply is not
+a build, so nothing here is rendered, screenshotted or checked before it is
+sent.
+
+**Anywhere else, the widget is the visual.** In an app's drawer, on the Agents
+page and in the Agents tab on the phone, the host draws every turn as a widget
+(what was read, found and changed), and the Agents page and the phone show that
+widget as the chat. A reply there is a few plain sentences under it, never a
+page. Your instructions say which of the two you are in.
 
 The rest of this skill is about the other kind of visual: a **card**, a plain
 `marble-visual` block, for offering options or asking something while you work.

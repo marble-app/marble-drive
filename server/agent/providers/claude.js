@@ -318,7 +318,7 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
       await writePrivateFile(path.join(workspace, 'mcp.json'), JSON.stringify(config, null, 2));
     },
 
-    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, target = null, accounts = null, account = null, accountsOut = null, answer = null }) {
+    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, target = null, accounts = null, account = null, accountsOut = null, answer = null, look = 'widget' }) {
       const current = live();
       // Only the login has a folder of its own; a key or starter credit pays the same everywhere.
       const login = !api && !credit ? claudeLoginFor({ target, entries: accounts, choice: account, out: accountsOut }) : null;
@@ -353,13 +353,13 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
             // The app's own skills (visuals in the chat, growing an open page,
             // GenUI), wherever the drive is — never found by walking up from it.
             '--plugin-dir', PLUGIN_DIR,
-            '--append-system-prompt', instructionsFor('full', kind),
+            '--append-system-prompt', instructionsFor('full', kind, look),
           ]
         : [
             '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
             '--tools', '', '--strict-mcp-config', '--mcp-config', path.join(workspace, 'mcp.json'),
             '--allowedTools', 'mcp__marble', '--setting-sources', 'project',
-            '--append-system-prompt', instructionsFor('documents'),
+            '--append-system-prompt', instructionsFor('documents', 'drive', look),
           ];
       if (full && permission === 'bypassPermissions') args.push('--allow-dangerously-skip-permissions');
       if (!full && mode && mode !== 'default') {

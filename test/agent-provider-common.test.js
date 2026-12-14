@@ -111,11 +111,22 @@ test('an agent is told the file is the state and the markers need the document\'
   assert.match(INSTRUCTIONS, /window\.marble\.op/);
 });
 
-test('every agent answers in the chat with a page, and a reply is never treated as a build', () => {
+test('in the Chat app every agent answers with a page; anywhere else in words under the widget, and a reply is never a build', () => {
   for (const [capability, kind] of [['documents', 'drive'], ['full', 'drive'], ['full', 'project']]) {
-    const text = instructionsFor(capability, kind);
-    assert.match(text, /marble-visual page/, `${capability}/${kind}`);
-    assert.match(text, /A reply in the chat is not a build/, `${capability}/${kind}`);
-    assert.doesNotMatch(text, /a marble-visual card\)/, `${capability}/${kind}: a chat visual is not a build that needs the design pages read first`);
+    const where = `${capability}/${kind}`;
+    const page = instructionsFor(capability, kind, 'page');
+    const widget = instructionsFor(capability, kind);
+    assert.equal(instructionsFor(capability, kind, 'widget'), widget, `${where}: words under the widget unless the Chat app asks`);
+    for (const text of [page, widget]) {
+      assert.match(text, /A reply in the chat is not a build/, where);
+      assert.doesNotMatch(text, /a marble-visual card\)/, `${where}: a chat visual is not a build that needs the design pages read first`);
+    }
+    assert.match(page, /the page is one fenced block tagged `marble-visual page`/, where);
+    assert.match(page, /The headline is the answer, not the topic/, where);
+    assert.doesNotMatch(page, /host draws this turn as a widget/, where);
+    assert.match(widget, /host draws this turn as a widget/, where);
+    assert.match(widget, /Write no `marble-visual page`/, where);
+    assert.doesNotMatch(widget, /The headline is the answer, not the topic/, `${where}: no page rules where no page is written`);
+    assert.ok(widget.length < page.length - 15000, `${where}: an agent outside the Chat app carries none of the page's examples`);
   }
 });

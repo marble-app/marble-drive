@@ -1351,7 +1351,32 @@ test('a turn sent from the Chat app is told to answer, not to edit the app', asy
   const prompt = spawned.at(-1).prompt;
   assert.match(prompt, /Sent from the Chat app \("Chat"\)\. This is a conversation/);
   assert.doesNotMatch(prompt, /The document you may edit/);
+  assert.doesNotMatch(prompt, /draws this turn as a widget/, 'the Chat app answers with a page');
+  assert.equal(spawned.at(-1).look, 'page');
   assert.equal((await store.turn(`${id}-t1`)).context.surface, 'chat');
+  await runner.close();
+});
+
+test('a turn from a document\'s drawer is told its reply goes under the widget', async () => {
+  const { store, runner, spawned } = await setup({ capability: 'full' });
+  const { id } = await store.createConversation({ provider: 'fake' });
+  await runner.send(id, { prompt: 'script:noop', context: { target: 'garden', viewing: 'garden' } });
+  await until(async () => (await store.turn(`${id}-t1`)).status === 'completed');
+  assert.equal(spawned.at(-1).look, 'widget');
+  assert.match(spawned.at(-1).prompt, /- The host draws this turn as a widget; your reply is the words under it, with no `marble-visual page`\./);
+  await runner.close();
+});
+
+test('a turn from the phone\'s Agents tab about a document may change that document, and answers under the widget', async () => {
+  const { store, runner, spawned } = await setup({ capability: 'full' });
+  const { id } = await store.createConversation({ provider: 'fake' });
+  await runner.send(id, { prompt: 'script:noop', context: { target: 'garden', viewing: 'garden', surface: 'chat' } });
+  await until(async () => (await store.turn(`${id}-t1`)).status === 'completed');
+  const prompt = spawned.at(-1).prompt;
+  assert.match(prompt, /to this chat about "garden"\. This is a conversation: answer in your reply\. "garden" is the document you may edit/);
+  assert.doesNotMatch(prompt, /Sent from the Chat app/);
+  assert.match(prompt, /draws this turn as a widget/);
+  assert.equal(spawned.at(-1).look, 'widget');
   await runner.close();
 });
 
