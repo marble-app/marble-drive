@@ -53,6 +53,19 @@ async function until(fn, what, ms = 10000) {
   throw new Error(`timed out waiting for ${what}: ${JSON.stringify(last)}`);
 }
 
+/** Home's page loaded, its script run: the moment the old tests meant by "the
+ *  Home tab". The tab is named Home from the start, before its page is there. */
+const homeReady = (app) =>
+  until(async () => {
+    const page = app.windows().find((p) => p.url().split('?')[0].endsWith('/a/Home'));
+    if (!page) return false;
+    const loaded = await app.evaluate(() => {
+      const home = globalThis.marbleDesktop.current()?.homeTab;
+      return Boolean(home && !home.pending && !home.loading);
+    });
+    return loaded && (await page.evaluate(() => window.ranRuntime === true));
+  }, 'Home’s page, loaded');
+
 const strip = (app) => until(() => app.windows().find((p) => p.url().endsWith('/ui/strip.html')), 'the tab strip');
 const tabPage = (app, suffix) => until(() => app.windows().find((p) => p.url().split('?')[0].endsWith(suffix)), `a tab at ${suffix}`);
 
@@ -78,4 +91,4 @@ const within = (name, fn) => test(name, { timeout: 60000 }, async (t) => {
   }
 });
 
-module.exports = { launch, state, until, strip, tabPage, close, within };
+module.exports = { launch, state, until, strip, tabPage, homeReady, close, within };

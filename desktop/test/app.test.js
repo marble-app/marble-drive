@@ -5,7 +5,7 @@
 
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
-const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
+const { launch, state, until, homeReady, strip, tabPage, close, within: test } = require('./helpers');
 
 test('Home opens pinned first, and the frame draws it as Home', async () => {
   const drive = await fakeDrive();
@@ -146,8 +146,7 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     await app.evaluate(() => globalThis.marbleDesktop.store.setKey('mdk_test'));
     drive.seen.length = 0;
     await app.evaluate(() => globalThis.marbleDesktop.current().active().view.webContents.reload());
@@ -167,8 +166,7 @@ test('the key goes on the page’s WebSocket too, which carries its live updates
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     await app.evaluate(() => globalThis.marbleDesktop.store.setKey('mdk_test'));
     const page = await tabPage(app, '/a/Home');
     const opened = await page.evaluate(
@@ -201,8 +199,7 @@ test('with Safari, the drive’s own passkey button signs the Mac in with the si
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     // The sheet (native/signin.m) comes back on the drive's answer, with a code.
     await app.evaluate(() => {
       globalThis.sheets = [];
@@ -233,8 +230,7 @@ test('with another browser, the drive’s own passkey button opens it, and its a
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     // Your browser, named (lib/signin.js): the page opens there, and the answer
     // comes back on the marble-drive: link.
     await app.evaluate(() => {
@@ -263,8 +259,7 @@ test('closing the sign-in sheet reads on the drive’s page as no passkey used',
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     await app.evaluate(() => {
       globalThis.marbleDesktop.openSignIn = async () => {
         throw Object.assign(new Error('Signing in was cancelled.'), { cancelled: true });
@@ -286,8 +281,7 @@ test('a page never opened, when the drive does not answer, gets a page that says
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
-    await tabPage(app, '/a/Home');
+    await homeReady(app);
     // The app holds the drive's agent stream open; it goes with the rest.
     const closed = new Promise((resolve) => drive.server.close(resolve));
     drive.server.closeAllConnections?.();
