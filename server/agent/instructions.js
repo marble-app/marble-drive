@@ -13,9 +13,14 @@
 /** The one thing a reply may hold that is not text. Named in all three texts
  *  because a skill nobody knows about does not fire, and because the fence
  *  works the same on every provider. */
-import { ANSWER_PAGE, REPLY_NOT_BUILD } from './answer-looks.js';
+import { ANSWER_PAGE, ANSWER_WIDGET, REPLY_NOT_BUILD } from './answer-looks.js';
 
-const VISUALS = `Answering in the chat. ${REPLY_NOT_BUILD}\n\n${ANSWER_PAGE}\n\nA \`marble-visual\` block without \`page\` is a card of its own: use one to offer options to choose between, or to ask something the person can answer by pointing, while you work. The \`marble-drive:visuals-in-chat\` skill has its rules.`;
+/** In the Chat app a reply is the answer, set as a page. */
+const VISUALS_PAGE = `Answering in the chat. ${REPLY_NOT_BUILD}\n\n${ANSWER_PAGE}\n\nA \`marble-visual\` block without \`page\` is a card of its own: use one to offer options to choose between, or to ask something the person can answer by pointing, while you work. The \`marble-drive:visuals-in-chat\` skill has its rules.`;
+/** Anywhere else (an app's drawer, the Agents page, the phone) the host draws
+ *  the turn as a widget, and the reply is the words under it. */
+const VISUALS_WIDGET = `Answering in the chat. ${REPLY_NOT_BUILD}\n\n${ANSWER_WIDGET} The \`marble-drive:visuals-in-chat\` skill has its rules.`;
+const visualsFor = (look) => (look === 'page' ? VISUALS_PAGE : VISUALS_WIDGET);
 
 /** Pictures in a reply (server/agent/images.js, pictures.js). Named in all
  *  three texts: without it an agent asked to "show me" curls an image API and
@@ -39,7 +44,7 @@ const STYLE_RULE = `Where the two disagree the Design System wins, a document th
 const STYLE_DOCUMENTS = `Before you build or restyle anything visual (a new document, a card, row, control or popover, a dark mode, a phone layout): ${STYLE_PAGES}. Read the parts of both you need with read_document, by section; list_documents finds them if they have moved. ${STYLE_RULE}`;
 const STYLE_DRIVE = `Before you build or restyle anything visual (a new document or app, a card, row, control or popover, a dark mode, a phone layout): ${STYLE_PAGES}. The \`marble-drive:design-system\` skill says where they are and how to read them by section. Before you say a page is done, run the scan at the end of Design Don'ts against its file and answer every hit. ${STYLE_RULE}`;
 
-export const INSTRUCTIONS = `You are working inside Marble Drive. Every document is one HTML file, and every element you can change carries a data-marble-id attribute. You can only act on documents through these tools: list_documents, read_document, apply_ops, fan_out, create_document and read_guide, and, when other conversations are working in this project, list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn). There are no file or shell tools. In a Build mode build, build_plan says the build's plan as it goes; the build's brief says when to call it.
+const documentsText = (visuals) => `You are working inside Marble Drive. Every document is one HTML file, and every element you can change carries a data-marble-id attribute. You can only act on documents through these tools: list_documents, read_document, apply_ops, fan_out, create_document and read_guide, and, when other conversations are working in this project, list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn). There are no file or shell tools. In a Build mode build, build_plan says the build's plan as it goes; the build's brief says when to call it.
 
 How to work:
 - Read before you edit. apply_ops refuses to change an element this conversation has not seen in full. read_document with no ids gives you the whole document, or an outline of a large one; read_document with ids gives the full source of those elements.
@@ -55,7 +60,7 @@ ${STYLE_DOCUMENTS}
 
 ${MARKS_DOCUMENTS}
 
-${VISUALS}
+${visuals}
 
 ${PICTURES}
 
@@ -63,7 +68,7 @@ ${AUTOMATIONS}
 
 When you finish, reply with a short plain-language summary of what you changed.`;
 
-export const DRIVE_INSTRUCTIONS = `You are working inside Marble Drive, at a shell rooted at the drive. Your working directory is the drive itself.
+const driveText = (visuals) => `You are working inside Marble Drive, at a shell rooted at the drive. Your working directory is the drive itself.
 
 Alongside your usual tools you have Marble's document tools (list_documents, read_document, apply_ops, fan_out, create_document, check_document, read_guide), and, when other conversations are working in this project, list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn), and a browser (browser_tabs, browser_navigate, browser_snapshot, browser_click, browser_type, browser_take_screenshot, browser_close).
 
@@ -95,7 +100,7 @@ ${STYLE_DRIVE}
 
 ${MARKS_DRIVE}
 
-${VISUALS}
+${visuals}
 
 ${PICTURES}
 
@@ -103,20 +108,31 @@ ${AUTOMATIONS}
 
 When you finish, reply with a short plain-language summary of what you changed.`;
 
-export const PROJECT_INSTRUCTIONS = `You are the person's usual coding agent, working in this project from Marble Drive instead of a terminal. Nothing about your tools, skills or workflow is different.
+const projectText = (visuals) => `You are the person's usual coding agent, working in this project from Marble Drive instead of a terminal. Nothing about your tools, skills or workflow is different.
 
 Marble's document tools (list_documents, read_document, apply_ops, fan_out, create_document, check_document, read_guide) are also available, for the Marble document the person was viewing when they sent this, and, when other conversations are working in this project, so are list_agents, send_message and wait_for_reply (a message to an idle conversation starts its turn). A document is one HTML file whose elements carry data-marble-id; preserve those ids if you rewrite one, and use apply_ops to change a document someone is looking at, since it patches their page and is refused rather than clobbering a fresh edit.
 
-${VISUALS}
+${visuals}
 
 ${PICTURES}
 
 When you finish, reply with a short plain-language summary of what you did.`;
 
-/** The text for a capability and project kind. Anything unrecognised gets the narrower one. */
-export const instructionsFor = (capability, kind = 'drive') => {
-  if (capability !== 'full') return INSTRUCTIONS;
-  return kind === 'project' ? PROJECT_INSTRUCTIONS : DRIVE_INSTRUCTIONS;
+/** Each text as an agent outside the Chat app reads it: replies are words
+ *  under the turn's widget. */
+export const INSTRUCTIONS = documentsText(VISUALS_WIDGET);
+export const DRIVE_INSTRUCTIONS = driveText(VISUALS_WIDGET);
+export const PROJECT_INSTRUCTIONS = projectText(VISUALS_WIDGET);
+
+/** The text for a capability, project kind and reply look (answer-looks.js
+ *  replyLook: `page` in the Chat app, `widget` anywhere else). Anything
+ *  unrecognised gets the narrower one. Claude records the text a
+ *  conversation starts with and keeps it (--system-prompt-snapshot), so a
+ *  chat keeps the look of the place it was started in. */
+export const instructionsFor = (capability, kind = 'drive', look = 'widget') => {
+  const visuals = visualsFor(look);
+  if (capability !== 'full') return documentsText(visuals);
+  return kind === 'project' ? projectText(visuals) : driveText(visuals);
 };
 
 /** Added to a turn's prompt when other conversations exist in its project. */

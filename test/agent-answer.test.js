@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { ANSWER_ALLOWED, ANSWER_TOOLS, answerInstructions, answerPrompt, fitsAnswer, readAbout, readsAsQuestion } from '../server/agent/answer.js';
+import { replyLook } from '../server/agent/answer-looks.js';
 
 const ROOT = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-answer-root-'));
 const WORK = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-answer-work-'));
@@ -105,10 +106,10 @@ async function host() {
   provider.answers = true;
   const spawn = provider.spawn.bind(provider);
   provider.spawn = (opts) => {
-    spawned.push({ answer: opts.answer, prompt: opts.prompt, mcp: opts.mcp, cwd: opts.cwd });
+    spawned.push({ answer: opts.answer, prompt: opts.prompt, mcp: opts.mcp, cwd: opts.cwd, look: opts.look });
     return spawn(opts);
   };
-  provider.prepare = async (opts) => { prepared.push({ browser: opts.browser ?? null, connections: opts.connections ?? [] }); };
+  provider.prepare = async (opts) => { prepared.push({ browser: opts.browser ?? null, connections: opts.connections ?? [], look: opts.look }); };
   const config = loadConfig({
     ...process.env,
     MARBLE_DRIVE_ROOT: root,
@@ -124,13 +125,13 @@ async function host() {
   return { drive, scripts, spawned, prepared, port: drive.server.address().port };
 }
 
-async function chat(h, script, { surface = 'chat', words = '' } = {}) {
+async function chat(h, script, { surface = 'chat', words = '', target = 'Chat' } = {}) {
   const name = `s${Math.random().toString(36).slice(2, 10)}`;
   h.scripts[name] = script;
   const conversation = await h.drive.agents.store.createConversation({ provider: 'fake' });
   const { turnId } = await h.drive.agents.runner.send(conversation.id, {
     prompt: `script:${name}${words}`,
-    context: { target: 'Chat', viewing: 'Chat', selection: [], ...(surface ? { surface } : {}) },
+    context: { target, viewing: target, selection: [], ...(surface ? { surface } : {}) },
   });
   const turn = await until(async () => {
     const t = await h.drive.agents.store.turn(turnId);
@@ -158,10 +159,42 @@ test('a question in the Chat app runs as an answer: its own instructions, no bro
     await until(async () => (await h.drive.agents.store.turn(turnId))?.status === 'completed');
     assert.deepEqual(listed, ['find_images', 'hand_off', 'list_documents', 'read_document']);
     assert.match(h.spawned[0].answer.instructions, /You answer one person's questions/);
+    assert.match(h.spawned[0].answer.instructions, /The headline is the answer, not the topic/, 'the Chat app answers with a page');
+    assert.equal(h.spawned[0].look, 'page');
     assert.match(h.spawned[0].prompt, /how tall is the eiffel tower\?\n\n---\nSent /);
     assert.doesNotMatch(h.spawned[0].prompt, /Context from Marble Drive/);
     assert.equal(h.prepared[0].browser, null);
     assert.equal((await h.drive.agents.store.turn(turnId)).answer, true);
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('a question from the phone\'s Agents tab is answered quickly, in words under the widget', async () => {
+  const h = await host();
+  try {
+    const { turn } = await chat(h, [{ say: 'About 330 m.' }], { target: 'Agents', words: ' how tall is the eiffel tower?' });
+    assert.equal(turn.answer, true, 'the quick answer path');
+    assert.equal(h.spawned[0].look, 'widget');
+    assert.match(h.spawned[0].answer.instructions, /host draws this turn as a widget/);
+    assert.doesNotMatch(h.spawned[0].answer.instructions, /The headline is the answer, not the topic/);
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('handed on from the phone\'s Agents tab, the full agent is told where it was asked and to answer under the widget', async () => {
+  const h = await host();
+  try {
+    await chat(h, [{ call: 'hand_off', args: { why: 'build it' } }, { say: 'Built.' }], { target: 'Agents', words: ' how would a live score widget look' });
+    assert.equal(h.spawned.length, 2);
+    const full = h.spawned[1];
+    assert.equal(full.answer, null);
+    assert.equal(full.look, 'widget');
+    assert.equal(h.prepared[1].look, 'widget');
+    assert.match(full.prompt, /Sent from their list of agents \(the Agents tab on their phone, or this chat's own page\)/);
+    assert.doesNotMatch(full.prompt, /Sent from the Chat app/);
+    assert.match(full.prompt, /The host draws this turn as a widget; your reply is the words under it/);
   } finally {
     await h.drive.close();
   }
@@ -199,6 +232,28 @@ test('hand_off starts the same turn again as the full agent, in the same convers
   } finally {
     await h.drive.close();
   }
+});
+
+test('a reply is a page only in the Chat app; the phone\'s Agents tab and every drawer get the widget', () => {
+  assert.equal(replyLook({ surface: 'chat', target: 'Chat' }), 'page');
+  assert.equal(replyLook({ surface: 'chat', target: 'System/Chat' }), 'page', 'a Chat app kept in a folder');
+  // The phone sends every message as `chat`, aimed at Agents or at the chat's document.
+  assert.equal(replyLook({ surface: 'chat', target: 'Agents' }), 'widget');
+  assert.equal(replyLook({ surface: 'chat', target: "Bryan's Days/today" }), 'widget');
+  assert.equal(replyLook({ target: 'garden', viewing: 'garden' }), 'widget', 'a drawer');
+  assert.equal(replyLook({ target: 'Chat' }), 'widget', 'the Chat app worked on as a document');
+  assert.equal(replyLook({ surface: 'chat', target: 'Chatter' }), 'widget');
+  assert.equal(replyLook(undefined), 'widget');
+});
+
+test('an answer for the phone\'s Agents tab is words under the widget, not a page', () => {
+  const text = answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z'), look: 'widget' });
+  assert.match(text, /You answer one person's questions/);
+  assert.match(text, /host draws this turn as a widget/);
+  assert.match(text, /Write no `marble-visual page`/);
+  assert.doesNotMatch(text, /The headline is the answer, not the topic/);
+  assert.doesNotMatch(text, /Five answers written this way/);
+  assert.match(answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z') }), /The headline is the answer, not the topic/, 'the Chat app keeps its pages');
 });
 
 test('an answer is written as a page: talk and parts together, a line kept a line', () => {

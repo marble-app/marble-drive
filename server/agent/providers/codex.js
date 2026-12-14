@@ -310,14 +310,14 @@ export function createCodexProvider({ exec = runCommand, env = process.env, secr
       if (pass) await writePrivateFile(path.join(workspace, PASS_FILE), pass);
     },
 
-    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, mcp, browser = null }) {
+    spawn({ workspace, prompt, resume = null, model = null, effort = null, mode = null, capability = 'documents', kind = 'drive', cwd = null, mcp, browser = null, look = 'widget' }) {
       const current = live();
       const full = capability === 'full' && Boolean(cwd);
       const where = full ? cwd : workspace;
       const sandbox = full ? SANDBOX[mode] ?? SANDBOX.full : SANDBOX.read;
       const instructions = full
-        ? [instructionsFor('full', kind), BROWSER_NOTE, appSkillsText()].filter(Boolean).join('\n\n')
-        : instructionsFor('documents');
+        ? [instructionsFor('full', kind, look), BROWSER_NOTE, appSkillsText()].filter(Boolean).join('\n\n')
+        : instructionsFor('documents', 'drive', look);
       const args = ['exec', '--json', '--skip-git-repo-check', '-C', where, '-s', sandbox];
       // A sandbox Marble chose is the mode's word, and nobody can be asked in
       // exec — but a reviewer in the person's own config (approvals_reviewer)

@@ -10,6 +10,8 @@
 // one serif, from runtime/page-kit.js and PAGE_CSS.
 // The answer path (answer.js) and every agent (instructions.js) say it the same
 // way; runtime/chat-visual.js sets a `marble-visual page` block in PAGE_CSS.
+// Only in the Chat app: anywhere else a reply is words under the turn's widget
+// (ANSWER_WIDGET and replyLook, at the end).
 
 export const REPLY_NOT_BUILD = 'A reply in the chat is not a build: write it in one go, straight away, without reading the design pages, rendering it or checking it, and never tell them what you are checking.';
 
@@ -145,3 +147,25 @@ It's 2:12 am on Sunday in Tokyo, 17 hours ahead of you.`;
 
 /** All of it, for a system prompt. */
 export const ANSWER_PAGE = [ANSWER_LOOKS, PAGE_FORMAT, PAGE_EXAMPLES].join('\n\n');
+
+// A page is how the Chat app answers. Everywhere else an agent is heard (an
+// app's drawer, the Agents page, the Agents tab on the phone) the host already
+// draws every turn as a widget (agent-plugin/skills/drawing-progress), and the
+// Agents page and the phone show that widget as the chat. A page under it said
+// everything twice and filled the tile, so there the reply is words and the
+// widget is the visual (the owner, 13 Dec 2026: "with agents it gives the
+// generated UI stuff, but I want widgets").
+export const ANSWER_WIDGET = `How a reply looks here: the host draws this turn as a widget (what you read, what you found, what you changed, and how it ended), and the Agents page and their phone show that widget as the chat. The widget is the visual, so your reply is the words that go with it: the answer or the change first, in a few plain sentences, then what they need to act on it (a link, a number, the one thing left to decide). Write no \`marble-visual page\` and no headline: a page under the widget says everything twice. A \`marble-visual\` block without \`page\` is a small card of its own: use one only to offer options to choose between, or to ask something they can answer by pointing.`;
+
+/** The Chat app, wherever a drive keeps it: the seeded `Chat`, or a `Chat`
+ *  inside a folder. */
+const CHAT_APP = /(?:^|\/)Chat$/;
+
+/** How a turn's reply looks: `page` for a message typed into the Chat app (or
+ *  a Chat app chat carried on from its file or the phone), `widget` for every
+ *  other. The phone's Agents tab sends `surface: chat` too, so that its
+ *  questions get the quick answer path, but it is aimed at `Agents` or at the
+ *  document the chat works on, never at the Chat app. */
+export function replyLook(context = {}) {
+  return context?.surface === 'chat' && CHAT_APP.test(String(context.target ?? '')) ? 'page' : 'widget';
+}

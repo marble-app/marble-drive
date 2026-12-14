@@ -20,6 +20,7 @@ import { glanceOf } from './glance.js';
 import '../../runtime/agent-words.js';
 import { collectSlices, shaOf } from '../engine.js';
 import { answerInstructions, answerPrompt, fitsAnswer } from './answer.js';
+import { replyLook } from './answer-looks.js';
 import { effectiveCapability } from './capability.js';
 import { pickEnv } from './env.js';
 import { MAX_HOP, MAX_SENDS, clampSeconds, pickTarget, renderMessages, validateText } from './messages.js';
@@ -284,13 +285,23 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       return said;
     }
     const lines = [body, '', '---'];
-    if (context.surface === 'chat') {
+    const replyAs = replyLook(context);
+    if (context.surface === 'chat' && replyAs === 'page') {
       // The Chat app is the window the words came through, not their subject.
       // Its document is still the one a tool may write, because the host needs
       // one; the line says not to, unless the app itself is what is asked about.
       lines.push(
         'Context from Marble Drive:',
         `- Sent from the Chat app ("${context.target}"). This is a conversation: answer in your reply, and leave that document alone unless they ask you to change the app itself.`,
+      );
+    } else if (context.surface === 'chat') {
+      // The phone's Agents tab (or a chat's own file) asks as a conversation
+      // too, aimed at the Agents app or at the document the chat works on.
+      lines.push(
+        'Context from Marble Drive:',
+        context.target === 'Agents'
+          ? '- Sent from their list of agents (the Agents tab on their phone, or this chat\'s own page). This is a conversation: answer in your reply, and leave the Agents app alone unless they ask you to change it.'
+          : `- Sent from their list of agents (the Agents tab on their phone, or this chat's own page), to this chat about "${context.target}". This is a conversation: answer in your reply. "${context.target}" is the document you may edit, if they ask for a change.`,
       );
     } else if (kind === 'drive') {
       lines.push(
@@ -309,6 +320,10 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         `Sent from Marble Drive. The person was viewing the document "${viewing}" (on disk at ${path.join(driveRoot ?? '', `${viewing}.mrbl`)}) when they sent this. Marble's document tools can read and edit it; use them only if the request is about that document.`,
       );
     }
+    // Said on every turn as well as in the instructions: a conversation keeps
+    // the instructions it started with, and one started while every agent
+    // answered as a page (12–13 Dec 2026) would go on writing them.
+    if (replyAs === 'widget' && !context.spoken) lines.push('- The host draws this turn as a widget; your reply is the words under it, with no `marble-visual page`.');
     if (context.spoken) lines.push(`- ${SPOKEN_NOTE}`);
     if (context.selectionSource) lines.push('- They selected these elements:', '', context.selectionSource);
     // What the page added to the ask without showing it, and the Marble way
@@ -713,7 +728,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         })
         : [];
       turn.connections = connected.map((server) => ({ ...server, headers: { Authorization: `Bearer ${turn.token}` } }));
-      await provider.prepare?.({ workspace, mcp, browser, meta, skills, capability, kind, project, connections: turn.connections });
+      const replyAs = replyLook(turn.context);
+      await provider.prepare?.({ workspace, mcp, browser, meta, skills, capability, kind, project, connections: turn.connections, look: replyAs });
       const prompt = await composePrompt(turn, meta, project);
 
       // Cancel (or a host shutdown) can land anywhere in the awaits above,
@@ -744,7 +760,9 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         accounts: settings.claudeAccounts,
         account: meta.account ?? null,
         accountsOut: accountsOut(),
-        answer: turn.answer ? { instructions: answerInstructions({ zone, about: (await Promise.resolve(about?.()).catch(() => '')) ?? '' }) } : null,
+        // A page in the Chat app, words under the widget anywhere else.
+        look: replyAs,
+        answer: turn.answer ? { instructions: answerInstructions({ zone, look: replyAs, about: (await Promise.resolve(about?.()).catch(() => '')) ?? '' }) } : null,
       });
 
       // The runner builds the environment, not the provider: a provider that
