@@ -7,15 +7,21 @@ const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
 const { launch, state, until, strip, tabPage, close, within: test } = require('./helpers');
 
-test('the drive opens in a tab, and the strip names it with its icon', async () => {
+test('Home opens pinned first, and the frame draws it as Home', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home, 'the Home tab');
+    await tabPage(app, '/a/Home');
     const s = await strip(app);
-    await until(async () => (await s.locator('.tab .title').allTextContents()).join() === 'Home', 'the title in the strip');
+    await until(async () => (await s.locator('.home-tab[aria-selected="true"]').count()) === 1, 'Home drawn, and open');
+    assert.equal(await s.locator('.tabs > .tab').count(), 0, 'nothing else open');
+    assert.equal(await s.locator('.home-tab').getAttribute('aria-label'), 'Home');
+    // A page opened beside it is named in the frame with its icon.
+    await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
+    await until(async () => (await s.locator('.tab .title').allTextContents()).join() === 'Garden', 'Garden in the frame');
     await until(async () => (await s.locator('.tab img.icon').count()) === 1, 'the page icon');
-    assert.equal(await s.locator('.tab[aria-selected="true"]').count(), 1);
+    assert.equal(await s.locator('.home-tab[aria-selected="true"]').count(), 0);
   } finally {
     await close(app);
     drive.server.close();
@@ -27,16 +33,17 @@ test('tabs open, switch, close, reopen and reorder', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs.length === 1, 'one tab');
+    await until(async () => (await state(app))?.tabs.length === 1, 'Home alone');
     await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
-    await until(async () => (await state(app)).tabs[1]?.title === 'Garden', 'the Garden tab');
-    assert.equal((await state(app)).active, 1, 'a new tab is the open one');
+    await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Plan`);
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home,Garden,Plan', 'Garden and Plan after Home');
+    assert.equal((await state(app)).active, 2, 'a new tab is the open one');
 
     const s = await strip(app);
     await s.locator('.tab').nth(0).click();
-    await until(async () => (await state(app)).active === 0, 'the first tab opened by a press');
+    await until(async () => (await state(app)).active === 1, 'Garden opened by a press');
 
-    // Drag the first tab past the second: it lands after it.
+    // Drag Garden past Plan: it lands after it. Home stays first.
     const first = await s.locator('.tab').nth(0).boundingBox();
     const second = await s.locator('.tab').nth(1).boundingBox();
     await s.mouse.move(first.x + 30, first.y + 15);
@@ -44,15 +51,22 @@ test('tabs open, switch, close, reopen and reorder', async () => {
     await s.mouse.move(first.x + 60, first.y + 15, { steps: 3 });
     await s.mouse.move(second.x + second.width - 10, first.y + 15, { steps: 6 });
     await s.mouse.up();
-    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Garden,Home', 'the order after the drag').catch(async (e) => { throw new Error(e.message + ' ' + JSON.stringify(await state(app))); });
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home,Plan,Garden', 'the order after the drag').catch(async (e) => { throw new Error(e.message + ' ' + JSON.stringify(await state(app))); });
 
     // Close the open tab with its ×; Reopen Closed Tab brings it back.
-    const open = await state(app);
-    const closing = open.tabs[open.active].title;
     await s.locator('.tab[aria-selected="true"] .x').click();
-    await until(async () => (await state(app)).tabs.length === 1, 'one tab after closing');
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home,Plan', 'Garden closed');
     await app.evaluate(() => globalThis.marbleDesktop.reopenClosed());
-    await until(async () => (await state(app)).tabs.some((t) => t.title === closing), 'the closed tab back');
+    await until(async () => (await state(app)).tabs.some((t) => t.title === 'Garden'), 'the closed tab back');
+
+    // Home never closes: closing the last tab shows it, and asked to close
+    // itself with others open, it stays.
+    await app.evaluate(() => {
+      const w = globalThis.marbleDesktop.current();
+      for (const t of [...w.tabs]) w.close(t.id);
+    });
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home' && (await state(app)).active === 0, 'Home alone, open');
+    assert.equal(await s.locator('.home-tab .x, .home-tab button').count(), 0, 'Home has no close button');
   } finally {
     await close(app);
     drive.server.close();
@@ -75,9 +89,14 @@ test('a link to another page of the drive opens beside it; a link out goes to th
     const opened = await until(() => app.evaluate(() => globalThis.opened.join()), 'the link out');
     assert.equal(opened, 'https://example.com/');
     assert.equal((await state(app)).tabs.length, 2, 'no tab for a link out');
-    // A plain link stays in its tab.
+    // Home stays Home: a plain link on it opens beside it instead.
     await (await tabPage(app, '/a/Home')).evaluate(() => document.querySelector('#same').click());
-    await until(async () => (await state(app)).tabs[0].title === 'Garden', 'Home went on to Garden in place');
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home,Plan,Garden', 'Garden in a tab of its own');
+    assert.match((await state(app)).tabs[0].url, /\/a\/Home$/, 'Home kept its page');
+    // On any other tab, a plain link stays in it.
+    await app.evaluate(() => globalThis.marbleDesktop.current().selectIndex(1));
+    await (await tabPage(app, '/a/Notes%2FPlan')).evaluate(() => document.querySelector('#same').click());
+    await until(async () => (await state(app)).tabs.map((t) => t.title).join() === 'Home,Garden,Garden', 'Plan went on to Garden in place');
   } finally {
     await close(app);
     drive.server.close();
@@ -88,7 +107,7 @@ test('a link to another page of the drive opens beside it; a link out goes to th
 test('the windows and tabs come back at the next launch', async () => {
   const drive = await fakeDrive();
   const first = await launch({ drive: drive.origin });
-  await until(async () => (await state(first.app))?.tabs.length === 1, 'one tab');
+  await until(async () => (await state(first.app))?.tabs.length === 1, 'Home alone');
   await first.app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
   await until(async () => (await state(first.app)).tabs[1]?.title === 'Garden', 'the Garden tab');
   await close(first.app);
@@ -127,7 +146,8 @@ test('the key a passkey sign-in gave goes to the drive, and nowhere else', async
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
     await app.evaluate(() => globalThis.marbleDesktop.store.setKey('mdk_test'));
     drive.seen.length = 0;
     await app.evaluate(() => globalThis.marbleDesktop.current().active().view.webContents.reload());
@@ -147,7 +167,8 @@ test('the key goes on the page’s WebSocket too, which carries its live updates
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
     await app.evaluate(() => globalThis.marbleDesktop.store.setKey('mdk_test'));
     const page = await tabPage(app, '/a/Home');
     const opened = await page.evaluate(
@@ -171,14 +192,17 @@ test('the key goes on the page’s WebSocket too, which carries its live updates
 // under way there (Home's) can end it as aborted; tabPage waits for the page.
 const openGate = (app, drive) =>
   app.evaluate((_, url) => {
-    globalThis.marbleDesktop.current().active().view.webContents.loadURL(url).catch(() => {});
+    const c = globalThis.marbleDesktop;
+    const tab = c.current().open(c.home());
+    tab.view.webContents.loadURL(url).catch(() => {});
   }, `${drive.origin}/gate?to=%2Fa%2FGarden`);
 
 test('with Safari, the drive’s own passkey button signs the Mac in with the sign-in sheet, and the tab goes on', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
     // The sheet (native/signin.m) comes back on the drive's answer, with a code.
     await app.evaluate(() => {
       globalThis.sheets = [];
@@ -192,7 +216,7 @@ test('with Safari, the drive’s own passkey button signs the Mac in with the si
     await gate.click('.pk');
     // The Mac trades the code for its key, and the tab goes on to the page it
     // was signing in for.
-    await until(async () => (await state(app)).tabs[0].title === 'Garden', 'the tab on Garden');
+    await until(async () => (await state(app)).tabs[1]?.title === 'Garden', 'the tab on Garden');
     const sheets = await app.evaluate(() => globalThis.sheets);
     assert.equal(sheets.length, 1);
     assert.match(sheets[0].url, new RegExp(`^${drive.origin}/gate/app\\?challenge=`));
@@ -209,7 +233,8 @@ test('with another browser, the drive’s own passkey button opens it, and its a
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
     // Your browser, named (lib/signin.js): the page opens there, and the answer
     // comes back on the marble-drive: link.
     await app.evaluate(() => {
@@ -225,7 +250,7 @@ test('with another browser, the drive’s own passkey button opens it, and its a
     await until(async () => (await gate.textContent('.err')) === 'Finish in Dia. Marble opens your drive when you allow it there.', 'the page naming the browser');
     assert.match((await app.evaluate(() => globalThis.sheets))[0], new RegExp(`^${drive.origin}/gate/app\\?challenge=`));
     await app.evaluate(() => globalThis.marbleDesktop.signedIn('marble-drive://signed-in?code=fresh'));
-    await until(async () => (await state(app)).tabs[0].title === 'Garden', 'the tab on Garden');
+    await until(async () => (await state(app)).tabs[1]?.title === 'Garden', 'the tab on Garden');
     assert.equal(await app.evaluate(() => globalThis.marbleDesktop.store.key()), 'mdk_test');
   } finally {
     await close(app);
@@ -238,7 +263,8 @@ test('closing the sign-in sheet reads on the drive’s page as no passkey used',
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
     await app.evaluate(() => {
       globalThis.marbleDesktop.openSignIn = async () => {
         throw Object.assign(new Error('Signing in was cancelled.'), { cancelled: true });
@@ -260,9 +286,12 @@ test('a page never opened, when the drive does not answer, gets a page that says
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
-    await until(async () => (await state(app))?.tabs[0]?.title === 'Home', 'the Home tab');
-    await new Promise((resolve) => drive.server.close(resolve));
+    await until(async () => (await state(app))?.tabs[0]?.home && !(await state(app)).tabs[0].url.endsWith('ui/'), 'the Home tab');
+    await tabPage(app, '/a/Home');
+    // The app holds the drive's agent stream open; it goes with the rest.
+    const closed = new Promise((resolve) => drive.server.close(resolve));
     drive.server.closeAllConnections?.();
+    await closed;
     await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Never%20opened`);
     const down = await tabPage(app, '/ui/unreachable.html');
     assert.match(await down.textContent('h1'), /Can’t reach your drive/);

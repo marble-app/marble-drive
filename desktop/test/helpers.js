@@ -9,11 +9,12 @@ const APP = path.resolve(__dirname, '..');
 
 const launched = { last: null };
 
-async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(), 'marble-desktop-test-')) } = {}) {
+async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(), 'marble-desktop-test-')), home = 'Home' } = {}) {
   const app = await _electron.launch({
     executablePath: require('electron'),
     args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), APP],
-    env: { ...process.env, MARBLE_DESKTOP_DATA: data, ...(drive ? { MARBLE_DESKTOP_DRIVE: drive } : {}) },
+    // The stand-in drive's front page is Home, the launcher pinned first.
+    env: { ...process.env, MARBLE_DESKTOP_DATA: data, MARBLE_DESKTOP_HOME: home, ...(drive ? { MARBLE_DESKTOP_DRIVE: drive } : {}) },
   });
   // The app's own log, printed if the test fails (see close).
   const log = [];
@@ -29,10 +30,13 @@ async function launch({ drive = null, data = fs.mkdtempSync(path.join(os.tmpdir(
   return { app, data };
 }
 
+/** The window in front: Home first (when there is a drive), then its tabs. */
 const state = (app) =>
   app.evaluate(() => {
     const w = globalThis.marbleDesktop.current();
-    return w ? { tabs: w.tabs.map((t) => ({ url: t.url, title: t.name, local: t.local })), active: w.tabs.findIndex((t) => t.id === w.activeId) } : null;
+    if (!w) return null;
+    const all = w.all();
+    return { tabs: all.map((t) => ({ url: t.url, title: t.name, local: t.local, home: Boolean(t.home) })), active: all.findIndex((t) => t.id === w.activeId) };
   });
 
 async function until(fn, what, ms = 10000) {

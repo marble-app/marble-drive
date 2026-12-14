@@ -44,7 +44,19 @@ function page(name, version) {
 async function fakeDrive() {
   const seen = [];
   const ops = [];
-  const drive = { seen, ops, down: false, refuse: new Set(), version: 3, sockets: [], streaming: 0 };
+  const drive = { seen, ops, down: false, refuse: new Set(), version: 3, sockets: [], streaming: 0, chats: new Map(), agentStreams: new Set(), agentTab: null, alive: 0 };
+  /** A chat is new or changed: listed, and told to every stream. */
+  drive.chat = (summary) => {
+    const was = drive.chats.get(summary.id) ?? {};
+    const next = { archived: false, running: false, queued: false, asking: false, needsReview: false, ...was, ...summary };
+    drive.chats.set(next.id, next);
+    for (const res of drive.agentStreams) res.write(`event: summary\ndata: ${JSON.stringify(next)}\n\n`);
+    return next;
+  };
+  /** An ask opened or closed on a chat. */
+  drive.ask = (conversation, open = true) => {
+    for (const res of drive.agentStreams) res.write(`event: ${open ? 'ask' : 'ask.resolved'}\ndata: ${JSON.stringify({ conversation })}\n\n`);
+  };
   const server = http.createServer(async (req, res) => {
     seen.push({ url: req.url, auth: req.headers.authorization ?? null, dest: req.headers['sec-fetch-dest'] ?? null });
     if (drive.down) return res.writeHead(530, { 'Content-Type': 'text/plain' }).end('The origin is not reachable');
@@ -101,6 +113,23 @@ async function fakeDrive() {
       if (drive.refuse.has(batch)) return res.writeHead(422, { 'Content-Type': 'application/json' }).end('{"error":"no node with data-marble-id \\"gone\\""}');
       drive.version += 1;
       return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ v: drive.version }));
+    }
+    // The drive's chats, for the dots on the tabs (lib/agents.js): a list,
+    // then every change on a stream. A test changes them with drive.chat().
+    if (url.pathname === '/tab/alive' && req.method === 'POST') {
+      drive.alive += 1;
+      return res.writeHead(204).end();
+    }
+    if (url.pathname === '/agent/conversations') {
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify([...drive.chats.values()]));
+    }
+    if (url.pathname === '/agent/events' && url.searchParams.get('all') === '1') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      res.write(': connected\n\n');
+      drive.agentStreams.add(res);
+      drive.agentTab = url.searchParams.get('tab');
+      req.on('close', () => drive.agentStreams.delete(res));
+      return undefined;
     }
     if (url.pathname.startsWith('/a/')) {
       const name = decodeURIComponent(url.pathname.slice(3)).split('/').pop();

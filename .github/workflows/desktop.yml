@@ -9,9 +9,9 @@ name: Mac app
 
 on:
   push:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'runtime/frame.*', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'runtime/frame.*', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +39,8 @@ jobs:
         run: |
           # The system's sign-in sheet (native/signin.m), for both chips.
           bash native/build.sh
+          # The tabs are drawn by the drive's own frame (runtime/frame.*).
+          node scripts/copy-frame.js
           CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --x64 --publish never
           ls dist
           for pair in "mac-arm64:arm64" "mac:x64"; do

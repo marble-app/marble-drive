@@ -12,7 +12,7 @@
 // wherever it goes (the system keeps sending it the pointer while the button
 // is down), and sends it here in screen points; this decides what it means.
 
-const { DriveWindow, STRIP, INSET } = require('./window');
+const { DriveWindow, STRIP, FIRST } = require('./window');
 
 // How near a window's strip a carried tab counts as over it. Wider on the way
 // out than in, so a tab held at the edge doesn't flicker in and out.
@@ -55,7 +55,9 @@ class TabDrag {
       const outer = source.win.getBounds();
       const content = source.win.getContentBounds();
       const size = source.fullScreen ? { width: 1280, height: 820 } : source.win.getNormalBounds();
-      this.offset = { x: content.x - outer.x + INSET.normal + this.grab.x, y: content.y - outer.y + this.grab.y };
+      // Where the first tab sits in a new window's frame (window.js FIRST).
+      const first = source.side ? FIRST.side : FIRST.top;
+      this.offset = { x: content.x - outer.x + first.x + this.grab.x, y: content.y - outer.y + first.y + this.grab.y };
       source.detach(tab, { focus: false });
       this.floating = controller.addWindow(
         new DriveWindow(controller, {
@@ -156,9 +158,12 @@ class TabDrag {
 
 const valid = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
-/** Whether a point is over a window's strip. */
+/** Whether a point is over a window's frame: the strip along its top, with a
+ *  margin above and below; or the column down its side, with one to the left
+ *  and the right. */
 function overStrip(w, point, near) {
   const b = w.stripBounds();
+  if (b.side) return point.y >= b.y && point.y < b.y + b.height && point.x >= b.x - near.above && point.x < b.x + b.width + near.below;
   return point.x >= b.x && point.x < b.x + b.width && point.y >= b.y - near.above && point.y < b.y + b.height + near.below;
 }
 

@@ -1,4 +1,5 @@
-// The tab strip's bridge to the app: the state it draws, and what a press asks.
+// The frame's bridge to the app (runtime/frame.js, copied into ui/): the state
+// it draws, and what a press asks.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('marbleTabs', {
@@ -6,6 +7,13 @@ contextBridge.exposeInMainWorld('marbleTabs', {
   select: (id) => ipcRenderer.send('tab:select', id),
   close: (id) => ipcRenderer.send('tab:close', id),
   add: () => ipcRenderer.send('tab:new'),
+  // Home, pinned first; and back, forward and reload, on the open tab.
+  home: () => ipcRenderer.send('tab:home'),
+  back: () => ipcRenderer.send('tab:nav', 'back'),
+  forward: () => ipcRenderer.send('tab:nav', 'forward'),
+  reload: () => ipcRenderer.send('tab:nav', 'reload'),
+  // A right-click on the frame itself: tabs on the top or the side.
+  frameMenu: () => ipcRenderer.send('frame:menu'),
   move: (id, to) => ipcRenderer.send('tab:move', id, to),
   menu: (id) => ipcRenderer.send('tab:menu', id),
   // A tab pulled out of the strip (lib/drag.js): where the pointer takes it,
