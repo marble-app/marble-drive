@@ -29,9 +29,16 @@ export const DEFAULT_MODELS = { 'claude-subscription': 'fable', 'claude-api': 'f
 
 const REVIEWABLE = new Set(['changes', 'done', 'failed', 'interrupted', 'watchdog']);
 
+const reviewedBefore = (meta, at) =>
+  meta.lastReviewedAt === null || meta.lastReviewedAt === undefined || meta.lastReviewedAt < at;
+
+/** Unread: a turn finished that nobody has read since, or the person marked
+ *  the chat unread and has not read it since. Marking unread is a stamp, not
+ *  a rewind of `lastReviewedAt`, so the document changes of turns already
+ *  read do not come back for review (change/review.js reads that field). */
 export const needsReview = (meta) =>
-  REVIEWABLE.has(meta.lastOutcome) &&
-  (meta.lastReviewedAt === null || meta.lastReviewedAt === undefined || meta.lastReviewedAt < meta.lastFinishedAt);
+  (REVIEWABLE.has(meta.lastOutcome) && reviewedBefore(meta, meta.lastFinishedAt)) ||
+  (typeof meta.markedUnreadAt === 'number' && reviewedBefore(meta, meta.markedUnreadAt));
 
 export const summarize = (meta) => ({
   ...meta,

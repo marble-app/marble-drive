@@ -163,6 +163,11 @@ test('needs review: changes, failures and interruptions nobody has looked at', (
   assert.equal(needsReview({ ...base, lastOutcome: 'cancelled' }), false);
   assert.equal(needsReview({ ...base, lastOutcome: 'failed', lastReviewedAt: 150 }), false);
   assert.equal(needsReview({ ...base, lastOutcome: 'watchdog', lastReviewedAt: 50 }), true);
+  // Marked unread by hand: unread until read again, whatever the last outcome.
+  assert.equal(needsReview({ ...base, lastOutcome: 'done', lastReviewedAt: 150, markedUnreadAt: 200 }), true);
+  assert.equal(needsReview({ ...base, lastOutcome: 'cancelled', lastReviewedAt: 150, markedUnreadAt: 200 }), true);
+  assert.equal(needsReview({ ...base, lastOutcome: 'done', lastReviewedAt: 250, markedUnreadAt: 200 }), false);
+  assert.equal(needsReview({ ...base, lastOutcome: 'done', lastReviewedAt: 150, markedUnreadAt: null }), false);
   assert.equal(summarize({ ...base, running: true, lastOutcome: 'changes' }).status, 'running');
   assert.equal(summarize({ ...base }).queued, false);
   assert.equal(summarize({ ...base, queued: true }).queued, true);

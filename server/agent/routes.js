@@ -1178,7 +1178,12 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
         const body = await readJson(req, maxBody);
         const patch = {};
         if (typeof body.archived === 'boolean') patch.archived = body.archived;
-        if (body.reviewed === true) patch.lastReviewedAt = Date.now();
+        if (body.reviewed === true) {
+          patch.lastReviewedAt = Date.now();
+          if (meta.markedUnreadAt != null) patch.markedUnreadAt = null;
+        }
+        // Marked unread by hand: unread again until the next time it is read.
+        if (body.reviewed === false) patch.markedUnreadAt = Date.now();
         // A name someone typed is theirs. Clearing `titleAuto` is what stops
         // the namer from writing over it after the next turn.
         if (typeof body.title === 'string' && body.title.trim()) {
