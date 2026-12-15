@@ -108,10 +108,15 @@ test('along the top, what doesnâ€™t fit folds away with its marks, and a groupâ€
     await until(async () => (await state(app)).tabs.some((t) => t.title === 'A Long Page About Nothing in Particular') && (await state(app)).tabs.length === 7, 'six tabs and Home, named');
     // The app hears chats on one stream; the wait is told until the app has
     // it (a stream that reconnects would miss one told only once).
+    // The conversation itself says it asks, so a stream that opens again
+    // reads it from the list too.
     await until(async () => {
+      drive.chat({ id: 'aaaaaaaaaaaa', asking: true });
       drive.ask('aaaaaaaaaaaa', true);
       return (await app.evaluate(() => globalThis.marbleDesktop.agents?.markFor('Chats/Rate the labels').mark)) === 'waiting';
-    }, 'the chat waiting, as the app hears it');
+    }, 'the chat waiting, as the app hears it').catch((e) => {
+      throw new Error(`${e.message} (streams open: ${drive.agentStreams.size}, alive posts: ${drive.alive})`);
+    });
     // Never a name cut short; what doesn't fit is folded, and counted.
     const cut = () => s.evaluate(() => [...document.querySelectorAll('.tab:not([hidden]) .title')].filter((t) => t.scrollWidth > t.clientWidth + 1).length);
     await until(async () => (await s.locator('.tab[hidden], .group-head[data-state="folded"]').count()) > 0, 'something folded in a narrow window');
