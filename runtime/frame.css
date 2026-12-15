@@ -14,6 +14,8 @@
   --accent: light-dark(#9bb6cf, #7fa8c9);
   --accent-ink: light-dark(#738698, #9dc0dc);
   --caution: light-dark(#a07a2c, #d9b25e);
+  /* An agent at work: the drive's blue, a step deeper than its icons. */
+  --working: light-dark(#4f7fae, #5d9ad6);
   --shadow: 0 1px 2px light-dark(rgba(74,66,52,.05), rgba(0,0,0,.28)), 0 2px 4px light-dark(rgba(74,66,52,.03), rgba(0,0,0,.18));
   --shadow-lift: 0 2px 6px light-dark(rgba(74,66,52,.07), rgba(0,0,0,.32)), 0 8px 18px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.26));
   --r-sm: 8px;
@@ -51,7 +53,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   -webkit-app-region: drag;
   transition: padding-left var(--t) var(--ease-out);
 }
-.tabs { position: relative; display: flex; align-items: flex-end; height: 100%; min-width: 0; flex: 0 1 auto; }
+.tabs { position: relative; display: flex; align-items: flex-end; height: 100%; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+/* Too narrow even for the open tab's whole name: it fades at the edge, and
+   never ends in dots. */
+.tabs[data-tight] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+[hidden] { display: none !important; }
 
 /* Back, forward and reload: they act on the open tab, so they sit before the
    tabs, after the traffic lights (on the side, at the top of the column). */
@@ -69,10 +75,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav button:not(:disabled):hover { background: var(--paper-2); color: var(--ink); }
 .nav button:not(:disabled):active { background: var(--paper); transition-duration: var(--t-fast); }
 .nav button:disabled { opacity: .35; }
+.nav .side-toggle[aria-pressed="true"] { color: var(--ink); }
 
 /* Home: the first tab, pinned. On top it is its icon alone; on the side, a
    row with its name. It is never closed or dragged. */
-.home-tab {
+.home-tab, .agents-tab {
   -webkit-app-region: no-drag;
   position: relative;
   display: flex;
@@ -88,16 +95,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   color: var(--muted);
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
-.home-tab[hidden] { display: none; }
-.home-tab::before { content: ''; position: absolute; inset: 4px 2px 5px; border-radius: 7px; z-index: -1; transition: background-color var(--t) var(--ease); }
-.home-tab:not([aria-selected="true"]):hover { color: var(--ink); }
-.home-tab:not([aria-selected="true"]):hover::before { background: var(--paper-2); }
-.home-tab:not([aria-selected="true"]):active::before { background: var(--paper); transition-duration: var(--t-fast); }
-.home-tab[aria-selected="true"] { background: var(--tone, var(--bar)); color: var(--ink); font-weight: 500; z-index: 1; }
-.home-tab > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.home-tab .title { display: none; }
-.home-tab .n { font-size: 10.5px; font-weight: 560; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; margin-left: -3px; }
-.home-tab .n:empty { display: none; }
+.home-tab[hidden], .agents-tab[hidden] { display: none; }
+.home-tab::before, .agents-tab::before { content: ''; position: absolute; inset: 4px 2px 5px; border-radius: 7px; z-index: -1; transition: background-color var(--t) var(--ease); }
+.home-tab:not([aria-selected="true"]):hover, .agents-tab:not([aria-selected="true"]):hover { color: var(--ink); }
+.home-tab:not([aria-selected="true"]):hover::before, .agents-tab:not([aria-selected="true"]):hover::before { background: var(--paper-2); }
+.home-tab:not([aria-selected="true"]):active::before, .agents-tab:not([aria-selected="true"]):active::before { background: var(--paper); transition-duration: var(--t-fast); }
+.home-tab[aria-selected="true"], .agents-tab[aria-selected="true"] { background: var(--tone, var(--bar)); color: var(--ink); font-weight: 500; z-index: 1; }
+.home-tab > svg, .agents-tab > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.home-tab .title, .agents-tab .title { display: none; }
+.home-tab .n, .agents-tab .n { font-size: 11px; font-weight: 600; line-height: 1; color: var(--caution); font-variant-numeric: tabular-nums; margin-left: -2px; }
+.home-tab .n:empty, .agents-tab .n:empty { display: none; }
 
 /* What a tab's chat is doing, the tree's own marks (runtime/shell.js): a dot
    that breathes while an agent works, and an amber ring while it waits on
@@ -105,10 +112,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    agent is working right now. */
 .mk { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .mk[hidden] { display: none; }
-[data-mark="working"] > .mk { background: var(--accent-ink); animation: frame-breathe 2.5s ease-in-out infinite; }
-[data-mark="waiting"] > .mk { width: 7px; height: 7px; border: 1.6px solid var(--caution); background: none; }
-.tab[data-unread] .title { color: var(--ink); font-weight: 600; }
-@keyframes frame-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+[data-mark="working"] .mk:not([data-m]), .mk[data-m="working"] { width: 7px; height: 7px; background: var(--working); animation: frame-breathe 2.5s ease-in-out infinite; }
+[data-mark="waiting"] .mk:not([data-m]), .mk[data-m="waiting"] { width: 8px; height: 8px; border: 1.8px solid var(--caution); background: none; }
+/* A reply you haven't read: a still ink dot, smaller, and the name in ink. */
+[data-mark="unread"] .mk:not([data-m]), .mk[data-m="unread"] { width: 6px; height: 6px; background: var(--ink); }
+.tab[data-unread] .title { color: var(--ink); }
+@keyframes frame-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
 
 /* A tab. The open one is the page's own bar reaching up into the strip, one
@@ -121,15 +130,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   align-items: center;
   gap: 8px;
   height: 33px;
-  /* A set width, so a tab measures the same whatever its title, and tabs
-     share the strip evenly as more open. */
-  width: 220px;
-  flex: 0 1 220px;
-  min-width: 46px;
-  padding: 0 6px 1px 12px;
+  /* As wide as its whole name: a tab's name is never cut short. What
+     doesn't fit folds into its group's name or the Tabs button (fit()). */
+  flex: none;
+  min-width: 96px;
+  padding: 0 12px 1px 12px;
   border-radius: var(--r-sm) var(--r-sm) 0 0;
   color: var(--muted);
-  container-type: inline-size;
   /* Transform: a tab sliding to where it now belongs when another opens,
      closes, leaves or arrives (ui/strip.js flip). */
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease), transform var(--t) var(--ease-out);
@@ -147,26 +154,32 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tab:not([aria-selected="true"]):hover::before { background: var(--paper-2); }
 .tab:not([aria-selected="true"]):active::before { background: var(--paper); transition-duration: var(--t-fast); }
 .tab[aria-selected="true"] { background: var(--tone, var(--bar)); color: var(--ink); font-weight: 500; z-index: 1; }
-/* A hairline between two closed tabs, gone beside the open one. */
-.tab:not([aria-selected="true"]) + .tab:not([aria-selected="true"])::after {
+/* Where one group ends and the next begins along the top: a little room
+   and a hairline, between what is drawn. Inside a group, nothing. */
+.tabs > [data-lead] { margin-left: 11px; }
+.tabs > [data-lead]::after {
   content: '';
   position: absolute;
-  left: -0.5px;
+  left: -6px;
   top: 11px;
-  bottom: 11px;
+  bottom: 12px;
   width: 1px;
   background: var(--line);
 }
-.tab:hover::after, .tab:hover + .tab::after { opacity: 0; }
 
 .slot { display: grid; place-items: center; flex: none; width: 16px; height: 16px; }
 .icon { width: 16px; height: 16px; flex: none; border-radius: 4px; object-fit: contain; transition: opacity var(--t) var(--ease); }
-svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.slot { position: relative; }
 .tab[data-loading] .icon { opacity: .4; }
 .tab[data-failed] .icon { opacity: .4; filter: grayscale(1); }
-.title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { flex: 1; min-width: 0; white-space: nowrap; }
 
 .x {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  margin-top: -10px;
   width: 20px;
   height: 20px;
   flex: none;
@@ -175,18 +188,98 @@ svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-wi
   place-items: center;
   color: var(--faint);
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.tab:hover .x, .tab[aria-selected="true"] .x { opacity: 1; }
+/* Close sits where the icon is, under the pointer only: no tab keeps room
+   for it. */
+.tab:hover .x { opacity: 1; pointer-events: auto; }
+.tab:hover .slot { opacity: 0; }
+.tabs[data-dragging] .x, .tab.incoming .x { opacity: 0 !important; }
 .x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .x:active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-/* A narrow tab keeps its icon; the open one keeps its close too. */
-@container (max-width: 74px) {
-  .title { display: none; }
-  .tab[data-unread] .slot { outline: 1.5px solid var(--ink); outline-offset: 1px; border-radius: 4px; }
-  .tab:not([aria-selected="true"]) .x { display: none; }
+
+/* ---- a group's name. Along the top: before the tabs of the group you are
+   in, and the whole of any other group, with how many tabs it holds; pressed,
+   that one opens the tab you used last in it. A dot in the folder's colour,
+   as the Drive draws it. */
+.group-head {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 33px;
+  padding: 0 11px 1px 10px;
+  margin-left: 4px;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
+.group-head::before { content: ''; position: absolute; inset: 4px 2px 5px; border-radius: 7px; z-index: -1; transition: background-color var(--t) var(--ease); }
+.group-head:hover { color: var(--ink); }
+.group-head:hover::before { background: var(--paper-2); }
+.group-head:active::before { background: var(--paper); transition-duration: var(--t-fast); }
+.group-head .dot { width: 8px; height: 8px; flex: none; border-radius: 2.5px; background: var(--g, var(--accent-ink)); }
+.group-head .n { font-size: 11px; font-weight: 560; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; }
+.group-head .n:empty { display: none; }
+.group-head .chev { display: none; }
+
+/* The group you are in: its name in ink, its tabs after it, and a ⌄ that
+   says its name lists them. Another group shown whole: its name, muted. A
+   folded one: a chip washed in its colour, with its count and mark. */
+.group-head[data-state="open"] { color: var(--ink); font-weight: 500; padding-right: 4px; }
+.group-head[data-state="open"] .chev { display: block; width: 12px; height: 12px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); color: var(--faint); }
+.group-head[data-state="shown"] { padding-right: 4px; }
+.group-head[data-state="folded"]::before { background: color-mix(in srgb, var(--g, var(--accent-ink)) 11%, transparent); }
+.group-head[data-state="folded"]:hover::before { background: color-mix(in srgb, var(--g, var(--accent-ink)) 19%, transparent); }
+.group-head[data-state="folded"] { color: var(--ink); }
+.group-head[data-mark="unread"] .name { color: var(--ink); }
+
+/* The "+2" after the tabs of the group you are in that didn't fit. */
+.extra {
+  -webkit-app-region: no-drag;
+  flex: none;
+  align-self: center;
+  height: 24px;
+  margin: 2px 2px 0 4px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.extra:hover { background: var(--paper-2); color: var(--ink); }
+.extra[data-mark] { display: flex; align-items: center; gap: 5px; }
+.all .mk { margin-left: 1px; }
+.all .mk + .mk, .extra .mk + .mk { margin-left: -1px; }
+
+/* Down the side, over and under a list the column cuts: how many tabs are
+   out of sight there, and their marks. */
+.below, .above { display: none; }
+html[data-side] :is(.below, .above):not([hidden]) {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  align-self: flex-start;
+  height: 24px;
+  margin: 2px 0 0 10px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--paper-2);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+html[data-side] :is(.below, .above):hover { color: var(--ink); background: var(--paper); }
+html[data-side] .above:not([hidden]) { margin: 0 0 2px 10px; }
 
 /* Lifted: it follows the pointer one to one, over the others, and springs
    into its slot when let go. */
@@ -224,6 +317,33 @@ svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-wi
 .add:hover { background: var(--paper-2); color: var(--ink); }
 .add:active { background: var(--paper); transition-duration: var(--t-fast); }
 
+/* Tabs: every tab by its whole name, in its group, and the ones closed
+   lately; with how many didn't fit along the top. */
+.all {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
+  margin: 0 0 3px 2px;
+  padding: 0 6px;
+  border-radius: 7px;
+  color: var(--muted);
+  flex: none;
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.all svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.all .more:empty { display: none; }
+.all[data-more] { padding-right: 9px; }
+.all:hover { background: var(--paper-2); color: var(--ink); }
+.all:active { background: var(--paper); transition-duration: var(--t-fast); }
+
+/* Down the side only: the tabs closed lately, and the column's edge. */
+.closed, .resize { display: none; }
+
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -256,7 +376,9 @@ svg.icon { color: var(--accent-ink); fill: none; stroke: currentColor; stroke-wi
 
 
 /* ---- tabs down the side: one column, the traffic lights and the buttons at
-   its head, Home under them, then the tabs, one to a row. */
+   its head, Home under them, then each group's name over its tabs, a tab to
+   a row and its whole name on as many lines as it takes. The tabs closed
+   lately at the foot, and an edge that drags the column wider. */
 html[data-side] .strip {
   height: 100vh;
   flex-direction: column;
@@ -265,6 +387,7 @@ html[data-side] .strip {
 }
 html[data-side] .nav { align-self: flex-end; height: 40px; margin: 0 0 4px; padding-top: 2px; }
 html[data-side] .home-tab,
+html[data-side] .agents-tab,
 html[data-side] .tab {
   height: 32px;
   width: auto;
@@ -274,12 +397,15 @@ html[data-side] .tab {
   margin: 0 0 2px;
   border-radius: var(--r-sm);
 }
-html[data-side] .home-tab { margin-bottom: 9px; }
-html[data-side] .home-tab .title { display: block; }
-html[data-side] .home-tab::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 1px; background: var(--line); }
+html[data-side] .agents-tab { margin-bottom: 9px; }
+html[data-side] .home-tab .title, html[data-side] .agents-tab .title { display: block; flex: 1; }
+html[data-side] .agents-tab::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -5px; height: 1px; background: var(--line); }
+html[data-side] .home-tab .n, html[data-side] .agents-tab .n { margin-left: 0; }
 html[data-side] .home-tab::before,
+html[data-side] .agents-tab::before,
 html[data-side] .tab::before { inset: 0; border-radius: var(--r-sm); }
 html[data-side] .home-tab[aria-selected="true"],
+html[data-side] .agents-tab[aria-selected="true"],
 html[data-side] .tab[aria-selected="true"] { background: var(--card); box-shadow: var(--shadow); }
 html[data-side] .tabs { flex-direction: column; align-items: stretch; height: auto; min-height: 0; overflow-y: auto; overflow-x: hidden; flex: 0 1 auto; padding-bottom: 2px; }
 html[data-side] .tab:not([aria-selected="true"]) + .tab:not([aria-selected="true"])::after { display: none; }
@@ -288,6 +414,83 @@ html[data-side] .grow { flex: 1 1 0; min-height: 8px; height: auto; }
 html[data-side] .status { align-self: stretch; margin: 0; }
 html[data-side][data-full] .nav { align-self: flex-start; }
 html[data-side] .tab.incoming { box-shadow: var(--shadow-lift); }
+
+html[data-side] .tab { height: auto; min-height: 32px; align-items: flex-start; padding: 7px 6px 7px 10px; }
+html[data-side] .tab .title { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+html[data-side] .tab .slot { margin-top: 1px; }
+html[data-side] .tab .mk { margin-top: 6px; }
+html[data-side] .tab .x { left: 8px; top: 7px; margin-top: -1px; }
+
+html[data-side] .group-head {
+  height: auto;
+  min-height: 28px;
+  margin: 10px 0 2px;
+  padding: 5px 6px 5px 14px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 560;
+  white-space: normal;
+}
+html[data-side] .group-head:first-child { margin-top: 0; }
+html[data-side] .group-head::before { inset: 0; border-radius: var(--r-sm); }
+html[data-side] .group-head .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 16px; }
+html[data-side] .group-head[data-state] { color: var(--muted); font-weight: 560; }
+html[data-side] .group-head[data-current] .name { color: var(--ink); }
+html[data-side] .group-head .chev { display: block; width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transition: transform var(--t) var(--ease-out); color: var(--faint); }
+html[data-side] .group-head[data-state="folded"] .chev { transform: none; }
+html[data-side] .group-head[data-state="shown"]:not(:hover):not(:focus-visible) .chev { opacity: 0; }
+
+html[data-side] .tabs[data-below] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+html[data-side] .tabs[data-above] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px); mask-image: linear-gradient(to bottom, transparent, #000 20px); }
+html[data-side] .tabs[data-above][data-below] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent); }
+html[data-side] .closed { display: block; flex: none; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.closed-head {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  text-align: left;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.closed-head .n { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.closed-head .chev { margin-left: auto; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--faint); transition: transform var(--t) var(--ease-out); }
+.closed-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.closed-head:hover { background: var(--paper-2); color: var(--ink); }
+.closed-list { max-height: 136px; overflow-y: auto; }
+.closed-list[data-below] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+.mk[data-m="waiting"][data-seen] { opacity: .5; }
+.group-head .mk + .mk { margin-left: -2px; }
+.gone {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  text-align: left;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.gone .icon { margin-top: 1px; color: var(--faint); --g: var(--faint); }
+.gone .what { display: flex; flex-direction: column; min-width: 0; }
+.gone .title { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+.gone .when { font-size: 11.5px; line-height: 16px; color: var(--faint); }
+.gone .when:empty { display: none; }
+.gone:hover { background: var(--paper-2); color: var(--ink); }
+.gone:active { background: var(--paper); transition-duration: var(--t-fast); }
+
+html[data-side] .resize { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; z-index: 5; }
+html[data-side] .resize::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: transparent; transition: background-color var(--t) var(--ease); }
+html[data-side] .resize:hover::after, html[data-resizing] .resize::after { background: var(--line); }
+html[data-resizing], html[data-resizing] * { cursor: col-resize !important; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0s !important; }

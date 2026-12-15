@@ -16,6 +16,18 @@ contextBridge.exposeInMainWorld('marbleTabs', {
   frameMenu: () => ipcRenderer.send('frame:menu'),
   move: (id, to) => ipcRenderer.send('tab:move', id, to),
   menu: (id) => ipcRenderer.send('tab:menu', id),
+  // Tabs in project groups: a group's tabs by name (its name pressed or
+  // right-clicked), every tab and the ones closed lately (the Tabs button),
+  // one of those back, and the column's width as its edge is dragged.
+  groupMenu: (key) => ipcRenderer.send('tab:group-menu', key),
+  allMenu: () => ipcRenderer.send('tab:all-menu'),
+  reopen: (at) => ipcRenderer.send('tab:reopen', at),
+  sideWidth: (px) => ipcRenderer.send('frame:side-width', px),
+  // Agents, pinned beside Home; the tabs along the top or down the side;
+  // and the tabs in the order they are drawn, for ⌘3 to ⌘9.
+  agents: () => ipcRenderer.send('tab:agents'),
+  toggleSide: () => ipcRenderer.send('frame:side'),
+  drawn: (ids) => ipcRenderer.send('frame:drawn', ids),
   // A tab pulled out of the strip (lib/drag.js): where the pointer takes it,
   // in screen points, from this strip for as long as the button is down.
   dragStart: (id, from) => ipcRenderer.send('tab:drag-start', id, from),

@@ -78,7 +78,7 @@ test('back, forward and reload act on the open tab, and say when they can’t', 
   }
 });
 
-test('a tab’s chat working, waiting on you, and a reply not read show on its tab; Home counts the rest', async () => {
+test('a tab’s chat working, waiting on you, and a reply not read show on its tab; Agents counts the rest', async () => {
   const drive = await fakeDrive();
   const { app } = await launch({ drive: drive.origin });
   try {
@@ -108,28 +108,31 @@ test('a tab’s chat working, waiting on you, and a reply not read show on its t
     drive.chat({ id: 'bbbbbbbbbbbb', running: false });
     await until(async () => (await tab('Garden').getAttribute('data-mark')) === null, 'Garden at rest');
 
-    // The chat finishes while Garden is open: its tab's title is set in ink
-    // until it is looked at.
+    // The chat finishes while Garden is open: its tab wears a still ink dot,
+    // and its title is set in ink, until it is looked at.
     drive.chat({ id: 'aaaaaaaaaaaa', running: false, needsReview: true, lastFinishedAt: Date.now() + 1000 });
-    await until(async () => (await tab('Protein in a steak').getAttribute('data-unread')) === '' && (await tab('Protein in a steak').getAttribute('data-mark')) === null, 'a reply not read');
+    await until(async () => (await tab('Protein in a steak').getAttribute('data-unread')) === '' && (await tab('Protein in a steak').getAttribute('data-mark')) === 'unread', 'a reply not read');
     await tab('Protein in a steak').click();
     await until(async () => (await tab('Protein in a steak').getAttribute('data-unread')) === null, 'read once looked at');
 
-    // A chat waiting on you that isn't open is counted on Home.
+    // A chat waiting on you that isn't open is counted on Agents, pinned
+    // beside Home; Home itself wears no mark.
+    const agents = s.locator('.agents-tab');
     drive.chat({ id: 'cccccccccccc', file: 'Chats/Saturday plan', target: 'Home', title: 'Saturday plan' });
     drive.ask('cccccccccccc', true);
-    await until(async () => (await s.locator('.home-tab').getAttribute('data-mark')) === 'waiting', 'Home counting it');
-    assert.match(await s.locator('.home-tab').getAttribute('aria-label'), /1 chat waits on you/);
+    await until(async () => (await agents.getAttribute('data-mark')) === 'waiting', 'Agents counting it');
+    assert.match(await agents.getAttribute('aria-label'), /1 chat waits on you/);
+    assert.equal(await agents.locator('.n').textContent(), '1');
     drive.chat({ id: 'dddddddddddd', file: 'Chats/Flights home', target: 'Home', asking: true });
-    await until(async () => (await s.locator('.home-tab .n').textContent()) === '2', 'two');
-    // Opened, it is the tab's to say, not Home's.
+    await until(async () => (await agents.locator('.n').textContent()) === '2', 'two');
+    // Opened, it is the tab's to say, not Agents'.
     await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Chats%2FSaturday%20plan`);
-    await until(async () => (await tab('Saturday plan').getAttribute('data-mark')) === 'waiting' && (await s.locator('.home-tab .n').textContent()) === '', 'Saturday on its own tab; Home counts one');
-    assert.equal(await s.locator('.home-tab').getAttribute('data-mark'), 'waiting');
-    // A chat asked on Home doesn't make Home itself look busy.
+    await until(async () => (await tab('Saturday plan').getAttribute('data-mark')) === 'waiting' && (await agents.locator('.n').textContent()) === '1', 'Saturday on its own tab; Agents counts one');
+    assert.equal(await agents.getAttribute('data-mark'), 'waiting');
+    // A chat asked on Home doesn't make Home look busy.
     drive.chat({ id: 'eeeeeeeeeeee', file: 'Chats/Tide times', target: 'Home', running: true });
     await new Promise((r) => setTimeout(r, 300));
-    assert.notEqual(await s.locator('.home-tab').getAttribute('data-mark'), 'working');
+    assert.equal(await s.locator('.home-tab').getAttribute('data-mark'), null);
   } finally {
     await done(app, drive);
   }

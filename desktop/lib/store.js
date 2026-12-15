@@ -58,16 +58,38 @@ class Store {
     this.saveSoon();
   }
 
-  /** Tabs closed lately, newest last, for Reopen Closed Tab. */
-  pushClosed(url) {
-    this.data.closed = [...(this.data.closed ?? []), url].slice(-20);
+  /** Tabs closed lately, newest last, for Reopen Closed Tab and the
+   *  frame's Recently closed: each its address and the name it had. */
+  pushClosed(tab) {
+    const item = typeof tab === 'string' ? { url: tab, title: '', closedAt: Date.now() } : { url: tab.url, title: tab.title ?? '', closedAt: Date.now() };
+    // A page closed twice is listed once, where it was closed last.
+    const kept = (this.data.closed ?? []).filter((c) => (typeof c === 'string' ? c : c?.url) !== item.url);
+    this.data.closed = [...kept, item].slice(-20);
     this.saveSoon();
   }
 
-  popClosed() {
-    const url = (this.data.closed ?? []).pop();
+  /** The `n` closed last, newest first; `at` says which to reopen. */
+  recentClosed(n = 5) {
+    const all = this.data.closed ?? [];
+    const out = [];
+    for (let i = all.length - 1; i >= 0 && out.length < n; i -= 1) {
+      const c = all[i];
+      const url = typeof c === 'string' ? c : c?.url;
+      if (url) out.push({ at: i, url, title: (typeof c === 'string' ? '' : c.title) || '', closedAt: (typeof c === 'string' ? null : c.closedAt) ?? null });
+    }
+    return out;
+  }
+
+  /** Takes one closed tab off the list (the newest if `at` isn't said) and
+   *  gives its address. */
+  popClosed(at = null) {
+    const all = this.data.closed ?? [];
+    const i = at == null ? all.length - 1 : Number(at);
+    if (!Number.isInteger(i) || i < 0 || i >= all.length) return null;
+    const [c] = all.splice(i, 1);
+    this.data.closed = all;
     this.saveSoon();
-    return url;
+    return typeof c === 'string' ? c : c?.url ?? null;
   }
 
   saveSoon() {

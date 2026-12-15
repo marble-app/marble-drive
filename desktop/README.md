@@ -18,8 +18,32 @@ The app adds the frame around them:
   closes and never moves, and a link from it opens beside it. ⌘T, + and
   Go › Home (⌘⇧H) show it with the cursor in its box, since anything starts
   there; Go › Drive opens the Drive. Its page loads the first time it is shown.
+- **Agents** is pinned beside Home (⌘2, Go › Agents ⌘⇧A): the drive's page of
+  chats, which never closes and is never a second tab. It says what the chats
+  open in no tab are doing: how many wait on you, in amber with a ring, else a
+  dot that breathes while any is at work.
 - **Back, forward and reload** are buttons before the tabs (at the top of the
-  column on the side), on the open tab, and still ⌘[, ⌘] and ⌘R.
+  column on the side), on the open tab, and still ⌘[, ⌘] and ⌘R. A fourth
+  button (⌃⌘S) puts the tabs down the side or back along the top.
+- **Tabs in project groups, by their whole names** (`lib/groups.js`,
+  The Island's "Tabs by project"). A tab's group is its folder two levels
+  down (Ai2/AstaUI, Research/Marble, Bryan's Days), in the colour the Drive
+  gives that folder; a chat's file sits with the app it works on, else in
+  Chats; the Drive and Agents' neighbours at the top in This drive. The app
+  keeps a group's tabs together, and no tab's name is ever cut short.
+  Along the top every group shows its name and its tabs while they fit,
+  with a hairline where one group ends; when they don't, the least-used
+  groups you are not in fold into a chip washed in their colour, with how
+  many tabs and their marks, which opens the tab there that waits on you
+  (until you have looked at it), else the one used last. Then lone tabs and
+  chips fold into the Tabs button (≡, "5 more" with up to two marks), and the
+  other tabs of the group you are in into its "+2", last of all. The Tabs
+  button and a group's name (⌄, or a right-click) list tabs by name with what
+  their chats are doing, Move Group to New Window and Recently Closed.
+  Down the side every group has its name over its tabs (press it to fold),
+  a long name takes two lines, the column's edge drags it from 208 to 440
+  points wide (double-click: 272), "2 more below" says what the column's foot
+  cuts off, and Recently closed (20 kept, with when) sits at the foot.
 - **A dot on a tab** while its chat works, which breathes, and an amber ring
   while it waits on you. A tab is a chat's when it shows its file in `Chats/`,
   or the app the chat is changing. A reply you haven't read sets the tab's title
@@ -27,8 +51,12 @@ The app adds the frame around them:
   open in no tab. The app reads them from one stream of the drive's
   (`lib/agents.js`: `/agent/conversations`, then `/agent/events?all=1` under a
   tab id of its own, kept open while someone is at the Mac).
-- ⌘W closes, ⌘⇧T brings back the last one closed, ⌘1 to ⌘9 (⌘1 is Home)
-  and ⌃Tab move between them, and a tab drags to a new place. A link to
+- ⌘W closes and goes back to the tab you were on before (past Home, so a
+  chat started there closes back to where you were), ⌘⇧T brings back the
+  last one closed, ⌘1 is Home, ⌘2 Agents, ⌘3 to ⌘9 the tabs as they are
+  drawn (a folded group counts once), ⌘⇧] and ⌘⇧[ step through them, ⌃Tab
+  goes to the tab you used before (pressed again quickly, the one before
+  that), and a tab drags to a new place within its group. A link to
   another page of the drive that asks for a new window (or "Open in New Tab"
   on a link) opens beside the page it came from; a link out of the drive opens
   in your browser. The open tab wears the colour of the drive's own bar on its

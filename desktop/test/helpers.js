@@ -35,8 +35,13 @@ const state = (app) =>
   app.evaluate(() => {
     const w = globalThis.marbleDesktop.current();
     if (!w) return null;
-    const all = w.all();
-    return { tabs: all.map((t) => ({ url: t.url, title: t.name, local: t.local, home: Boolean(t.home) })), active: all.findIndex((t) => t.id === w.activeId) };
+    // Home and the tabs; Agents, pinned beside Home, is read on its own.
+    const all = w.all().filter((t) => !t.agents);
+    return {
+      tabs: all.map((t) => ({ url: t.url, title: t.name, local: t.local, home: Boolean(t.home) })),
+      active: all.findIndex((t) => t.id === w.activeId),
+      agents: Boolean(w.agentsTab && w.agentsTab.id === w.activeId),
+    };
   });
 
 async function until(fn, what, ms = 10000) {
