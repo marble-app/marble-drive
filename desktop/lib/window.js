@@ -579,8 +579,13 @@ class DriveWindow {
     }, 1200);
   }
 
+  /** Down the side or along the top. A window turns when its crossfade
+   *  reaches the turn (main.js setTabsOnSide sets `sided`), not when the
+   *  choice is made: a page that changes while the window is being
+   *  photographed must not draw the column inside the strip. A window made
+   *  later follows the choice this Mac keeps. */
   get side() {
-    return Boolean(this.controller.tabsOnSide?.());
+    return this.sided ?? Boolean(this.controller.tabsOnSide?.());
   }
 
   /** The column's width, with the tabs down the side. */

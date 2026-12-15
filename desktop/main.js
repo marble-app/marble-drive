@@ -200,6 +200,7 @@ class Controller {
     // (lib/crossfade.js).
     for (const w of this.windows) {
       crossfade(w, () => {
+        w.sided = Boolean(on);
         w.layout();
         w.changed();
       });
