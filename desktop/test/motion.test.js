@@ -110,19 +110,21 @@ test('tabs turning between the top and the side crossfade the whole window', asy
       const views = () => w.win.contentView.children.length;
       const before = views();
       c.setTabsOnSide(true);
+      // A page that changes while the window is photographed tells the
+      // frame again; it must still be drawn along the top until the turn.
+      w.changed();
       let most = before;
-      let at = 0;
+      let turnedUnder = null;
       const t0 = Date.now();
       while (Date.now() - t0 < 1500) {
-        if (views() > most) {
-          most = views();
-          at = Date.now() - t0;
-        }
-        await new Promise((r) => setTimeout(r, 5));
+        most = Math.max(most, views());
+        if (w.side && turnedUnder == null) turnedUnder = views();
+        await new Promise((r) => setTimeout(r, 2));
       }
-      return { before, most, after: views(), at, side: w.strip.getBounds().height > 40 };
+      return { before, most, after: views(), turnedUnder, side: w.strip.getBounds().height > 40 };
     });
     assert.equal(seen.most, seen.before + 1, 'a picture over the window');
+    assert.equal(seen.turnedUnder, seen.before + 1, 'turned only under the picture');
     assert.equal(seen.after, seen.before, 'gone after the fade');
     assert.ok(seen.side, 'the tabs down the side under it');
     await until(() => s.evaluate(() => document.documentElement.hasAttribute('data-side')), 'the frame on the side');

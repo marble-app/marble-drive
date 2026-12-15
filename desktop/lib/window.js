@@ -263,6 +263,9 @@ class DriveWindow {
    *  it came from keeps the pointer (lib/drag.js). */
   constructor(controller, { bounds = null, tabs = [], active = 0, home = false, pinned = null, show = true } = {}) {
     this.controller = controller;
+    // Tabs down the side or along the top, as this Mac keeps it when the
+    // window is made; from then on only its own crossfade turns it (side).
+    this.sided = Boolean(controller.tabsOnSide?.());
     this.tabs = [];
     this.homeTab = null;
     this.agentsTab = null;
@@ -582,10 +585,9 @@ class DriveWindow {
   /** Down the side or along the top. A window turns when its crossfade
    *  reaches the turn (main.js setTabsOnSide sets `sided`), not when the
    *  choice is made: a page that changes while the window is being
-   *  photographed must not draw the column inside the strip. A window made
-   *  later follows the choice this Mac keeps. */
+   *  photographed must not draw the column inside the strip. */
   get side() {
-    return this.sided ?? Boolean(this.controller.tabsOnSide?.());
+    return this.sided;
   }
 
   /** The column's width, with the tabs down the side. */
