@@ -175,7 +175,7 @@ class Tab {
   /** The colour of the drive's own bar on this page, so the strip's tab for it
    *  reads as part of the same surface. Asked after every load. */
   async readTone() {
-    if (this.local || !this.view) return;
+    if (this.local || !this.view || this.view.webContents?.isDestroyed?.() !== false) return;
     try {
       const read = await this.view.webContents.executeJavaScript(`(() => {
         const shell = document.querySelector('marble-shell');
@@ -601,7 +601,8 @@ class DriveWindow {
 
   /** What the strip draws, sent whenever any of it changes. */
   changed() {
-    if (this.strip.webContents.isDestroyed() || this.win.isDestroyed()) return;
+    // A page's icon or title can arrive after its window has closed.
+    if (!this.strip?.webContents || this.strip.webContents.isDestroyed() || this.win.isDestroyed()) return;
     const tab = this.active();
     this.win.setTitle(tab ? tab.name : 'Marble');
     const kept = this.controller.offline?.cache;

@@ -104,7 +104,8 @@ test('along the top, what doesnâ€™t fit folds away with its marks, and a groupâ€
     await open(app, `${drive.origin}/a/Research%2FMarble%2FThe%20Island%20Mockups%20Every%20Shape`);
     await open(app, `${drive.origin}/a/Notes%2FSketches%2FA%20Long%20Page%20About%20Nothing%20in%20Particular`);
     const s = await strip(app);
-    await until(async () => (await state(app)).tabs.length === 7, 'six tabs and Home');
+    // Their pages loaded, so each tab has its page's name.
+    await until(async () => (await state(app)).tabs.some((t) => t.title === 'A Long Page About Nothing in Particular') && (await state(app)).tabs.length === 7, 'six tabs and Home, named');
     drive.ask('aaaaaaaaaaaa', true);
     // Never a name cut short; what doesn't fit is folded, and counted.
     const cut = () => s.evaluate(() => [...document.querySelectorAll('.tab:not([hidden]) .title')].filter((t) => t.scrollWidth > t.clientWidth + 1).length);
@@ -113,7 +114,7 @@ test('along the top, what doesnâ€™t fit folds away with its marks, and a groupâ€
     // AstaUI folded into its name wears the ring of the chat that waits.
     await app.evaluate(() => {
       const w = globalThis.marbleDesktop.current();
-      w.select(w.tabs.find((t) => t.name.startsWith('A Long Page')).id);
+      w.select(w.tabs.find((t) => t.name.includes('A Long Page')).id);
     });
     const asta = s.locator('.group-head', { hasText: 'AstaUI' });
     await until(async () => (await asta.getAttribute('data-state')) === 'folded' || (await s.locator('.all').getAttribute('data-mark')) === 'waiting', 'AstaUI folded, or in the Tabs button, ringed');
