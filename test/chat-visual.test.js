@@ -16,6 +16,8 @@ import {
   readVisualMessage,
   visualDocument,
   holdPictures,
+  partialPage,
+  readArriving,
   PAGE_CSP,
   PAGE_CSS,
 } from '../runtime/chat-visual.js';
@@ -213,4 +215,21 @@ test('a link in a page opens through the host, and only on the web', () => {
   assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'open', href: 'https://support.apple.com/120340' }), { what: 'open', href: 'https://support.apple.com/120340' });
   assert.equal(readVisualMessage({ marbleVisual: true, what: 'open', href: 'javascript:alert(1)' }), null);
   assert.equal(readVisualMessage({ marbleVisual: true, what: 'open', href: 'not a url' }), null);
+});
+
+test('a page still arriving is drawn up to its last whole tag, with nothing half written', () => {
+  assert.equal(partialPage('<h1>B. Patisserie</h1>\n<p>The kouign-am'), '<h1>B. Patisserie</h1>\n<p>The kouign-am');
+  assert.equal(partialPage('<h1>B. Patisserie</h1>\n<p class="sa'), '<h1>B. Patisserie</h1>\n', 'no half tag');
+  assert.equal(partialPage('<p>Salt &amp; pep</p><p>a &am'), '<p>Salt &amp; pep</p><p>a ', 'no half entity');
+  assert.equal(partialPage('<style>.a{color:red}</style><h1>x</h1><style>.b{col'), '<style>.a{color:red}</style><h1>x</h1>', 'a style still being written waits');
+  assert.equal(partialPage('<p>x</p><script type="application/json" data-marble-schema>{"fields":'), '<p>x</p>', 'so does a script');
+  assert.equal(partialPage(''), '');
+});
+
+test('what a reply still arriving holds of a visual: its info, its body so far, and whether it closed', () => {
+  assert.deepEqual(readArriving('```marble-visual page\n<h1>Hi</h1>\n<p>Th'), { caption: '', page: true, info: 'marble-visual page', body: '<h1>Hi</h1>\n<p>Th', closed: false });
+  assert.equal(readArriving('````marble-visual page\n<p>```x```</p>\n```\n<p>more</p>\n````\nAfter.').body, '<p>```x```</p>\n```\n<p>more</p>', 'a longer fence holds a shorter one');
+  assert.equal(readArriving('````marble-visual page\n<p>x</p>\n````').closed, true);
+  assert.equal(readArriving('```marble-visual Two layouts\n<div>').page, undefined, 'a card is not a page');
+  assert.equal(readArriving('```bash\nnpm test'), null);
 });

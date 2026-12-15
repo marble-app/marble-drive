@@ -19,7 +19,7 @@ import { createDrawer } from './drawer.js';
 import { glanceOf } from './glance.js';
 import '../../runtime/agent-words.js';
 import { collectSlices, shaOf } from '../engine.js';
-import { answerInstructions, answerPrompt, fitsAnswer } from './answer.js';
+import { WRITE_PROMPT, answerInstructions, answerPrompt, fitsAnswer, isWriteSignal, mayBeWriteSignal } from './answer.js';
 import { replyLook } from './answer-looks.js';
 import { effectiveCapability } from './capability.js';
 import { pickEnv } from './env.js';
@@ -729,6 +729,9 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         : [];
       turn.connections = connected.map((server) => ({ ...server, headers: { Authorization: `Bearer ${turn.token}` } }));
       const replyAs = replyLook(turn.context);
+      // A page answer looks things up first and then writes, in two exchanges
+      // on one process, so the page streams (answer.js says why).
+      Object.assign(turn, { twoStep: Boolean(turn.answer && replyAs === 'page'), writing: false, stepText: '', held: [] });
       await provider.prepare?.({ workspace, mcp, browser, meta, skills, capability, kind, project, connections: turn.connections, look: replyAs });
       const prompt = await composePrompt(turn, meta, project);
 
@@ -990,12 +993,28 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         // What an answer says after handing the message on is about the
         // hand-off, and the full agent is about to say the real thing.
         if (turn.handoff && turn.answer) return;
+        // While a page answer is looking things up, text that could still be
+        // the bare signal is held; anything else is the answer, said directly.
+        if (lookingUp(turn)) {
+          turn.stepText += event.text;
+          if (mayBeWriteSignal(turn.stepText)) {
+            turn.held.push(event);
+            return;
+          }
+          releaseHeld(turn);
+        }
         chained(turn.conversationId, () => {
           publish(turn.conversationId, { turn: turn.id, ...event });
         });
         return;
       case 'tool.call':
         turn.calls.add(event.callId);
+        // Words before a tool call were a note on the way, not the answer:
+        // whatever comes after the call is read afresh.
+        if (lookingUp(turn)) {
+          releaseHeld(turn);
+          turn.stepText = '';
+        }
         turn.onEvent(event);
         return;
       case 'tool.result':
@@ -1004,6 +1023,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         return;
       case 'text':
         if (turn.handoff && turn.answer) return;
+        // The signal is for the runner, not the transcript.
+        if (lookingUp(turn) && isWriteSignal(event.text)) return;
         turn.onEvent(event);
         return;
       case 'usage':
@@ -1017,6 +1038,20 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
           endInput(turn);
           return;
         }
+        // The looking-up is done: ask for the answer on the same session. The
+        // process keeps its stdin, and this exchange's result is not the end.
+        if (lookingUp(turn) && turn.stdinOpen && event.ok !== false && isWriteSignal(turn.stepText)) {
+          turn.calls.clear();
+          clearTimeout(turn.settle);
+          Object.assign(turn, { writing: true, stepText: '', held: [], done: null });
+          try {
+            turn.child?.stdin?.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: WRITE_PROMPT } })}\n`);
+          } catch {
+            // The process is gone; its close ends the turn.
+          }
+          return;
+        }
+        if (lookingUp(turn)) releaseHeld(turn);
         // Nothing is in flight once the CLI has printed a result; a call
         // whose result never came cannot hold the end off.
         turn.calls.clear();
@@ -1036,6 +1071,16 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
         return;
       default:
     }
+  }
+
+  /** A page answer still in its looking-up exchange. */
+  const lookingUp = (turn) => Boolean(turn.twoStep && !turn.writing);
+
+  /** Text held in case it was the signal, said after all. */
+  function releaseHeld(turn) {
+    const held = turn.held ?? [];
+    turn.held = [];
+    for (const event of held) chained(turn.conversationId, () => publish(turn.conversationId, { turn: turn.id, ...event }));
   }
 
   const writeControl = (turn, requestId, response) => {

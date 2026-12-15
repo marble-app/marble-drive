@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { ANSWER_ALLOWED, ANSWER_TOOLS, answerInstructions, answerPrompt, fitsAnswer, readAbout, readsAsQuestion } from '../server/agent/answer.js';
+import { ANSWER_ALLOWED, ANSWER_TOOLS, WRITE_PROMPT, WRITE_SIGNAL, answerInstructions, answerPrompt, fitsAnswer, isWriteSignal, mayBeWriteSignal, readAbout, readsAsQuestion } from '../server/agent/answer.js';
 import { replyLook } from '../server/agent/answer-looks.js';
 
 const ROOT = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-answer-root-'));
@@ -279,4 +279,67 @@ test('an answer is written as a page: talk and parts together, a line kept a lin
   assert.match(text, /Margins fit what they hold/);
   assert.match(text, /Every address is a link they can click/);
   assert.doesNotMatch(text, /one serif/i, 'answers are set in a chat\'s sans');
+});
+
+test('the signal that the looking-up is done is read loosely, and only ever whole', () => {
+  for (const said of [WRITE_SIGNAL, ` ${WRITE_SIGNAL}.\n`, `\`${WRITE_SIGNAL}\``, `**${WRITE_SIGNAL}**`]) assert.equal(isWriteSignal(said), true, said);
+  for (const said of ['Ready to write', `${WRITE_SIGNAL} Here is the answer.`, '', '```marble-visual page']) assert.equal(isWriteSignal(said), false, said);
+  assert.equal(mayBeWriteSignal(''), true, 'nothing yet could still be it');
+  assert.equal(mayBeWriteSignal('READY_'), true);
+  assert.equal(mayBeWriteSignal('```'), true, 'a fence opening is not enough to tell');
+  assert.equal(mayBeWriteSignal('```marble'), false);
+  assert.equal(mayBeWriteSignal('About 59 g'), false);
+});
+
+test('a page answer is told to look things up first and then write; one under the widget is not', () => {
+  assert.match(answerInstructions({ now: Date.parse('2026-12-14T17:00:00Z') }), new RegExp(`end that step with exactly ${WRITE_SIGNAL} and nothing else`));
+  assert.doesNotMatch(answerInstructions({ now: Date.parse('2026-12-14T17:00:00Z'), look: 'widget' }), new RegExp(WRITE_SIGNAL));
+});
+
+test('a page answer that looked things up is asked to write on the same session, and only the writing reaches the chat', async () => {
+  const h = await host();
+  try {
+    const PAGE = '```marble-visual page\n<h1>B. Patisserie</h1>\n```';
+    const { turn, events } = await chat(h, [
+      { stream: ['READY', '_TO_', 'WRITE'], say: WRITE_SIGNAL },
+      { done: true },
+      { awaitUser: true, echo: true },
+      { stream: ['```marble-visual page\n', '<h1>B. Patisserie</h1>\n', '```'], say: PAGE },
+    ], { words: ' where should I get pastries' });
+    assert.equal(turn.status, 'completed', turn.error);
+    assert.equal(turn.answer, true);
+    assert.equal(h.spawned.length, 1, 'one process for both exchanges');
+    const said = events.filter((e) => e.type === 'text').map((e) => e.text);
+    assert.ok(!said.some((t) => t.includes(WRITE_SIGNAL)), 'the signal never reaches the transcript');
+    assert.ok(said.includes(`asked:${WRITE_PROMPT}`), 'the runner asked for the answer');
+    assert.equal(said.at(-1), PAGE);
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('a page answer that needs no lookup is said straight away, and nothing more is asked', async () => {
+  const h = await host();
+  try {
+    const PAGE = '```marble-visual page\n<h1>About 59 g</h1>\n```';
+    const { turn, events } = await chat(h, [{ stream: ['```marble', '-visual page\n<h1>About 59 g</h1>\n```'], say: PAGE }], { words: ' how much protein in a steak' });
+    assert.equal(turn.status, 'completed');
+    const said = events.filter((e) => e.type === 'text').map((e) => e.text);
+    assert.equal(said.at(-1), PAGE);
+    assert.ok(!said.some((t) => t.startsWith('asked:')));
+  } finally {
+    await h.drive.close();
+  }
+});
+
+test('an answer under the widget never takes the two steps', async () => {
+  const h = await host();
+  try {
+    const { turn, events } = await chat(h, [{ say: WRITE_SIGNAL }], { words: ' is it raining', target: 'Agents' });
+    assert.equal(turn.status, 'completed');
+    assert.equal(h.spawned[0].look, 'widget');
+    assert.ok(events.some((e) => e.type === 'text' && e.text === WRITE_SIGNAL), 'its words are its words');
+  } finally {
+    await h.drive.close();
+  }
 });

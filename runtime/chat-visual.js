@@ -209,6 +209,23 @@ const BRIDGE = `
   (() => {
     const fit = document.querySelector('.marble-fit');
     const post = (message) => { try { parent.postMessage({ marbleVisual: true, ...message }, '*'); } catch {} };
+    const pictures = new Map();
+    const showPictures = () => {
+      for (const img of document.querySelectorAll('img[data-picture]')) {
+        const u = img.getAttribute('data-picture');
+        if (!pictures.has(u) || img.hasAttribute('src') || img.classList.contains('failed')) continue;
+        const shown = pictures.get(u);
+        if (shown) {
+          img.src = shown;
+          continue;
+        }
+        // Gone without the kit's help too: a page still arriving has no kit.
+        img.classList.add('failed');
+        const figure = img.closest('.photos > figure, figure.photo');
+        if (figure) figure.classList.add('failed');
+        img.dispatchEvent(new Event('error'));
+      }
+    };
     let last = -1;
     const measure = () => {
       const height = Math.ceil(fit.getBoundingClientRect().height);
@@ -247,13 +264,26 @@ const BRIDGE = `
       if (event.data.what === 'answered') document.documentElement.dataset.answered = '';
       // A picture the host fetched through the drive (holdPictures): shown
       // from its bytes, or, when the drive would not give it, an error the
-      // page kit answers by taking the empty box away.
+      // page kit answers by taking the empty box away. Kept by address, so a
+      // page still arriving shows it again each time it is drawn.
       if (event.data.what === 'picture' && typeof event.data.u === 'string') {
-        for (const img of document.querySelectorAll('img[data-picture]')) {
-          if (img.getAttribute('data-picture') !== event.data.u) continue;
-          if (event.data.blob instanceof Blob) img.src = URL.createObjectURL(event.data.blob);
-          else img.dispatchEvent(new Event('error'));
+        pictures.set(event.data.u, event.data.blob instanceof Blob ? URL.createObjectURL(event.data.blob) : null);
+        showPictures();
+      }
+      // A page still arriving: drawn as far as it has come, under the page
+      // sheet. Nothing in it runs; the finished page replaces this one.
+      if (event.data.what === 'stream' && typeof event.data.html === 'string') {
+        const sheet = fit.querySelector(':scope > style[data-sheet]');
+        const next = document.createElement('template');
+        next.innerHTML = event.data.html;
+        fit.replaceChildren(...(sheet ? [sheet] : []), next.content);
+        for (const s of fit.querySelectorAll('svg[viewBox]')) {
+          if (s.closest('.inline') || s.getAttribute('width')) continue;
+          const w = s.viewBox.baseVal && s.viewBox.baseVal.width;
+          if (w) s.style.maxWidth = Math.round(w * 1.5) + 'px';
         }
+        showPictures();
+        measure();
       }
       // A progress drawing is redrawn in place: the new markup replaces the
       // old inside the same frame, so nothing reloads or flashes.
@@ -728,15 +758,16 @@ figure.photo { margin: .4rem 0 1rem; max-width: 30rem; }
 /* Things, one card each: a picture, the words, the links out, and more behind a press. */
 .items { display: grid; gap: .8rem; margin: .4rem 0 1.2rem; }
 .item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 1rem; align-items: start; padding: .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-.item:not(:has(> img.thumb)) { grid-template-columns: minmax(0, 1fr); }
+/* A card whose picture did not come keeps no empty column for it. */
+.item:not(:has(> img.thumb:not(.failed))) { grid-template-columns: minmax(0, 1fr); }
 .item > img.thumb { grid-column: 1; grid-row: 1 / span 8; aspect-ratio: 1; border-radius: 10px; }
-.item:has(> img.thumb) > :not(img.thumb) { grid-column: 2; }
+.item:has(> img.thumb:not(.failed)) > :not(img.thumb) { grid-column: 2; }
 .item > * + * { margin-top: .3rem; }
 .item > h3 { margin: 0; font: 600 15.5px/1.3 var(--uix); color: var(--ink); }
 .item > h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: .3rem; }
 .item > p { margin: .1rem 0 .25rem; font-size: 14px; line-height: 1.5; max-width: none; }
 .item .tag { display: inline-block; margin-right: .3rem; padding: 1px 7px; border-radius: 6px; background: var(--paper-2); font: 500 11.5px var(--uix); color: var(--muted); }
-@media (max-width: 560px) { .item { grid-template-columns: 84px minmax(0, 1fr); padding: .65rem; } .item > img.thumb { grid-row: 1 / span 2; } .item:has(> img.thumb) > :not(img.thumb, h3, h3 + p) { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .item { grid-template-columns: 84px minmax(0, 1fr); padding: .65rem; } .item > img.thumb { grid-row: 1 / span 2; } .item:has(> img.thumb:not(.failed)) > :not(img.thumb, h3, h3 + p) { grid-column: 1 / -1; } }
 /* Links out: drawn by the kit from data-q (and data-site). */
 nav.out { display: flex; flex-wrap: wrap; gap: .25rem .4rem; margin: .2rem 0 .1rem; }
 nav.out a { display: inline-flex; align-items: center; gap: .3em; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; font: 500 12.5px var(--uix); color: var(--ink); text-decoration: none; background: var(--card); }
@@ -772,7 +803,7 @@ export function pageDocument({ source = '', records = '', kit = '', tokens = {},
   const runtime = String(records ?? '').replace(/<\/script/gi, '<\\/script');
   const kitScript = String(kit ?? '').replace(/<\/script/gi, '<\\/script');
   return visualDocument({
-    source: `<style>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>${kitScript ? `<script>${kitScript}</script>` : ''}`,
+    source: `<style data-sheet>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>${kitScript ? `<script>${kitScript}</script>` : ''}`,
     tokens,
     dark,
     flush: true,
@@ -911,6 +942,7 @@ export function readVisualMessage(data) {
 // ------------------------------------------------------------------ the card
 
 export const VISUAL_CSS = `
+  .visual[data-page][data-taking] { height: 0; margin: 0; overflow: hidden; opacity: 0; }
   .visual { display: block; margin: 6px 0 12px; }
   .visual-head { display: flex; align-items: center; gap: 8px; min-height: 18px; margin: 0 2px 5px; font-size: 11.5px; color: var(--faint); }
   .visual-title { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1073,6 +1105,22 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     let above = card.previousElementSibling;
     while (above && !above.textContent.trim()) above = above.previousElementSibling;
     const { source: page, pictures } = holdPictures(withoutRepeat(source, above?.textContent ?? ''));
+    // The page that was drawn as it arrived stays up until this one has
+    // drawn, then gives way: no blank frame between the two.
+    const grew = claimArriving(view);
+    if (grew) {
+      card.dataset.taking = '';
+      frame.style.height = grew.frame.style.height;
+      let done = false;
+      const takeOver = () => {
+        if (done) return;
+        done = true;
+        delete card.dataset.taking;
+        retire(grew);
+      };
+      card.addEventListener('marble-drawn', takeOver, { once: true });
+      setTimeout(takeOver, 4000);
+    }
     if (pictures.length) {
       frame.addEventListener('load', () => {
         for (const url of pictures) {
@@ -1181,6 +1229,7 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
       tall = message.height;
       frame.style.height = `${message.height + chrome()}px`;
       syncExpand();
+      card.dispatchEvent(new Event('marble-drawn'));
       return;
     }
     if (message.what === 'open') { window.open(message.href, '_blank', 'noopener,noreferrer'); return; }
@@ -1191,6 +1240,138 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   pending?.replaceWith(frame);
   live.add({ card, frame, handle });
   listen();
+}
+
+// ------------------------------------------------------------------ a page still arriving
+
+/** As much of a page still being written as can be drawn: no half tag at the
+ *  end, no half entity, and no style or script that has not closed (a style
+ *  half written would restyle the page as it arrives; nothing runs anyway). */
+export function partialPage(body) {
+  let html = String(body ?? '');
+  const lastOpen = html.lastIndexOf('<');
+  if (lastOpen > html.lastIndexOf('>')) html = html.slice(0, lastOpen);
+  for (const tag of ['script', 'style']) {
+    const open = html.search(new RegExp(`<${tag}\\b(?![\\s\\S]*<\\/${tag}>)`, 'i'));
+    if (open >= 0) html = html.slice(0, open);
+  }
+  return html.replace(/&[#a-z0-9]*$/i, '');
+}
+
+/** The fence, its info and its body so far, from text that starts at the
+ *  fence: what a reply still arriving holds of a visual. */
+export function readArriving(raw) {
+  const lines = String(raw ?? '').replace(/\r\n/g, '\n').split('\n');
+  const open = FENCE_OPEN.exec(lines[0] ?? '');
+  if (!open) return null;
+  const read = readVisualInfo(open[2]);
+  if (!read) return null;
+  const body = [];
+  let closed = false;
+  for (const line of lines.slice(1)) {
+    if (closesFence(line, open[1])) {
+      closed = true;
+      break;
+    }
+    body.push(line);
+  }
+  return { ...read, info: open[2].trim(), body: body.join('\n'), closed };
+}
+
+// Pages still arriving, by the view they are in: the finished page claims the
+// one it grew from (mountVisual) and takes its place once it has drawn.
+const arriving = new Map();
+const STREAM_MS = 90;
+
+/** A page being written, drawn as it arrives. `key` is the reply it belongs to
+ *  (the same card comes back on every call), `raw` its text from the fence on.
+ *  A card that is not a page, or a host that has not drawn one yet, is null:
+ *  the caller keeps its placeholder. The caller puts the card in the
+ *  transcript once and leaves it there; it goes when the finished page has
+ *  drawn. */
+export function streamPage(key, { raw = '', view = null } = {}) {
+  const read = readArriving(raw);
+  if (!read?.page || read.body.length > LIMITS.source) return null;
+  let entry = arriving.get(view)?.find((e) => e.key === key);
+  if (!entry) {
+    const card = el('figure', 'visual');
+    card.dataset.page = '';
+    card.dataset.arriving = '';
+    card.dataset.mounted = '';
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', 'Answer');
+    card.setAttribute('aria-busy', 'true');
+    const frame = document.createElement('iframe');
+    frame.className = 'visual-frame';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.setAttribute('title', 'Answer');
+    const tokens = tokensOf(view ?? card);
+    entry = { key, view, card, frame, loaded: false, html: null, posted: 0, timer: 0, asked: new Set(), claimed: false };
+    frame.addEventListener('load', () => {
+      entry.loaded = true;
+      draw(entry);
+    }, { once: true });
+    frame.srcdoc = pageDocument({ source: '', tokens, dark: isDark(tokens.paper) });
+    card.append(frame);
+    const list = arriving.get(view) ?? [];
+    list.push(entry);
+    arriving.set(view, list);
+    live.add({
+      card,
+      frame,
+      handle: (data) => {
+        const message = readVisualMessage(data);
+        if (message?.what === 'size') frame.style.height = `${message.height}px`;
+        else if (message?.what === 'open') window.open(message.href, '_blank', 'noopener,noreferrer');
+      },
+    });
+    listen();
+  }
+  const { source, pictures } = holdPictures(partialPage(read.body));
+  entry.html = source;
+  for (const url of pictures) {
+    if (entry.asked.has(url)) continue;
+    entry.asked.add(url);
+    pictureBlob(url).then((blob) => entry.frame.contentWindow?.postMessage({ marbleHost: true, what: 'picture', u: url, blob }, '*'));
+  }
+  draw(entry);
+  return entry.card;
+}
+
+// At most one redraw a beat: a reply arrives in dozens of pieces a second.
+function draw(entry) {
+  if (!entry.loaded || entry.timer) return;
+  const wait = Math.max(0, STREAM_MS - (Date.now() - entry.posted));
+  entry.timer = setTimeout(() => {
+    entry.timer = 0;
+    entry.posted = Date.now();
+    entry.frame.contentWindow?.postMessage({ marbleHost: true, what: 'stream', html: entry.html }, '*');
+  }, wait);
+}
+
+/** The page still arriving in this view that a finished page takes over, if any. */
+function claimArriving(view) {
+  const list = arriving.get(view) ?? [];
+  for (const entry of [...list]) {
+    if (!entry.card.isConnected) {
+      list.splice(list.indexOf(entry), 1);
+      continue;
+    }
+    if (entry.claimed) continue;
+    entry.claimed = true;
+    return entry;
+  }
+  return null;
+}
+
+function retire(entry) {
+  clearTimeout(entry.timer);
+  entry.card.remove();
+  const list = arriving.get(entry.view) ?? [];
+  const at = list.indexOf(entry);
+  if (at >= 0) list.splice(at, 1);
+  if (!list.length) arriving.delete(entry.view);
 }
 
 // ------------------------------------------------------------------ a progress drawing

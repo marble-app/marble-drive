@@ -1047,9 +1047,10 @@ __ICON__
   // ---- text
 
   const UI = () => window.marbleAgentUI;
-  const VISUAL_OPEN = /(^|\n)[ \t]*```[ \t]*marble-visual\b/i;
+  const VISUAL_OPEN = /(^|\n)[ \t]*(`{3,}|~{3,})[ \t]*marble-visual\b/i;
 
   let visualModule = null;
+  let visualLoaded = null;
   const loadVisual = () => {
     visualModule ??= import('/runtime/chat-visual.js').then((mod) => {
       if (mod.VISUAL_CSS && !document.querySelector('style[data-chat-visual]')) {
@@ -1059,6 +1060,7 @@ __ICON__
         style.textContent = mod.VISUAL_CSS;
         document.head.append(style);
       }
+      visualLoaded = mod;
       return mod;
     }).catch(() => null);
     return visualModule;
@@ -1090,12 +1092,21 @@ __ICON__
       return;
     }
     // Half a visual is markup, and markup is not what a reply shows: while it
-    // streams, the text stops where the visual starts.
+    // streams, the text stops where the visual starts. A page is drawn as it
+    // arrives, in a frame beside the words that stays put while they are
+    // redrawn (moving a frame reloads it); any other visual waits behind a
+    // placeholder. The finished page takes the arriving one's place.
     if (!final) {
       const m = VISUAL_OPEN.exec(text);
       const shown = m ? text.slice(0, m.index) : text;
       node.replaceChildren(ui.renderText(shown));
-      if (m) node.append(h('div', 'visual-pending'));
+      const arriving = m && visualLoaded?.streamPage?.(node, { raw: text.slice(m.index).replace(/^\n/, ''), view: room });
+      if (arriving) {
+        if (node.nextElementSibling !== arriving) node.after(arriving);
+      } else if (m) {
+        node.append(h('div', 'visual-pending'));
+        loadVisual();
+      }
       return;
     }
     node.replaceChildren(ui.renderText(text, { visual }));

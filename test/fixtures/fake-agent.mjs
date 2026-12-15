@@ -21,6 +21,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stdin = readline.createInterface({ input: process.stdin });
 const answers = [];
 let waiter = null;
+const users = [];
+let userWaiter = null;
+const nextUser = () => (users.length ? Promise.resolve(users.shift()) : new Promise((resolve) => { userWaiter = resolve; }));
 let prompt = null;
 let promptReady;
 const promptSeen = new Promise((resolve) => { promptReady = resolve; });
@@ -32,6 +35,12 @@ stdin.on('line', (line) => {
   }
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
+  // A user message on the same process: the next exchange (an answer's "now
+  // write it").
+  if (msg?.type === 'user') {
+    if (userWaiter) { const w = userWaiter; userWaiter = null; w(msg); } else users.push(msg);
+    return;
+  }
   if (msg?.type !== 'control_response') return;
   if (waiter) { const w = waiter; waiter = null; w(msg); } else answers.push(msg);
 });
@@ -99,6 +108,11 @@ for (const step of script) {
     const msg = await nextAnswer();
     const r = msg.response?.response ?? {};
     out({ kind: 'text', text: `answered:${r.behavior}${r.updatedInput?.answers ? ':' + Object.values(r.updatedInput.answers).join(',') : ''}` });
+  }
+  // Wait for the next user message on stdin; `echo` says what it was.
+  if (step.awaitUser) {
+    const msg = await nextUser();
+    if (step.echo) out({ kind: 'text', text: `asked:${msg.message?.content ?? ''}` });
   }
   if (step.silent) await sleep(step.silent);
   // A result that is not the end: what a real CLI prints when it has answered

@@ -95,6 +95,31 @@ export function fitsAnswer({ provider, turn, settings = {}, previous = null }) {
 const PAGE_PICTURES = '- Show pictures of real things. When they ask to see something, or the answer names things people know by sight (a place, a restaurant, a dish, a product, a plant, an animal, a building, a painting), call find_images with each thing\'s short name, or with pages you found, and show the photos inside the answer beside the words about them. Use only image URLs a tool gave you, exactly as given.';
 const WIDGET_PICTURES = '- Show pictures when they ask to see something, or when a picture says it better (a dish, a product, a place). Call find_images with words, or with pages you found, and put the best 2–4 in the reply as markdown images, each on its own line: ![what it shows](url). Use only image URLs a tool gave you, exactly as given.';
 
+// Looking up, then writing. On Claude's current models, text written after a
+// tool call is held back until the model has stopped calling tools: it might
+// have been a note between calls rather than the answer. So an answer that used
+// a tool arrived all at once, however long it was (measured 14 Dec 2026: a
+// 1,400-character reply after one shell command landed in 13 ms; the same
+// reply with no tool before it streamed over six seconds). A page answer
+// therefore looks things up in one exchange, ends it with WRITE_SIGNAL alone,
+// and is asked to write in a second (WRITE_PROMPT, which the runner sends on
+// the same session and nobody sees). The second exchange opens with the answer
+// itself, so it streams, and the chat draws the page as it arrives.
+export const WRITE_SIGNAL = 'READY_TO_WRITE';
+export const WRITE_PROMPT = 'Write the answer now, from what you found. Use no more tools.';
+const TWO_STEPS = `Looking up and writing are two steps. When you need any tool for this message (a search, a page, pictures, a file, a sum), make every lookup first, pictures included, then end that step with exactly ${WRITE_SIGNAL} and nothing else: no other words, before or after. You are then asked to write, and what you write then is the answer they see, arriving as you write it. When you need no tool, answer straight away.`;
+
+/** Whether a reply is the bare signal that the looking-up is done. */
+export function isWriteSignal(text) {
+  return String(text ?? '').replace(/[`*\s.]/g, '') === WRITE_SIGNAL;
+}
+
+/** Whether text arriving so far could still turn out to be the bare signal. */
+export function mayBeWriteSignal(text) {
+  const so = String(text ?? '').replace(/[`*\s.]/g, '');
+  return WRITE_SIGNAL.startsWith(so);
+}
+
 /** The answer agent's system prompt. The day, not the time: the time goes in
  *  the message (`answerPrompt`), so the system prompt stays the same all day
  *  and is read from the cache. `look` is where the answer is read
@@ -122,7 +147,7 @@ Their drive: your working directory is their drive. Documents are .mrbl files (o
 
 Handing off: you only look things up and answer. If the message asks you to change, build, make, fix, send, schedule or remember something, or needs their email, calendar or another connected app, call hand_off straight away, before anything else. An agent with those tools then takes over the same conversation. Rewording, correcting or translating text they paste here, naming things, and drafting a message for them to send are answers, not hand-offs: answer them here.
 
-${look === 'widget' ? ANSWER_WIDGET : ANSWER_PAGE}`;
+${look === 'widget' ? ANSWER_WIDGET : `${TWO_STEPS}\n\n${ANSWER_PAGE}`}`;
 }
 
 /** The message an answer turn is given: the person's words and when they sent them. */
