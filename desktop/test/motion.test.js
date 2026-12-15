@@ -19,7 +19,7 @@ const record = (s) =>
     window.__moves = [];
     const A = Element.prototype.animate;
     Element.prototype.animate = function (k, o) {
-      if (o && o.id === 'frame-motion') window.__moves.push({ title: this.querySelector?.('.title')?.textContent ?? this.textContent, ghost: this.classList.contains('ghost'), from: k[0] });
+      if (o && o.id === 'frame-motion') window.__moves.push({ id: this.dataset?.id ?? null, title: this.querySelector?.('.title')?.textContent ?? this.textContent, ghost: this.classList.contains('marble-ghost') || this.classList.contains('ghost'), from: k[0] });
       return A.call(this, k, o);
     };
   });
@@ -34,9 +34,14 @@ test('a tab that opens opens its room, and one that closes closes its own', asyn
     const s = await strip(app);
     await atRest(s);
     await record(s);
-    await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Idea`);
-    await until(async () => (await moves(s)).some((m) => m.title === 'Idea' && !m.ghost), 'Idea opening its room');
-    const opened = (await moves(s)).find((m) => m.title === 'Idea' && !m.ghost);
+    // By its id: on a Mac its page's name can arrive after its room opens.
+    const idea = String(await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url).id, `${drive.origin}/a/Idea`));
+    const growing = async () => (await moves(s)).find((m) => m.id === idea && !m.ghost);
+    await until(growing, 'Idea opening its room').catch(async (e) => {
+      const frame = await s.evaluate(() => ({ still: document.documentElement.hasAttribute('data-still'), hidden: document.hidden, tabs: [...document.querySelectorAll('.tabs > *')].map((t) => `${t.className}:${t.dataset.id ?? ''}:${t.textContent}`) }));
+      throw new Error(`${e.message}; moves ${JSON.stringify(await moves(s))}; frame ${JSON.stringify(frame)}`);
+    });
+    const opened = await growing();
     assert.equal(opened.from.width, '0px', 'from nothing');
     await atRest(s);
     await app.evaluate(() => {

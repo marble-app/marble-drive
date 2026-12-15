@@ -221,7 +221,7 @@ function render(next) {
   // window has only just opened.
   const animate = !turned && state.tabs.length > 0 && !settling && !(drag && drag.moving && !drag.away) && moving();
   const before = animate ? capture() : null;
-  if (turned || !state.tabs.length) still(2);
+  if (turned || !state.tabs.length) still(60);
   state = next;
   // The host says which scheme the Mac is in; light-dark() follows it.
   document.documentElement.style.colorScheme = next.dark ? 'dark' : 'light';
@@ -348,21 +348,13 @@ function moving() {
   return !reduced.matches && !document.documentElement.hasAttribute('data-still');
 }
 
-/** Holds everything still for the next few frames: a window opening, a
- *  resize under the hand, the frame turning. */
-let stillFrames = 0;
-function still(frames) {
+/** Holds everything still for a moment: a window opening, a resize under
+ *  the hand (each step holds it again), the frame turning. On a timer, not
+ *  frames, so a window the system has stopped painting can't stay still. */
+function still(ms) {
   document.documentElement.setAttribute('data-still', '');
-  stillFrames = Math.max(stillFrames, frames);
-  if (still.ticking) return;
-  still.ticking = true;
-  const tick = () => {
-    stillFrames -= 1;
-    if (stillFrames > 0) return requestAnimationFrame(tick);
-    still.ticking = false;
-    document.documentElement.removeAttribute('data-still');
-  };
-  requestAnimationFrame(tick);
+  clearTimeout(still.timer);
+  still.timer = setTimeout(() => document.documentElement.removeAttribute('data-still'), ms);
 }
 
 /** Runs `fn` with every motion as it will be when it has finished and the
@@ -1494,7 +1486,7 @@ resizeEl.addEventListener('dblclick', () => host.sideWidth?.(272));
 // A window being resized is in the hand: what folds as it narrows folds at
 // once, and comes back at once.
 addEventListener('resize', () => {
-  still(8);
+  still(150);
   settleAll();
   fit();
 });
