@@ -17,9 +17,12 @@ const { fakeDrive } = require('./fake-drive');
   });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(3000);
-  await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Garden`);
+  // Two pages of one project and one of another, so the picture shows a
+  // group's name over its tabs; ⌘3, the first tab (⌘1 is Home, ⌘2 Agents).
+  await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Research%2FGarden%2FBeds%20and%20what%20grows%20in%20them`);
   await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Notes%2FA%20longer%20page%20title%20to%20see%20it%20fit`);
-  await app.evaluate(() => globalThis.marbleDesktop.current().selectIndex(1));
+  await app.evaluate((_, url) => globalThis.marbleDesktop.newTab(url), `${drive.origin}/a/Research%2FGarden%2FPlan`);
+  await app.evaluate(() => globalThis.marbleDesktop.current().selectIndex(2));
   await app.evaluate(() => globalThis.marbleDesktop.current().win.focus());
   await wait(2500);
   fs.mkdirSync(path.dirname(out), { recursive: true });
