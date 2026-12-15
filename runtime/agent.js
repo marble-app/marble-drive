@@ -437,6 +437,7 @@
       dequeue: (turnId) => ask(`/agent/turns/${enc(turnId)}`, { method: 'DELETE' }),
       archive: (id, archived = true) => ask(`/agent/conversations/${enc(id)}`, { method: 'PATCH', body: { archived } }),
       markReviewed: (id) => ask(`/agent/conversations/${enc(id)}`, { method: 'PATCH', body: { reviewed: true } }),
+      markUnread: (id) => ask(`/agent/conversations/${enc(id)}`, { method: 'PATCH', body: { reviewed: false } }),
       restore: (docPath, sha) => ask(`/restore?app=${enc(docPath)}&sha=${enc(sha)}`, { method: 'POST' }),
 
       folders: () => ask('/agent/folders'),

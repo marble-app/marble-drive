@@ -423,6 +423,12 @@ test('undo over HTTP puts the heading back, once', async () => {
 test('reviewed and archived', async () => {
   const reviewed = await api('PATCH', `/agent/conversations/${edited.conversationId}`, { reviewed: true });
   assert.equal(reviewed.body.needsReview, false);
+  // Marked unread, it is unread again until it is read.
+  const unread = await api('PATCH', `/agent/conversations/${edited.conversationId}`, { reviewed: false });
+  assert.equal(unread.body.needsReview, true);
+  const reread = await api('PATCH', `/agent/conversations/${edited.conversationId}`, { reviewed: true });
+  assert.equal(reread.body.needsReview, false);
+  assert.equal(reread.body.markedUnreadAt, null);
   await api('PATCH', `/agent/conversations/${edited.conversationId}`, { archived: true });
   const listed = await api('GET', '/agent/conversations');
   assert.ok(!listed.body.some((c) => c.id === edited.conversationId));
