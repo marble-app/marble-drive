@@ -107,6 +107,24 @@ export function shorter(query) {
   return words.length > 2 ? words.slice(0, 2).join(' ') : null;
 }
 
+// Tracking parameters (utm_source and the rest) are not part of a picture's
+// address. Wikimedia hands its thumbnails out with three of them, and an agent
+// copying the address into a reply tends to drop them, after which the chat no
+// longer knows it as a picture this tool found (pictures.js matches the address
+// exactly). So they come off here, before the address is handed out or recorded.
+export function withoutTracking(url) {
+  try {
+    const u = new URL(url);
+    let dropped = false;
+    for (const key of [...u.searchParams.keys()]) {
+      if (/^utm_/i.test(key)) { u.searchParams.delete(key); dropped = true; }
+    }
+    return dropped ? u.href : url;
+  } catch {
+    return url;
+  }
+}
+
 /** Pictures for `query` and/or `pages`, interleaved so no one source fills the answer. */
 export async function findImages({ query = '', pages = [], count = 6 } = {}, opts = {}) {
   const n = Math.max(1, Math.min(COUNT_MAX, Number(count) || 6));
@@ -126,7 +144,8 @@ export async function findImages({ query = '', pages = [], count = 6 } = {}, opt
   const seen = new Set();
   for (let i = 0; out.length < n && lists.some((l) => l[i]); i += 1) {
     for (const list of lists) {
-      const item = list[i];
+      const found = list[i];
+      const item = found ? { ...found, image: withoutTracking(found.image) } : null;
       if (item && !seen.has(item.image) && out.length < n) {
         seen.add(item.image);
         out.push(item);
@@ -138,11 +157,10 @@ export async function findImages({ query = '', pages = [], count = 6 } = {}, opt
 
 export const FIND_IMAGES_SCHEMA = {
   name: 'find_images',
+  // As the GenUI UX test's v13 described it: pictures sit inside a page,
+  // beside the words about their thing; in a plain reply, as markdown.
   description:
-    'Find pictures to show in a reply. Give `query`, the short name of a thing (a dish, a place, an animal, a landmark, an object: "steak pizzaiola", not a description), ' +
-    'and/or `pages` (URLs from a web search) to take the pictures those pages show — best for a specific product, recipe or article. ' +
-    'Returns direct https image URLs, each with the page it came from. Put the ones you choose in the reply as markdown images, ' +
-    '![what it shows](image url), one per line; pictures on consecutive lines show as a row.',
+    "Find photos of real things to show inside an answer. Give `query`, the short name of one thing (a restaurant, a dish, a place, a plant, a product, a landmark: \"Tartine Bakery\", \"kouign-amann\", not a description), and/or `pages` (URLs from a web search, such as the place's own site or a review) to take the pictures those pages show, best for a specific restaurant, shop or product. Call it once per thing, all calls side by side in one message. Returns direct https image URLs, each with the page it came from. In a page, put each chosen picture inside the page beside the words about its thing, as <img src=\"the image url\" alt=\"what it shows\">, with the page it came from in its caption; in a plain answer, as markdown ![what it shows](image url), one per line.",
   inputSchema: {
     type: 'object',
     properties: {

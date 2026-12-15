@@ -159,7 +159,7 @@ test('a question in the Chat app runs as an answer: its own instructions, no bro
     await until(async () => (await h.drive.agents.store.turn(turnId))?.status === 'completed');
     assert.deepEqual(listed, ['find_images', 'hand_off', 'list_documents', 'read_document']);
     assert.match(h.spawned[0].answer.instructions, /You answer one person's questions/);
-    assert.match(h.spawned[0].answer.instructions, /The headline is the answer, not the topic/, 'the Chat app answers with a page');
+    assert.match(h.spawned[0].answer.instructions, /The answer comes first, plainly/, 'the Chat app answers with a page');
     assert.equal(h.spawned[0].look, 'page');
     assert.match(h.spawned[0].prompt, /how tall is the eiffel tower\?\n\n---\nSent /);
     assert.doesNotMatch(h.spawned[0].prompt, /Context from Marble Drive/);
@@ -177,7 +177,7 @@ test('a question from the phone\'s Agents tab is answered quickly, in words unde
     assert.equal(turn.answer, true, 'the quick answer path');
     assert.equal(h.spawned[0].look, 'widget');
     assert.match(h.spawned[0].answer.instructions, /host draws this turn as a widget/);
-    assert.doesNotMatch(h.spawned[0].answer.instructions, /The headline is the answer, not the topic/);
+    assert.doesNotMatch(h.spawned[0].answer.instructions, /The answer comes first, plainly/);
   } finally {
     await h.drive.close();
   }
@@ -251,15 +251,17 @@ test('an answer for the phone\'s Agents tab is words under the widget, not a pag
   assert.match(text, /You answer one person's questions/);
   assert.match(text, /host draws this turn as a widget/);
   assert.match(text, /Write no `marble-visual page`/);
-  assert.doesNotMatch(text, /The headline is the answer, not the topic/);
-  assert.doesNotMatch(text, /Five answers written this way/);
-  assert.match(answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z') }), /The headline is the answer, not the topic/, 'the Chat app keeps its pages');
+  assert.doesNotMatch(text, /The answer comes first, plainly/);
+  assert.doesNotMatch(text, /answers written this way, for the shape/);
+  assert.match(text, /as markdown images, each on its own line/, 'under the widget, pictures are a row after the words');
+  assert.doesNotMatch(text, /Pictures sit with their words/);
+  assert.match(answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z') }), /The answer comes first, plainly/, 'the Chat app keeps its pages');
 });
 
 test('an answer is written as a page: talk and parts together, a line kept a line', () => {
   const text = answerInstructions({ now: Date.parse('2026-12-12T17:00:00Z') });
   assert.match(text, /marble-visual page/);
-  assert.match(text, /The headline is the answer, not the topic/);
+  assert.match(text, /The answer comes first, plainly/);
   assert.match(text, /The opening line, in your own voice/);
   assert.match(text, /inside the sentence that uses it/);
   assert.match(text, /question answered by a press/);
@@ -269,4 +271,12 @@ test('an answer is written as a page: talk and parts together, a line kept a lin
   assert.match(text, /button class="timer" data-timer/, 'a wait is a real timer');
   assert.match(text, /data-marble-schema="todo"/, 'a checklist schema carries the list name');
   assert.doesNotMatch(text, /Keep it tight: most answers/);
+  // v13: photos of real things inside the page, links out, more one press away, margins that fit.
+  assert.match(text, /show the photos inside the answer beside the words about them/);
+  assert.match(text, /Pictures sit with their words/);
+  assert.match(text, /Every real thing links out/);
+  assert.match(text, /More is one press away/);
+  assert.match(text, /Margins fit what they hold/);
+  assert.match(text, /Every address is a link they can click/);
+  assert.doesNotMatch(text, /one serif/i, 'answers are set in a chat\'s sans');
 });

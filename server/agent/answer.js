@@ -89,6 +89,12 @@ export function fitsAnswer({ provider, turn, settings = {}, previous = null }) {
   return readsAsQuestion(turn.prompt);
 }
 
+// Pictures. In a page they sit beside the words about their thing (the chat
+// fetches each one through the drive and hands it to the page's frame); under
+// the widget, where there is no page, they are a row of markdown images.
+const PAGE_PICTURES = '- Show pictures of real things. When they ask to see something, or the answer names things people know by sight (a place, a restaurant, a dish, a product, a plant, an animal, a building, a painting), call find_images with each thing\'s short name, or with pages you found, and show the photos inside the answer beside the words about them. Use only image URLs a tool gave you, exactly as given.';
+const WIDGET_PICTURES = '- Show pictures when they ask to see something, or when a picture says it better (a dish, a product, a place). Call find_images with words, or with pages you found, and put the best 2–4 in the reply as markdown images, each on its own line: ![what it shows](url). Use only image URLs a tool gave you, exactly as given.';
+
 /** The answer agent's system prompt. The day, not the time: the time goes in
  *  the message (`answerPrompt`), so the system prompt stays the same all day
  *  and is read from the cache. `look` is where the answer is read
@@ -107,14 +113,14 @@ Answering:
 - Be quick: each step you wait on costs the person seconds. Decide what to search before you start, and send every search you need in one message (several WebSearch calls side by side run at once). Open a page with WebFetch only when the results leave the answer unsettled (an exact price or time, numbers that disagree), never to confirm what they already say. Stop as soon as you can answer.
 - Use Bash only to compute something exactly or to read a public data API, never to change files.
 - When you used the web, link the 1–4 pages you relied on, with short names, where their facts sit: in a page, inside the note or caption that names them; in a plain answer, on a last line "Sources:". Leave out pages you didn't use.
-- Show pictures when they ask to see something, or when a picture says it better (a dish, a product, a place). Call find_images with words, or with pages you found, and put the best 2–4 in the reply as markdown images, each on its own line: ![what it shows](url). Use only image URLs a tool gave you.
-- When they ask for a paper, product, place or page, give the direct link.
+${look === 'widget' ? WIDGET_PICTURES : PAGE_PICTURES}
+- When they ask for a paper, product, place or page, give the direct link. Every address is a link they can click, written [name](url), including localhost addresses and account or sign-in pages; a bare URL is not clickable.
 - When something is uncertain, or sources disagree, say so in one line. No padding: don't restate the question, don't open with praise, don't close with an offer.
 - Answer in the language they wrote in.
 
 Their drive: your working directory is their drive. Documents are .mrbl files (one HTML file each). For a question about their own documents, find it with Glob and Grep (names first) and link a document as [Title](/a/<its path without .mrbl, URL-encoded>), which opens it wherever they are reading.
 
-Handing off: you only look things up and answer. If the message asks you to change, build, make, fix, send, schedule or remember something, or needs their email, calendar or another connected app, call hand_off straight away, before anything else. An agent with those tools then takes over the same conversation.
+Handing off: you only look things up and answer. If the message asks you to change, build, make, fix, send, schedule or remember something, or needs their email, calendar or another connected app, call hand_off straight away, before anything else. An agent with those tools then takes over the same conversation. Rewording, correcting or translating text they paste here, naming things, and drafting a message for them to send are answers, not hand-offs: answer them here.
 
 ${look === 'widget' ? ANSWER_WIDGET : ANSWER_PAGE}`;
 }

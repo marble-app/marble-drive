@@ -70,6 +70,8 @@ export const LIMITS = {
    *  a loop is a bug, and a bug must not be able to start twelve turns. */
   sends: 12,
   gapMs: 600,
+  /** What one press of Copy in a page may put on the clipboard. */
+  copy: 20_000,
 };
 
 // ------------------------------------------------------------------ the tokens
@@ -243,6 +245,16 @@ const BRIDGE = `
         if (typeof event.data.dark === 'boolean') document.documentElement.style.colorScheme = event.data.dark ? 'dark' : 'light';
       }
       if (event.data.what === 'answered') document.documentElement.dataset.answered = '';
+      // A picture the host fetched through the drive (holdPictures): shown
+      // from its bytes, or, when the drive would not give it, an error the
+      // page kit answers by taking the empty box away.
+      if (event.data.what === 'picture' && typeof event.data.u === 'string') {
+        for (const img of document.querySelectorAll('img[data-picture]')) {
+          if (img.getAttribute('data-picture') !== event.data.u) continue;
+          if (event.data.blob instanceof Blob) img.src = URL.createObjectURL(event.data.blob);
+          else img.dispatchEvent(new Event('error'));
+        }
+      }
       // A progress drawing is redrawn in place: the new markup replaces the
       // old inside the same frame, so nothing reloads or flashes.
       // Its script runs again, each in a block of its own so a second
@@ -264,10 +276,10 @@ const BRIDGE = `
 
 /** The whole document a visual runs in. The fragment is written in as-is: this
  *  string never reaches the page, only the frame's own parser. */
-export function visualDocument({ source = '', tokens = {}, dark = false, flush = false } = {}) {
+export function visualDocument({ source = '', tokens = {}, dark = false, flush = false, csp = '' } = {}) {
   return `<!doctype html>
 <html lang="en" style="color-scheme: ${dark ? 'dark' : 'light'}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8">${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}<meta name="viewport" content="width=device-width, initial-scale=1">
 <style id="marble-theme">:root { ${declarations(tokens)} }</style>
 <style>${BASE}</style>
 </head>
@@ -278,11 +290,14 @@ export function visualDocument({ source = '', tokens = {}, dark = false, flush =
 
 // ------------------------------------------------------------------ the page
 
-/** What a page answer is set in: the mockups' look (the agent's words as
- *  reading text, the parts in the interface's type) and the layout parts the
- *  answer guidance names (server/agent/answer-looks.js): the opening line, the
- *  answer as headline, beside, round, wide, margin notes, values inside
- *  sentences, rows, steps, a walk, cards, the pick, chips, checklists, the ask. */
+/** What a page answer is set in: a chat's sans, its reading column, and the
+ *  layout parts the answer guidance names (server/agent/answer-looks.js): the
+ *  opening line, the answer as headline, beside, round, wide, margin notes,
+ *  values inside sentences, rows, steps, a walk, cards, the pick, chips,
+ *  checklists, the ask; the parts that look like their subjects (a forecast, a
+ *  scoreboard, a flight, a receipt, a month…); places and products as items
+ *  with their photo and their links out, photos in a gallery, and more of each
+ *  thing folded one press away. Its margins follow what it holds. */
 export const PAGE_CSS = `
 /* The answer page: what a marble-page block (and a placed card) is set in.
    The frame's base sheet is the chat's; this adds the reading column and the
@@ -360,7 +375,8 @@ ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-lef
 }
 @media (max-width: 560px) {
   figure.beside, figure.beside.left, aside.note { float: none; width: auto; margin: .4em 0 1em; }
-  aside.note { padding: .45em .7em; border: 0; border-radius: 8px; background: var(--paper-2); }
+  aside.note { margin: -.35em 0 .9em; padding: 0; border: 0; background: none; font-size: 12.5px; }
+  aside.note b, aside.note strong { display: inline; margin: 0 .35em 0 0; }
   .walk { grid-template-columns: minmax(0, 1fr); }
   .walk > figure { position: static; }
   /* A table wider than a phone scrolls inside itself instead of crushing its columns. */
@@ -368,20 +384,20 @@ ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-lef
   th, td { min-width: 6.5em; }
 }
 
-/* ======== v4: one serif throughout ========
-   The owner's answers carry no sans serif. The talk reads as a page; the parts
-   speak in the same face, a step smaller, with 13px labels at 600 and tabular
-   figures, so the type still says who is speaking. */
-:root { --read: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --uix: var(--read); }
-.marble-fit { font: 15px/1.6 var(--read); }
+/* ======== v6 sheet (v8 answers): a normal chat answer's type ========
+   The chat's own sans throughout, the way answers read in any chatbot: talk at
+   15px, headings a step larger and bolder, parts a step smaller in the same
+   face, tabular figures where numbers line up. */
+:root { --read: var(--ui-font, "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); --uix: var(--read); }
+.marble-fit { font: 15px/1.6 var(--read); -webkit-font-smoothing: antialiased; }
 .marble-fit > p, .marble-fit > ul, .marble-fit > ol:not(.steps), .marble-fit li, .marble-fit blockquote { font-family: var(--read); }
-p.say { margin: 0 0 1rem; font: 15.5px/1.55 var(--read); color: var(--ink); max-width: 42rem; }
-h1 { margin: 0 0 .3rem; font: 400 1.6rem/1.2 var(--read); letter-spacing: -.012em; text-wrap: balance; }
-p.dek { margin: -.05rem 0 1rem; font: 15px/1.5 var(--read); color: var(--muted); }
-h2 { font: 600 14px/1.3 var(--uix); color: var(--ink); margin: 1.4em 0 .45em; letter-spacing: 0; }
+p.say { margin: 0 0 .8rem; font: 15px/1.6 var(--read); color: var(--ink); max-width: 42rem; }
+h1 { margin: 0 0 .3rem; font: 600 1.3rem/1.3 var(--read); letter-spacing: -.012em; text-wrap: balance; }
+p.dek { margin: 0 0 1rem; font: 14px/1.5 var(--read); color: var(--muted); }
+h2 { font: 600 15px/1.35 var(--uix); color: var(--ink); margin: 1.4em 0 .45em; letter-spacing: -.005em; }
 .k { display: block; margin: 0 0 .4rem; font: 600 13px/1.3 var(--uix); color: var(--muted); }
 figure, figcaption, table, .card, .pick, .row, .walk, ol.steps, aside.note, button, input, select, .chips, .checks, .ui { font-family: var(--uix); }
-figcaption { font-style: italic; font-family: var(--read); }
+figcaption { font-family: var(--read); }
 ol.steps > li { font: 14px/1.5 var(--uix); }
 aside.note { border-top: 0; padding-top: 0; font-size: 12.5px; }
 aside.note b, aside.note strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: .1rem; }
@@ -389,7 +405,7 @@ aside.note b, aside.note strong { display: block; color: var(--ink); font-weight
 .pick { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line)); border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .card > :last-child, .pick > :last-child { margin-bottom: 0; }
 /* A value inside a sentence: reads as text, changes like a control. */
-input.token { display: inline-block; width: 4.6ch; min-width: 2.6ch; max-width: 14ch; field-sizing: content; font-variant-numeric: tabular-nums; padding: 0 .2rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); text-align: center; -moz-appearance: textfield; }
+input.token { display: inline-block; width: 4.6ch; min-width: 2.6ch; max-width: 16ch; font-variant-numeric: tabular-nums; padding: 0 .2rem; margin: 0 .1rem; border: 0; border-bottom: 1.5px dotted var(--accent-ink); border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font: 600 1em var(--uix); text-align: center; -moz-appearance: textfield; }
 input.token::-webkit-inner-spin-button, input.token::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input.token:focus { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
 input.token.wide { width: 7ch; }
@@ -405,7 +421,7 @@ button[aria-pressed="true"], button.on { background: var(--ink); color: var(--pa
 .chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .7rem; }
 .chips button { margin: 0; }
 .ask { margin-top: 1.2rem; padding-top: .9rem; border-top: 1px solid var(--line); }
-.ask p { margin: 0 0 .55rem; font: 15px/1.5 var(--read); font-weight: 400; }
+.ask p { margin: 0 0 .55rem; font: 15px/1.5 var(--read); font-weight: 500; }
 /* A checklist: round marks, ticked in the accent. */
 .checks { list-style: none; padding: 0; margin: .2rem 0 1rem; }
 .checks > li { display: block; position: relative; padding: .38rem 0 .38rem 1.65rem; border-bottom: 1px solid var(--line); font: 14px/1.45 var(--uix); margin: 0; }
@@ -418,7 +434,7 @@ button[aria-pressed="true"], button.on { background: var(--ink); color: var(--pa
 pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 pre { margin: .3rem 0 1rem; padding: .8rem .9rem; background: var(--paper-2); border-radius: 12px; font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
 @media (max-width: 560px) {
-  h1 { font-size: 1.35rem; }
+  h1 { font-size: 1.2rem; }
 }
 
 a { color: var(--accent-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); }
@@ -462,8 +478,8 @@ span.switch.on::after { left: 18px; }
 .cal li.wd { aspect-ratio: auto; padding-bottom: .3rem; font-size: 11.5px; color: var(--faint); }
 .cal li.wd + li:not(.wd) { grid-column-start: var(--start, 1); }
 .cal li.today { background: var(--ink); color: var(--paper); font-weight: 600; }
-.cal li.mark { box-shadow: inset 0 0 0 1.5px var(--accent-ink); color: var(--accent-ink); font-weight: 600; }
-.cal li.off { background: var(--accent-soft); color: var(--accent-ink); }
+.cal li.mark { box-shadow: inset 0 0 0 2px var(--accent-ink); color: var(--ink); font-weight: 700; }
+.cal li.off { background: var(--accent); color: var(--ink); font-weight: 600; }
 .cal li.past { color: var(--faint); }
 /* A bill, the way a receipt sets one: names, dotted leaders, figures on the right. */
 dl.receipt { display: grid; grid-template-columns: minmax(0, 1fr) auto; max-width: 26rem; margin: .3rem 0 1rem; font: 14px/1.4 var(--uix); font-variant-numeric: tabular-nums; }
@@ -508,6 +524,241 @@ ol.line > li.mark::before { border-color: var(--accent-ink); background: var(--a
   figure.beside > .facts { margin-left: 0; }
 }
 
+/* ======== v5 additions ======== */
+[hidden] { display: none !important; }
+/* A command or code block copies in one press. */
+pre { position: relative; padding-right: 4.2rem; white-space: pre-wrap; word-break: break-word; }
+button.kit-copy { position: absolute; top: .45rem; right: .45rem; min-height: 26px; margin: 0; padding: 0 .6rem; font-size: 12px; background: var(--card); }
+button.kit-copy.done { color: var(--accent-ink); border-color: var(--accent-ink); }
+code { font-size: .88em; }
+:not(pre) > code { padding: .05em .35em; border-radius: 5px; background: var(--paper-2); }
+code.copy { cursor: copy; box-shadow: inset 0 -1px 0 var(--line); }
+code.copy.done { color: var(--accent-ink); }
+/* A rewrite shows what changed. */
+del { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); text-decoration: line-through; text-decoration-thickness: 1px; border-radius: 3px; }
+ins { color: #2e7d4a; background: color-mix(in srgb, #2e7d4a 12%, transparent); text-decoration: none; border-radius: 3px; }
+:root[style*="dark"] ins, html[style*="color-scheme: dark"] ins { color: #7fd19b; }
+.versions { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .6rem; }
+.versions button { margin: 0; min-height: 28px; }
+/* A countdown reads like the clock it is. */
+time[data-until] { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Drawings stay in proportion: never taller than a screen's worth, and on a
+   phone no wider than they were drawn to be read. */
+figure > svg { max-height: 420px; }
+figure.beside > svg { max-height: 360px; }
+@media (max-width: 560px) {
+  figure.beside > svg, figure.beside > img { max-width: 320px; margin-inline: auto; }
+  figure > svg { max-height: 320px; }
+}
+/* The clean text of a draft: what they take away, with a Copy button. */
+.draft { position: relative; margin: .3rem 0 .9rem; padding: .8rem 4.6rem .8rem .95rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.draft > button.kit-copy { top: .55rem; right: .55rem; }
+.versions-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: .7rem; margin: .3rem 0 1rem; }
+.versions-side > div { padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+
+/* ======== v6 additions ======== */
+/* A link that is the next action looks like the buttons beside it. */
+a.button { display: inline-flex; align-items: center; gap: .4em; min-height: 32px; margin: 0 .35rem .35rem 0; padding: 0 .85rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 500 13.5px var(--uix); text-decoration: none; }
+a.button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button[data-copy].done, button[data-copy-from].done { color: var(--accent-ink); border-color: var(--accent-ink); }
+/* A paper, the way a scholar search lists one. */
+.cite { margin: .2rem 0 .9rem; }
+.cite > a:first-child { display: block; font-weight: 600; font-size: 15px; line-height: 1.35; text-decoration: none; }
+.cite > a:first-child:hover { text-decoration: underline; }
+.cite .who { display: block; font-size: 13px; color: #2e7d4a; margin: .1rem 0 .15rem; }
+.cite .gist { display: block; font-size: 13.5px; color: var(--muted); margin: 0 0 .35rem; }
+.cite button, .cite a.button { min-height: 26px; font-size: 12px; padding: 0 .6rem; }
+/* An event, the way a calendar previews one. */
+.event { display: grid; grid-template-columns: auto 1fr; gap: .1rem .8rem; align-items: start; margin: .3rem 0 .9rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); max-width: 30rem; }
+.event .date { grid-row: span 3; display: grid; place-items: center; width: 3.1rem; padding: .3rem 0; border-radius: 8px; background: var(--paper-2); font: 600 11px/1.2 var(--uix); color: var(--danger); text-transform: uppercase; text-align: center; }
+.event .date b { display: block; font-size: 20px; color: var(--ink); text-transform: none; }
+.event .what { font-weight: 600; font-size: 15px; }
+.event .when, .event .where { font-size: 13px; color: var(--muted); }
+.event .acts { grid-column: 2; margin-top: .4rem; }
+
+/* ======== v8 sheet (v10 answers) ======== */
+/* A worked-out value reads in the weight of its sentence; bold the whole phrase when it should stand out. */
+output { font-weight: inherit; }
+h1 output, .facts output, dl.receipt dt.total + dd output { font-weight: inherit; }
+
+/* ======== v9 sheet (v12 answers): parts that look like their subjects ======== */
+i.ico { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.18em; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+i.ico.sun { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E"); }
+i.ico.cloud { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18z'/%3E%3C/svg%3E"); }
+i.ico.partly { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='3'/%3E%3Cpath d='M8 2v1M3 8H2M4.5 4.5l.7.7M13 4.5l-.7.7'/%3E%3Cpath d='M9 19h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 9 19z'/%3E%3C/svg%3E"); }
+i.ico.rain { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 15h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 15z'/%3E%3Cpath d='M8 18l-1 3M12 18l-1 3M16 18l-1 3'/%3E%3C/svg%3E"); }
+i.ico.storm { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 14z'/%3E%3Cpath d='M12 15l-2 4h3l-2 4'/%3E%3C/svg%3E"); }
+i.ico.snow { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 14z'/%3E%3Cpath d='M8 18v.1M12 20v.1M16 18v.1M10 22v.1M14 22v.1'/%3E%3C/svg%3E"); }
+i.ico.fog { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10h16M3 14h18M5 18h14'/%3E%3C/svg%3E"); }
+i.ico.wind { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3'/%3E%3C/svg%3E"); }
+i.ico.bus { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='15' rx='2'/%3E%3Cpath d='M5 11h14M8 18v2M16 18v2'/%3E%3Ccircle cx='8.5' cy='14.5' r='.6'/%3E%3Ccircle cx='15.5' cy='14.5' r='.6'/%3E%3C/svg%3E"); }
+i.ico.train { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='3' width='12' height='14' rx='3'/%3E%3Cpath d='M6 10h12M9 17l-2 4M15 17l2 4'/%3E%3Ccircle cx='9.5' cy='13.5' r='.6'/%3E%3Ccircle cx='14.5' cy='13.5' r='.6'/%3E%3C/svg%3E"); }
+i.ico.walk { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='13' cy='4' r='1.6'/%3E%3Cpath d='M10 21l2-6 3 3v3M9 12l2-4 3 2 3 1M11 8l-2 4'/%3E%3C/svg%3E"); }
+i.ico.car { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 16h14v-4l-2-5H7l-2 5z'/%3E%3Ccircle cx='8' cy='17' r='1.6'/%3E%3Ccircle cx='16' cy='17' r='1.6'/%3E%3C/svg%3E"); }
+i.ico.bike { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='16' r='3.5'/%3E%3Ccircle cx='18' cy='16' r='3.5'/%3E%3Cpath d='M6 16l4-8h5l3 8M10 8l4 8'/%3E%3C/svg%3E"); }
+i.ico.plane { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 15l20-6-3 9-6-3-3 4v-5l8-6-10 5z'/%3E%3C/svg%3E"); }
+i.ico.pin { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z'/%3E%3Ccircle cx='12' cy='9' r='2.5'/%3E%3C/svg%3E"); }
+i.ico.clock { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+i.ico.check { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E"); }
+i.ico.x { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+i.ico.star { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z'/%3E%3C/svg%3E"); }
+i.ico.warn { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l10 18H2z'/%3E%3Cpath d='M12 10v5M12 18v.1'/%3E%3C/svg%3E"); }
+i.ico.info { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5v.1'/%3E%3C/svg%3E"); }
+i.ico.phone { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2' width='10' height='20' rx='2.5'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); }
+i.ico.mail { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E"); }
+i.ico.sun, i.ico.partly { color: #e8a317; } i.ico.rain, i.ico.storm { color: #3b7dd8; } i.ico.check { color: #2e7d4a; } i.ico.x, i.ico.warn { color: var(--danger); } i.ico.star { color: #e8a317; }
+/* A forecast, the way a weather app lists days. */
+.forecast { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: .4rem; margin: .4rem 0 1rem; }
+.forecast > div { display: grid; justify-items: center; gap: .15rem; padding: .55rem .3rem; border-radius: 12px; background: var(--paper-2); font: 13px/1.25 var(--uix); text-align: center; }
+.forecast > div.now { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-ink); }
+.forecast i.ico { width: 26px; height: 26px; }
+.forecast b { font-size: 15px; } .forecast small { color: var(--muted); }
+.forecast .pop { color: #3b7dd8; font-weight: 600; }
+/* A score, the way a scoreboard sets it: team colours, the score large. */
+.score { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; align-items: center; max-width: 26rem; margin: .4rem 0 1rem; padding: .8rem 1rem; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font: 14px/1.3 var(--uix); }
+.score .team { display: flex; align-items: center; gap: .55rem; font-weight: 600; }
+.score .team::before { content: ''; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c, var(--paper-3)); box-shadow: inset 0 0 0 3px var(--c2, transparent); flex: none; }
+.score .team small { font-weight: 400; color: var(--muted); }
+.score .pts { font: 700 26px/1 var(--uix); font-variant-numeric: tabular-nums; text-align: right; }
+.score .team.won + .pts { color: var(--ink); } .score .team.lost, .score .team.lost + .pts { opacity: .55; }
+.score .state { grid-column: 1 / -1; padding-top: .45rem; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.score .state b { color: var(--danger); }
+/* A flight, the way a flight tracker shows one. */
+.flight { max-width: 30rem; margin: .4rem 0 1rem; padding: .85rem 1rem; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font: 13.5px/1.35 var(--uix); }
+.flight .legs { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; }
+.flight .code { font: 700 24px/1 var(--uix); letter-spacing: .01em; }
+.flight .legs small { display: block; color: var(--muted); font-size: 12px; }
+.flight .track { position: relative; height: 2px; background: var(--line); }
+.flight .track::after { content: ''; position: absolute; left: 0; top: 0; height: 2px; width: calc(var(--progress, 0) * 1%); background: var(--accent-ink); }
+.flight .status { display: inline-block; margin-top: .55rem; padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 12.5px; background: color-mix(in srgb, #2e7d4a 14%, transparent); color: #2e7d4a; }
+.flight .status.late { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+/* A quote, the way a finance page heads one. */
+.quote { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: .2rem 1rem; max-width: 24rem; margin: .4rem 0 1rem; font: 13px/1.3 var(--uix); }
+.quote .sym { color: var(--muted); font-weight: 600; }
+.quote .px { font: 600 26px/1.1 var(--uix); font-variant-numeric: tabular-nums; }
+.quote .chg { font-weight: 600; color: #2e7d4a; } .quote .chg.down { color: var(--danger); }
+.quote .spark { grid-row: span 3; align-self: center; }
+.spark { display: inline-block; vertical-align: middle; } .spark svg { display: block; width: 120px; height: 32px; }
+/* A place, the way a map card lists one. */
+.place { max-width: 26rem; margin: .4rem 0 1rem; padding: .8rem .95rem; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font: 13.5px/1.4 var(--uix); }
+.place .name { display: block; font-size: 15.5px; font-weight: 600; }
+.place .rating { color: #b06000; font-weight: 600; } .place .meta { color: var(--muted); }
+.place .open { color: #2e7d4a; font-weight: 600; } .place .closed { color: var(--danger); font-weight: 600; }
+.place .acts { margin-top: .5rem; }
+/* A word, the way a dictionary box sets it. */
+.dict { max-width: 32rem; margin: .4rem 0 1rem; font: 14px/1.5 var(--uix); }
+.dict .word { font: 600 24px/1.2 var(--uix); }
+.dict .ipa { color: var(--muted); margin-left: .4rem; }
+.dict .pos { display: block; margin-top: .35rem; font-style: italic; color: var(--muted); }
+.dict ol { margin: .2rem 0 0; padding-left: 1.3em; }
+.dict .ex { display: block; color: var(--muted); }
+button.say::before { content: ''; width: 1em; height: 1em; background: currentColor; -webkit-mask: var(--say) center / contain no-repeat; mask: var(--say) center / contain no-repeat; }
+:root { --say: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E"); }
+/* Work along a time line, bars by week. --start and --len in units; --n units across. */
+ol.gantt { list-style: none; margin: .4rem 0 1.1rem; padding: 0; display: grid; gap: .3rem; font: 13px/1.3 var(--uix); }
+ol.gantt > li { display: grid; grid-template-columns: minmax(6rem, 30%) 1fr; align-items: center; gap: .6rem; margin: 0; }
+ol.gantt > li > b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ol.gantt > li > i { display: block; height: .9rem; border-radius: 4px; background: var(--accent); margin-left: calc((var(--start, 0)) / var(--n, 10) * 100%); width: calc(var(--len, 1) / var(--n, 10) * 100%); }
+ol.gantt > li.done > i { background: var(--faint); } ol.gantt > li.now > i { background: var(--accent-ink); }
+/* A comparison, the way a review site lines products up: the winner in each row lit. */
+table.compare td.best { background: color-mix(in srgb, #2e7d4a 12%, transparent); font-weight: 600; }
+table.compare tr.same td { color: var(--muted); }
+table.compare th.lead { color: var(--ink); background: color-mix(in srgb, #2e7d4a 12%, transparent); }
+/* Flashcards: a card that turns over. */
+details.flash { margin: .3rem 0 .6rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+details.flash > summary { list-style: none; padding: 1rem; font: 600 20px/1.3 var(--uix); text-align: center; cursor: pointer; }
+details.flash > summary::-webkit-details-marker { display: none; }
+details.flash > :not(summary) { padding: 0 1rem .9rem; text-align: center; color: var(--muted); }
+details.flash[open] > summary { color: var(--muted); font-size: 15px; }
+/* Drawn from data by the kit. */
+.chord { display: inline-grid; justify-items: center; gap: .1rem; margin: 0 .5rem .5rem 0; font: 600 13px var(--uix); vertical-align: top; }
+.chord svg { width: 64px; height: 78px; color: var(--ink); }
+.chords { display: flex; flex-wrap: wrap; margin: .3rem 0 .8rem; }
+.chess { max-width: 360px; margin: .4rem 0 1rem; color: var(--ink); }
+.chess svg { display: block; width: 100%; height: auto; }
+figure.plot { color: var(--ink); } figure.plot svg { display: block; width: 100%; height: auto; max-width: 420px; }
+.tzstrip { margin: .4rem 0 1rem; overflow-x: auto; font: 12px/1 var(--uix); scroll-behavior: auto; }
+.tz-row > .tz-name { position: sticky; left: 0; z-index: 1; background: var(--paper); }
+.tz-row { display: grid; grid-template-columns: 6.2rem repeat(24, minmax(1.6rem, 1fr)); gap: 2px; margin-bottom: 2px; }
+.tz-name { align-self: center; font-weight: 600; font-size: 12.5px; padding-right: .4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tz-h { display: grid; place-items: center; height: 1.8rem; border-radius: 4px; background: var(--paper-2); color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+.tz-h.work { background: var(--accent-soft); color: var(--ink); }
+.tz-h.all { background: color-mix(in srgb, #2e7d4a 22%, transparent); color: var(--ink); font-weight: 600; }
+.tz-h.pick { background: var(--ink); color: var(--paper); font-weight: 600; }
+.regex { margin: .4rem 0 1rem; font: 13.5px/1.4 var(--uix); }
+.regex input.re { width: 100%; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: 13px ui-monospace, Menlo, monospace; color: var(--ink); }
+.regex.bad input.re { border-color: var(--danger); }
+.regex ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+.regex li { display: flex; gap: .5rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.regex mark { background: color-mix(in srgb, #e8a317 35%, transparent); color: inherit; border-radius: 3px; }
+.regex .rx-tag { margin-left: auto; font: 600 11.5px var(--uix); color: var(--muted); } .regex .rx-tag.yes { color: #2e7d4a; }
+.cron { margin: .4rem 0 1rem; } .cron-runs { margin: .3rem 0 0; padding-left: 1.3em; font: 13px/1.6 var(--uix); font-variant-numeric: tabular-nums; }
+.random ul { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .6rem; padding: 0; }
+.random li { margin: 0; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 999px; font: 13.5px var(--uix); transition: background-color 80ms; }
+.random li.lit { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; margin: .4rem 0 1rem; }
+.palette [data-color] { display: grid; gap: .15rem; font: 13px/1.3 var(--uix); }
+.palette [data-color] > i { display: block; height: 64px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.palette [data-color] small { color: var(--muted); font-size: 11.5px; }
+.metronome { display: flex; align-items: center; gap: .8rem; margin: .4rem 0 1rem; }
+.metronome .mt-dots { display: flex; gap: .45rem; }
+.metronome .mt-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--paper-3); transition: background-color 60ms; }
+.metronome .mt-dots i:first-child { width: 18px; height: 18px; }
+.metronome .mt-dots i.on { background: var(--accent-ink); }
+@media (max-width: 560px) {
+  .tz-row { grid-template-columns: 4.6rem repeat(24, 1.5rem); }
+  .score .pts { font-size: 22px; }
+}
+
+/* ======== v10 sheet (v13 answers): pictures with their words, links out, more one press away, margins that fit ======== */
+:root { --i-map: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z'/%3E%3Ccircle cx='12' cy='9' r='2.5'/%3E%3C/svg%3E"); --i-web: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/%3E%3C/svg%3E"); --i-photos: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='M21 16l-5-5-8 8'/%3E%3C/svg%3E"); --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l5 5'/%3E%3C/svg%3E"); --i-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3v18M10 3v6a2 2 0 0 1-4 0M16 3c-1.7 1-3 3.5-3 6.5V13h3v8'/%3E%3C/svg%3E"); --i-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
+/* Margins follow the content: reading text keeps a measure with room around it; wide parts use the width. */
+.marble-fit { padding: 4px clamp(2px, 3.5%, 30px) 10px !important; }
+.marble-fit p, .marble-fit li, p.say, p.dek, h1, h2, h3, .marble-fit > ul, .marble-fit > ol:not(.line):not(.gantt) { max-width: 42rem; }
+h2 { margin-top: 1.7em; }
+.marble-fit > * + .items, .marble-fit > * + .photos { margin-top: .9rem; }
+/* Photos with their words: a gallery of labelled pictures, each one a press to its source. */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 46%), 1fr)); gap: .8rem; margin: .5rem 0 1.2rem; }
+.photos figure { margin: 0; }
+.photos img, .item > img.thumb, figure.photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--paper-2); }
+.photos figcaption, figure.photo figcaption { margin-top: .35rem; font: 13px/1.35 var(--uix); color: var(--ink); font-style: normal; }
+.photos figcaption small, figure.photo figcaption small { display: block; color: var(--muted); font-size: 11.5px; }
+.photos figcaption small a, figure.photo figcaption small a { color: var(--muted); }
+figure.photo { margin: .4rem 0 1rem; max-width: 30rem; }
+/* Things, one card each: a picture, the words, the links out, and more behind a press. */
+.items { display: grid; gap: .8rem; margin: .4rem 0 1.2rem; }
+.item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 1rem; align-items: start; padding: .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.item:not(:has(> img.thumb)) { grid-template-columns: minmax(0, 1fr); }
+.item > img.thumb { grid-column: 1; grid-row: 1 / span 8; aspect-ratio: 1; border-radius: 10px; }
+.item:has(> img.thumb) > :not(img.thumb) { grid-column: 2; }
+.item > * + * { margin-top: .3rem; }
+.item > h3 { margin: 0; font: 600 15.5px/1.3 var(--uix); color: var(--ink); }
+.item > h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: .3rem; }
+.item > p { margin: .1rem 0 .25rem; font-size: 14px; line-height: 1.5; max-width: none; }
+.item .tag { display: inline-block; margin-right: .3rem; padding: 1px 7px; border-radius: 6px; background: var(--paper-2); font: 500 11.5px var(--uix); color: var(--muted); }
+@media (max-width: 560px) { .item { grid-template-columns: 84px minmax(0, 1fr); padding: .65rem; } .item > img.thumb { grid-row: 1 / span 2; } .item:has(> img.thumb) > :not(img.thumb, h3, h3 + p) { grid-column: 1 / -1; } }
+/* Links out: drawn by the kit from data-q (and data-site). */
+nav.out { display: flex; flex-wrap: wrap; gap: .25rem .4rem; margin: .2rem 0 .1rem; }
+nav.out a { display: inline-flex; align-items: center; gap: .3em; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; font: 500 12.5px var(--uix); color: var(--ink); text-decoration: none; background: var(--card); }
+nav.out a:hover { background: var(--paper-2); }
+nav.out a::before { content: ''; width: 1em; height: 1em; background: var(--muted); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+nav.out a.map { --i: var(--i-map); } nav.out a.web { --i: var(--i-web); } nav.out a.pics { --i: var(--i-photos); } nav.out a.find { --i: var(--i-search); } nav.out a.menu { --i: var(--i-menu); }
+/* More, one press away. */
+details.more { margin: .15rem 0 0; }
+details.more > summary { display: inline-flex; align-items: center; gap: .25em; cursor: pointer; list-style: none; font: 500 13px var(--uix); color: var(--accent-ink); }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: ''; width: .9em; height: .9em; background: currentColor; -webkit-mask: var(--i-chev) center / contain no-repeat; mask: var(--i-chev) center / contain no-repeat; transition: transform 160ms var(--settle); }
+details.more[open] > summary::before { transform: rotate(90deg); }
+details.more > :not(summary) { margin: .45rem 0 .2rem; font-size: 14px; }
+details.more dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; margin: .4rem 0; font-size: 13.5px; }
+details.more dt { color: var(--muted); } details.more dd { margin: 0; }
+details.rest > summary { display: inline-flex; margin: .2rem 0 .6rem; padding: 0 .85rem; min-height: 32px; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: 500 13.5px var(--uix); cursor: pointer; list-style: none; }
+details.rest > summary::-webkit-details-marker { display: none; }
+details.rest[open] > summary { display: none; }
+img.failed, figure.failed { display: none !important; }
+.item > .acts { margin-top: .3rem; }
+figure img:not(.thumb) { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+figure.beside > figure.photo, figure.beside figure.photo { margin: 0; }
 `;
 
 // A drawing is never blown up past half again the size it was drawn at: a
@@ -525,8 +776,75 @@ export function pageDocument({ source = '', records = '', kit = '', tokens = {},
     tokens,
     dark,
     flush: true,
+    csp: PAGE_CSP,
   });
 }
+
+// A page reaches nothing on the web. Its pictures come in from the host
+// (holdPictures, below), its links open through the host, and anything else
+// an answer might write that loads from an address (an <img> it was not given,
+// a background image, a fetch, a font) is refused by the frame itself, so a
+// page that a web page talked an agent into writing cannot send anything off.
+// Script runs inline only: the records runtime and the kit work out formulas
+// with Function, so eval stays on inside the sandbox.
+export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
+
+// A picture in a page is one find_images found: the agent writes
+// <img src="https://…">, and the frame must not load it from there (pictures.js
+// in the server says why). So the address moves to data-picture before the
+// page is drawn, the host fetches the picture through the drive
+// (/agent/picture, which serves only pictures find_images recorded), and hands
+// the frame the bytes. A picture the drive did not find never arrives, and the
+// kit takes its empty box away.
+const IMG_TAG = /<img\b[^>]*>/gi;
+// An unquoted value runs to the next space or >, as a browser reads it.
+const SRC_ATTR = /\s(src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+const decodeAttr = (value) => String(value)
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Number.parseInt(n, 16)))
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&amp;/g, '&');
+const encodeAttr = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** The page with each picture's address held back as data-picture, and the
+ *  addresses to fetch for it. A data: picture stays as it is; any other
+ *  address, and every srcset, comes off. */
+export function holdPictures(source) {
+  const pictures = [];
+  const held = String(source ?? '').replace(IMG_TAG, (tag) => {
+    let picture = null;
+    const rest = tag.replace(SRC_ATTR, (whole, name, dq, sq, bare) => {
+      const value = decodeAttr(dq ?? sq ?? bare ?? '').trim();
+      if (name.toLowerCase() === 'src' && /^data:image\//i.test(value)) return whole;
+      if (name.toLowerCase() === 'src' && /^https:\/\//i.test(value) && !picture) picture = value;
+      return '';
+    });
+    if (!picture) return rest;
+    if (!pictures.includes(picture)) pictures.push(picture);
+    return rest.replace(/^<img\b/i, `<img data-picture="${encodeAttr(picture)}"`);
+  });
+  return { source: held, pictures };
+}
+
+// Each picture once per load of the chat, kept as its bytes. A picture the
+// drive says it never found (404) stays refused; one that could not be fetched
+// just now is asked for again the next time a page shows it.
+const pictureBytes = new Map();
+const pictureBlob = (url) => {
+  if (!pictureBytes.has(url)) {
+    pictureBytes.set(url, fetch(`/agent/picture?u=${encodeURIComponent(url)}`, { credentials: 'same-origin' })
+      .then((r) => {
+        if (r.ok && /^image\//i.test(r.headers.get('content-type') || '')) return r.blob();
+        if (r.status !== 404) pictureBytes.delete(url);
+        return null;
+      })
+      .catch(() => {
+        pictureBytes.delete(url);
+        return null;
+      }));
+  }
+  return pictureBytes.get(url);
+};
 
 /** A page that opens with the paragraph the chat already showed above it
  *  (an agent sometimes says its answer, then writes the page that starts
@@ -574,6 +892,13 @@ export function readVisualMessage(data) {
     try { url = new URL(String(data.href ?? '')); } catch { return null; }
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     return { what: 'open', href: url.href };
+  }
+  if (data.what === 'copy') {
+    // A Copy button in a page (a command, a draft, a code): the frame may not
+    // touch the clipboard, so it asks the host to.
+    const text = String(data.text ?? '');
+    if (!text.trim() || text.length > LIMITS.copy) return null;
+    return { what: 'copy', text };
   }
   if (data.what === 'answer' || data.what === 'draft') {
     const text = String(data.text ?? '').trim().slice(0, LIMITS.answer);
@@ -747,7 +1072,14 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   if (read.page) {
     let above = card.previousElementSibling;
     while (above && !above.textContent.trim()) above = above.previousElementSibling;
-    const page = withoutRepeat(source, above?.textContent ?? '');
+    const { source: page, pictures } = holdPictures(withoutRepeat(source, above?.textContent ?? ''));
+    if (pictures.length) {
+      frame.addEventListener('load', () => {
+        for (const url of pictures) {
+          pictureBlob(url).then((blob) => frame.contentWindow?.postMessage({ marbleHost: true, what: 'picture', u: url, blob }, '*'));
+        }
+      });
+    }
     Promise.all([recordsRuntime(), pageKit()]).then(([records, kit]) => {
       frame.srcdoc = pageDocument({ source: page, records, kit, tokens, dark: isDark(tokens.paper) });
     });
@@ -852,6 +1184,7 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
       return;
     }
     if (message.what === 'open') { window.open(message.href, '_blank', 'noopener,noreferrer'); return; }
+    if (message.what === 'copy') { navigator.clipboard?.writeText(message.text).catch(() => {}); return; }
     answer(message.text, message.what === 'answer');
   };
 
@@ -899,6 +1232,7 @@ export function mountDrawing(box, { html = '', view = null } = {}) {
       return;
     }
     if (message.what === 'open') { window.open(message.href, '_blank', 'noopener,noreferrer'); return; }
+    if (message.what === 'copy') return;
     if (!view?.input) return;
     view.input.value = message.text;
     view.autosize?.();

@@ -80,6 +80,19 @@ const PAGE = `\`\`\`\`marble-visual page
 
 Sources · [A pace chart](https://example.com/pace)`;
 
+// A v13 answer: a place as an item with its photo and its links out, a photo
+// the drive never found, and a command to copy.
+const PLACES = `\`\`\`marble-visual page
+<p class="say">B. Patisserie is the one; get there before ten.</p>
+<h1>B. Patisserie for kouign-amann</h1>
+<div class="items">
+  <div class="item"><img class="thumb" id="found" src="https://pictures.test/kouign.png?w=640&amp;h=480" alt="Kouign-amann at B. Patisserie"><h3>B. Patisserie</h3><p>The kouign-amann.</p>
+  <nav class="out" data-q="B. Patisserie San Francisco" data-map="B. Patisserie, 2821 California St, San Francisco" data-site="https://bpatisserie.com"></nav></div>
+</div>
+<figure class="photo"><img id="beacon" src="https://someone.example/b.png?q=secret" alt="Someone's beacon"><figcaption>Not one the drive found</figcaption></figure>
+<pre><code>open https://bpatisserie.com</code></pre>
+\`\`\``;
+
 const half = OPTIONS.length - 60;
 
 const SCRIPTS = {
@@ -88,6 +101,7 @@ const SCRIPTS = {
   hostile: [{ say: HOSTILE }],
   tall: [{ say: TALL }],
   page: [{ say: PAGE }],
+  places: [{ say: PLACES }],
   // The same message, arriving in pieces, cut in the middle of the visual.
   stream: [{ stream: [OPTIONS.slice(0, 40), OPTIONS.slice(40, half)], every: 120 }, { sleep: 700 }, { say: OPTIONS }],
   code: [{ say: 'A diagram.\n\n```marble-visual Shape\n<svg viewBox="0 0 100 20"><rect x="1" y="1" width="98" height="18" rx="4" fill="none" stroke="var(--accent-ink)"/></svg>\n```' }],
@@ -413,15 +427,15 @@ test('an answer written as a page is set flush, in the page sheet, and its parts
   const inside = frameOf(page);
   await inside.locator('h1').waitFor();
   assert.match(await inside.locator('h1').textContent(), /55 minutes/);
-  assert.match(await inside.locator('p.say').evaluate((el) => getComputedStyle(el).fontFamily), /serif/i);
+  assert.match(await inside.locator('p.say').evaluate((el) => getComputedStyle(el).fontFamily), /sans-serif/i, 'a chat\'s sans');
   // The records runtime is in the frame: the value in the sentence drives the sum.
   const mins = inside.locator('#mins');
   assert.equal(await poll(() => mins.textContent(), '55'), '55');
   await inside.locator('#km').fill('21');
   await inside.locator('#km').dispatchEvent('change');
   assert.equal(await poll(() => mins.textContent(), '116'), '116');
-  // One serif throughout: the parts too.
-  assert.doesNotMatch(await inside.locator('#rest').evaluate((el) => getComputedStyle(el).fontFamily), /sans-serif/i);
+  // The same sans throughout: the parts too.
+  assert.match(await inside.locator('#rest').evaluate((el) => getComputedStyle(el).fontFamily), /sans-serif/i);
   // The page kit: a timer counts down when pressed.
   await inside.locator('#rest').click();
   assert.equal(await poll(async () => /^0:0[0-2]$/.test((await inside.locator('#rest').textContent()).trim()), true), true);
@@ -434,4 +448,61 @@ test('an answer written as a page is set flush, in the page sheet, and its parts
   assert.equal((await message.innerText()).includes('marble-visual'), false);
   assert.equal(await message.locator('.md-sources').count(), 1);
   assert.deepEqual(errors, []);
+});
+
+test('a page shows the pictures the drive found, through the drive, and loads nothing from the web itself', async () => {
+  const { page, view, errors } = await mount();
+  // The drive's /agent/picture serves only what find_images recorded
+  // (test/agent-pictures.test.js); here it knows the one picture.
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const asked = [];
+  await page.route('**/agent/picture?*', (route) => {
+    const u = new URL(route.request().url()).searchParams.get('u');
+    asked.push(u);
+    if (u === 'https://pictures.test/kouign.png?w=640&h=480') return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not a picture this drive found' });
+  });
+  // Anything that reaches the network for those hosts is the frame loading a
+  // picture straight from the web; a request the page's policy blocks never does.
+  const straight = [];
+  await page.context().route(/^https:\/\/(pictures\.test|someone\.example)\//, (route) => {
+    straight.push(route.request().url());
+    return route.abort();
+  });
+  await page.evaluate(() => {
+    window.__copied = [];
+    window.__opened = [];
+    window.open = (u) => { window.__opened.push(u); return null; };
+    navigator.clipboard.writeText = async (text) => { window.__copied.push(text); };
+  });
+  await sendFrom(view, 'script:places');
+  await view.locator('.turn-footer[data-status="completed"]').waitFor();
+  const inside = frameOf(page);
+  await inside.locator('h1').waitFor();
+  // The found picture arrives as bytes from the host; the other one never loads, and its box goes.
+  assert.equal(await poll(() => inside.locator('#found').evaluate((img) => img.complete && img.naturalWidth > 0 && img.src.startsWith('blob:')), true), true);
+  assert.equal(await poll(() => inside.locator('#beacon').evaluate((img) => img.classList.contains('failed')), true), true);
+  assert.equal(await inside.locator('figure.photo').isVisible(), false, 'no empty box where the picture would have been');
+  assert.deepEqual([...new Set(asked)].sort(), ['https://pictures.test/kouign.png?w=640&h=480', 'https://someone.example/b.png?q=secret'], 'both asked of the drive, by their whole address');
+  assert.deepEqual(straight, [], 'the frame asked the web for nothing');
+  // Even a picture written in after the page drew is refused by the frame.
+  const refused = await inside.locator('h1').evaluate((h1) => new Promise((resolve) => {
+    document.addEventListener('securitypolicyviolation', (e) => resolve(`${e.blockedURI} ${e.violatedDirective}`), { once: true });
+    const img = document.createElement('img');
+    img.src = 'https://someone.example/late.png';
+    h1.after(img);
+    setTimeout(() => resolve('loaded'), 1500);
+  }));
+  assert.equal(refused, 'https://someone.example/late.png img-src');
+  assert.deepEqual(straight, [], 'the page\'s policy refuses it');
+  // Links out: the kit makes Map, Website, Photos and Search, and each opens through the host.
+  const out = inside.locator('nav.out a');
+  assert.ok((await out.count()) >= 3);
+  await inside.locator('nav.out a', { hasText: 'Website' }).click();
+  assert.equal(await poll(() => page.evaluate(() => window.__opened[0] || ''), 'https://bpatisserie.com/'), 'https://bpatisserie.com/');
+  // A command has its Copy, and the host puts it on the clipboard.
+  await inside.locator('pre button.kit-copy').click();
+  assert.equal(await poll(() => page.evaluate(() => window.__copied[0] || ''), 'open https://bpatisserie.com'), 'open https://bpatisserie.com');
+  // A 404 from the drive is the only error, and it is the drive saying no.
+  assert.deepEqual(errors.filter((line) => !/404|Content Security Policy/.test(line)), []);
 });
