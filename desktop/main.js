@@ -19,7 +19,8 @@ const path = require('node:path');
 const { app, clipboard, Menu, ipcMain, nativeTheme, powerMonitor, session, shell } = require('electron');
 const { Store } = require('./lib/store');
 const { Offline } = require('./lib/offline');
-const { DriveWindow } = require('./lib/window');
+const { DriveWindow, SIDE_MIN, SIDE_MAX } = require('./lib/window');
+const { groupOf } = require('./lib/groups');
 const { AgentWatch } = require('./lib/agents');
 const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
@@ -143,6 +144,28 @@ class Controller {
 
   launcher() {
     return this.origin ? `${this.origin}/a/${this.launcherDoc().split('/').map(encodeURIComponent).join('/')}` : null;
+  }
+
+  /** The drive's Agents page, pinned beside Home in every window. */
+  agentsPage() {
+    return this.origin ? `${this.origin}/a/Agents` : null;
+  }
+
+  /** Whether a URL is the Agents page (any hash, any query). */
+  isAgents(url) {
+    if (!this.origin) return false;
+    try {
+      const at = new URL(url);
+      return at.origin === this.origin && decodeURIComponent(at.pathname) === '/a/Agents';
+    } catch {
+      return false;
+    }
+  }
+
+  goAgents() {
+    const w = this.current() ?? this.newWindow?.();
+    const tab = w?.makeAgents?.();
+    if (tab) w.select(tab.id);
   }
 
   /** Whether a URL is Home's page (any hash, any query). */
@@ -278,9 +301,62 @@ class Controller {
     return w.open(home);
   }
 
-  reopenClosed() {
-    const url = this.store.popClosed();
+  /** Opens a closed tab again: the last one closed, or the one at `at` in
+   *  the list (the frame's Recently closed). */
+  reopenClosed(at = null) {
+    const url = this.store.popClosed(at);
     if (url && this.isDrive(url)) this.newTab(url);
+    else for (const w of this.windows) w.changed();
+  }
+
+  // ---- tabs in project groups (lib/groups.js)
+
+  /** The group a tab sits in: its folder two levels down, with the colour
+   *  the Drive gives it; a chat's file sits with the app the chat works on. */
+  groupOf(tab) {
+    if (tab.local) return groupOf(null, { local: tab.local });
+    const doc = tab.doc;
+    const about = doc && doc.startsWith('Chats/') ? this.agents?.aboutFor?.(doc) ?? null : null;
+    return groupOf(doc, { about, home: this.launcherDoc(), dark: nativeTheme.shouldUseDarkColors, ...(this.look ?? {}) });
+  }
+
+  /** The folders' colours, as a page of the drive read them. */
+  sawLook(look) {
+    const said = JSON.stringify(look);
+    if (said === this.lookSaid) return;
+    this.lookSaid = said;
+    this.look = { tints: Array.isArray(look?.tints) ? look.tints : [], realms: look?.realms && typeof look.realms === 'object' ? look.realms : {} };
+    for (const w of this.windows) w.changed();
+  }
+
+  wantsLook() {
+    return !this.look;
+  }
+
+  /** The column's width with the tabs down the side, kept for this Mac. */
+  sideWidth() {
+    return this.store?.data.sideWidth ?? null;
+  }
+
+  setSideWidth(px) {
+    const w = Math.round(Number(px));
+    if (!Number.isFinite(w)) return;
+    this.store.data.sideWidth = Math.max(SIDE_MIN, Math.min(w, SIDE_MAX));
+    this.store.saveSoon();
+    for (const win of this.windows) {
+      win.layout();
+      win.changed();
+    }
+  }
+
+  /** A group's tabs leave together for a window of their own. */
+  moveGroupToNewWindow(from, key) {
+    const tabs = from.tabs.filter((t) => t.group.key === key);
+    if (!tabs.length || tabs.length === from.tabs.length) return;
+    const [first, ...rest] = tabs;
+    const to = this.moveToNewWindow(from, first);
+    if (!to) return;
+    for (const t of rest) this.moveToWindow(from, t, to);
   }
 
   windowClosing() {
@@ -431,6 +507,10 @@ class Controller {
     // windows merge only when there are two.
     const moveTab = menu.getMenuItemById('move-tab');
     if (moveTab) moveTab.enabled = Boolean(w && w.active() && w.tabs.includes(w.active()));
+    // A group leaves for a window of its own when the window holds others.
+    const moveGroup = menu.getMenuItemById('move-group');
+    const open = w?.active();
+    if (moveGroup) moveGroup.enabled = Boolean(open && w.tabs.includes(open) && w.tabs.some((t) => t.group.key !== open.group.key));
     const merge = menu.getMenuItemById('merge-all');
     if (merge) merge.enabled = [...this.windows].filter((o) => !o.win.isDestroyed() && o.tabs.length).length > 1;
   }
@@ -606,6 +686,28 @@ ipcMain.on('tab:nav', (e, which) => {
 ipcMain.on('frame:menu', (e) => windowOf(e.sender)?.frameMenu());
 ipcMain.on('tab:move', (e, id, to) => windowOf(e.sender)?.move(id, to));
 ipcMain.on('tab:menu', (e, id) => windowOf(e.sender)?.tabMenu(id));
+// Tabs in project groups: a group's tabs by name, every tab, a closed one
+// back, and the column's width as its edge is dragged.
+ipcMain.on('tab:group-menu', (e, key) => windowOf(e.sender)?.groupMenu(String(key ?? '')));
+ipcMain.on('tab:all-menu', (e) => windowOf(e.sender)?.allMenu());
+ipcMain.on('tab:reopen', (e, at) => {
+  if (windowOf(e.sender)) controller.reopenClosed(Number.isInteger(at) ? at : null);
+});
+ipcMain.on('frame:side-width', (e, px) => {
+  if (windowOf(e.sender)) controller.setSideWidth(px);
+});
+ipcMain.on('frame:side', () => controller.setTabsOnSide(!controller.tabsOnSide()));
+ipcMain.on('tab:agents', (e) => {
+  const w = windowOf(e.sender);
+  const tab = w?.makeAgents();
+  if (tab) w.select(tab.id);
+});
+// The tabs as the frame draws them now (a folded group as the tab it opens),
+// for ⌘3 to ⌘9 and the next and previous tab.
+ipcMain.on('frame:drawn', (e, ids) => {
+  const w = windowOf(e.sender);
+  if (w && Array.isArray(ids)) w.drawn = ids.filter((id) => Number.isInteger(id));
+});
 // A tab pulled out of its strip, and where the pointer takes it, in screen
 // points; only from the strip the drag began in.
 const point = (p) => ({ x: Number(p?.x), y: Number(p?.y) });

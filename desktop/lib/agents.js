@@ -185,6 +185,13 @@ class AgentWatch extends EventEmitter {
     return [...this.convs.values()].filter((c) => !c.archived && (c.file === doc || (!home && c.target === doc)));
   }
 
+  /** The app a chat's file in Chats/ works on (its target), for the group
+   *  its tab sits in; null for a chat that isn't known yet. */
+  aboutFor(doc) {
+    for (const c of this.convs.values()) if (c.file === doc) return c.target ?? null;
+    return null;
+  }
+
   /** What a tab showing `doc` wears: `waiting` over `working`; and whether a
    *  reply finished since `seenAt` hasn't been read. */
   markFor(doc, { seenAt = 0, active = false } = {}) {
@@ -192,6 +199,20 @@ class AgentWatch extends EventEmitter {
     const mark = chats.some((c) => this.asking(c)) ? 'waiting' : chats.some((c) => c.running || c.queued) ? 'working' : null;
     const unread = !active && chats.some((c) => c.needsReview && (c.lastFinishedAt ?? 0) > seenAt);
     return { mark, unread };
+  }
+
+  /** What the chats open in none of these drive paths are doing, for the
+   *  Agents tab: how many wait on you, and how many are at work. */
+  elsewhere(open) {
+    let waiting = 0;
+    let working = 0;
+    for (const c of this.convs.values()) {
+      if (c.archived) continue;
+      if ((c.file && open.has(c.file)) || (c.target && open.has(c.target) && c.target !== this.homeDoc?.())) continue;
+      if (this.asking(c)) waiting += 1;
+      else if (c.running || c.queued) working += 1;
+    }
+    return { waiting, working };
   }
 
   /** How many chats wait on you and are open in none of these drive paths. */

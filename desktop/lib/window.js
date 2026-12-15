@@ -12,31 +12,56 @@
 
 const path = require('node:path');
 const { BaseWindow, WebContentsView, Menu, nativeTheme } = require('electron');
+const { grouped } = require('./groups');
 
 // The strip's height: the traffic lights sit centred in it.
 const STRIP = 40;
-// The column's width, with the tabs down the side.
-const SIDE = 232;
+// The column's width, with the tabs down the side, until it is dragged to
+// another (frame.css .resize): wide enough that most titles take one line.
+const SIDE = 272;
+const SIDE_MIN = 208;
+const SIDE_MAX = 440;
 // Where the frame starts: after the traffic lights, or near the edge in full
 // screen, where they are hidden (frame.css --inset).
 const INSET = { normal: 84, full: 12 };
 // Where the first tab you opened sits in a new window's frame, past the
 // buttons (82 wide, then 6) and Home (40, then 2) (frame.css): along the strip
 // on top, where a tab stands 33 of its 40; down the column on the side, past
-// the buttons' row (40, then 4) and Home's (32, then 9). A tab pulled out into
-// a window of its own is placed by it, so it sits under the pointer.
-const FIRST = { top: { x: INSET.normal + 82 + 6 + 40 + 2, y: STRIP - 33 }, side: { x: 8, y: 40 + 4 + 32 + 9 } };
+// the buttons' row (40, then 4), Home's (32, then 9) and its group's name (28).
+// A tab pulled out into a window of its own is placed by it, so it sits under
+// the pointer.
+const FIRST = { top: { x: INSET.normal + 110 + 6 + 40 + 40 + 2, y: STRIP - 33 }, side: { x: 8, y: 40 + 4 + 32 + 2 + 32 + 9 + 28 } };
 const PAPER = { light: '#f3f1ea', dark: '#1e2124' };
 
 let seq = 0;
 
+const SUBLABELS = (() => {
+  if (process.platform !== 'darwin') return false;
+  const [major, minor] = String(process.getSystemVersion?.() ?? '0').split('.').map(Number);
+  return major > 14 || (major === 14 && minor >= 4);
+})();
+
+/** When something happened, in a few words: "at 9:40", "yesterday",
+ *  "on 3 Dec". */
+function when(at) {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(d)) / 86_400_000);
+  if (days === 0) return `at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  if (days === 1) return 'yesterday';
+  return `on ${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+}
+
 class Tab {
-  constructor(win, { url, local = null, home = false, defer = false }) {
+  constructor(win, { url, local = null, home = false, agents = false, defer = false }) {
     this.win = win;
     this.id = ++seq;
     this.url = url;
     this.local = local;
     this.home = home;
+    // Agents, pinned beside Home: the drive's page of chats at work.
+    this.agents = agents;
     this.title = '';
     this.icon = null;
     this.loading = !defer;
@@ -79,16 +104,16 @@ class Tab {
     // opens in a new tab beside this one; anything else in your browser.
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (controller.isDrive(url)) {
-        this.win.open(url, { after: this.home ? null : this, activate: disposition !== 'background-tab' });
+        this.win.open(url, { after: this.pinned ? null : this, activate: disposition !== 'background-tab' });
       } else if (/^(https?|mailto):/.test(url)) {
         controller.openExternal(url);
       }
       return { action: 'deny' };
     });
     wc.on('will-navigate', (event, url) => {
-      // Home stays Home: a link from it to another page opens in a tab of
-      // its own, and Home keeps its place.
-      if (this.home && controller.isDrive(url) && !controller.isHome(url)) {
+      // Home stays Home, and Agents Agents: a link from either to another
+      // page opens in a tab of its own, and the pinned tab keeps its place.
+      if (this.pinned && controller.isDrive(url) && !(this.home ? controller.isHome(url) : controller.isAgents(url))) {
         event.preventDefault();
         this.win.open(url);
         return;
@@ -111,6 +136,7 @@ class Tab {
     });
     wc.on('did-stop-loading', () => {
       this.loading = false;
+      this.lookAsked = false;
       this.win.changed();
       this.readTone();
     });
@@ -151,12 +177,23 @@ class Tab {
   async readTone() {
     if (this.local || !this.view) return;
     try {
-      this.tone = await this.view.webContents.executeJavaScript(`(() => {
-        const bar = document.querySelector('marble-shell')?.shadowRoot?.querySelector('.bar');
+      const read = await this.view.webContents.executeJavaScript(`(() => {
+        const shell = document.querySelector('marble-shell');
+        const bar = shell?.shadowRoot?.querySelector('.bar');
         const of = (el) => el && getComputedStyle(el).backgroundColor;
         const shown = bar && getComputedStyle(bar).visibility !== 'hidden' && bar.getBoundingClientRect().height > 0;
-        return (shown && of(bar)) || of(document.body) || null;
+        // The colours the Drive gives its folders, for the tabs' groups.
+        const look = shell && (shell.tints || shell.realms) ? { tints: shell.tints || [], realms: shell.realms || {} } : null;
+        return { tone: (shown && of(bar)) || of(document.body) || null, look };
       })()`, true);
+      this.tone = read?.tone ?? null;
+      if (read?.look) this.win.controller.sawLook?.(read.look);
+      // The shell reads the folders' colours once it has the tree; ask
+      // again in a moment if this page had none yet.
+      else if (!this.lookAsked && this.win.controller.wantsLook?.()) {
+        this.lookAsked = true;
+        setTimeout(() => this.readTone(), 2500);
+      }
     } catch {
       this.tone = null;
     }
@@ -181,8 +218,19 @@ class Tab {
     return Boolean(doc && keys.includes(`/a/${doc}`));
   }
 
+  /** Home or Agents: pinned first, never closed or moved. */
+  get pinned() {
+    return this.home || this.agents;
+  }
+
+  /** The project group this tab sits in (lib/groups.js). */
+  get group() {
+    return this.win.controller.groupOf?.(this) ?? { key: '', name: 'This drive', color: null };
+  }
+
   get name() {
     if (this.home) return 'Home';
+    if (this.agents) return 'Agents';
     if (this.local === 'welcome') return 'Open your drive';
     if (this.local === 'offline') return 'Offline';
     if (this.title) return this.title;
@@ -207,11 +255,18 @@ class DriveWindow {
   /** `show: false` makes it hidden and leaves the focus where it is: a window
    *  a dragged tab is pulled out into appears under the pointer, and the one
    *  it came from keeps the pointer (lib/drag.js). */
-  constructor(controller, { bounds = null, tabs = [], active = 0, home = false, show = true } = {}) {
+  constructor(controller, { bounds = null, tabs = [], active = 0, home = false, pinned = null, show = true } = {}) {
     this.controller = controller;
     this.tabs = [];
     this.homeTab = null;
+    this.agentsTab = null;
+    // The tabs in the order the frame draws them now, a folded group counted
+    // once as the tab it would open: ⌘3 to ⌘9 go by it.
+    this.drawn = null;
     this.activeId = null;
+    // The tabs in the order they were last looked at, most recent last:
+    // closing the open tab goes back to the one you were on before it.
+    this.recent = [];
     this.fullScreen = false;
     const dark = nativeTheme.shouldUseDarkColors;
     this.win = new BaseWindow({
@@ -260,8 +315,10 @@ class DriveWindow {
     });
 
     this.makeHome();
+    this.makeAgents();
     for (const url of tabs) this.open(url, { activate: false });
-    const first = home || !this.tabs.length ? this.homeTab : this.tabs[Math.min(Math.max(0, active), this.tabs.length - 1)];
+    const pin = pinned === 'agents' ? this.agentsTab : null;
+    const first = pin ?? (home || pinned === 'home' || !this.tabs.length ? this.homeTab : this.tabs[Math.min(Math.max(0, active), this.tabs.length - 1)]);
     if (first) this.select(first.id, { focus: show });
     this.layout();
     if (show) {
@@ -279,6 +336,15 @@ class DriveWindow {
     return this.homeTab;
   }
 
+  /** Agents, pinned beside Home while the drive is known: its page of
+   *  chats, loaded the first time it is shown. */
+  makeAgents() {
+    const url = this.controller.agentsPage?.();
+    if (this.agentsTab || !url) return this.agentsTab;
+    this.agentsTab = new Tab(this, { url, agents: true, defer: true });
+    return this.agentsTab;
+  }
+
   /** The drive changed: Home opens the new one's launcher. */
   resetHome() {
     const url = this.controller.launcher?.();
@@ -292,13 +358,31 @@ class DriveWindow {
       if (showing) this.activeId = null;
     }
     this.makeHome();
+    const agentsWas = this.agentsTab;
+    if (agentsWas && agentsWas.url !== this.controller.agentsPage?.()) {
+      const on = this.activeId === agentsWas.id;
+      if (on) this.win.contentView.removeChildView(agentsWas.view);
+      agentsWas.destroy();
+      this.agentsTab = null;
+      if (on) this.activeId = null;
+    }
+    this.makeAgents();
     if (showing && this.homeTab) this.select(this.homeTab.id);
+    else if (!this.activeId && this.homeTab) this.select(this.homeTab.id);
     else this.changed();
   }
 
-  /** Home and then every tab, in the order the frame draws them. */
+  /** Home, Agents and then every tab, in the host's order. */
   all() {
-    return this.homeTab ? [this.homeTab, ...this.tabs] : [...this.tabs];
+    return [this.homeTab, this.agentsTab, ...this.tabs].filter(Boolean);
+  }
+
+  /** Home, Agents and then the tabs as the frame draws them: what ⌘1 to ⌘9
+   *  and the next and previous tab go by. */
+  shown() {
+    const pins = [this.homeTab, this.agentsTab].filter(Boolean);
+    const drawn = (this.drawn ?? []).map((id) => this.tabs.find((t) => t.id === id)).filter(Boolean);
+    return [...pins, ...(drawn.length ? drawn : this.tabs)];
   }
 
   tab(id) {
@@ -309,8 +393,14 @@ class DriveWindow {
     return this.tab(this.activeId);
   }
 
-  /** Opens a page in a new tab: after `after`, or at the end. */
+  /** Opens a page in a new tab: after `after`, or at the end. Home's page
+   *  and Agents' open their pinned tabs instead. */
   open(url, { after = null, activate = true, local = null } = {}) {
+    const pin = local ? null : this.controller.isHome?.(url) ? this.makeHome() : this.controller.isAgents?.(url) ? this.makeAgents() : null;
+    if (pin) {
+      if (activate) this.select(pin.id);
+      return pin;
+    }
     const tab = new Tab(this, { url, local });
     const at = after ? this.tabs.indexOf(after) + 1 : this.tabs.length;
     this.tabs.splice(at > 0 ? at : this.tabs.length, 0, tab);
@@ -322,7 +412,7 @@ class DriveWindow {
   /** Shows a tab. `focus: false` leaves the keyboard (and on a Mac the
    *  window order) alone: giving a page the keyboard brings its window
    *  forward, which a window shown mid-drag must not do. */
-  select(id, { focus = true } = {}) {
+  select(id, { focus = true, walking = false } = {}) {
     const next = this.tab(id);
     if (!next) return;
     const prev = this.active();
@@ -333,6 +423,11 @@ class DriveWindow {
     next.wake();
     next.seenAt = Date.now();
     this.activeId = id;
+    // A ⌃Tab walk files its order once it ends (recentStep).
+    if (!walking) {
+      this.walk = null;
+      this.recent = [...this.recent.filter((r) => r !== id), id].slice(-40);
+    }
     this.win.contentView.addChildView(next.view);
     this.layout();
     if (focus) next.view.webContents.focus();
@@ -341,19 +436,24 @@ class DriveWindow {
   }
 
   close(id) {
-    // Home never closes; asked to, with nothing else open, its window does.
-    if (this.homeTab && id === this.homeTab.id) {
+    // Home and Agents never close; asked to, with nothing else open, their
+    // window does.
+    if ((this.homeTab && id === this.homeTab.id) || (this.agentsTab && id === this.agentsTab.id)) {
       if (!this.tabs.length) this.win.close();
       return;
     }
     const i = this.tabs.findIndex((t) => t.id === id);
     if (i < 0) return;
     const [tab] = this.tabs.splice(i, 1);
-    if (!tab.local && tab.url) this.controller.store.pushClosed(tab.url);
+    if (!tab.local && tab.url) this.controller.store.pushClosed({ url: tab.url, title: tab.name });
+    this.recent = this.recent.filter((r) => r !== id);
     if (this.activeId === id) {
       this.win.contentView.removeChildView(tab.view);
       this.activeId = null;
-      const next = this.tabs[Math.min(i, this.tabs.length - 1)] ?? this.homeTab;
+      // Back to the tab you were on before this one, as a page's Back would;
+      // past Home, which is where you started the chat you are closing.
+      const before = [...this.recent].reverse().map((r) => this.tab(r)).find((t) => t && !t.home);
+      const next = before ?? this.tabs[Math.min(i, this.tabs.length - 1)] ?? this.homeTab;
       if (next) this.select(next.id);
     }
     tab.destroy();
@@ -426,31 +526,72 @@ class DriveWindow {
     this.changed();
   }
 
-  /** The next or previous tab, Home among them. */
+  /** The next or previous tab as the frame draws them, Home and Agents
+   *  among them. The open tab may be folded in a group; then it counts from
+   *  its group's place. */
   step(by) {
-    const all = this.all();
+    const all = this.shown();
     if (all.length < 2) return;
-    const i = all.findIndex((t) => t.id === this.activeId);
+    let i = all.findIndex((t) => t.id === this.activeId);
+    if (i < 0) i = Math.max(0, all.findIndex((t) => t.group?.key === this.active()?.group?.key));
     this.select(all[(i + by + all.length) % all.length].id);
   }
 
-  /** ⌘1 to ⌘9: Home is the first, as a pinned tab is; -1 is the last. */
+  /** ⌘1 to ⌘9: Home is the first, Agents the second, then the tabs as they
+   *  are drawn, a folded group as the tab it opens; -1 is the last. */
   selectIndex(n) {
-    const all = this.all();
+    const all = this.shown();
     const tab = n === -1 ? all.at(-1) : all[n];
     if (tab) this.select(tab.id);
+  }
+
+  /**
+   * ⌃Tab: the tab you used before this one; pressed again within a moment,
+   * the one before that, and so on, as a Mac's app switcher does. ⌃⇧Tab goes
+   * back the other way along the same walk. When the walk ends, the tab it
+   * started from is the one before where it ended, so ⌃Tab again goes back.
+   */
+  recentStep(by = 1) {
+    const now = Date.now();
+    let walk = this.walk;
+    if (!walk || now - walk.at > 1200) {
+      const order = [...this.recent].reverse().filter((id) => this.tab(id));
+      if (order.length < 2) return;
+      walk = { order, i: 0, from: this.activeId };
+    }
+    walk.i = Math.max(0, Math.min(walk.order.length - 1, walk.i + by));
+    walk.at = now;
+    this.walk = walk;
+    const id = walk.order[walk.i];
+    this.select(id, { walking: true });
+    clearTimeout(this.walkEnd);
+    this.walkEnd = setTimeout(() => {
+      if (this.walk !== walk) return;
+      this.walk = null;
+      const keep = this.recent.filter((r) => r !== walk.from && r !== id);
+      this.recent = [...keep, ...(walk.from !== id && this.tab(walk.from) ? [walk.from] : []), id];
+    }, 1200);
   }
 
   get side() {
     return Boolean(this.controller.tabsOnSide?.());
   }
 
+  /** The column's width, with the tabs down the side. */
+  get sideWidth() {
+    const w = Number(this.controller.sideWidth?.()) || SIDE;
+    const [width] = this.win.isDestroyed() ? [w * 3] : this.win.getContentSize();
+    // The page keeps at least half the window.
+    return Math.round(Math.max(SIDE_MIN, Math.min(w, SIDE_MAX, width / 2)));
+  }
+
   layout() {
     const [width, height] = this.win.getContentSize();
     const tab = this.active();
     if (this.side) {
-      this.strip.setBounds({ x: 0, y: 0, width: SIDE, height });
-      if (tab) tab.view.setBounds({ x: SIDE, y: 0, width: Math.max(0, width - SIDE), height });
+      const side = this.sideWidth;
+      this.strip.setBounds({ x: 0, y: 0, width: side, height });
+      if (tab) tab.view.setBounds({ x: side, y: 0, width: Math.max(0, width - side), height });
     } else {
       this.strip.setBounds({ x: 0, y: 0, width, height: STRIP });
       if (tab) tab.view.setBounds({ x: 0, y: STRIP, width, height: Math.max(0, height - STRIP) });
@@ -467,23 +608,42 @@ class DriveWindow {
     const agents = this.controller.agents;
     const history = tab?.view.webContents.navigationHistory;
     const home = this.homeTab;
+    // Each project's tabs together (lib/groups.js), so the frame draws them
+    // as one group and ⌘1 to ⌘9 and ⌃Tab go through them in that order.
+    const groups = new Map(this.tabs.map((t) => [t, t.group]));
+    this.tabs = grouped(this.tabs, (t) => groups.get(t).key);
     this.strip.webContents.send('tabs', {
       dark: nativeTheme.shouldUseDarkColors,
       status: this.controller.status?.() ?? null,
       inset: this.fullScreen ? INSET.full : INSET.normal,
       full: this.fullScreen,
       side: this.side,
+      sideWidth: this.side ? this.sideWidth : null,
+      closed: (this.controller.store?.recentClosed?.(8) ?? []).map((c) => ({ ...c, when: c.closedAt ? when(c.closedAt) : '' })),
       nav: {
         back: Boolean(history?.canGoBack()),
         forward: Boolean(history?.canGoForward()),
         reload: Boolean(tab && !tab.local),
       },
-      home: home
-        ? { id: home.id, active: home.id === this.activeId, tone: home.tone, loading: home.loading, waiting: agents ? agents.waitingElsewhere(this.controller.openDocs()) : 0 }
+      home: home ? { id: home.id, active: home.id === this.activeId, tone: home.tone, loading: home.loading, waiting: 0 } : null,
+      // Agents says what the chats open in no tab are doing: how many wait
+      // on you, else whether any is at work.
+      agents: this.agentsTab
+        ? {
+            id: this.agentsTab.id,
+            active: this.agentsTab.id === this.activeId,
+            tone: this.agentsTab.tone,
+            loading: this.agentsTab.loading,
+            ...(agents ? agents.elsewhere(this.controller.openDocs()) : { waiting: 0, working: 0, asking: [] }),
+          }
         : null,
       tabs: this.tabs.map((t) => {
         const active = t.id === this.activeId;
         const { mark, unread } = agents && t.doc ? agents.markFor(t.doc, { seenAt: t.seenAt, active }) : { mark: null, unread: false };
+        // A wait you have looked at: a group's name then goes back to where
+        // you were, and draws the ring fainter. A new wait starts over.
+        if (mark !== 'waiting') t.waitSeen = false;
+        else if (active) t.waitSeen = true;
         return {
           id: t.id,
           title: t.name,
@@ -496,6 +656,10 @@ class DriveWindow {
           kept: Boolean(kept && t.doc && kept.isKeptDoc(t.doc)),
           mark,
           unread,
+          seenAt: t.seenAt,
+          group: groups.get(t),
+          chat: Boolean(t.doc && t.doc.startsWith('Chats/')),
+          waitSeen: Boolean(t.waitSeen),
         };
       }),
     });
@@ -511,8 +675,9 @@ class DriveWindow {
   /** What a right-click on a tab offers (the tests press these directly). */
   tabMenuItems(id) {
     const c = this.controller;
-    if (this.homeTab && id === this.homeTab.id) {
-      const home = this.homeTab;
+    const pinnedTab = [this.homeTab, this.agentsTab].find((t) => t && t.id === id);
+    if (pinnedTab) {
+      const home = pinnedTab;
       return [
         { label: 'Reload', click: () => (home.pending ? this.select(home.id) : home.view.webContents.reload()) },
         { type: 'separator' },
@@ -548,6 +713,76 @@ class DriveWindow {
     ];
   }
 
+  /** A group's tabs, by their whole names, and what can be done to all of
+   *  them: what pressing a group's name in the frame opens. */
+  groupMenuItems(key) {
+    const c = this.controller;
+    const tabs = this.tabs.filter((t) => t.group.key === key);
+    if (!tabs.length) return null;
+    const others = this.tabs.length - tabs.length;
+    return [
+      ...tabs.map((t) => this.tabItem(t)),
+      { type: 'separator' },
+      { label: 'Move Group to New Window', enabled: others > 0, click: () => c.moveGroupToNewWindow?.(this, key) },
+      { label: tabs.length === 1 ? 'Close Tab' : `Close ${tabs.length} Tabs`, click: () => tabs.forEach((t) => this.close(t.id)) },
+    ];
+  }
+
+  groupMenu(key) {
+    const items = this.groupMenuItems(key);
+    if (items) Menu.buildFromTemplate(items).popup({ window: this.win });
+  }
+
+  /** One tab, by its whole name, ticked when it is the open one, and what
+   *  its chat is doing, so a menu loses no mark the frame draws. */
+  tabItem(t) {
+    const agents = this.controller.agents;
+    const { mark, unread } = agents && t.doc ? agents.markFor(t.doc, { seenAt: t.seenAt, active: t.id === this.activeId }) : { mark: null, unread: false };
+    const said = mark === 'waiting' ? 'Waiting on you' : mark === 'working' ? 'An agent is working' : unread ? 'A reply you haven’t read' : null;
+    const item = { label: t.name, type: 'checkbox', checked: t.id === this.activeId, click: () => this.select(t.id) };
+    if (said) {
+      // A Mac draws a menu row's second line from macOS 14.4; before that,
+      // and elsewhere, the state goes after the name.
+      if (SUBLABELS) item.sublabel = said;
+      else item.label = `${t.name} — ${said.toLowerCase()}`;
+    }
+    return item;
+  }
+
+  /** Every tab in its group, then the ones closed lately: what the frame's
+   *  Tabs button opens, along the top, where the tabs of a folded group and
+   *  any that didn't fit aren't drawn. */
+  allMenuItems() {
+    const items = [];
+    if (this.homeTab) items.push({ label: 'Home', type: 'checkbox', checked: this.homeTab.id === this.activeId, click: () => this.select(this.homeTab.id) });
+    if (this.agentsTab) items.push({ label: 'Agents', type: 'checkbox', checked: this.agentsTab.id === this.activeId, click: () => this.select(this.agentsTab.id) });
+    let last = null;
+    for (const t of this.tabs) {
+      const g = t.group;
+      if (g.key !== last) {
+        items.push({ type: 'separator' }, { label: g.name, enabled: false });
+        last = g.key;
+      }
+      items.push(this.tabItem(t));
+    }
+    const closed = this.controller.store?.recentClosed?.(20) ?? [];
+    if (closed.length) {
+      items.push({ type: 'separator' }, {
+        label: 'Recently Closed',
+        submenu: closed.map((c) => {
+          const name = c.title || c.url;
+          const said = c.closedAt ? `Closed ${when(c.closedAt)}` : null;
+          return { label: said && !SUBLABELS ? `${name} — ${said.toLowerCase()}` : name, ...(said && SUBLABELS ? { sublabel: said } : {}), click: () => this.controller.reopenClosed(c.at) };
+        }),
+      });
+    }
+    return items;
+  }
+
+  allMenu() {
+    Menu.buildFromTemplate(this.allMenuItems()).popup({ window: this.win });
+  }
+
   /** What a right-click on the frame itself offers. */
   frameMenuItems() {
     const c = this.controller;
@@ -571,7 +806,7 @@ class DriveWindow {
   /** Where this window's strip is on the screen, in screen points. */
   stripBounds() {
     const b = this.win.getContentBounds();
-    return this.side ? { x: b.x, y: b.y, width: SIDE, height: b.height, side: true } : { x: b.x, y: b.y, width: b.width, height: STRIP, side: false };
+    return this.side ? { x: b.x, y: b.y, width: this.sideWidth, height: b.height, side: true } : { x: b.x, y: b.y, width: b.width, height: STRIP, side: false };
   }
 
   /** A tab held over this strip: the strip makes room for it where it would
@@ -625,8 +860,9 @@ class DriveWindow {
       tabs: kept.map((t) => t.url),
       active: Math.max(0, kept.findIndex((t) => t.id === this.activeId)),
       home: Boolean(this.homeTab && this.activeId === this.homeTab.id),
+      pinned: this.agentsTab && this.activeId === this.agentsTab.id ? 'agents' : this.homeTab && this.activeId === this.homeTab.id ? 'home' : null,
     };
   }
 }
 
-module.exports = { DriveWindow, STRIP, SIDE, INSET, FIRST };
+module.exports = { DriveWindow, STRIP, SIDE, SIDE_MIN, SIDE_MAX, INSET, FIRST };

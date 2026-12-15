@@ -76,7 +76,7 @@ function buildMenu(c) {
         { label: 'Reload Page', accelerator: 'CmdOrCtrl+R', click: () => page()?.reload() },
         { label: 'Reload Ignoring Cache', accelerator: 'CmdOrCtrl+Shift+R', click: () => page()?.reloadIgnoringCache() },
         { type: 'separator' },
-        { id: 'tabs-side', label: 'Tabs on the Side', type: 'checkbox', checked: c.tabsOnSide(), click: (item) => c.setTabsOnSide(item.checked) },
+        { id: 'tabs-side', label: 'Tabs on the Side', type: 'checkbox', accelerator: 'Ctrl+CmdOrCtrl+S', checked: c.tabsOnSide(), click: (item) => c.setTabsOnSide(item.checked) },
         { type: 'separator' },
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => page()?.setZoomLevel(0) },
         { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => page() && page().setZoomLevel(page().getZoomLevel() + 0.5) },
@@ -93,6 +93,7 @@ function buildMenu(c) {
         { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => page()?.navigationHistory.goBack() },
         { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => page()?.navigationHistory.goForward() },
         { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: () => c.goHome() },
+        { label: 'Agents', accelerator: 'CmdOrCtrl+Shift+A', click: () => c.goAgents() },
         { label: 'Drive', click: () => c.goDrive() },
       ],
     },
@@ -102,16 +103,26 @@ function buildMenu(c) {
         { role: 'minimize' },
         { role: 'zoom' },
         { type: 'separator' },
-        { label: 'Show Next Tab', accelerator: 'Ctrl+Tab', click: () => c.current()?.step(1) },
-        { label: 'Show Previous Tab', accelerator: 'Ctrl+Shift+Tab', click: () => c.current()?.step(-1) },
-        { label: 'Next Tab', accelerator: 'CmdOrCtrl+Shift+]', visible: false, click: () => c.current()?.step(1) },
-        { label: 'Previous Tab', accelerator: 'CmdOrCtrl+Shift+[', visible: false, click: () => c.current()?.step(-1) },
+        // ⌃Tab goes back to the tab you used before, and on along the
+        // tabs you used, pressed again; ⌘⇧] and ⌘⇧[ step through them as
+        // they are drawn.
+        { label: 'Show Last-Used Tab', accelerator: 'Ctrl+Tab', click: () => c.current()?.recentStep(1) },
+        { label: 'Show Last-Used Tab Back', accelerator: 'Ctrl+Shift+Tab', visible: false, click: () => c.current()?.recentStep(-1) },
+        { label: 'Show Next Tab', accelerator: 'CmdOrCtrl+Shift+]', click: () => c.current()?.step(1) },
+        { label: 'Show Previous Tab', accelerator: 'CmdOrCtrl+Shift+[', click: () => c.current()?.step(-1) },
+        { label: 'Next Tab', accelerator: 'Alt+CmdOrCtrl+Right', visible: false, click: () => c.current()?.step(1) },
+        { label: 'Previous Tab', accelerator: 'Alt+CmdOrCtrl+Left', visible: false, click: () => c.current()?.step(-1) },
         ...tabKeys,
         { label: 'Last Tab', accelerator: 'CmdOrCtrl+9', visible: false, click: () => c.current()?.selectIndex(-1) },
         { type: 'separator' },
         { id: 'move-tab', label: 'Move Tab to New Window', enabled: false, click: () => {
           const w = c.current();
           c.moveToNewWindow(w, w?.active());
+        } },
+        { id: 'move-group', label: 'Move Group to New Window', enabled: false, click: () => {
+          const w = c.current();
+          const key = w?.active()?.group?.key;
+          if (w && key != null && !w.active()?.pinned) c.moveGroupToNewWindow(w, key);
         } },
         { id: 'merge-all', label: 'Merge All Windows', enabled: false, click: () => c.mergeAll() },
         { type: 'separator' },
