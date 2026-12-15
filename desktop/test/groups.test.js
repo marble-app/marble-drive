@@ -125,9 +125,9 @@ test('along the top, what doesn’t fit folds away with its marks, and a group�
       await until(async () => (await state(app)).tabs[(await state(app)).active]?.title === 'Rate the labels', 'the waiting chat open');
     }
     // The Tabs button lists every tab, with what its chat is doing.
-    const items = await app.evaluate(() => globalThis.marbleDesktop.current().allMenuItems().filter((i) => i.label).map((i) => [i.label, i.sublabel ?? null]));
-    assert.ok(items.some(([label, sub]) => label.startsWith('Rate the labels') && /Waiting on you|waiting on you/i.test(`${label} ${sub}`)), JSON.stringify(items));
-    assert.ok(items.some(([label]) => label === 'AstaUI'), 'groups named in the menu');
+    const items = () => app.evaluate(() => globalThis.marbleDesktop.current().allMenuItems().filter((i) => i.label).map((i) => [i.label, i.sublabel ?? null]));
+    await until(async () => (await items()).some(([label, sub]) => label.startsWith('Rate the labels') && /waiting on you/i.test(`${label} ${sub}`)), 'the waiting chat’s row saying so');
+    assert.ok((await items()).some(([label]) => label === 'AstaUI'), 'groups named in the menu');
   } finally {
     await done(app, drive);
   }
