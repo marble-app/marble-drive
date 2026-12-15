@@ -9,7 +9,7 @@
 
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fake-drive');
-const { launch, state, until, strip, close, within: test } = require('./helpers');
+const { launch, state, until, strip, close, within: test, atRest } = require('./helpers');
 const { groupOf, grouped } = require('../lib/groups');
 const { Store } = require('../lib/store');
 
@@ -64,12 +64,15 @@ test('a project’s tabs sit together, by their whole names, under its name', as
     const s = await strip(app);
     await until(async () => (await s.locator('.group-head:not([hidden])').count()) === 1, 'AstaUI’s name over its two; Garden a group of one');
     assert.equal(await s.locator('.group-head:not([hidden]) .name').textContent(), 'AstaUI');
-    // No name drawn is cut short, top or side.
+    // No name drawn is cut short, top or side, once the frame is at rest (a
+    // tab just opened is still opening its room).
+    await atRest(s);
     const cut = () => s.evaluate(() => [...document.querySelectorAll('.tab:not([hidden]) .title')].filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent));
     assert.deepEqual(await cut(), []);
     assert.equal(await s.locator('.tab:not([hidden]) .title', { hasText: 'Workflow Matching Analysis of Scientists’ Personal Interfaces' }).count(), 1);
     await app.evaluate(() => globalThis.marbleDesktop.setTabsOnSide(true));
     await until(() => s.evaluate(() => document.documentElement.hasAttribute('data-side')), 'down the side');
+    await atRest(s);
     assert.deepEqual(await cut(), []);
     // A long name takes two lines down the side.
     const lines = await s.locator('.tab .title', { hasText: 'Personal Interfaces' }).evaluate((t) => Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)));

@@ -30,6 +30,17 @@
 // pointer is, which it keeps hearing for as long as the button is down. A tab
 // from another window held over this frame gets a real slot among the tabs,
 // so they make room for it with the same numbers it will land with.
+//
+// How it moves (the Design System's Motion, and the study "Tabs by Project"):
+// whatever comes into the frame (a tab opened, a group's tabs opening out of
+// its name, a name) opens its own room from nothing, and whatever leaves
+// closes its room, its words fading first; everything else is carried along
+// by those edges, so nothing jumps and nothing crosses the strip. A thing
+// that stays but has somewhere else to be slides there. A mark grows in from
+// its centre, and a dot at work opens into the ring when its chat turns to
+// you. A count rises into place. Under the hand nothing eases: a drag tracks
+// the pointer, and while the window is resized, folds happen at once. A
+// window opens with everything where it is.
 
 const host = window.marbleTabs;
 const frame = document.querySelector('.strip');
@@ -165,7 +176,7 @@ function paintAgents(agents) {
   if (m) agentsEl.dataset.mark = m;
   else delete agentsEl.dataset.mark;
   agentsEl.querySelector('.mk').hidden = !m;
-  agentsEl.querySelector('.n').textContent = waiting ? String(waiting) : '';
+  count(agentsEl.querySelector('.n'), waiting ? String(waiting) : '');
   const parts = [
     waiting ? `${waiting} ${waiting === 1 ? 'chat waits' : 'chats wait'} on you` : null,
     working ? `${working} at work` : null,
@@ -188,7 +199,7 @@ function paintHome(home) {
   if (n) homeEl.dataset.mark = 'waiting';
   else delete homeEl.dataset.mark;
   homeEl.querySelector('.mk').hidden = !n;
-  homeEl.querySelector('.n').textContent = n > 1 ? String(n) : '';
+  count(homeEl.querySelector('.n'), n > 1 ? String(n) : '');
   const said = n ? `Home, ${n} ${n === 1 ? 'chat waits' : 'chats wait'} on you` : 'Home';
   homeEl.setAttribute('aria-label', said);
   homeEl.title = `${said} (⌘⇧H)`;
@@ -203,11 +214,14 @@ function paintNav(nav = {}) {
 
 function render(next) {
   const turned = Boolean(next.side) !== side();
-  // Tabs that move because others came or went slide to their new places,
-  // unless one is in the hand here, or springing into its slot, which places
-  // them itself, or the frame turned from the top to the side.
-  const animate = !turned && state.tabs.length > 0 && !settling && !(drag && drag.moving && !drag.away);
-  const before = animate ? positions() : null;
+  // What comes, goes or moves because of this state opens, closes or slides
+  // (choreograph), unless one is in the hand here, or springing into its
+  // slot, which places them itself, or the frame turned from the top to the
+  // side (the app crossfades that), or the window is being resized, or the
+  // window has only just opened.
+  const animate = !turned && state.tabs.length > 0 && !settling && !(drag && drag.moving && !drag.away) && moving();
+  const before = animate ? capture() : null;
+  if (turned || !state.tabs.length) still(2);
   state = next;
   // The host says which scheme the Mac is in; light-dark() follows it.
   document.documentElement.style.colorScheme = next.dark ? 'dark' : 'light';
@@ -258,14 +272,20 @@ function render(next) {
   }
   for (const [key, el] of heads) if (!keys.has(key)) (el.remove(), heads.delete(key));
   for (const [key, el] of extras) if (!keys.has(key)) (el.remove(), extras.delete(key));
+  // A copy on its way out (a ghost) keeps its place among them.
+  let kids = drawnKids();
   want.forEach((el, i) => {
-    if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] ?? null);
+    if (kids[i] !== el) {
+      tabsEl.insertBefore(el, kids[i] ?? null);
+      kids = drawnKids();
+    }
   });
   show(groups);
   if (room) tabsEl.insertBefore(room.el, allTabs()[room.at] ?? null);
-  if (turned) for (const el of realTabs()) el.style.transform = '';
-  if (before) flip(before);
-  if (landing) land(byId.get(landing.id), landing.at);
+  if (turned) {
+    for (const el of realTabs()) el.style.transform = '';
+    settleAll();
+  }
 
   paintHome(next.home);
   paintAgents(next.agents);
@@ -278,6 +298,9 @@ function render(next) {
   allEl.hidden = side() || !next.tabs.length;
   frame.style.setProperty('--side-width', next.sideWidth ? `${next.sideWidth}px` : '');
   fit();
+  const landed = landing ? byId.get(landing.id) : null;
+  if (before) choreograph(before, landed);
+  if (landed) land(landed, landing.at);
   statusEl.hidden = !next.status;
   if (next.status) {
     statusEl.querySelector('span').textContent = next.status.label;
@@ -290,12 +313,293 @@ function render(next) {
 /** Every tab in the frame, drawn or folded, in the host's order, without the
  *  room made for one from elsewhere. */
 function allTabs() {
-  return [...tabsEl.children].filter((el) => el.classList.contains('tab') && !el.classList.contains('incoming'));
+  return [...tabsEl.children].filter((el) => el.classList.contains('tab') && !el.classList.contains('incoming') && !el.classList.contains('ghost'));
+}
+
+/** Every tab, name and "+2" in the frame, without copies on their way out. */
+function drawnKids() {
+  return [...tabsEl.children].filter((el) => !el.classList.contains('ghost'));
 }
 
 /** The tabs drawn now: what a press, a drag and a slide go by. */
 function realTabs() {
   return allTabs().filter((el) => !el.hidden);
+}
+
+// ---- motion
+//
+// The Design System's clocks (05 · Motion), the same numbers frame.css
+// names: what comes in opens its room on T.slow, what leaves closes its room
+// on T.close with no bounce, a count rises on T.base. Each is a Web
+// Animation tagged MOTION, so the frame can measure what fits as if every
+// one had already finished (atRest), and a state that changes again mid-way
+// carries on from wherever things are.
+
+const T = { fast: 110, base: 200, close: 260, slow: 340 };
+const EASE_OUT = 'cubic-bezier(.22, 1, .36, 1)';
+const MOTION = 'frame-motion';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// While a room opens or closes, what overflows it is drawn, not cut.
+const CLIP = { x: 'inset(-8px 0 -8px -14px)', y: 'inset(0 -8px 0 -8px)' };
+
+/** Whether a change now should move: not with Reduce Motion, and not while
+ *  the frame is still (opening, being resized, turning to the side). */
+function moving() {
+  return !reduced.matches && !document.documentElement.hasAttribute('data-still');
+}
+
+/** Holds everything still for the next few frames: a window opening, a
+ *  resize under the hand, the frame turning. */
+let stillFrames = 0;
+function still(frames) {
+  document.documentElement.setAttribute('data-still', '');
+  stillFrames = Math.max(stillFrames, frames);
+  if (still.ticking) return;
+  still.ticking = true;
+  const tick = () => {
+    stillFrames -= 1;
+    if (stillFrames > 0) return requestAnimationFrame(tick);
+    still.ticking = false;
+    document.documentElement.removeAttribute('data-still');
+  };
+  requestAnimationFrame(tick);
+}
+
+/** Runs `fn` with every motion as it will be when it has finished and the
+ *  copies on their way out gone: what fits is decided by where things rest,
+ *  not where they are mid-way. */
+function atRest(fn) {
+  const held = [];
+  for (const a of document.getAnimations()) {
+    if (a.id !== MOTION || a.playState === 'finished') continue;
+    held.push([a, a.currentTime ?? 0, a.playState]);
+    a.pause();
+    a.currentTime = a.effect.getComputedTiming().endTime;
+  }
+  const top = tabsEl.scrollTop;
+  tabsEl.setAttribute('data-rest', '');
+  // Fitting tries things on and takes them off again; nothing it shows on
+  // the way counts as appearing (choreograph says what really did).
+  document.documentElement.setAttribute('data-fitting', '');
+  try {
+    return fn();
+  } finally {
+    document.documentElement.removeAttribute('data-fitting');
+    tabsEl.removeAttribute('data-rest');
+    if (tabsEl.scrollTop !== top) tabsEl.scrollTop = top;
+    for (const [a, t, was] of held) {
+      a.currentTime = t;
+      if (was === 'running') a.play();
+    }
+  }
+}
+
+/** Ends every motion where it is going: the frame turned, or the window is
+ *  in the hand. */
+function settleAll() {
+  for (const a of document.getAnimations()) if (a.id === MOTION) a.finish();
+  for (const g of tabsEl.querySelectorAll(':scope > .ghost')) g.remove();
+  tabsEl.removeAttribute('data-moving');
+}
+
+/** Where each tab, name and "+2" is drawn now, mid-way included, before a
+ *  state changes it; and the + and Tabs buttons, which ride after them. */
+function capture() {
+  const seen = new Map();
+  let prev = null;
+  for (const el of drawnKids()) {
+    if (el.hidden || el.classList.contains('incoming')) continue;
+    seen.set(el, { r: el.getBoundingClientRect(), prev });
+    prev = el;
+  }
+  for (const el of [addEl, allEl]) if (!el.hidden) seen.set(el, { r: el.getBoundingClientRect(), outside: true });
+  // The counts and marks fitting may change: what they said, and which
+  // marks were in sight.
+  seen.counts = new Map([...frame.querySelectorAll(COUNTED)].map((el) => [el, el.offsetParent ? el.textContent : '']));
+  seen.marks = new Set([...frame.querySelectorAll(MARKED)].filter(shown));
+  return seen;
+}
+const COUNTED = '.group-head:not(.ghost) .n, .extra:not(.ghost) .n, .all .more';
+const MARKED = '.group-head:not(.ghost) > .mk, .extra:not(.ghost) > .mk, .all > .mk';
+
+const shown = (mk) => Boolean(mk.offsetParent) && !mk.hasAttribute('data-spare');
+const restAt = (el) => (side() ? el.offsetTop : el.offsetLeft);
+const sizeAt = (el) => (side() ? el.offsetHeight : el.offsetWidth);
+
+/**
+ * From what was drawn (`before`) to what is drawn now. What left closes its
+ * room where it was; what came opens its room where it is; everything else
+ * is carried by those edges, and slides from where it was seen only if it
+ * has somewhere else to be (an order changed, a name grew a count). One
+ * already on its way to the same place carries on undisturbed.
+ */
+function choreograph(before, skip) {
+  const axis = side() ? 'y' : 'x';
+  const now = drawnKids().filter((el) => !el.hidden && !el.classList.contains('incoming'));
+  const arriving = now.filter((el) => !before.has(el) && el !== skip);
+  const leaving = [...before].filter(([el, b]) => !b.outside && (!el.isConnected || el.hidden));
+  // A whole new set (a window's worth arriving at once) isn't a change to
+  // watch: it is simply there.
+  if (arriving.length + leaving.length > 16) return;
+  const stay = [...now.filter((el) => before.has(el)), ...[addEl, allEl].filter((el) => !el.hidden && before.has(el))];
+  const rest = atRest(() => new Map(stay.map((el) => [el, { at: restAt(el), size: sizeAt(el) }])));
+
+  const ghosts = new Map();
+  for (const [el, b] of leaving) {
+    const g = shut(el, b.r, { axis, after: ghosts.get(b.prev) ?? b.prev });
+    if (g) ghosts.set(el, g);
+  }
+  for (const el of arriving) grow(el, { axis });
+  // One that stays but has a new size (a name taking its count, a tab its
+  // mark, the Tabs button its "4 more") widens or narrows to it, and
+  // carries what follows with its edge.
+  for (const el of stay) resize(el, before.get(el).r, rest.get(el).size, axis);
+
+  const moved = [];
+  for (const el of stay) {
+    const at = rest.get(el).at;
+    if (el._slide?.playState === 'running' && el._rest != null && Math.abs(el._rest - at) < 0.5) continue;
+    el._slide?.cancel();
+    el._slide = null;
+    el._rest = at;
+    moved.push(el);
+  }
+  for (const el of moved) {
+    if (!el.style.transform) continue;
+    el.style.transition = 'none';
+    el.style.transform = '';
+  }
+  const rects = moved.map((el) => el.getBoundingClientRect());
+  moved.forEach((el, i) => {
+    const was = before.get(el).r;
+    const dx = was.left - rects[i].left;
+    const dy = was.top - rects[i].top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    el._slide = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: T.slow, easing: EASE_OUT, id: MOTION });
+  });
+  tabsEl.getBoundingClientRect();
+  for (const el of moved) el.style.transition = '';
+  // Counts that fitting changed: one appearing fades in, one changing rises
+  // to its new number; a mark that wasn't in sight grows in from its centre.
+  for (const el of frame.querySelectorAll(COUNTED)) {
+    const was = before.counts.get(el) ?? '';
+    const said = el.offsetParent ? el.textContent : '';
+    if (!said || said === was) continue;
+    el.animate(was ? [{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }], { duration: T.base, easing: EASE_OUT });
+  }
+  for (const mk of frame.querySelectorAll(MARKED)) {
+    if (!shown(mk) || before.marks.has(mk)) continue;
+    mk.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: T.slow, easing: EASE_OUT });
+  }
+  busy(T.slow);
+}
+
+/** `el` stays but takes a new size: from the size it was drawn at to the
+ *  one it rests at. One already on its way to that size carries on. */
+function resize(el, was, to, axis) {
+  const from = axis === 'y' ? was.height : was.width;
+  if (el._size?.playState === 'running' && el._sizeTo != null && Math.abs(el._sizeTo - to) < 0.5) return;
+  if (Math.abs(from - to) < 0.5) return;
+  el._size?.cancel();
+  const dim = axis === 'y' ? 'height' : 'width';
+  const min = axis === 'y' ? 'minHeight' : 'minWidth';
+  el._sizeTo = to;
+  el._size = el.animate([{ [dim]: `${from}px`, [min]: '0px', clipPath: CLIP[axis] }, { [dim]: `${to}px`, [min]: '0px', clipPath: CLIP[axis] }], { duration: T.slow, easing: EASE_OUT, id: MOTION });
+}
+
+/** Marks the row as moving for `ms`, and says again what the column cuts
+ *  once everything has come to rest. */
+function busy(ms) {
+  tabsEl.setAttribute('data-moving', '');
+  clearTimeout(busy.timer);
+  busy.timer = setTimeout(() => {
+    tabsEl.removeAttribute('data-moving');
+    scrolled();
+  }, ms + 40);
+}
+
+/** The size an element takes along `axis` (and the room around it). */
+function extentOf(el, axis, r = el.getBoundingClientRect()) {
+  const cs = getComputedStyle(el);
+  return axis === 'y'
+    ? { height: `${r.height}px`, minHeight: '0px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom }
+    : { width: `${r.width}px`, minWidth: '0px', paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, marginLeft: cs.marginLeft, marginRight: cs.marginRight };
+}
+const nothing = (full) => Object.fromEntries(Object.keys(full).map((k) => [k, '0px']));
+
+/** Opens a room from nothing for `el`, which is already where it belongs:
+ *  its words come in as the room opens, and what follows is pushed along
+ *  by its edge. */
+function grow(el, { axis }) {
+  if (!moving()) return null;
+  const full = extentOf(el, axis);
+  const clip = CLIP[axis];
+  el._size?.cancel();
+  el._sizeTo = parseFloat(full.width ?? full.height);
+  el._size = el.animate([{ ...nothing(full), opacity: 0, clipPath: clip }, { opacity: 0, offset: 0.2 }, { ...full, opacity: 1, clipPath: clip }], { duration: T.slow, easing: EASE_OUT, id: MOTION });
+  return el._size;
+}
+
+/** `el` has gone (closed, or folded into a name): a copy of it stays where
+ *  it was and closes its room, words first, then is gone. With `inPlace`,
+ *  `el` itself closes (a list folding up). */
+function shut(el, rect, { axis, after = null, inPlace = false }) {
+  if (!moving()) return inPlace ? Promise.resolve() : null;
+  let g = el;
+  if (!inPlace) {
+    g = el.cloneNode(true);
+    g.classList.add('ghost');
+    for (const a of ['hidden', 'data-fit', 'data-id', 'role', 'tabindex', 'title', 'aria-label']) g.removeAttribute(a);
+    g.setAttribute('aria-hidden', 'true');
+    g.inert = true;
+    g.style.transform = '';
+    g.style.visibility = '';
+    if (el.isConnected) el.after(g);
+    else if (after?.isConnected) after.after(g);
+    else tabsEl.insertBefore(g, drawnKids().find((k) => !k.hidden && lead(k.getBoundingClientRect()) >= lead(rect) - 1) ?? null);
+  }
+  const full = extentOf(g, axis, rect);
+  const clip = CLIP[axis];
+  const a = g.animate([{ ...full, opacity: 1, clipPath: clip }, { opacity: 0, offset: 0.55 }, { ...nothing(full), opacity: 0, clipPath: clip }], { duration: T.close, easing: EASE_OUT, fill: 'forwards', id: MOTION });
+  const done = a.finished.then(
+    () => (inPlace ? a.cancel() : g.remove()),
+    () => (inPlace ? null : g.remove()),
+  );
+  return inPlace ? done : g;
+}
+
+/** A count changes: the new number rises into place. Appearing from
+ *  nothing, it fades in (frame.css, @starting-style). */
+function count(el, text) {
+  if (!el || el.textContent === text) return;
+  const had = el.textContent !== '';
+  el.textContent = text;
+  // While the frame tries what fits, a count passes through numbers it
+  // never shows; choreograph rises it to the one it settles on.
+  if (had && text && moving() && !document.documentElement.hasAttribute('data-fitting')) el.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: T.base, easing: EASE_OUT });
+}
+
+/** The marks after `after` inside `parent`, kept as the same elements so a
+ *  mark that changes (at work, then waiting on you) changes its look in
+ *  place rather than being swapped. */
+function dots(parent, marks, after, seenWait = false) {
+  const have = [...parent.querySelectorAll(':scope > .mk')];
+  marks.forEach((m, i) => {
+    let mk = have[i];
+    if (!mk) {
+      mk = document.createElement('span');
+      mk.className = 'mk';
+      mk.setAttribute('aria-hidden', 'true');
+      (have[i - 1] ?? after).after(mk);
+      have[i] = mk;
+    }
+    mk.removeAttribute('data-spare');
+    if (mk.dataset.m !== m) mk.dataset.m = m;
+    mk.toggleAttribute('data-seen', m === 'waiting' && seenWait);
+  });
+  // Spares are kept, drawn nowhere but never undrawn, so a mark that comes
+  // back is the same one and a change of look on the way still plays.
+  for (const mk of have.slice(marks.length)) mk.setAttribute('data-spare', '');
 }
 
 // ---- groups
@@ -435,17 +739,17 @@ function paintHead(g, isFolded) {
   const n = g.tabs.length;
   head.dataset.state = g.active && !side() ? 'open' : isFolded ? 'folded' : 'shown';
   head.toggleAttribute('data-current', g.active);
-  head.querySelector('.name').textContent = g.name;
-  head.querySelector('.n').textContent = isFolded && n > 1 ? String(n) : '';
+  const name = head.querySelector('.name');
+  if (name.textContent !== g.name) name.textContent = g.name;
+  count(head.querySelector('.n'), isFolded && n > 1 ? String(n) : '');
   const marks = isFolded ? marksOf(g.tabs).slice(0, 2) : [];
   const mark = marks[0] ?? null;
   if (mark) head.dataset.mark = mark;
   else delete head.dataset.mark;
   // Up to two marks, as "4 more" has; a wait you have already looked at is
   // drawn fainter, since a press now goes back to where you were.
-  head.querySelectorAll('.mk').forEach((x) => x.remove());
   const seenWait = g.tabs.filter((t) => t.mark === 'waiting').every((t) => answered.has(t.id));
-  head.querySelector('.n').insertAdjacentHTML('afterend', marks.map((m) => `<span class="mk" data-m="${m}"${m === 'waiting' && seenWait ? ' data-seen' : ''} aria-hidden="true"></span>`).join(''));
+  dots(head, marks, head.querySelector('.n'), seenWait);
   const kind = `${g.name}, ${n} ${n === 1 ? 'tab' : 'tabs'}`;
   const pickSaid = g.pick.mark === 'waiting' ? `${g.pick.title}, which waits on you` : g.pick.unread ? `${g.pick.title}, with a reply you haven’t read` : g.pick.title;
   const said = [kind, mark && mark !== 'unread' ? WORDS[mark] : null].filter(Boolean).join(', ');
@@ -501,6 +805,11 @@ function show(gs) {
  * one left comes back, most used first.
  */
 function fit() {
+  atRest(fitNow);
+  requestAnimationFrame(scrolled);
+}
+
+function fitNow() {
   for (const el of tabsEl.querySelectorAll('[data-fit]')) {
     el.hidden = el.classList.contains('extra');
     delete el.dataset.fit;
@@ -519,7 +828,6 @@ function fit() {
   }
   leads();
   report();
-  requestAnimationFrame(scrolled);
 }
 
 function squeeze(over) {
@@ -630,7 +938,7 @@ function counts(folds) {
     allEl.querySelector('.more').textContent = '';
     allEl.removeAttribute('data-more');
     delete allEl.dataset.mark;
-    allEl.querySelectorAll('.mk').forEach((x) => x.remove());
+    dots(allEl, [], allEl.querySelector('.more'));
     allEl.title = 'Every tab by name, and the ones closed lately';
     allEl.setAttribute('aria-label', 'All tabs');
   }
@@ -642,14 +950,14 @@ function paintMore(el, tabs, groupName) {
   const n = tabs.length;
   const marks = marksOf(tabs).slice(0, 2);
   const mark = marks[0] ?? null;
-  const dots = marks.map((m) => `<span class="mk" data-m="${m}" aria-hidden="true"></span>`).join('');
   if (el === allEl) {
     el.dataset.more = '';
-    el.querySelector('.more').textContent = `${n} more`;
-    el.querySelectorAll('.mk').forEach((x) => x.remove());
-    el.insertAdjacentHTML('beforeend', dots);
+    count(el.querySelector('.more'), `${n} more`);
+    dots(el, marks, el.querySelector('.more'));
   } else {
-    el.innerHTML = `+${n}${dots}`;
+    if (!el.querySelector('.n')) el.innerHTML = '<span class="n"></span>';
+    count(el.querySelector('.n'), `+${n}`);
+    dots(el, marks, el.querySelector('.n'));
   }
   if (mark) el.dataset.mark = mark;
   else delete el.dataset.mark;
@@ -664,7 +972,7 @@ function paintMore(el, tabs, groupName) {
  *  the next begins, between what is drawn. */
 function leads() {
   let prev = null;
-  for (const el of tabsEl.children) {
+  for (const el of drawnKids()) {
     el.removeAttribute('data-lead');
     if (el.hidden || el.classList.contains('incoming')) continue;
     const key = el.classList.contains('tab') ? el.dataset.group : el.dataset.key;
@@ -708,8 +1016,9 @@ function scrolled() {
 function pill(el, tabs, where) {
   el.hidden = !tabs.length;
   if (!tabs.length) return;
-  const dots = marksOf(tabs).slice(0, 2).map((m) => `<span class="mk" data-m="${m}" aria-hidden="true"></span>`).join('');
-  el.innerHTML = `<span>${tabs.length} more ${where}</span>${dots}`;
+  if (!el.querySelector('.n')) el.innerHTML = '<span class="n"></span>';
+  count(el.querySelector('.n'), `${tabs.length} more ${where}`);
+  dots(el, marksOf(tabs).slice(0, 2), el.querySelector('.n'));
   el.title = tabs.map((t) => (t.mark || t.unread ? `${t.title} (${t.mark ? WORDS[t.mark] : WORDS.unread})` : t.title)).join(', ');
 }
 tabsEl.addEventListener('scroll', scrolled, { passive: true });
@@ -719,7 +1028,7 @@ new ResizeObserver(() => scrolled()).observe(tabsEl);
 
 function report() {
   const ids = [];
-  for (const el of tabsEl.children) {
+  for (const el of drawnKids()) {
     if (el.hidden || el.classList.contains('incoming')) continue;
     if (el.classList.contains('tab')) ids.push(Number(el.dataset.id));
     else if (el.classList.contains('group-head') && el.dataset.state === 'folded') {
@@ -747,12 +1056,28 @@ function paintClosed(list) {
   }
   const head = closedEl.querySelector('.closed-head');
   head.setAttribute('aria-expanded', String(closedOpen.on));
-  head.querySelector('.n').textContent = String(list.length);
+  count(head.querySelector('.n'), String(list.length));
   const box = closedEl.querySelector('.closed-list');
-  box.hidden = !closedOpen.on;
+  if (box.hidden === closedOpen.on) {
+    box.hidden = !closedOpen.on;
+    // Opened or closed by a press: the list opens downward from its name,
+    // or closes up into it.
+    if (closedOpen.pressed) {
+      closedOpen.pressed = false;
+      if (closedOpen.on) grow(box, { axis: 'y' });
+      else {
+        box.hidden = false;
+        shut(box, box.getBoundingClientRect(), { axis: 'y', inPlace: true }).then(() => (box.hidden = !closedOpen.on));
+      }
+    }
+  }
   const said = JSON.stringify(list.map((c) => [c.at, c.title, c.url, c.when]));
   if (box.dataset.said === said) return;
+  // A tab just closed comes in at the top of the list.
+  const first = list[0]?.at;
+  const fresh = box.dataset.said && first != null && box.dataset.first !== String(first);
   box.dataset.said = said;
+  box.dataset.first = String(first ?? '');
   box.replaceChildren(
     ...list.map((c) => {
       const row = document.createElement('button');
@@ -768,6 +1093,7 @@ function paintClosed(list) {
       return row;
     }),
   );
+  if (fresh && !box.hidden && box.firstElementChild) grow(box.firstElementChild, { axis: 'y' });
 }
 const closedList = closedEl.querySelector('.closed-list');
 const closedCut = () => closedList.toggleAttribute('data-below', closedList.scrollTop + closedList.clientHeight < closedList.scrollHeight - 2);
@@ -775,6 +1101,7 @@ closedList.addEventListener('scroll', closedCut, { passive: true });
 new ResizeObserver(closedCut).observe(closedList);
 closedEl.querySelector('.closed-head').addEventListener('click', () => {
   closedOpen.on = !closedOpen.on;
+  closedOpen.pressed = true;
   try {
     localStorage.setItem('frame.closed-open', closedOpen.on ? '1' : '0');
   } catch {
@@ -892,6 +1219,12 @@ function move(e) {
     drag.moving = true;
     // A window's only tab is the window: it comes along at once.
     if (drag.alone && !state.full) return leave(e);
+    // In the hand, nothing else is on its way anywhere: the slots are read
+    // where everything rests.
+    if (tabsEl.querySelector(':scope > .ghost') || document.getAnimations().some((x) => x.id === MOTION)) {
+      settleAll();
+      drag.rects = drag.els.map((t) => t.getBoundingClientRect());
+    }
     tabsEl.setAttribute('data-dragging', '');
     drag.el.classList.add('lifted');
   }
@@ -972,7 +1305,7 @@ function settle(commit) {
     // The host counts every tab, in every group.
     if (commit && to !== from) host.move(id, allTabs().indexOf(els[to]));
     else els.forEach((t) => (t.style.transform = ''));
-  }, 200);
+  }, T.slow);
 }
 
 function release(e) {
@@ -1158,7 +1491,13 @@ resizeEl.addEventListener('pointerdown', (e) => {
   resizeEl.addEventListener('pointercancel', onUp);
 });
 resizeEl.addEventListener('dblclick', () => host.sideWidth?.(272));
-addEventListener('resize', () => fit());
+// A window being resized is in the hand: what folds as it narrows folds at
+// once, and comes back at once.
+addEventListener('resize', () => {
+  still(8);
+  settleAll();
+  fit();
+});
 statusEl.addEventListener('click', () => window.marbleStatus?.open());
 // Anywhere else in the frame: what it offers about itself (tabs on the top
 // or the side).

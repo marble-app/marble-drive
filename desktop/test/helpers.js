@@ -72,6 +72,9 @@ const homeReady = (app) =>
   }, 'Home’s page, loaded');
 
 const strip = (app) => until(() => app.windows().find((p) => p.url().endsWith('/ui/strip.html')), 'the tab strip');
+// The frame with nothing on its way anywhere: what it draws is where it rests
+// (runtime/frame.js, choreograph).
+const atRest = (s) => until(() => s.evaluate(() => !document.querySelector('.tabs > .ghost') && !document.getAnimations().some((a) => a.id === 'frame-motion' && a.playState === 'running')), 'the frame at rest');
 const tabPage = (app, suffix) => until(() => app.windows().find((p) => p.url().split('?')[0].endsWith(suffix)), `a tab at ${suffix}`);
 
 /** Quits the app; one that does not quit in 10 s is stopped, and says why. */
@@ -96,4 +99,4 @@ const within = (name, fn) => test(name, { timeout: 60000 }, async (t) => {
   }
 });
 
-module.exports = { launch, state, until, strip, tabPage, homeReady, close, within };
+module.exports = { launch, state, until, strip, tabPage, homeReady, close, within, atRest };

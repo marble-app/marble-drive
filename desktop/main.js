@@ -25,6 +25,7 @@ const { AgentWatch } = require('./lib/agents');
 const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
 const { buildMenu } = require('./lib/menu');
+const { crossfade } = require('./lib/crossfade');
 
 // Tests (and a second copy run side by side) keep their state apart.
 if (process.env.MARBLE_DESKTOP_DATA) app.setPath('userData', process.env.MARBLE_DESKTOP_DATA);
@@ -195,9 +196,13 @@ class Controller {
   setTabsOnSide(on) {
     this.store.data.tabsOnSide = Boolean(on);
     this.store.saveSoon();
+    // Each window crossfades from one arrangement to the other
+    // (lib/crossfade.js).
     for (const w of this.windows) {
-      w.layout();
-      w.changed();
+      crossfade(w, () => {
+        w.layout();
+        w.changed();
+      });
     }
     const item = Menu.getApplicationMenu()?.getMenuItemById('tabs-side');
     if (item) item.checked = Boolean(on);
