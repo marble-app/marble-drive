@@ -123,6 +123,7 @@ test('along the top, what doesnâ€™t fit folds away with its marks, and a groupâ€
     // Never a name cut short; what doesn't fit is folded, and counted.
     const cut = () => s.evaluate(() => [...document.querySelectorAll('.tab:not([hidden]) .title')].filter((t) => t.scrollWidth > t.clientWidth + 1).length);
     await until(async () => (await s.locator('.tab[hidden], .group-head[data-state="folded"]').count()) > 0, 'something folded in a narrow window');
+    await atRest(s);
     assert.equal(await cut(), 0);
     // AstaUI folded into its name wears the ring of the chat that waits.
     await app.evaluate(() => {
