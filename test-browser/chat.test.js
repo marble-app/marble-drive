@@ -7,6 +7,16 @@ import test from 'node:test';
 import { buildChat } from '../server/seed.js';
 import { startDrive } from './harness.js';
 
+const ARRIVING = [
+  '```marble-visual page',
+  '<p class="say">Both are before ten; B. Patisserie first.</p>',
+  '<h1 id="head">B. Patisserie, then Tartine</h1>',
+  '<p id="one">The kouign-amann at B. Patisserie sells out by eleven.</p>',
+  '<p id="two">At Tartine, the morning bun, warm.</p>',
+  '<p id="three">Rest between: <button class="timer" id="rest" data-timer="0:03">0:03</button>.</p>',
+  '```',
+].join('\n');
+
 const SCRIPTS = {
   hello: [{ say: 'Hello **there**.\n\n- one\n- two' }],
   tools: [
@@ -15,6 +25,8 @@ const SCRIPTS = {
     { say: 'Two steps later.' },
   ],
   slow: [{ sleep: 4000 }, { say: 'finally' }],
+  // A page answer arriving in pieces, as a writing answer streams.
+  arriving: [{ stream: ARRIVING.match(/[\s\S]{1,48}/g), every: 160, say: ARRIVING }],
 };
 
 const host = await startDrive({ scripts: SCRIPTS, documents: { Chat: await buildChat() } });
@@ -168,5 +180,30 @@ test('words handed over as #ask= are the first message, sent once', async () => 
   await page.waitForTimeout(500);
   assert.equal(await count(), before, 'a reload sent nothing');
   assert.equal(await page.locator('.thread .me').count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+test('a page answer is drawn as it arrives, and the finished page takes its place with its parts working', async () => {
+  await host.reset();
+  const { page, errors } = await openChat();
+  await send(page, 'script:arriving');
+  const arriving = page.locator('.reply figure.visual[data-arriving]');
+  await arriving.waitFor();
+  const early = page.frameLocator('.reply figure.visual[data-arriving] iframe');
+  await early.locator('#head').waitFor();
+  assert.equal(await early.locator('#three').count(), 0, 'the headline shows before the rest has been written');
+  assert.match(await early.locator('h1').evaluate((h1) => getComputedStyle(h1).fontFamily), /sans-serif/i, 'in the page sheet already');
+  // Once the reply is in, the finished page replaces the arriving one.
+  await arriving.waitFor({ state: 'detached', timeout: 15000 });
+  assert.equal(await page.locator('.reply figure.visual[data-page]').count(), 1, 'one page, not two');
+  const done = page.frameLocator('.reply figure.visual[data-page] iframe');
+  await done.locator('#three').waitFor();
+  // The finished page runs the kit: its timer counts down.
+  await done.locator('#rest').click();
+  await page.waitForFunction(() => true);
+  const counted = async () => /^0:0[0-2]$/.test((await done.locator('#rest').textContent()).trim());
+  const until = Date.now() + 5000;
+  while (!(await counted()) && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await counted(), true);
   assert.deepEqual(errors, []);
 });
