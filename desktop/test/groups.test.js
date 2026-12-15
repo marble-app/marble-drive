@@ -164,6 +164,9 @@ test('Agents is pinned beside Home; closing a tab goes back to the one before it
     await open(app, `${drive.origin}/a/Plan`);
     await open(app, `${drive.origin}/a/Notes`);
     await until(async () => (await titles(app)) === 'Home,Garden,Plan,Notes', 'three tabs');
+    // The open tab is always drawn in a colour you can see, even on a page
+    // that paints no background of its own.
+    await until(async () => (await (await strip(app)).locator('.tab[aria-selected="true"]').evaluate((el) => getComputedStyle(el).backgroundColor)) !== 'rgba(0, 0, 0, 0)', 'the open tab, drawn');
     // ⌘2 is Agents, ⌘3 the first tab drawn.
     await app.evaluate(() => globalThis.marbleDesktop.current().selectIndex(1));
     assert.equal((await state(app)).agents, true);

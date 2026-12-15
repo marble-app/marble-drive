@@ -180,11 +180,17 @@ class Tab {
       const read = await this.view.webContents.executeJavaScript(`(() => {
         const shell = document.querySelector('marble-shell');
         const bar = shell?.shadowRoot?.querySelector('.bar');
-        const of = (el) => el && getComputedStyle(el).backgroundColor;
+        // A colour you can see: a page that paints its root rather than its
+        // body leaves the body clear, and a clear open tab can't be found.
+        const of = (el) => {
+          const c = el && getComputedStyle(el).backgroundColor;
+          const clear = !c || c === 'transparent' || (c.startsWith('rgba(') && c.endsWith(', 0)'));
+          return clear ? null : c;
+        };
         const shown = bar && getComputedStyle(bar).visibility !== 'hidden' && bar.getBoundingClientRect().height > 0;
         // The colours the Drive gives its folders, for the tabs' groups.
         const look = shell && (shell.tints || shell.realms) ? { tints: shell.tints || [], realms: shell.realms || {} } : null;
-        return { tone: (shown && of(bar)) || of(document.body) || null, look };
+        return { tone: (shown && of(bar)) || of(document.body) || of(document.documentElement) || null, look };
       })()`, true);
       this.tone = read?.tone ?? null;
       if (read?.look) this.win.controller.sawLook?.(read.look);
