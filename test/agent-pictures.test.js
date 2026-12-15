@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { findImages, picturesInPage } from '../server/agent/images.js';
+import { findImages, picturesInPage, withoutTracking } from '../server/agent/images.js';
 import { createPictures } from '../server/agent/pictures.js';
 
 const PAGE = `<!doctype html><html><head><title>CalDigit TS5 Plus</title>
@@ -46,6 +46,18 @@ test('find_images by words asks both libraries and takes turns between them', as
   assert.deepEqual(asked.sort(), ['api.openverse.org', 'commons.wikimedia.org']);
   assert.deepEqual(found.map((f) => f.image), ['https://upload.wikimedia.org/c.jpg', 'https://live.staticflickr.com/1.jpg']);
   assert.equal(found[0].page, 'https://commons.wikimedia.org/wiki/File:C');
+});
+
+test('a picture\'s address comes without tracking parameters, so the chat knows it when an agent copies it', async () => {
+  assert.equal(withoutTracking('https://upload.wikimedia.org/x/960px-y.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail'), 'https://upload.wikimedia.org/x/960px-y.jpg');
+  assert.equal(withoutTracking('https://cdn.example/p.jpg?w=600&utm_medium=x'), 'https://cdn.example/p.jpg?w=600');
+  assert.equal(withoutTracking('https://cdn.example/p.jpg?w=600&h=400'), 'https://cdn.example/p.jpg?w=600&h=400', 'an address with none is left exactly as it was');
+  assert.equal(withoutTracking('not a url'), 'not a url');
+  const fetchImpl = async (url) => (url.includes('openverse')
+    ? new Response(JSON.stringify({ results: [] }), { headers: { 'content-type': 'application/json' } })
+    : new Response(JSON.stringify({ query: { pages: { 1: { index: 1, title: 'File:B. Patisserie.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/b.jpg?utm_source=commons.wikimedia.org&utm_content=thumbnail', descriptionurl: 'https://commons.wikimedia.org/wiki/File:B', mime: 'image/jpeg', width: 2000 }] } } } }), { headers: { 'content-type': 'application/json' } }));
+  const found = await findImages({ query: 'kouign amann' }, { fetchImpl });
+  assert.deepEqual(found.map((f) => f.image), ['https://upload.wikimedia.org/b.jpg']);
 });
 
 async function serveOnce(pictures, u, go) {

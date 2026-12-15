@@ -15,6 +15,8 @@ import {
   withoutRepeat,
   readVisualMessage,
   visualDocument,
+  holdPictures,
+  PAGE_CSP,
   PAGE_CSS,
 } from '../runtime/chat-visual.js';
 
@@ -163,11 +165,48 @@ test('the page is set the way the mockups are: reading voice, the answer as head
   for (const rule of ['p.say', 'h1 {', 'input.token', '.ask {', '.pick {', '.checks', 'button.primary']) assert.ok(doc.includes(rule), rule);
 });
 
-test('a page answer is set in one serif and runs the page kit', () => {
-  assert.doesNotMatch(PAGE_CSS.replace(/\/\*[\s\S]*?\*\//g, ''), /sans-serif/, 'no sans serif anywhere in a page answer');
+test('a page answer is set in a chat\'s sans and runs the page kit', () => {
+  const css = PAGE_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /--read: var\(--ui-font, [^;]*sans-serif\)/, 'the reading voice is the interface\'s sans');
+  assert.doesNotMatch(css, /ui-serif|Georgia|Palatino|"New York"/, 'no serif face anywhere in a page answer');
   const doc = pageDocument({ source: '<p>Boil for <button class="timer" data-timer="6:30">6:30</button>.</p>', kit: 'window.kit = "</script>";' });
   assert.match(doc, /window\.kit = "<\\\/script>"/, 'the kit rides in the frame, its closing tags escaped');
-  assert.match(PAGE_CSS, /button\.timer/);
+  for (const part of ['button.timer', '.items', '.item > img.thumb', '.photos', 'figure.photo', 'nav.out', 'details.more']) assert.ok(PAGE_CSS.includes(part), part);
+});
+
+test('a page reaches nothing on the web: its frame refuses any address, pictures included', () => {
+  const doc = pageDocument({ source: '<p>Hi.</p>' });
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(doc)?.[1];
+  assert.equal(csp, PAGE_CSP);
+  assert.ok(doc.indexOf(csp) < doc.indexOf('<style'), 'the policy comes before anything it governs');
+  assert.match(PAGE_CSP, /default-src 'none'/);
+  assert.match(PAGE_CSP, /img-src data: blob:;/);
+  assert.doesNotMatch(PAGE_CSP, /https?:|\*/, 'no address is let through');
+  assert.doesNotMatch(visualDocument({ source: '<p>x</p>' }), /Content-Security-Policy/, 'a card or a drawing is as it was');
+});
+
+test('a page\'s pictures are held back for the host to bring in through the drive', () => {
+  const { source, pictures } = holdPictures([
+    '<div class="item"><img class="thumb" src="https://upload.wikimedia.org/a.jpg?w=1&amp;h=2" alt="B. Patisserie"><h3>B. Patisserie</h3></div>',
+    "<figure class=\"photo\"><img alt='Mister Jiu’s' src='https://live.staticflickr.com/b.jpg' srcset='https://x.example/b-2x.jpg 2x'></figure>",
+    '<img src=https://upload.wikimedia.org/a.jpg?w=1&h=2 alt="again">',
+    '<img src="http://insecure.example/c.jpg" alt="plain http">',
+    '<img src="data:image/png;base64,iVBORw0KGgo=" alt="drawn">',
+    '<img alt="no address">',
+  ].join('\n'));
+  assert.deepEqual(pictures, ['https://upload.wikimedia.org/a.jpg?w=1&h=2', 'https://live.staticflickr.com/b.jpg'], 'each address once, decoded');
+  assert.doesNotMatch(source, /\ssrc(set)?=["']?https?:/, 'no web address is left for the frame to load');
+  assert.match(source, /<img data-picture="https:\/\/upload\.wikimedia\.org\/a\.jpg\?w=1&amp;h=2" class="thumb" alt="B\. Patisserie">/);
+  assert.match(source, /<img data-picture="https:\/\/live\.staticflickr\.com\/b\.jpg" alt='Mister Jiu’s'>/);
+  assert.match(source, /<img alt="plain http">/, 'a plain-http picture is dropped');
+  assert.match(source, /<img src="data:image\/png;base64,iVBORw0KGgo=" alt="drawn">/, 'a picture drawn into the page stays');
+  assert.deepEqual(holdPictures('<p>No pictures.</p>'), { source: '<p>No pictures.</p>', pictures: [] });
+});
+
+test('Copy in a page asks the host, within a size', () => {
+  assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'copy', text: 'npm run dev' }), { what: 'copy', text: 'npm run dev' });
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'copy', text: '   ' }), null);
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'copy', text: 'x'.repeat(LIMITS.copy + 1) }), null);
 });
 
 test('a link in a page opens through the host, and only on the web', () => {
