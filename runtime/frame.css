@@ -19,10 +19,18 @@
   --shadow: 0 1px 2px light-dark(rgba(74,66,52,.05), rgba(0,0,0,.28)), 0 2px 4px light-dark(rgba(74,66,52,.03), rgba(0,0,0,.18));
   --shadow-lift: 0 2px 6px light-dark(rgba(74,66,52,.07), rgba(0,0,0,.32)), 0 8px 18px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.26));
   --r-sm: 8px;
+  /* The Design System's clocks (05 · Motion). What comes into the frame
+     opens its own room on --t-slow; what leaves closes it on --t-close, a
+     settle with no bounce; colour and a count take --t. A tab let go of
+     springs into its slot: response .34 s, damping 1, written out as a
+     curve. frame.js reads the same numbers for what it moves itself. */
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --ease: cubic-bezier(.22, .61, .36, 1);
+  --spring: linear(0, .048 5.6%, .155 11.1%, .282 16.7%, .407 22.2%, .521 27.8%, .619 33.3%, .701 38.9%, .768 44.4%, .821 50%, .863 55.6%, .896 61.1%, .921 66.7%, .941 72.2%, .956 77.8%, .967 83.3%, .975 88.9%, .982 94.4%, 1);
   --t-fast: 110ms;
   --t: 200ms;
+  --t-close: 260ms;
+  --t-slow: 340ms;
   --ui: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   /* The drive's bar is shaded a step off the page's paper (runtime/shell.js);
      until a page says its own colour, the open tab wears that shade. */
@@ -103,21 +111,44 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .home-tab[aria-selected="true"], .agents-tab[aria-selected="true"] { background: var(--tone, var(--bar)); color: var(--ink); font-weight: 500; z-index: 1; }
 .home-tab > svg, .agents-tab > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .home-tab .title, .agents-tab .title { display: none; }
-.home-tab .n, .agents-tab .n { font-size: 11px; font-weight: 600; line-height: 1; color: var(--caution); font-variant-numeric: tabular-nums; margin-left: -2px; }
+.home-tab .n, .agents-tab .n { font-size: 11px; font-weight: 600; line-height: 1; color: var(--caution); font-variant-numeric: tabular-nums; margin-left: -2px; transition: opacity var(--t) var(--ease); }
 .home-tab .n:empty, .agents-tab .n:empty { display: none; }
 
 /* What a tab's chat is doing, the tree's own marks (runtime/shell.js): a dot
    that breathes while an agent works, and an amber ring while it waits on
    you. A reply not yet read sets the title in ink. Nothing moves unless an
    agent is working right now. */
-.mk { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.mk {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 0 solid var(--caution);
+  background-color: transparent;
+  /* One mark that changes its look rather than three that swap: when a
+     chat at work turns to you, the blue dot opens into the amber ring. */
+  transition: width var(--t-slow) var(--ease-out), height var(--t-slow) var(--ease-out), border-width var(--t-slow) var(--ease-out), background-color var(--t) var(--ease), opacity var(--t) var(--ease), transform var(--t-slow) var(--ease-out);
+}
 .mk[hidden] { display: none; }
-[data-mark="working"] .mk:not([data-m]), .mk[data-m="working"] { width: 7px; height: 7px; background: var(--working); animation: frame-breathe 2.5s ease-in-out infinite; }
-[data-mark="waiting"] .mk:not([data-m]), .mk[data-m="waiting"] { width: 8px; height: 8px; border: 1.8px solid var(--caution); background: none; }
+.mk[data-spare] { position: absolute; visibility: hidden; }
+[data-mark="working"] .mk:not([data-m]), .mk[data-m="working"] { width: 7px; height: 7px; background-color: var(--working); animation: frame-breathe 2s ease-in-out infinite; }
+[data-mark="waiting"] .mk:not([data-m]), .mk[data-m="waiting"] { width: 8px; height: 8px; border-width: 1.8px; background-color: transparent; }
 /* A reply you haven't read: a still ink dot, smaller, and the name in ink. */
-[data-mark="unread"] .mk:not([data-m]), .mk[data-m="unread"] { width: 6px; height: 6px; background: var(--ink); }
+[data-mark="unread"] .mk:not([data-m]), .mk[data-m="unread"] { width: 6px; height: 6px; background-color: var(--ink); }
 .tab[data-unread] .title { color: var(--ink); }
+/* The breath: to .55 and back in two seconds, and it never goes out. */
 @keyframes frame-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* What appears inside a tab or a name grows in from its own centre: a mark,
+   a count, the open group's chevron, the line that says what a column cuts.
+   Not while the window opens, is resized or turns (data-still): then
+   everything is simply where it is. */
+@starting-style {
+  html:not([data-still], [data-fitting]) .mk:not(.ghost .mk) { opacity: 0; transform: scale(.3); }
+  html:not([data-still], [data-fitting]) :is(.home-tab .n, .agents-tab .n, .group-head .chev) { opacity: 0; }
+  html:not([data-still], [data-fitting]) :is(.below, .above) { opacity: 0; transform: translateY(3px); }
+}
+html[data-still] *, html[data-still] *::before, html[data-still] *::after { transition: none !important; }
 
 
 /* A tab. The open one is the page's own bar reaching up into the strip, one
@@ -139,7 +170,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   color: var(--muted);
   /* Transform: a tab sliding to where it now belongs when another opens,
      closes, leaves or arrives (ui/strip.js flip). */
-  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), transform var(--t) var(--ease-out);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), box-shadow var(--t) var(--ease), transform var(--t) var(--ease-out);
 }
 .tab::before {
   content: '';
@@ -224,7 +255,7 @@ svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stro
 .group-head:hover::before { background: var(--paper-2); }
 .group-head:active::before { background: var(--paper); transition-duration: var(--t-fast); }
 .group-head .dot { width: 8px; height: 8px; flex: none; border-radius: 2.5px; background: var(--g, var(--accent-ink)); }
-.group-head .n { font-size: 11px; font-weight: 560; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; }
+.group-head .n { font-size: 11px; font-weight: 560; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; transition: opacity var(--t) var(--ease); }
 .group-head .n:empty { display: none; }
 .group-head .chev { display: none; }
 
@@ -232,7 +263,7 @@ svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stro
    says its name lists them. Another group shown whole: its name, muted. A
    folded one: a chip washed in its colour, with its count and mark. */
 .group-head[data-state="open"] { color: var(--ink); font-weight: 500; padding-right: 4px; }
-.group-head[data-state="open"] .chev { display: block; width: 12px; height: 12px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); color: var(--faint); }
+.group-head[data-state="open"] .chev { display: block; width: 12px; height: 12px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); color: var(--faint); transition: opacity var(--t) var(--ease); }
 .group-head[data-state="shown"] { padding-right: 4px; }
 .group-head[data-state="folded"]::before { background: color-mix(in srgb, var(--g, var(--accent-ink)) 11%, transparent); }
 .group-head[data-state="folded"]:hover::before { background: color-mix(in srgb, var(--g, var(--accent-ink)) 19%, transparent); }
@@ -243,6 +274,9 @@ svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stro
 .extra {
   -webkit-app-region: no-drag;
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   align-self: center;
   height: 24px;
   margin: 2px 2px 0 4px;
@@ -255,7 +289,6 @@ svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stro
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
 .extra:hover { background: var(--paper-2); color: var(--ink); }
-.extra[data-mark] { display: flex; align-items: center; gap: 5px; }
 .all .mk { margin-left: 1px; }
 .all .mk + .mk, .extra .mk + .mk { margin-left: -1px; }
 
@@ -276,7 +309,7 @@ html[data-side] :is(.below, .above):not([hidden]) {
   font-size: 12px;
   color: var(--muted);
   background: var(--paper-2);
-  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), opacity var(--t) var(--ease), transform var(--t-slow) var(--ease-out);
 }
 html[data-side] :is(.below, .above):hover { color: var(--ink); background: var(--paper); }
 html[data-side] .above:not([hidden]) { margin: 0 0 2px 10px; }
@@ -286,7 +319,7 @@ html[data-side] .above:not([hidden]) { margin: 0 0 2px 10px; }
 .tabs[data-dragging] .tab { transition: transform var(--t) var(--ease-out), background-color var(--t) var(--ease); }
 .tabs[data-dragging] .tab.lifted { transition: none; z-index: 3; }
 .tab.lifted:not([aria-selected="true"]) { background: var(--card); box-shadow: var(--shadow-lift); }
-.tab.settling { transition: transform var(--t) var(--ease-out); }
+.tab.settling { transition: transform var(--t-slow) var(--spring), background-color var(--t) var(--ease), box-shadow var(--t) var(--ease); }
 
 /* A tab from another window held over this strip: a real slot among the tabs,
    so they make room with the numbers it will land with, drawn lifted under
@@ -336,10 +369,20 @@ html[data-side] .above:not([hidden]) { margin: 0 0 2px 10px; }
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
 .all svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.all .more { transition: opacity var(--t) var(--ease); }
 .all .more:empty { display: none; }
 .all[data-more] { padding-right: 9px; }
 .all:hover { background: var(--paper-2); color: var(--ink); }
 .all:active { background: var(--paper); transition-duration: var(--t-fast); }
+
+/* A tab, name or count on its way out: a copy where it was, closing its
+   room (frame.js leave). Nothing can press it. While the frame measures
+   what fits it counts as gone (data-rest). */
+.ghost { pointer-events: none; }
+.tabs[data-rest] > .ghost { display: none !important; }
+/* While things open and close along the top, a tab sliding back from past
+   the end isn't cut off by the row's edge on its way. */
+html:not([data-side]) .tabs[data-moving]:not([data-tight]) { overflow: visible; }
 
 /* Down the side only: the tabs closed lately, and the column's edge. */
 .closed, .resize { display: none; }
@@ -492,7 +535,10 @@ html[data-side] .resize::after { content: ''; position: absolute; top: 0; bottom
 html[data-side] .resize:hover::after, html[data-resizing] .resize::after { background: var(--line); }
 html[data-resizing], html[data-resizing] * { cursor: col-resize !important; }
 
+/* Reduce Motion: every change still happens, at once. The marks keep their
+   looks and stop breathing; only the turn between top and side keeps its
+   crossfade, which the app draws (desktop/lib/crossfade.js). */
 @media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0s !important; }
-  [data-mark="working"] > .mk { animation: none; }
+  *, *::before, *::after { transition-duration: 0s !important; }
+  .mk { animation: none !important; }
 }
