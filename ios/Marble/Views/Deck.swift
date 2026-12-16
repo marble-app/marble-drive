@@ -866,6 +866,17 @@ struct DeckCardStack: View {
         // A card comes in from under the last one, or back from where it went.
         let entry: AnyTransition = reduceMotion ? .opacity : (arrival.map { AnyTransition.offset($0.from) } ?? .scale(scale: 0.95).combined(with: .opacity))
         DeckCardFace(face: face, expanded: expanded, stamp: stamp)
+            // The card in front is one element to VoiceOver and to tests, by
+            // itself: the card under it and the ones flying off are not part
+            // of it, so its frame is the card's own.
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("deck-card")
+            .accessibilityHint("Swipe to answer, or use the buttons below.")
+            .accessibilityActions {
+                ForEach(keys.keys) { key in
+                    Button(key.choice.t) { onCommit(key.throwWay, .zero) }
+                }
+            }
             .id(face.card.key)
             .transition(.asymmetric(insertion: entry, removal: .identity))
             .rotationEffect(.degrees(reduceMotion ? 0 : Double(max(-14, min(14, drag.width / 18)))), anchor: .bottom)
@@ -939,14 +950,6 @@ struct DeckCardStack: View {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { drag = held }
                 armed = keys.mapped.contains(hold) ? hold : nil
                 onArmed(armed)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("deck-card")
-            .accessibilityHint("Swipe to answer, or use the buttons below.")
-            .accessibilityActions {
-                ForEach(keys.keys) { key in
-                    Button(key.choice.t) { onCommit(key.throwWay, .zero) }
-                }
             }
     }
 }

@@ -46,9 +46,11 @@ final class DeckFlowUITests: XCTestCase {
         XCTAssertTrue(showing("Season the dish with acid at the end."), "changing it moves on to the next open card")
         XCTAssertTrue(answered(2), "changing an answer adds none")
 
+        // Two swipes straight after each other, as a thumb does them: the
+        // second lands on the next card while the first is still leaving.
         card.swipeLeft()
         card.swipeUp()
-        XCTAssertTrue(app.buttons["deck-next-sprint"].waitForExistence(timeout: 4), "four answers end the first sprint")
+        XCTAssertTrue(app.buttons["deck-next-sprint"].waitForExistence(timeout: 4), "four answers end the first sprint (\(progress.value ?? "-"))")
         app.buttons["deck-next-sprint"].tap()
         XCTAssertTrue(showing("Turn the fish halfway through the cure."), "the next sprint starts on its first card")
     }
