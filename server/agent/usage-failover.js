@@ -16,8 +16,9 @@ const EFFORT_WORD = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra 
 // It does not match "hit your limit": the word session sits between them.
 // An organisation's login stops on its own cap instead: "You've hit your
 // individual spend limit · … your weekly limit resets Nov 2, 12pm". That is a
-// spent window too, and is caught the same way.
-const SPENT = /hit your limit|session limit|weekly limit|spend(?:ing)? limit|out of extra usage|extra usage limit|usage limit/i;
+// spent window too, and is caught the same way. A login that pays with an
+// API key stops on "Credit balance is too low" when the key's account is empty.
+const SPENT = /hit your limit|session limit|weekly limit|spend(?:ing)? limit|out of extra usage|extra usage limit|usage limit|credit balance is too low/i;
 const RETRY = /try again|retry|rate limit|overloaded/i;
 
 export const STAY = {

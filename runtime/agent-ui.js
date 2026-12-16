@@ -1575,6 +1575,7 @@
   const PLAN_WORD = { max: 'Max', pro: 'Pro', team: 'Team', enterprise: 'Enterprise', free: 'Free' };
   const accountWho = (account) => {
     if (!account) return '';
+    if (account.kind === 'key') return account.signedIn === false ? 'Its API key file has no key in it' : 'Pays with an API key, billed by the token';
     if (account.signedIn === false) return 'Not signed in on this computer';
     if (account.signedIn == null) return '';
     const plan = PLAN_WORD[account.plan] ?? account.plan ?? '';
@@ -10605,7 +10606,8 @@
         }
         const meter = account.meter;
         const limits = h('div', 'usage-group');
-        if (account.present === false) limits.append(h('p', 'empty', 'Its sign-in folder is not on this computer.'));
+        if (account.present === false) limits.append(h('p', 'empty', account.kind === 'key' ? 'Its API key file is not on this computer.' : 'Its sign-in folder is not on this computer.'));
+        else if (account.kind === 'key') limits.append(h('p', 'empty', 'A key has no plan limits to show. Its spending is on the Anthropic Console.'));
         else if (!meter || !usageAvailable(meter)) limits.append(h('p', 'empty', meter?.detail || 'Limits unavailable'));
         else {
           const quotas = (meter.windows ?? []).filter((item) => item.kind !== 'share');

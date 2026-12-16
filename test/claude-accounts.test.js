@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PERSONAL, claudeLoginFor, describeLogin, limitResetsAt, listClaudeAccounts, publicAccount, sharesSessions } from '../server/agent/claude-accounts.js';
+import { PERSONAL, claudeLoginFor, describeLogin, limitResetsAt, listClaudeAccounts, publicAccount, readApiKey, sharesSessions } from '../server/agent/claude-accounts.js';
 
 const here = () => true;
 
@@ -20,7 +20,7 @@ test('logins are listed Personal first, one per config dir, named by label or fo
     ['ai2', 'Ai2', ['Ai2', 'Work/Ai2 Notes']],
     ['lab', 'Lab', ['Lab']],
   ]);
-  assert.deepEqual(Object.keys(publicAccount(accounts[1])).sort(), ['fallback', 'folders', 'id', 'label', 'paused', 'present'], 'no config dir goes to the page');
+  assert.deepEqual(Object.keys(publicAccount(accounts[1])).sort(), ['fallback', 'folders', 'id', 'kind', 'label', 'paused', 'present'], 'no config dir goes to the page');
 });
 
 test('a chat on a picked login runs there, wherever its document is', () => {
@@ -91,4 +91,36 @@ test('who a login is comes from auth status under its config dir', async () => {
   assert.deepEqual(seen, ['/h/.claude-ai2']);
   assert.deepEqual(await describeLogin({ id: 'x', configDir: null }, { exec: async () => ({ stdout: '{"loggedIn":false}' }) }), { signedIn: false });
   assert.deepEqual(await describeLogin({ id: 'x', configDir: null }, { exec: async () => { throw new Error('timed out'); } }), { signedIn: null }, 'a check that failed is not a sign-out');
+});
+
+test('an API key login reads its key from a bare file or an env file, and never says where it is', async () => {
+  const files = {
+    '/k/bare': 'sk-ant-api03-abc_DEF-9\n',
+    '/k/env': '# comment\nexport ANTHROPIC_API_KEY=\'sk-ant-api03-xyz\'\nVITE_X=1\n',
+    '/k/empty': 'ANTHROPIC_API_KEY=\n',
+    '/k/other': 'OPENAI_API_KEY=sk-123\n',
+  };
+  const read = (name) => {
+    if (!(name in files)) throw new Error('ENOENT');
+    return files[name];
+  };
+  assert.equal(readApiKey('/k/bare', { read }), 'sk-ant-api03-abc_DEF-9');
+  assert.equal(readApiKey('/k/env', { read }), 'sk-ant-api03-xyz');
+  assert.equal(readApiKey('/k/empty', { read }), null);
+  assert.equal(readApiKey('/k/other', { read }), null);
+  assert.equal(readApiKey('/k/missing', { read }), null);
+
+  const [, key] = listClaudeAccounts([{ folder: 'Lab', configDir: '/h/.claude-lab', label: 'Lab key', apiKeyFile: '/k/env' }], { exists: here });
+  assert.equal(key.apiKeyFile, '/k/env');
+  const shown = publicAccount(key);
+  assert.equal(shown.kind, 'key');
+  assert.equal(JSON.stringify(shown).includes('/k/'), false, 'the page is not told the path');
+  const [, gone] = listClaudeAccounts([{ folder: 'Lab', configDir: '/h/.claude-lab', apiKeyFile: '/k/env' }], { exists: (p) => p !== '/k/env' });
+  assert.equal(gone.present, false, 'no key file, no login');
+
+  let asked = false;
+  const exec = async () => { asked = true; return { stdout: '{}' }; };
+  assert.deepEqual(await describeLogin(key, { exec, read }), { signedIn: true, email: '', org: '', plan: 'api' });
+  assert.equal(asked, false, 'a key login is not asked who is signed in');
+  assert.equal((await describeLogin({ ...key, apiKeyFile: '/k/empty' }, { exec, read })).signedIn, false);
 });
