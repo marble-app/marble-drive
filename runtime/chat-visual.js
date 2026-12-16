@@ -227,9 +227,52 @@ const BRIDGE = `
       }
     };
     let last = -1;
+    // The width the page would read best at, which the host may give it past
+    // its own column (a host that has not opted in keeps it in the column).
+    // A margin note asks for its margin beside a full reading measure, a wide
+    // figure for the room, and anything that overflows for what it overflows
+    // by. It only grows while the page is up, so a frame that was widened does
+    // not then ask to be narrow because nothing overflows any more.
+    // Notes alone hang the extra width to the right, so the reading column
+    // stays in line with the rest of the chat; anything else is centred.
+    let wanted = 0;
+    let hang = false;
+    const wantOf = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const cs = getComputedStyle(fit);
+      const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const notes = fit.querySelector('aside.note') ? Math.ceil(pad + (40 * rem) / 0.67) : 0;
+      let want = 0;
+      if (fit.querySelector('figure.wide')) want = Math.max(want, Math.ceil(68 * rem));
+      // A table is set to the width it is given and wraps its cells to fit,
+      // so ask it once how wide it would be unwrapped, up to a broad page.
+      for (const table of fit.querySelectorAll('table')) {
+        if (!table.clientWidth) continue;
+        const was = table.style.width;
+        table.style.width = 'max-content';
+        const full = table.getBoundingClientRect().width;
+        table.style.width = was;
+        const over = Math.min(full, 72 * rem) - table.clientWidth;
+        if (over > 2) want = Math.max(want, Math.ceil(innerWidth + over + 8));
+      }
+      for (const el of fit.querySelectorAll('pre, .row, figure')) {
+        const over = el.scrollWidth - el.clientWidth;
+        if (el.clientWidth > 0 && over > 2) want = Math.max(want, Math.ceil(innerWidth + over + 8));
+      }
+      const page = document.documentElement.scrollWidth - innerWidth;
+      if (page > 2) want = Math.max(want, Math.ceil(innerWidth + page + 8));
+      return { want: Math.max(want, notes), hang: notes > want };
+    };
     const measure = () => {
       const height = Math.ceil(fit.getBoundingClientRect().height);
-      if (height > 0 && height !== last) { last = height; post({ what: 'size', height }); }
+      const asked = wantOf();
+      const want = Math.max(wanted, asked.want);
+      if (asked.want >= wanted) hang = asked.hang;
+      if (height > 0 && (height !== last || want !== wanted)) {
+        last = height;
+        wanted = want;
+        post({ what: 'size', height, want, hang });
+      }
     };
     const send = (what, text) => post({ what, text: String(text == null ? '' : text) });
     window.marble = {
@@ -916,7 +959,13 @@ export function readVisualMessage(data) {
   if (data.what === 'size') {
     const height = Number(data.height);
     if (!Number.isFinite(height) || height < 0) return null;
-    return { what: 'size', height: Math.min(Math.round(height), 20_000) };
+    const want = Number(data.want);
+    return {
+      what: 'size',
+      height: Math.min(Math.round(height), 20_000),
+      want: Number.isFinite(want) && want > 0 ? Math.min(Math.round(want), 4000) : 0,
+      hang: data.hang === true,
+    };
   }
   if (data.what === 'open') {
     let url;
@@ -976,6 +1025,20 @@ export const VISUAL_CSS = `
   .visual[data-page] .visual-head { display: none; }
   .visual[data-page] .visual-frame { border: 0; border-radius: 0; background: transparent; max-height: none; }
   .visual[data-page] .visual-pending { height: 64px; border: 0; background: none; place-items: center start; }
+  /* A page that asks for more than the column (margin notes, a wide figure, a
+     table) is given it, centred on the column, up to the transcript's width
+     less the host's --visual-gutter (set as --visual-room by giveWidth). A
+     host that names no gutter keeps it in the column. */
+  .visual[data-page][data-want] {
+    --visual-w: min(var(--visual-want), var(--visual-room, 100%));
+    width: max(100%, var(--visual-w)); max-width: none;
+    margin-inline: min(0px, calc((100% - var(--visual-w)) / 2));
+  }
+  /* Margin notes: the extra goes into the right margin first, and the page
+     moves left only by what that margin cannot hold. */
+  .visual[data-page][data-want="hang"] {
+    margin-inline: min(0px, calc((var(--visual-room, 100%) - 100%) / 2 - (var(--visual-w) - 100%))) 0;
+  }
   .visual-code {
     display: none; margin: 6px 0 0; max-height: 320px; overflow: auto;
     background: var(--paper-2); border-radius: 8px; padding: 10px 12px;
@@ -1067,6 +1130,43 @@ function listen() {
 /** Fill the shell the transcript made: a caption, the frame, the code behind
  *  it, and the wires between the frame and the composer. `view` is the
  *  <marble-conversation> the card is in. */
+/** Give a page card the width its frame asked for (see the bridge). The room
+ *  it may take is the transcript's own width less the gutter the host keeps
+ *  at each side (--visual-gutter). A host that names no gutter keeps every
+ *  answer in its column. */
+const scrollers = new WeakSet();
+let roomWatch = null;
+const scrollerOf = (node) => {
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  }
+  return null;
+};
+const fitRoom = (card) => {
+  if (!getComputedStyle(card).getPropertyValue('--visual-gutter').trim()) return;
+  const scroller = scrollerOf(card);
+  if (!scroller) return;
+  card.style.setProperty('--visual-room', `calc(${scroller.clientWidth}px - 2 * var(--visual-gutter))`);
+  if (scrollers.has(scroller) || typeof ResizeObserver !== 'function') return;
+  scrollers.add(scroller);
+  roomWatch ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) for (const wide of target.querySelectorAll('.visual[data-want]')) fitRoom(wide);
+  });
+  roomWatch.observe(scroller);
+};
+function giveWidth(card, want, hang = false) {
+  if (!card.hasAttribute('data-page')) return;
+  if (want > 0) {
+    card.style.setProperty('--visual-want', `${want}px`);
+    card.dataset.want = hang ? 'hang' : '';
+    fitRoom(card);
+  } else {
+    card.style.removeProperty('--visual-want');
+    card.style.removeProperty('--visual-room');
+    delete card.dataset.want;
+  }
+}
+
 export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   if (!card || card.dataset.mounted) return;
   card.dataset.mounted = '';
@@ -1111,6 +1211,7 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     if (grew) {
       card.dataset.taking = '';
       frame.style.height = grew.frame.style.height;
+      giveWidth(card, Number.parseFloat(grew.card.style.getPropertyValue('--visual-want')) || 0, grew.card.dataset.want === 'hang');
       let done = false;
       const takeOver = () => {
         if (done) return;
@@ -1227,6 +1328,7 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     if (!message) return;
     if (message.what === 'size') {
       tall = message.height;
+      giveWidth(card, message.want, message.hang);
       frame.style.height = `${message.height + chrome()}px`;
       syncExpand();
       card.dispatchEvent(new Event('marble-drawn'));
@@ -1322,8 +1424,10 @@ export function streamPage(key, { raw = '', view = null } = {}) {
       frame,
       handle: (data) => {
         const message = readVisualMessage(data);
-        if (message?.what === 'size') frame.style.height = `${message.height}px`;
-        else if (message?.what === 'open') window.open(message.href, '_blank', 'noopener,noreferrer');
+        if (message?.what === 'size') {
+          giveWidth(card, message.want, message.hang);
+          frame.style.height = `${message.height}px`;
+        } else if (message?.what === 'open') window.open(message.href, '_blank', 'noopener,noreferrer');
       },
     });
     listen();

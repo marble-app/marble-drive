@@ -254,6 +254,10 @@ __ICON__
     scrollbar-gutter: stable;
   }
   .col { width: 100%; max-width: var(--measure); margin: 0 auto; padding: 0 1.5rem; }
+  /* The column is a reading measure, not a cage: an answer that asks for more
+     (a page with margin notes, a wide figure, a table) may grow out to the
+     transcript's edges, less this gutter (chat-visual's giveWidth). */
+  .thread { --visual-gutter: 1.5rem; }
 
   /* ------------------------------------------------------------ fresh chat
 
@@ -496,6 +500,7 @@ __ICON__
     .bar .new, body[data-side="closed"] .bar .new { display: grid; }
     .bar .title { flex: 1; text-align: center; }
     .col { padding: 0 1rem; }
+    .thread { --visual-gutter: 1rem; }
     .me { max-width: 88%; }
     .hint { display: none; }
   }
