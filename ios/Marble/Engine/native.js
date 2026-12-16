@@ -2569,6 +2569,7 @@
   //   data-marble-deck-swipe     "right:<value> left:<value> up:<value>"
   //   data-marble-deck-ramp      sprint lengths, in cards: "10 20 30"
   //   data-marble-deck-noun      what one card is called: "step"
+  //   data-marble-deck-group-noun what one group is called: "workflow"
   //
   // Answering presses the card's own button (act 'deck'), so the page files it.
 
@@ -2652,6 +2653,7 @@
       key: keyOf(el),
       t: el.getAttribute('data-marble-deck') || '',
       noun: a('noun') || 'card',
+      gnoun: a('group-noun') || undefined,
       ready: Boolean(choices) && out.every((c) => !c.wait),
       choices: choices ?? [],
       swipe,

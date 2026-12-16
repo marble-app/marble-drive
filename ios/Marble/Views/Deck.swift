@@ -590,7 +590,7 @@ struct DeckScreen: View {
                 .font(.title3)
                 .foregroundStyle(theme.muted)
                 .monospacedDigit()
-            Text(left.isEmpty ? "" : "Next is sprint \(next + 1): \(plural(left.count, noun)) in \(groupsLeft) \(groupsLeft == 1 ? "group" : "groups").")
+            Text(left.isEmpty ? "" : "Next is sprint \(next + 1): \(plural(left.count, noun)) in \(plural(groupsLeft, deck.gnoun ?? "group")).")
                 .font(.body)
                 .foregroundStyle(theme.muted)
             Spacer()

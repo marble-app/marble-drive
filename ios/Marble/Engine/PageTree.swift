@@ -161,6 +161,8 @@ final class PageNode: Decodable, Identifiable {
     // a time to swipe. `t` is the question. See Deck.swift.
     /// What one card is called ("step").
     let noun: String?
+    /// What one group of cards is called ("workflow").
+    let gnoun: String?
     /// Every card has its answer buttons drawn on the page.
     let ready: Bool?
     let choices: [DeckChoice]?
