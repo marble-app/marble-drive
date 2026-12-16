@@ -351,7 +351,6 @@ struct DeckAskSheet: View {
                     .accessibilityIdentifier("deck-ask-cancel")
             }
         }
-        .accessibilityIdentifier("deck-ask")
         .onAppear { if topic.selected != nil { focused = true } }
     }
 
