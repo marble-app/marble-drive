@@ -68,7 +68,7 @@ func deckPlainText(_ nodes: [PageNode]) -> String {
             case "list":
                 for (i, item) in (node.items ?? []).enumerated() {
                     let t = (item.t ?? item.raw ?? "").marblePlain
-                    if !t.isEmpty { out.append(node.ordered == true ? "\(i + 1). \(t)" : "- \(t)") }
+                    if !t.isEmpty { out.append(node.ordered == true || item.value != nil ? "\(item.value ?? String(i + 1)). \(t)" : "- \(t)") }
                 }
             default:
                 if let t = node.t?.marblePlain, !t.isEmpty { out.append(t) }
@@ -82,14 +82,19 @@ func deckPlainText(_ nodes: [PageNode]) -> String {
 }
 
 /// A context made only of words (headings, lines, lists) as one run of text
-/// that can be selected across, or nil when it holds anything else.
+/// that can be selected across, or nil when it holds anything else. A list
+/// line keeps the page's own number, a line that is a button can be tapped
+/// (a `marble-deck-line:` link the text view hands to `onTap`), and the lines
+/// the card in front is matched to (`picked`, by number) are set apart.
 @MainActor
-func deckReading(_ nodes: [PageNode], theme: DocTheme) -> NSAttributedString? {
+func deckReading(_ nodes: [PageNode], theme: DocTheme, picked: Set<String> = []) -> NSAttributedString? {
     guard !nodes.isEmpty, nodes.allSatisfy({ $0.k == "text" || $0.k == "list" }) else { return nil }
     let out = NSMutableAttributedString()
     let body = UIFont.preferredFont(forTextStyle: .body)
     let ink = UIColor(theme.ink)
     let muted = UIColor(theme.muted)
+    let accent = UIColor(theme.accent)
+    let strong = UIFont.systemFont(ofSize: body.pointSize, weight: .semibold)
     for node in nodes {
         if node.k == "text" {
             let heading = (node.h ?? 0) > 0
@@ -109,13 +114,18 @@ func deckReading(_ nodes: [PageNode], theme: DocTheme) -> NSAttributedString? {
                 para.defaultTabInterval = 30
                 para.headIndent = 30
                 para.paragraphSpacing = 6
-                let marker = node.ordered == true ? "\(i + 1)." : "•"
+                let number = item.value.map { "\($0)." }
+                let marker = number ?? (node.ordered == true ? "\(i + 1)." : "•")
+                let on = item.value.map { picked.contains($0) } ?? false
                 let line = NSMutableAttributedString(string: marker + "\t", attributes: [
-                    .font: UIFont.monospacedDigitSystemFont(ofSize: body.pointSize, weight: .regular), .foregroundColor: muted, .paragraphStyle: para,
+                    .font: UIFont.monospacedDigitSystemFont(ofSize: body.pointSize, weight: on ? .semibold : .regular), .foregroundColor: on ? accent : muted, .paragraphStyle: para,
                 ])
-                line.append(NSAttributedString(string: (item.t ?? item.raw ?? "").marblePlain + "\n", attributes: [
-                    .font: body, .foregroundColor: ink, .paragraphStyle: para,
-                ]))
+                var words: [NSAttributedString.Key: Any] = [.font: on ? strong : body, .foregroundColor: on ? accent : ink, .paragraphStyle: para]
+                if item.press == true, let url = URL(string: "marble-deck-line:" + (item.key.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? item.key)) {
+                    words[.link] = url
+                }
+                line.append(NSAttributedString(string: (item.t ?? item.raw ?? "").marblePlain, attributes: words))
+                line.append(NSAttributedString(string: "\n", attributes: [.font: body, .paragraphStyle: para]))
                 out.append(line)
             }
         }
@@ -131,8 +141,10 @@ struct DeckTextView: UIViewRepresentable {
     var scrolls = true
     var inset = UIEdgeInsets.zero
     let onAsk: (String) -> Void
+    /// A tapped `marble-deck-line:` link, by the line's key.
+    var onTap: ((String) -> Void)? = nil
 
-    func makeCoordinator() -> Coordinator { Coordinator(onAsk: onAsk) }
+    func makeCoordinator() -> Coordinator { Coordinator(onAsk: onAsk, onTap: onTap) }
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -144,22 +156,30 @@ struct DeckTextView: UIViewRepresentable {
         view.textContainerInset = inset
         view.textContainer.lineFragmentPadding = 0
         view.dataDetectorTypes = []
+        // A tappable line keeps the colours it was given, not the tint's.
+        view.linkTextAttributes = [:]
         view.adjustsFontForContentSizeCategory = true
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.delegate = context.coordinator
         view.attributedText = text
         view.accessibilityIdentifier = "deck-reading"
         context.coordinator.shown = text.string
+        context.coordinator.applied = text
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.onAsk = onAsk
+        context.coordinator.onTap = onTap
         // Only new words replace the old: setting the same words again would
-        // drop a selection the person is making while the page redraws.
-        if context.coordinator.shown != text.string {
+        // drop a selection the person is making while the page redraws. A line
+        // newly matched changes how the words look, not the words.
+        // Compared with what was last set, not what the view hands back: the
+        // view adds attributes of its own, so its copy never equals ours.
+        if context.coordinator.shown != text.string || !(context.coordinator.applied?.isEqual(to: text) ?? false) {
             view.attributedText = text
             context.coordinator.shown = text.string
+            context.coordinator.applied = text
         }
     }
 
@@ -172,10 +192,24 @@ struct DeckTextView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
         var onAsk: (String) -> Void
+        var onTap: ((String) -> Void)?
         var shown = ""
+        var applied: NSAttributedString?
 
-        init(onAsk: @escaping (String) -> Void) {
+        init(onAsk: @escaping (String) -> Void, onTap: ((String) -> Void)?) {
             self.onAsk = onAsk
+            self.onTap = onTap
+        }
+
+        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+            guard case .link(let url) = textItem.content, url.scheme == "marble-deck-line" else { return defaultAction }
+            let key = url.absoluteString.dropFirst("marble-deck-line:".count).removingPercentEncoding ?? ""
+            return UIAction { [weak self] _ in self?.onTap?(String(key)) }
+        }
+
+        func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
+            if case .link(let url) = textItem.content, url.scheme == "marble-deck-line" { return nil }
+            return UITextItem.MenuConfiguration(menu: defaultMenu)
         }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {

@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Marble
 
 /// The deck: how a page's description decodes, how its cards fall into
@@ -94,6 +95,41 @@ final class DeckTests: XCTestCase {
         let json = #"[{"k":"text","key":"a","t":"The workflow","small":true},{"k":"text","key":"b","t":"Set up","h":4},{"k":"list","key":"c","ordered":true,"items":[{"key":"d","t":"Load the data"},{"key":"e","t":"Relax it"}]}]"#
         let nodes = try JSONDecoder().decode([PageNode].self, from: Data(json.utf8))
         XCTAssertEqual(deckPlainText(nodes), "The workflow\n\nSet up\n1. Load the data\n2. Relax it")
+    }
+
+    func testThePageCanOrderTheButtons() throws {
+        // Step 0 puts "In full" and "Not at all" at the thumb's end.
+        let ordered = json.replacingOccurrences(of: #""ramp":[2,3],"#, with: #""ramp":[2,3],"order":["part","unsure","none","full"],"#)
+        let keys = DeckKeys(try JSONDecoder().decode(PageNode.self, from: Data(ordered.utf8)))
+        XCTAssertEqual(keys.keys.map(\.choice.v), ["part", "unsure", "none", "full"])
+        XCTAssertEqual(keys.byWay[.left]?.choice.v, "none", "the swipes stay as they were")
+        let partial = json.replacingOccurrences(of: #""ramp":[2,3],"#, with: #""ramp":[2,3],"order":["full"],"#)
+        XCTAssertEqual(DeckKeys(try JSONDecoder().decode(PageNode.self, from: Data(partial.utf8))).keys.map(\.choice.v), ["full", "none", "part", "unsure"], "answers the page leaves out follow in the thumb's order")
+    }
+
+    func testACardCarriesTheLinesItIsMatchedTo() throws {
+        let picked = json.replacingOccurrences(of: #"{"key":"m:c2","g":0,"t":"Second"}"#, with: #"{"key":"m:c2","g":0,"t":"Second","p":["3","5"]}"#)
+        let deck = try JSONDecoder().decode(PageNode.self, from: Data(picked.utf8))
+        XCTAssertEqual(deck.cards?[1].p, ["3", "5"])
+        XCTAssertNil(deck.cards?[0].p)
+    }
+
+    @MainActor
+    func testAContextLineKeepsItsNumberAndCanBeTapped() throws {
+        // The second phase starts at task 3: its lines say 3 and 4, not 1 and 2.
+        let json = #"[{"k":"text","key":"b","t":"Choose the settings","h":4},{"k":"list","key":"c","ordered":true,"items":[{"key":"m:d","t":"Set the relaxation","value":"3","press":true},{"key":"e","t":"Set the phonons","value":"4"}]}]"#
+        let nodes = try JSONDecoder().decode([PageNode].self, from: Data(json.utf8))
+        let reading = try XCTUnwrap(deckReading(nodes, theme: .drive, picked: ["3"]))
+        XCTAssertEqual(reading.string, "Choose the settings\n3.\tSet the relaxation\n4.\tSet the phonons")
+        let at = (reading.string as NSString).range(of: "Set the relaxation").location
+        let link = reading.attribute(.link, at: at, effectiveRange: nil) as? URL
+        XCTAssertEqual(link?.absoluteString, "marble-deck-line:m%3Ad", "a line that is a button can be tapped")
+        let other = (reading.string as NSString).range(of: "Set the phonons").location
+        XCTAssertNil(reading.attribute(.link, at: other, effectiveRange: nil), "a plain line cannot")
+        let matched = reading.attribute(.foregroundColor, at: at, effectiveRange: nil) as? UIColor
+        let plain = reading.attribute(.foregroundColor, at: other, effectiveRange: nil) as? UIColor
+        XCTAssertNotEqual(matched, plain, "the line the card is matched to is set apart")
+        XCTAssertEqual(deckPlainText(nodes), "Choose the settings\n3. Set the relaxation\n4. Set the phonons")
     }
 
     func testADragAnswersOnlyFarEnoughOrFastEnough() {

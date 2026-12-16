@@ -170,6 +170,8 @@ final class PageNode: Decodable, Identifiable {
     let swipe: [String: String]?
     /// Sprint lengths, in cards.
     let ramp: [Int]?
+    /// The answer buttons left to right, by value, when the page sets it.
+    let order: [String]?
     let groups: [DeckGroup]?
     let cards: [DeckCard]?
 
@@ -209,6 +211,8 @@ struct DeckCard: Decodable, Hashable, Identifiable {
     let t: String
     let s: [DeckLine]?
     let v: String?
+    /// The context lines this card is matched to, by their numbers.
+    let p: [String]?
     var id: String { key }
 }
 
