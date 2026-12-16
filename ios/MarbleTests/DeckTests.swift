@@ -74,6 +74,28 @@ final class DeckTests: XCTestCase {
         XCTAssertNil(plan.nextOpen(after: 3) { _ in true })
     }
 
+    func testAQuestionCarriesTheCardAsPastedTextInFrontOfTheWords() throws {
+        let deck = try node()
+        let card = try XCTUnwrap(deck.cards?.first)
+        let topic = DeckAskTopic(page: "Step 0 human rating", question: "Is this step in the workflow?", noun: "step", card: card, group: "One", workflow: "Phase\n1. Load the data", selected: "first")
+        let prompt = DeckAskPrompt.build(question: "What does relax mean here?", topic: topic)
+        XCTAssertTrue(prompt.hasPrefix("<pasted-text index=\"1\""), "the context rides first, as the composer pastes it")
+        XCTAssertTrue(prompt.hasSuffix("What does relax mean here?"), "the question is the words after it")
+        XCTAssertTrue(prompt.contains("The step: First"))
+        XCTAssertTrue(prompt.contains("“A quote.”"))
+        XCTAssertTrue(prompt.contains("The words I picked out: “first”"))
+        XCTAssertTrue(prompt.contains("One, what it is judged against:\nPhase\n1. Load the data"))
+        let shown = SentMessage.parse(prompt)
+        XCTAssertEqual(shown.text, "What does relax mean here?", "the chat shows the question alone")
+        XCTAssertEqual(shown.pasted, 1)
+    }
+
+    func testAContextReadsAsPlainLines() throws {
+        let json = #"[{"k":"text","key":"a","t":"The workflow","small":true},{"k":"text","key":"b","t":"Set up","h":4},{"k":"list","key":"c","ordered":true,"items":[{"key":"d","t":"Load the data"},{"key":"e","t":"Relax it"}]}]"#
+        let nodes = try JSONDecoder().decode([PageNode].self, from: Data(json.utf8))
+        XCTAssertEqual(deckPlainText(nodes), "The workflow\n\nSet up\n1. Load the data\n2. Relax it")
+    }
+
     func testADragAnswersOnlyFarEnoughOrFastEnough() {
         let mapped: Set<DeckWay> = [.right, .left, .up]
         XCTAssertNil(DeckSwipe.decide(CGSize(width: 60, height: 4), predicted: CGSize(width: 90, height: 4), mapped: mapped), "a short slow drag springs back")

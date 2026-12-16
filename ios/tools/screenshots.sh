@@ -30,7 +30,7 @@ xcrun simctl install "$UDID" "$APP"
 # and let it settle before any picture is taken.
 xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:Groceries" >/dev/null
 sleep 25
-SCREENS=${SCREENS:-"signin signin:passkey glance glance:lock game game:island drive drive:recent today story story@1 story@3 story@6 story@8 today:sky folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Notebook note write doc:Garden%20Board doc:Bike%20Hire doc:Sprint%20Board doc:Launch%20Plan drag:Launch%20Plan lane:Launch%20Plan doc:Studio%20Week doc:Garden%20Log doc:Rating%20Deck deck:Rating%20Deck deckdrag:Rating%20Deck deckplay:Rating%20Deck web:Groceries agents@grid agents@one agents@list chat:c1 chat:c2 chat:c3 projects project:Kyoto%20trip board:agents-ask-and-work.model board:agents-many.model board:agents-focus-three board-large:agents-ask-and-work.model board:drive-morning.model board-large:drive-before-talk.model"}
+SCREENS=${SCREENS:-"signin signin:passkey glance glance:lock game game:island drive drive:recent today story story@1 story@3 story@6 story@8 today:sky folder:Home doc:Groceries tap:m:g0b2,m:g0s2 doc:Kyoto%20Trip doc:Reading%20Notes doc:Notebook note write doc:Garden%20Board doc:Bike%20Hire doc:Sprint%20Board doc:Launch%20Plan drag:Launch%20Plan lane:Launch%20Plan doc:Studio%20Week doc:Garden%20Log doc:Rating%20Deck deck:Rating%20Deck deckdrag:Rating%20Deck deckplay:Rating%20Deck deckask:Rating%20Deck web:Groceries agents@grid agents@one agents@list chat:c1 chat:c2 chat:c3 projects project:Kyoto%20trip board:agents-ask-and-work.model board:agents-many.model board:agents-focus-three board-large:agents-ask-and-work.model board:drive-morning.model board-large:drive-before-talk.model"}
 # What `write` types into Field Notes, through the native text view: ⏎ is a
 # return, ⌫ the delete key.
 WRITE=${WRITE:-"⏎Low tide again -> Saturday⏎- Bring the hand lens⏎[] Count the sea starz⌫s"}
@@ -77,6 +77,10 @@ for scheme in light dark; do
       # The first card held part of the way right: the answer it would get.
       xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:${screen#deckdrag:}" -MarbleDeck open -MarbleDeckHold "${DECKHOLD:-right}" >/dev/null
       wait=$(( ${WAIT:-7} + 4 ))
+    elif [ "${screen%%:*}" = deckask ]; then
+      # The question sheet opened on the first card.
+      xcrun simctl launch "$UDID" "$BUNDLE" -MarbleDemo YES -MarbleScreen "doc:${screen#deckask:}" -MarbleDeck open -MarbleDeckAsk open >/dev/null
+      wait=$(( ${WAIT:-7} + 5 ))
     elif [ "${screen%%:*}" = deckplay ]; then
       # Answers given through the deck, one after another, to the end of the
       # first sprint; app.log says what the page made of them.

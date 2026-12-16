@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import UIKit
 
 // A deck: a page that asks the same question of many things (is this step in
 // the workflow, keep this photo, does this row match) says so on one element
@@ -254,7 +255,7 @@ struct DeckLauncher: View {
     private func detail(rated: Int, sprint: Int?, plan: DeckPlan, cards: [DeckCard]) -> String {
         let keys = DeckKeys(node)
         let ways = [DeckWay.right, .left, .up].compactMap { way in keys.byWay[way].map { "\(way.rawValue) for \($0.choice.t.lowercased())" } }
-        let swipes = ways.isEmpty ? "" : "Swipe " + ways.joined(separator: ", ") + "."
+        let swipes = (ways.isEmpty ? "" : "Swipe " + ways.joined(separator: ", ") + ". ") + "Swipe down, or select words, to ask what something means."
         if node.ready != true { return "Getting the \(noun)s ready on the page…" }
         if rated == plan.count { return "Every answer is saved in the page. You can look through them again." }
         if rated == 0 {
@@ -331,6 +332,17 @@ struct DeckScreen: View {
     enum Local: Equatable { case set(String), cleared }
     struct Step: Equatable { let index: Int; let way: DeckWay }
     struct NoteTarget: Identifiable { let key: String; let title: String; let text: String; let ph: String; var id: String { key } }
+    /// What the sheet over the deck holds: a group's note, or a question.
+    enum Sheet: Identifiable {
+        case note(NoteTarget)
+        case ask(DeckAskTopic)
+        var id: String {
+            switch self {
+            case .note(let target): return "note-" + target.key
+            case .ask(let topic): return "ask-" + topic.card.key + (topic.selected ?? "")
+            }
+        }
+    }
 
     @State private var index = 0
     @State private var stage: Stage = .card
@@ -345,7 +357,7 @@ struct DeckScreen: View {
     @State private var answers = 0
     @State private var contexts: [String: [PageNode]] = [:]
     @State private var asked: Set<String> = []
-    @State private var noting: NoteTarget?
+    @State private var sheet: Sheet?
 
     private var deck: PageNode? { engine.tree.flatMap { findDeck(key, in: $0.nodes) } }
 
@@ -370,9 +382,15 @@ struct DeckScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: armed) { _, now in now != nil }
         .sensoryFeedback(.impact(weight: .medium), trigger: answers)
         .sensoryFeedback(.success, trigger: stage) { _, now in now != .card }
-        .sheet(item: $noting) { target in
-            DeckNoteSheet(target: target) { text in engine.type(target.key, text) }
-                .environment(\.docTheme, theme)
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .note(let target):
+                DeckNoteSheet(target: target) { text in engine.type(target.key, text) }
+                    .environment(\.docTheme, theme)
+            case .ask(let topic):
+                DeckAskSheet(topic: topic, path: engine.path)
+                    .environment(\.docTheme, theme)
+            }
         }
     }
 
@@ -398,6 +416,7 @@ struct DeckScreen: View {
                     reduceMotion: reduceMotion,
                     hold: engine.isDemo ? UserDefaults.standard.string(forKey: "MarbleDeckHold").flatMap(DeckWay.init(rawValue:)) : nil,
                     onArmed: { armed = $0 },
+                    onAsk: { sheet = .ask(topic(deck, card: cards[at], selected: nil)) },
                     onCommit: { way, from in
                         guard let key = keys.byWay[way] else { return }
                         commit(key.choice.v, way: way, from: from, deck: deck, cards: cards, plan: plan, keys: keys)
@@ -417,6 +436,13 @@ struct DeckScreen: View {
         .onChange(of: engine.revision) { prune(cards) }
         .task(id: "\(index)-\(stage == .card)") { prefetch(deck, cards) }
         .task { await play(deck, cards, plan: plan, keys: keys) }
+        .task {
+            // The sample drive can open the question sheet on the first card
+            // (`-MarbleDeckAsk open`), for CI's picture of it.
+            guard engine.isDemo, UserDefaults.standard.string(forKey: "MarbleDeckAsk") != nil else { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if stage == .card, cards.indices.contains(index) { sheet = .ask(topic(deck, card: cards[index], selected: nil)) }
+        }
     }
 
     private var closeButton: some View {
@@ -464,6 +490,22 @@ struct DeckScreen: View {
         .padding(.bottom, Space.s)
     }
 
+    /// A question about a card, with what it is judged against.
+    private func topic(_ deck: PageNode, card: DeckCard, selected: String?) -> DeckAskTopic {
+        let groups = deck.groups ?? []
+        let group = groups.indices.contains(card.g) ? groups[card.g] : nil
+        let workflow = group.flatMap { contexts[$0.key] }.map(deckPlainText) ?? ""
+        return DeckAskTopic(
+            page: engine.tree?.title ?? "",
+            question: deck.t ?? "",
+            noun: deck.noun ?? "card",
+            card: card,
+            group: group?.t ?? "",
+            workflow: workflow,
+            selected: selected
+        )
+    }
+
     private func shownSprint(_ plan: DeckPlan, at: Int) -> Int {
         switch stage {
         case .done: return max(0, plan.sprints.count - 1)
@@ -490,10 +532,23 @@ struct DeckScreen: View {
                     }
                 }
                 Spacer(minLength: 0)
+                Button {
+                    sheet = .ask(topic(deck, card: card, selected: nil))
+                } label: {
+                    Image(systemName: "questionmark.bubble")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 40, height: 40)
+                        .background(theme.line.opacity(0.7), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ask about this \(deck.noun ?? "card")")
+                .accessibilityIdentifier("deck-ask-open")
                 if let group, let nk = group.nk {
                     let has = !(group.nt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button {
-                        noting = NoteTarget(key: nk, title: group.t, text: group.nt ?? "", ph: group.ph ?? "")
+                        sheet = .note(NoteTarget(key: nk, title: group.t, text: group.nt ?? "", ph: group.ph ?? ""))
                     } label: {
                         Image(systemName: has ? "note.text" : "square.and.pencil")
                             .font(.body.weight(.medium))
@@ -509,7 +564,13 @@ struct DeckScreen: View {
             .padding(.horizontal, Space.page)
             .padding(.bottom, Space.s)
             ZStack {
-                if let group {
+                if let group, let nodes = contexts[group.key], let reading = deckReading(nodes, theme: theme) {
+                    DeckTextView(text: reading, inset: UIEdgeInsets(top: 0, left: Space.page, bottom: Space.l, right: Space.page)) { words in
+                        sheet = .ask(topic(deck, card: card, selected: words))
+                    }
+                    .id(group.key)
+                    .transition(.opacity)
+                } else if let group {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Space.s) {
                             if let nodes = contexts[group.key] {
@@ -852,6 +913,8 @@ struct DeckCardStack: View {
     /// (`-MarbleDeckHold right`), for CI's picture of a drag.
     var hold: DeckWay? = nil
     let onArmed: (DeckWay?) -> Void
+    /// A pull down asks about the card, where down gives no answer.
+    var onAsk: (() -> Void)? = nil
     let onCommit: (DeckWay, CGSize) -> Void
 
     @State private var drag: CGSize = .zero
@@ -859,11 +922,14 @@ struct DeckCardStack: View {
     @State private var expanded = false
 
     private var mapped: Set<DeckWay> { keys.mapped }
+    /// The ways a card can be pulled: its answers, and down to ask.
+    private var pulls: Set<DeckWay> { onAsk != nil && keys.byWay[.down] == nil ? mapped.union([.down]) : mapped }
+    private func words(_ way: DeckWay) -> String? { keys.byWay[way]?.choice.t ?? (way == .down && onAsk != nil ? "Ask" : nil) }
 
     var body: some View {
-        let lead = DeckSwipe.progress(drag, mapped: mapped)
-        let lift = min(1, max(abs(drag.width), abs(drag.height)) / 150)
-        let stamp = lead.flatMap { p in keys.byWay[p.0].map { DeckStamp(words: $0.choice.t, way: p.0, amount: p.1) } }
+        let lead = DeckSwipe.progress(drag, mapped: pulls)
+        let lift = keys.byWay[lead?.0 ?? .down] == nil ? 0 : min(1, max(abs(drag.width), abs(drag.height)) / 150)
+        let stamp = lead.flatMap { p in words(p.0).map { DeckStamp(words: $0, way: p.0, amount: p.1) } }
         // A card comes in from under the last one, or back from where it went.
         let entry: AnyTransition = reduceMotion ? .opacity : (arrival.map { AnyTransition.offset($0.from) } ?? .scale(scale: 0.95).combined(with: .opacity))
         DeckCardFace(face: face, expanded: expanded, stamp: stamp)
@@ -877,6 +943,9 @@ struct DeckCardStack: View {
                 ForEach(keys.keys) { key in
                     Button(key.choice.t) { onCommit(key.throwWay, .zero) }
                 }
+                if let onAsk {
+                    Button("Ask about this") { onAsk() }
+                }
             }
             .id(face.card.key)
             .transition(.asymmetric(insertion: entry, removal: .identity))
@@ -887,18 +956,27 @@ struct DeckCardStack: View {
                     .onChanged { value in
                         var t = value.translation
                         // A way with no answer gives a little and springs back.
-                        if let way = DeckSwipe.way(t), !mapped.contains(way) {
+                        if let way = DeckSwipe.way(t), !pulls.contains(way) {
                             if way == .down || way == .up { t.height *= 0.3 } else { t.width *= 0.3 }
+                        } else if DeckSwipe.way(t) == .down, keys.byWay[.down] == nil {
+                            // Asking pulls the card down only so far: it is not thrown.
+                            t.height = min(t.height, 150 + (t.height - 150) * 0.25)
                         }
                         drag = t
-                        let now = DeckSwipe.progress(t, mapped: mapped).flatMap { $0.1 >= 1 ? $0.0 : nil }
+                        let now = DeckSwipe.progress(t, mapped: pulls).flatMap { $0.1 >= 1 ? $0.0 : nil }
                         if now != armed {
                             armed = now
                             onArmed(now)
                         }
                     }
                     .onEnded { value in
-                        if let way = DeckSwipe.decide(value.translation, predicted: value.predictedEndTranslation, mapped: mapped) {
+                        if let way = DeckSwipe.decide(value.translation, predicted: value.predictedEndTranslation, mapped: pulls), keys.byWay[way] == nil {
+                            // Down asks: the card settles back and the question opens.
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { drag = .zero }
+                            armed = nil
+                            onArmed(nil)
+                            onAsk?()
+                        } else if let way = DeckSwipe.decide(value.translation, predicted: value.predictedEndTranslation, mapped: mapped) {
                             let from = drag
                             var quiet = Transaction()
                             quiet.disablesAnimations = true
