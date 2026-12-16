@@ -153,14 +153,18 @@
     if (!fit) return;
     const flow = flowOf(fit);
     const list = flow.filter((e) => e.matches('aside.note'));
-    if (!list.length || !desk.matches) {
+    // The host's say on the margin (chat-visual): "inline" puts the notes
+    // between the paragraphs; "room" gives them a margin outside the column,
+    // where nothing that runs the column's width can meet them.
+    const margin = doc.documentElement.getAttribute('data-margin') || '';
+    if (!list.length || !desk.matches || margin === 'inline') {
       if (fit.hasAttribute('data-kit-notes')) fit.removeAttribute('data-kit-notes');
       if (lastNotes) { lastNotes = ''; lastShape = ''; noteSheet.textContent = ''; }
       return;
     }
     // Only when the page's shape has changed: every write here is a change
     // the records runtime sees, and it redraws on each one.
-    const shape = fit.clientWidth + ':' + flow.map((e) => e.offsetHeight).join(',');
+    const shape = margin + ':' + fit.clientWidth + ':' + flow.map((e) => e.offsetHeight).join(',');
     if (shape === lastShape && lastNotes) return;
     lastShape = shape;
     const mark = (el, name, v) => { if (el.getAttribute(name) !== v) el.setAttribute(name, v); };
@@ -181,13 +185,13 @@
         let at;
         // Beside a part that runs the full width there is no margin to sit in:
         // the note goes just under it instead.
-        if (t >= 0) at = flow[t].matches(WIDE) ? topOf(flow[t]) + flow[t].offsetHeight + 8 : topOf(flow[t]);
+        if (t >= 0) at = flow[t].matches(WIDE) && margin !== 'room' ? topOf(flow[t]) + flow[t].offsetHeight + 8 : topOf(flow[t]);
         else { let u = i + 1; while (u < flow.length && flow[u].matches('aside.note')) u++; at = u < flow.length ? topOf(flow[u]) : 0; }
         const top = Math.max(Math.round(at), floor);
         rules.push(`.marble-fit[data-kit-notes] aside.note[data-kit-n="${el.getAttribute('data-kit-n')}"] { top: ${top}px; }`);
         noteSheet.textContent = rules.join('\n');
         floor = top + el.offsetHeight + 14;
-      } else if (el.hasAttribute('data-kit-w')) {
+      } else if (margin !== 'room' && el.hasAttribute('data-kit-w')) {
         const top = topOf(el);
         if (top < floor) {
           const m = parseFloat(getComputedStyle(el).marginTop) || 0;

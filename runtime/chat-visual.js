@@ -267,7 +267,7 @@ const BRIDGE = `
       const height = Math.ceil(fit.getBoundingClientRect().height);
       const asked = wantOf();
       const want = Math.max(wanted, asked.want);
-      if (asked.want >= wanted) hang = asked.hang;
+      if (!hang && asked.want >= wanted) hang = asked.hang;
       if (height > 0 && (height !== last || want !== wanted)) {
         last = height;
         wanted = want;
@@ -305,6 +305,21 @@ const BRIDGE = `
         if (typeof event.data.dark === 'boolean') document.documentElement.style.colorScheme = event.data.dark ? 'dark' : 'light';
       }
       if (event.data.what === 'answered') document.documentElement.dataset.answered = '';
+      // The host's answer to notes asking for room: a margin of its own beside
+      // the column (px, with the column's width), or none, so the notes go in
+      // between paragraphs and the column keeps its width either way.
+      if (event.data.what === 'margin') {
+        const root = document.documentElement;
+        const px = Number(event.data.px) || 0;
+        const col = Number(event.data.col) || 0;
+        root.setAttribute('data-margin', px > 0 ? 'room' : 'inline');
+        if (px > 0) {
+          root.style.setProperty('--note-room', px + 'px');
+          root.style.setProperty('--col-w', col + 'px');
+        }
+        dispatchEvent(new Event('resize'));
+        measure();
+      }
       // A picture the host fetched through the drive (holdPictures): shown
       // from its bytes, or, when the drive would not give it, an error the
       // page kit answers by taking the empty box away. Kept by address, so a
@@ -833,6 +848,25 @@ img.failed, figure.failed { display: none !important; }
 .item > .acts { margin-top: .3rem; }
 figure img:not(.thumb) { display: block; max-width: 100%; height: auto; border-radius: 12px; }
 figure.beside > figure.photo, figure.beside figure.photo { margin: 0; }
+/* Margin notes in the host's whitespace. With data-margin="room" the host has
+   widened the frame by --note-room past the column (--col-w): the reading
+   column keeps the width and left edge it had, and the notes sit in the room
+   to its right. With "inline" there was no room: the notes go between the
+   paragraphs, as on a phone, and the column keeps its full width. */
+:root[data-margin="room"] { --pad-x: clamp(2px, calc(var(--col-w) * .035), 30px); }
+:root[data-margin="room"] .marble-fit { padding-left: var(--pad-x) !important; padding-right: 0 !important; }
+:root[data-margin="room"] .marble-fit > :not(aside.note, figure.beside, div.kit-page, style, script),
+:root[data-margin="room"] .marble-fit > div.kit-page > :not(aside.note, figure.beside, style, script),
+:root[data-margin="room"] .marble-fit figure.beside:not(.left) { margin-right: calc(var(--note-room) + var(--pad-x)) !important; }
+:root[data-margin="room"] .marble-fit figure.beside { width: calc((var(--col-w) - 2 * var(--pad-x)) * .46) !important; }
+:root[data-margin="room"] .marble-fit aside.note { width: calc(var(--note-room) - .25rem) !important; margin-left: 0 !important; margin-right: 0 !important; }
+:root[data-margin="inline"] .marble-fit > :not(aside.note, figure.beside, div.kit-page, style, script),
+:root[data-margin="inline"] .marble-fit > div.kit-page > :not(aside.note, figure.beside, style, script) { margin-right: 0 !important; }
+:root[data-margin="inline"] .marble-fit figure.beside { width: 46% !important; }
+:root[data-margin="inline"] .marble-fit figure.beside:not(.left) { margin-right: 0 !important; }
+:root[data-margin] .marble-fit figure.beside.left { margin-right: 1.5em !important; }
+:root[data-margin="inline"] .marble-fit aside.note { position: static !important; float: none !important; width: auto !important; margin: -.35em 0 .9em !important; padding: 0; border: 0; background: none; font-size: 12.5px; }
+:root[data-margin="inline"] .marble-fit aside.note :is(b, strong) { display: inline; margin: 0 .35em 0 0; }
 `;
 
 // A drawing is never blown up past half again the size it was drawn at: a
@@ -1034,11 +1068,9 @@ export const VISUAL_CSS = `
     width: max(100%, var(--visual-w)); max-width: none;
     margin-inline: min(0px, calc((100% - var(--visual-w)) / 2));
   }
-  /* Margin notes: the extra goes into the right margin first, and the page
-     moves left only by what that margin cannot hold. */
-  .visual[data-page][data-want="hang"] {
-    margin-inline: min(0px, calc((var(--visual-room, 100%) - 100%) / 2 - (var(--visual-w) - 100%))) 0;
-  }
+  /* Margin notes alone: the column stays where it is and the page grows to
+     the right by the margin fitRoom found in the whitespace there. */
+  .visual[data-page][data-want="hang"][data-margin] { width: var(--visual-want); margin-inline: 0; }
   .visual-code {
     display: none; margin: 6px 0 0; max-height: 320px; overflow: auto;
     background: var(--paper-2); border-radius: 8px; padding: 10px 12px;
@@ -1142,11 +1174,47 @@ const scrollerOf = (node) => {
   }
   return null;
 };
+const lengthPx = (value) => {
+  const m = /^(-?[\d.]+)(px|rem)?$/.exec(String(value).trim());
+  if (!m) return 0;
+  const n = Number.parseFloat(m[1]);
+  return m[2] === 'rem' ? n * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) : n;
+};
+// Notes are given a margin between these two widths, in rem; with less
+// whitespace than the narrower one they go between the paragraphs instead.
+const NOTE_ROOM = { most: 17, least: 11 };
+/** Margin notes: room for them in the whitespace right of the column, so the
+ *  column itself keeps its width and its place. The frame is told the margin
+ *  (or that there is none) and lays its notes out in it. */
+const giveMargin = (card, scroller, gutter) => {
+  const parent = card.parentElement;
+  if (!parent) return;
+  const ps = getComputedStyle(parent);
+  const pr = parent.getBoundingClientRect();
+  const colLeft = pr.left + (Number.parseFloat(ps.borderLeftWidth) || 0) + (Number.parseFloat(ps.paddingLeft) || 0);
+  const colRight = pr.right - (Number.parseFloat(ps.borderRightWidth) || 0) - (Number.parseFloat(ps.paddingRight) || 0);
+  const sr = scroller.getBoundingClientRect();
+  const roomRight = sr.left + scroller.clientLeft + scroller.clientWidth - gutter;
+  const rem = lengthPx('1rem') || 16;
+  const space = Math.floor(Math.min(roomRight - colRight, NOTE_ROOM.most * rem));
+  const px = space >= NOTE_ROOM.least * rem ? space : 0;
+  const col = Math.round(colRight - colLeft);
+  if (px) {
+    card.style.setProperty('--visual-want', `${col + px}px`);
+    card.dataset.margin = '';
+  } else delete card.dataset.margin;
+  const told = `${px}:${col}`;
+  if (card.dataset.marginTold === told) return;
+  card.dataset.marginTold = told;
+  card.querySelector('iframe.visual-frame')?.contentWindow?.postMessage({ marbleHost: true, what: 'margin', px, col }, '*');
+};
 const fitRoom = (card) => {
-  if (!getComputedStyle(card).getPropertyValue('--visual-gutter').trim()) return;
+  const gutterValue = getComputedStyle(card).getPropertyValue('--visual-gutter').trim();
+  if (!gutterValue) return;
   const scroller = scrollerOf(card);
   if (!scroller) return;
-  card.style.setProperty('--visual-room', `calc(${scroller.clientWidth}px - 2 * var(--visual-gutter))`);
+  if (card.dataset.want === 'hang') giveMargin(card, scroller, lengthPx(gutterValue));
+  else card.style.setProperty('--visual-room', `calc(${scroller.clientWidth}px - 2 * var(--visual-gutter))`);
   if (scrollers.has(scroller) || typeof ResizeObserver !== 'function') return;
   scrollers.add(scroller);
   roomWatch ??= new ResizeObserver((entries) => {
@@ -1164,6 +1232,7 @@ function giveWidth(card, want, hang = false) {
     card.style.removeProperty('--visual-want');
     card.style.removeProperty('--visual-room');
     delete card.dataset.want;
+    delete card.dataset.margin;
   }
 }
 
