@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-marble-id="rd0html"><head data-marble-id="rd0head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Method check</title>
+<style>
+:root{--paper:#fafaf7;--card:#fff;--ink:#111;--muted:#5a5a5a;--line:#e6e2d8;--accent-ink:#738698}
+@media (prefers-color-scheme: dark){:root{--paper:#16181a;--card:#1c1f22;--ink:#e8e6e1;--muted:#a3a7ab;--line:#272c30;--accent-ink:#9dc0dc}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:24px 18px}
+h1{font-size:2rem;margin:0 0 4px}.meta{color:var(--muted);margin:0 0 18px}
+.list{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.group{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.group h3{margin:0 0 6px;font-size:1.05rem}
+.ctx{background:var(--paper);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.ctx h4{margin:6px 0 2px;font-size:.85rem}.ctx ol{margin:0;padding-left:1.6em}.here{color:var(--muted)}
+.cards{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card .step{font-weight:600}.card .doc{color:var(--muted)}.card .quote{display:block;color:var(--muted);font-style:italic;font-size:.85rem}
+.pick{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.pick button{border:1px solid var(--line);background:none;border-radius:4px;padding:4px 8px;font:inherit;font-size:.8rem;color:var(--ink)}
+.pick button[aria-pressed=true]{background:var(--accent-ink);color:#fff;border-color:transparent}
+.note{margin:8px 0 0;min-height:1.4em;border:1px dashed var(--line);border-radius:4px;padding:4px 6px;font-size:.85rem}
+.note:empty::before{content:attr(data-ph);color:var(--muted)}
+</style></head>
+<body data-marble-id="rd0body">
+<h1 data-marble-id="rd0h1">Method check</h1>
+<p class="meta" data-marble-id="rd0meta">Is each step the testers wrote down in the recipe's method? Twelve steps across six recipes.</p>
+<div class="deck" data-marble-id="rd0deck" data-marble-deck="Is this step in the recipe's method?" data-marble-deck-noun="step" data-marble-deck-cards=".list .card" data-marble-deck-group=".group" data-marble-deck-head=".step" data-marble-deck-body=".doc, .quote" data-marble-deck-context=".ctx" data-marble-deck-note=".note" data-marble-deck-choices=".pick button[data-v]" data-marble-deck-answer="data-h" data-marble-deck-swipe="right:full left:none up:part" data-marble-deck-ramp="4 4 4"></div>
+<ol class="list" data-marble-id="rd0list">
+<li class="group" data-marble-id="rd0g1"><h3 data-marble-id="rd0g1h">Recipe 1 of 6</h3>
+<div class="ctx" data-marble-id="rd0g1c"><h4>Make the dough</h4><ol><li>Weigh the flour, water and salt <span class="here">here: 500 g strong flour, 350 g water, 10 g salt</span></li><li>Mix until shaggy and rest for half an hour</li><li>Fold the dough four times, once every half hour</li></ol><h4>Shape and bake</h4><ol><li>Shape into a round and prove overnight in the fridge</li><li>Bake in a lidded pot, 20 minutes covered and 25 open</li></ol></div>
+<ul class="cards" data-marble-id="rd0g1s">
+<li class="card" data-marble-id="rd0c1"><span class="step">Let the dough rest before kneading.</span> <span class="doc">In the notes: rest the mix for 30 minutes.</span><span class="quote">“Leave it alone for half an hour before you touch it again.”</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c2"><span class="step">Bake with steam for the first part of the bake.</span> <span class="doc">In the notes: lid on for the first 20 minutes.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g1n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+<li class="group" data-marble-id="rd0g2"><h3 data-marble-id="rd0g2h">Recipe 2 of 6</h3>
+<div class="ctx" data-marble-id="rd0g2c"><h4>Prepare</h4><ol><li>Toast the spices in a dry pan <span class="here">here: cumin, coriander and fennel seed</span></li><li>Grind them coarsely</li></ol><h4>Cook</h4><ol><li>Soften the onions slowly in oil</li><li>Add the lentils and stock and simmer until soft</li><li>Finish with lemon and the toasted spices</li></ol></div>
+<ul class="cards" data-marble-id="rd0g2s">
+<li class="card" data-marble-id="rd0c3"><span class="step">Season the dish with acid at the end.</span> <span class="doc">In the notes: squeeze of lemon to finish.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c4"><span class="step">Blend half the soup for body.</span> <span class="doc">In the notes: blitz half, stir back in.</span><span class="quote">“Blend about half so it holds together.”</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g2n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+<li class="group" data-marble-id="rd0g3"><h3 data-marble-id="rd0g3h">Recipe 3 of 6</h3>
+<div class="ctx" data-marble-id="rd0g3c"><h4>Cure</h4><ol><li>Mix salt, sugar and dill and pack it round the fish</li><li>Weigh it down and leave for two days, turning once</li></ol><h4>Serve</h4><ol><li>Rinse, pat dry and slice thinly on the angle</li></ol></div>
+<ul class="cards" data-marble-id="rd0g3s">
+<li class="card" data-marble-id="rd0c5"><span class="step">Turn the fish halfway through the cure.</span> <span class="doc">In the notes: flip it after a day.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c6"><span class="step">Smoke the fish lightly before serving.</span> <span class="doc">In the notes: ten minutes of cold smoke.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g3n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+<li class="group" data-marble-id="rd0g4"><h3 data-marble-id="rd0g4h">Recipe 4 of 6</h3>
+<div class="ctx" data-marble-id="rd0g4c"><h4>Batter</h4><ol><li>Whisk eggs and milk, then the flour, until smooth</li><li>Rest the batter for an hour</li></ol><h4>Cook</h4><ol><li>Heat a thin film of butter in the pan</li><li>Pour, tilt, and turn once the edges lift</li></ol></div>
+<ul class="cards" data-marble-id="rd0g4s">
+<li class="card" data-marble-id="rd0c7"><span class="step">Rest the batter before cooking.</span> <span class="doc">In the notes: an hour on the side.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c8"><span class="step">Strain the batter for lumps.</span> <span class="doc">In the notes: through a sieve if lumpy.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g4n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+<li class="group" data-marble-id="rd0g5"><h3 data-marble-id="rd0g5h">Recipe 5 of 6</h3>
+<div class="ctx" data-marble-id="rd0g5c"><h4>Pickle</h4><ol><li>Slice the onions thin</li><li>Pour over hot vinegar with sugar and salt</li><li>Leave for an hour, then jar</li></ol></div>
+<ul class="cards" data-marble-id="rd0g5s">
+<li class="card" data-marble-id="rd0c9"><span class="step">Heat the pickling liquid first.</span> <span class="doc">In the notes: bring the vinegar to a simmer.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c10"><span class="step">Salt the onions to draw out water.</span> <span class="doc">In the notes: salt for twenty minutes, rinse.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g5n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+<li class="group" data-marble-id="rd0g6"><h3 data-marble-id="rd0g6h">Recipe 6 of 6</h3>
+<div class="ctx" data-marble-id="rd0g6c"><h4>Custard</h4><ol><li>Warm the cream with the vanilla</li><li>Whisk the yolks and sugar, pour the cream over</li><li>Bake in a water bath until just set</li></ol><h4>Finish</h4><ol><li>Chill overnight, then burn sugar on top</li></ol></div>
+<ul class="cards" data-marble-id="rd0g6s">
+<li class="card" data-marble-id="rd0c11"><span class="step">Bake the custard gently in water.</span> <span class="doc">In the notes: bain-marie at 150 °C.</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+<li class="card" data-marble-id="rd0c12"><span class="step">Caramelise the top just before serving.</span> <span class="doc">In the notes: torch the sugar at the table.</span><span class="quote">“Burn the sugar only when it is going out.”</span><span class="pick"><button data-v="full">In full</button><button data-v="part">In part</button><button data-v="none">Not at all</button><button data-v="unsure">Can't tell</button></span></li>
+</ul><p class="note" data-marble-id="rd0g6n" data-marble-editable="write" data-ph="A note on this recipe, if anything was hard to call"></p></li>
+</ol>
+<script data-marble-id="rd0js">
+// The demo has no host, so it wires its own answers: a press sets the card's
+// answer (data-h) and presses its button, a second press on the same answer
+// clears it, the way the drive's rating pages do.
+document.querySelectorAll('[data-marble-editable="write"]').forEach(function(el){el.contentEditable='plaintext-only'});
+function paint(card){var v=card.getAttribute('data-h');card.querySelectorAll('.pick button').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===v))})}
+document.querySelectorAll('.card').forEach(paint);
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.pick button');if(!b)return;
+  var card=b.closest('.card'),v=b.getAttribute('data-v');
+  if(card.getAttribute('data-h')===v)card.removeAttribute('data-h');else card.setAttribute('data-h',v);
+  paint(card);
+});
+</script>
+</body></html>

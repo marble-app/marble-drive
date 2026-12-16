@@ -73,10 +73,13 @@
     const tag = el.tagName;
     if ((tag && tag.startsWith('MARBLE-')) || el.hasAttribute('data-marble-native-skip')) return true;
     if (!el.hasAttribute('data-marble-transient')) return false;
-    if (!el.classList.length && !el.id) return true;
+    // A deck's context is drawn by the page's own script into unnamed
+    // transient wrappers; while it is read, those wrappers are the page.
+    if (!el.classList.length && !el.id) return !deckReading;
     for (const name of el.classList) if (name.startsWith('marble-')) return true;
     return false;
   };
+  let deckReading = false;
   const inChrome = (el) => {
     for (let n = el; n && n !== document.body; n = n.parentElement) if (hostChrome(n)) return true;
     return false;
@@ -2191,6 +2194,9 @@
   function walk(el) {
     if (budget <= 0) return null;
     if (SKIP.has(el.tagName) || hostChrome(el) || taken.has(el)) return null;
+    // A deck stands for the cards it names wherever they are, so it is read
+    // even when its own box is empty.
+    if (el.hasAttribute('data-marble-deck')) return deckNode(el);
     const cs = getComputedStyle(el);
     if (!shown(el, cs)) return null;
     budget -= 1;
@@ -2537,6 +2543,166 @@
 
   const tidy = (nodes) => formed(contentsGone(labelled(nodes)));
 
+
+  // ------------------------------------------------------------------ a deck
+  //
+  // A page that asks the same question of many things (rate each step, sort
+  // each photo, keep or drop each row) can say so on one element, and the app
+  // deals the things out as cards to swipe, one at a time, instead of drawing
+  // them as a long page. The element names, by selectors, what the cards are
+  // and the parts the app needs; the page keeps every card where it is and
+  // keeps every answer the way it always does:
+  //
+  //   data-marble-deck="<the question each card answers>"
+  //   data-marble-deck-cards     the cards, in order (from the document)
+  //   data-marble-deck-group     cards that share a context (closest() of a card)
+  //   data-marble-deck-head      a card's own words, its title (inside a card)
+  //   data-marble-deck-body      a card's further lines (inside a card; italic
+  //                              ones are quotes)
+  //   data-marble-deck-context   what a group's cards are judged against
+  //                              (inside a group), read when the app asks
+  //   data-marble-deck-note      a group's writable note (inside a group)
+  //   data-marble-deck-choices   a card's answer buttons (inside a card): their
+  //                              value is data-v, data-marble-value or value,
+  //                              the chosen one aria-pressed="true"
+  //   data-marble-deck-answer    the attribute on a card that holds its answer
+  //   data-marble-deck-swipe     "right:<value> left:<value> up:<value>"
+  //   data-marble-deck-ramp      sprint lengths, in cards: "10 20 30"
+  //   data-marble-deck-noun      what one card is called: "step"
+  //
+  // Answering presses the card's own button (act 'deck'), so the page files it.
+
+  const deckParts = (el) => {
+    const a = (n) => el.getAttribute(`data-marble-deck-${n}`) || '';
+    const safe = (fn, fallback) => {
+      try {
+        return fn();
+      } catch {
+        return fallback;
+      }
+    };
+    return {
+      cards: safe(() => (a('cards') ? [...document.querySelectorAll(a('cards'))] : []), []),
+      a,
+      inside: (root, name) => (a(name) ? safe(() => [...root.querySelectorAll(a(name))], []) : []),
+      groupOf: (card) => (a('group') ? safe(() => card.closest(a('group')), null) : null),
+    };
+  };
+  const choiceValue = (b) => b.getAttribute('data-v') ?? b.getAttribute('data-marble-value') ?? b.value ?? '';
+  const choiceWords = (b) => {
+    const own = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').replace(/\s+/g, ' ').trim();
+    return own || b.getAttribute('aria-label') || plain(b);
+  };
+  const deckOf = (el) => (el?.hasAttribute?.('data-marble-deck') ? el : document.querySelector('[data-marble-deck]'));
+
+  function deckNode(el) {
+    const { cards, a, inside, groupOf } = deckParts(el);
+    const answerAttr = a('answer');
+    const groups = [];
+    const groupAt = new Map();
+    let choices = null;
+    const out = cards.map((card) => {
+      const g = groupOf(card) ?? card;
+      if (!groupAt.has(g)) {
+        groupAt.set(g, groups.length);
+        taken.add(g);
+        const head = g === card ? null : g.querySelector('h1, h2, h3, h4, h5, h6');
+        const note = g === card ? null : inside(g, 'note')[0];
+        const group = { key: keyOf(g), t: head ? plain(head) : '' };
+        if (note) {
+          group.nk = keyOf(note);
+          group.nt = (note.innerText ?? '').replace(/\n$/, '');
+          group.ph = note.getAttribute('data-ph') || '';
+        }
+        groups.push(group);
+      }
+      taken.add(card);
+      const head = inside(card, 'head')[0];
+      const buttons = inside(card, 'choices');
+      if (!choices && buttons.length) choices = buttons.map((b) => ({ v: choiceValue(b), t: choiceWords(b) }));
+      const pressed = buttons.find((b) => b.getAttribute('aria-pressed') === 'true');
+      const v = (answerAttr ? card.getAttribute(answerAttr) : null) ?? (pressed ? choiceValue(pressed) : null);
+      const body = inside(card, 'body').map((b) => {
+        const line = { t: plain(b) };
+        if (getComputedStyle(b).fontStyle === 'italic') line.q = true;
+        return line;
+      }).filter((line) => line.t);
+      const item = { key: keyOf(card), g: groupAt.get(g), t: head ? plain(head) : plain(card).slice(0, 300) };
+      if (body.length) item.s = body;
+      if (v) item.v = v;
+      if (!buttons.length) item.wait = true;
+      return item;
+    });
+    // The list that holds the groups is the deck's now, so the page under it
+    // is not drawn a second time as a long list.
+    const holders = new Set([...groupAt.keys()].map((g) => g.parentElement));
+    if (holders.size === 1) {
+      const holder = [...holders][0];
+      if (holder && holder !== document.body && [...holder.children].every((c) => groupAt.has(c) || SKIP.has(c.tagName))) taken.add(holder);
+    }
+    const swipe = {};
+    for (const part of a('swipe').split(/\s+/)) {
+      const [dir, v] = part.split(':');
+      if (/^(right|left|up|down)$/.test(dir) && v) swipe[dir] = v;
+    }
+    const ramp = a('ramp').split(/\s+/).map(Number).filter((n) => n > 0);
+    budget -= 1;
+    return {
+      k: 'deck',
+      key: keyOf(el),
+      t: el.getAttribute('data-marble-deck') || '',
+      noun: a('noun') || 'card',
+      ready: Boolean(choices) && out.every((c) => !c.wait),
+      choices: choices ?? [],
+      swipe,
+      ramp: ramp.length ? ramp : undefined,
+      groups,
+      cards: out.map(({ wait, ...c }) => c),
+    };
+  }
+
+  /** What a group's cards are judged against, as the app's nodes. */
+  const deckContext = (group) => {
+    const deck = deckOf(null);
+    if (!deck || !group) return [];
+    const ctx = deckParts(deck).inside(group, 'context')[0];
+    if (!ctx) return [];
+    const bcs = getComputedStyle(document.body);
+    base = parseFloat(bcs.fontSize) || 16;
+    inkColour = bcs.color;
+    budget = 3000;
+    deckReading = true;
+    try {
+      return kids(ctx);
+    } finally {
+      deckReading = false;
+    }
+  };
+
+  /** A card answered from the app: its own button pressed, once. The page's
+   * buttons toggle, so a press is only made when it changes the answer; a
+   * null answer presses the chosen one to clear it. */
+  const deckChoose = (card, v) => {
+    const deck = card.closest('[data-marble-deck]') ?? deckOf(null);
+    if (!deck) return false;
+    const { a, inside } = deckParts(deck);
+    const buttons = inside(card, 'choices');
+    if (!buttons.length) return false;
+    const answerAttr = a('answer');
+    const pressed = buttons.find((b) => b.getAttribute('aria-pressed') === 'true');
+    const now = (answerAttr ? card.getAttribute(answerAttr) : null) ?? (pressed ? choiceValue(pressed) : null);
+    if (v == null || v === '') {
+      if (!now) return true;
+      const on = buttons.find((b) => choiceValue(b) === now);
+      if (on) press(on);
+      return true;
+    }
+    if (now === v) return true;
+    const target = buttons.find((b) => choiceValue(b) === v);
+    if (!target) return false;
+    press(target);
+    return true;
+  };
 
   // ------------------------------------------------------------------ a notes app
   //
@@ -3086,6 +3252,14 @@
         }
         return { flow: surface, caret };
       }
+      case 'deck':
+        // A card answered on the phone (see deckChoose).
+        if (!deckChoose(el, value?.v ?? null)) return false;
+        break;
+      case 'deck-context':
+        // What a group's cards are judged against, asked for when the app
+        // deals that group, as JSON the app decodes into nodes.
+        return JSON.stringify(deckContext(el));
       case 'press-in': {
         // A control inside a part, found when it is pressed: a day's row
         // keeps its tick and its pin as transient buttons the page redraws,
