@@ -103,7 +103,12 @@ test('paper says which scheme the frame is in', () => {
 });
 
 test('a frame may say three things, and nothing else', () => {
-  assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'size', height: 240.4 }), { what: 'size', height: 240 });
+  assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'size', height: 240.4 }), { what: 'size', height: 240, want: 0, hang: false });
+  // A page may also ask for a width past the column, and say it is for notes.
+  assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'size', height: 240, want: 1016.2, hang: true }), { what: 'size', height: 240, want: 1016, hang: true });
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'size', height: 240, want: 'wide' }).want, 0);
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'size', height: 240, want: 1e9 }).want, 4000);
+  assert.equal(readVisualMessage({ marbleVisual: true, what: 'size', height: 240, hang: 'yes' }).hang, false);
   assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'answer', text: ' Side by side ' }), { what: 'answer', text: 'Side by side' });
   assert.deepEqual(readVisualMessage({ marbleVisual: true, what: 'draft', text: 'Stacked' }), { what: 'draft', text: 'Stacked' });
 
