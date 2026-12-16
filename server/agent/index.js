@@ -416,7 +416,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
         if (config.guest) return config.cliUsage ? collectUsageFromCli({ env: hostEnv }) : { meters: [] };
         const settings = (await agentStore.settings().catch(() => null)) ?? {};
         const logins = listClaudeAccounts(settings.claudeAccounts)
-          .filter((account) => account.configDir && account.present)
+          .filter((account) => account.configDir && account.present && !account.apiKeyFile)
           .map((account) => ({ id: account.id, label: account.label, credentialsFile: path.join(account.configDir, '.credentials.json') }));
         return collectUsage({ logins });
       },

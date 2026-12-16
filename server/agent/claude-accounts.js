@@ -15,6 +15,13 @@
 // runner holds it out until the reset it named. `paused: true` takes its
 // folders back by hand, so Auto puts them on Personal until it is unpaused; a
 // chat that picked the login by name still uses it.
+//
+// `apiKeyFile` makes a login pay with an Anthropic API key instead of a plan:
+// a file holding the key, or an env file with an ANTHROPIC_API_KEY= line (a
+// lab repo's .env.local, say), read at each turn so a rotated key is picked
+// up. The login still has its own config dir, so its sessions and settings
+// can be shared with the others by symlink. Until the file holds a key the
+// login counts as not here, and Auto leaves its folders on Personal.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,8 +41,10 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
     const configDir = entry?.configDir;
     if (typeof configDir !== 'string' || !path.isAbsolute(configDir)) continue;
     const folders = [entry.folder, ...(Array.isArray(entry.folders) ? entry.folders : [])].map(trimFolder).filter(Boolean);
+    const apiKeyFile = typeof entry.apiKeyFile === 'string' && path.isAbsolute(entry.apiKeyFile) ? entry.apiKeyFile : null;
     const known = byDir.get(configDir);
     if (known) {
+      if (!known.apiKeyFile && apiKeyFile) known.apiKeyFile = apiKeyFile;
       for (const folder of folders) if (!known.folders.includes(folder)) known.folders.push(folder);
       if (entry.paused === true) known.paused = true;
       if (!known.fallback && entry.fallback) known.fallback = slug(entry.fallback) || null;
@@ -50,7 +59,8 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
       label,
       configDir,
       folders,
-      present: Boolean(exists(configDir)),
+      present: Boolean(exists(configDir)) && (!apiKeyFile || Boolean(exists(apiKeyFile))),
+      ...(apiKeyFile ? { apiKeyFile } : {}),
       paused: entry.paused === true,
       fallback: slug(entry.fallback) || null,
     });
@@ -136,6 +146,21 @@ export function limitResetsAt(message, { now = Date.now() } = {}) {
   return when;
 }
 
+/** The key in a login's `apiKeyFile`: the file's one line, or the value of
+ *  its ANTHROPIC_API_KEY= line. Null when there is none to read. */
+export function readApiKey(file, { read = (name) => fs.readFileSync(name, 'utf8') } = {}) {
+  if (typeof file !== 'string' || !file) return null;
+  let text;
+  try {
+    text = String(read(file));
+  } catch {
+    return null;
+  }
+  const line = /^\s*(?:export\s+)?ANTHROPIC_API_KEY\s*=\s*(.*)$/m.exec(text);
+  const value = (line ? line[1] : text).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  return /^sk-ant-[\w-]+$/.test(value) ? value : null;
+}
+
 /** Two logins keep their sessions in one place when their projects folders
  *  are the same folder (the owner symlinked one to the other), so `--resume`
  *  finds a chat's session after it moves between them. */
@@ -159,13 +184,16 @@ export const publicAccount = (account) => ({
   present: account.present !== false,
   paused: account.paused === true,
   fallback: account.fallback ?? null,
+  kind: account.apiKeyFile ? 'key' : 'login',
 });
 
 /** Who a login is signed in as, from Claude Code's own `auth status`: the
  *  email, the organisation and the plan. Nothing secret comes back.
  *  `signedIn` is null when the CLI could not be asked (slow, missing, or
  *  answering in words): not knowing is not being signed out. */
-export async function describeLogin(account, { exec, env = {}, timeout = 15_000 } = {}) {
+export async function describeLogin(account, { exec, env = {}, timeout = 15_000, read } = {}) {
+  // A key has no one signed in and no plan: it is there or it is not.
+  if (account.apiKeyFile) return { signedIn: Boolean(readApiKey(account.apiKeyFile, read ? { read } : {})), email: '', org: '', plan: 'api' };
   const probeEnv = { ...env };
   if (account.configDir) probeEnv.CLAUDE_CONFIG_DIR = account.configDir;
   try {

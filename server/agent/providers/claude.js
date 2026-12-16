@@ -22,7 +22,7 @@ import path from 'node:path';
 
 import { ANSWER_ALLOWED, ANSWER_CLI_TOOLS } from '../answer.js';
 import { CLAUDE_MODES } from '../catalog.js';
-import { claudeLoginFor } from '../claude-accounts.js';
+import { claudeLoginFor, readApiKey } from '../claude-accounts.js';
 import { pickEnv } from '../env.js';
 import { instructionsFor } from '../instructions.js';
 import { PLUGIN_DIR } from '../skills.js';
@@ -375,6 +375,8 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
       if (api && !current.ANTHROPIC_API_KEY) {
         throw new Error('No Claude API key is set — add one in Agents settings, or switch Claude to your login');
       }
+      const loginKey = login?.apiKeyFile ? readApiKey(login.apiKeyFile) : null;
+      if (login?.apiKeyFile && !loginKey) throw new Error(`The ${login.label} account's API key file has no key in it`);
       const onCredit = credit ? creditSettings(current) : null;
       if (credit && !onCredit) throw new Error('This drive has no starter credit. Connect your Claude in Agents settings.');
       // A full turn speaks stream-json: the initialize handshake first (it is
@@ -400,6 +402,9 @@ export function createClaudeProvider({ auth = 'subscription', exec = runCommand,
           ...(onCredit ? { ANTHROPIC_BASE_URL: onCredit.url, ANTHROPIC_API_KEY: onCredit.token } : {}),
           // The folder's own login, and not the default one's token, which the CLI would prefer.
           ...(configDir ? { CLAUDE_CONFIG_DIR: configDir } : {}),
+          // A login that pays with a key: the CLI prefers ANTHROPIC_API_KEY to
+          // any plan signed in under its config dir.
+          ...(loginKey ? { ANTHROPIC_API_KEY: loginKey } : {}),
           ...(!api && !onCredit && !configDir && current.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: current.CLAUDE_CODE_OAUTH_TOKEN } : {}),
         },
         stdin,

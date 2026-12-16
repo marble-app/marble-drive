@@ -190,6 +190,26 @@ test('a folder with its own login runs its turns under that config dir', async (
     'a key pays the same in every folder');
 });
 
+test('a login with an API key file pays with the key, under its own config dir', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-claude-key-'));
+  const keyFile = path.join(dir, '.env.local');
+  await fsp.writeFile(keyFile, '# lab key\nANTHROPIC_API_KEY="sk-ant-api03-lab_KEY-1"\nOTHER=1\n');
+  const accounts = [{ folder: 'Research/Elicitive UI', configDir: dir, label: 'Lab key', apiKeyFile: keyFile, fallback: 'personal' }];
+  const sub = createClaudeProvider({ auth: 'subscription', env: { CLAUDE_CODE_OAUTH_TOKEN: 'tok' } });
+  assert.deepEqual(sub.spawn({ workspace: '/w', prompt: 'x', target: 'Research/Elicitive UI/Scenarios.mrbl', accounts }).env,
+    { CLAUDE_CONFIG_DIR: dir, ANTHROPIC_API_KEY: 'sk-ant-api03-lab_KEY-1' });
+  assert.deepEqual(sub.spawn({ workspace: '/w', prompt: 'x', target: 'Chat.mrbl', accounts }).env, { CLAUDE_CODE_OAUTH_TOKEN: 'tok' },
+    'outside its folder the key is not used');
+  assert.deepEqual(sub.spawn({ workspace: '/w', prompt: 'x', target: 'Research/Elicitive UI/Scenarios.mrbl', accounts: [{ ...accounts[0], paused: true }] }).env,
+    { CLAUDE_CODE_OAUTH_TOKEN: 'tok' }, 'switched off, its folder is back on Personal');
+  await fsp.writeFile(keyFile, 'ANTHROPIC_API_KEY=\n');
+  assert.throws(() => sub.spawn({ workspace: '/w', prompt: 'x', target: 'Research/Elicitive UI/a.mrbl', accounts }), /has no key/,
+    'an emptied key file fails the turn rather than billing the plan under the key login');
+  await fsp.rm(keyFile);
+  assert.deepEqual(sub.spawn({ workspace: '/w', prompt: 'x', target: 'Research/Elicitive UI/a.mrbl', accounts }).env, { CLAUDE_CODE_OAUTH_TOKEN: 'tok' },
+    'a key file this machine lacks leaves the folder on Personal');
+});
+
 test('prepare writes the MCP config privately, with the turn\'s bridge', async () => {
   const workspace = await fsp.mkdtemp(path.join(os.tmpdir(), 'marble-claude-ws-'));
   const mcp = { command: '/usr/bin/node', args: ['/repo/bin/marble-mcp.js'], env: { MARBLE_DRIVE_URL: 'http://127.0.0.1:1', MARBLE_AGENT_TOKEN: 'tok' } };
