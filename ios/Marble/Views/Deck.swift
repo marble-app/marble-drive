@@ -127,7 +127,8 @@ struct DeckPlan: Equatable {
 }
 
 /// A deck's answers as buttons: each with the way that gives it, in the order
-/// a thumb meets them (left, up, right, then the rest).
+/// a thumb meets them (left, up, right, then the rest), or in the page's own
+/// order (data-marble-deck-order) when it names one.
 struct DeckKeys {
     struct Key: Identifiable, Hashable {
         let choice: DeckChoice
@@ -158,7 +159,13 @@ struct DeckKeys {
         }
         let order: [DeckWay?] = [.left, .up, .right, .down]
         let mapped = order.compactMap { way in way.flatMap { byWay[$0] } }
-        keys = mapped + all.filter { $0.way == nil }
+        let thumb = mapped + all.filter { $0.way == nil }
+        if let named = node.order, !named.isEmpty {
+            let placed = named.compactMap { v in thumb.first { $0.choice.v == v } }
+            keys = placed + thumb.filter { key in !placed.contains(key) }
+        } else {
+            keys = thumb
+        }
         self.byWay = byWay
     }
 
@@ -564,10 +571,12 @@ struct DeckScreen: View {
             .padding(.horizontal, Space.page)
             .padding(.bottom, Space.s)
             ZStack {
-                if let group, let nodes = contexts[group.key], let reading = deckReading(nodes, theme: theme) {
-                    DeckTextView(text: reading, inset: UIEdgeInsets(top: 0, left: Space.page, bottom: Space.l, right: Space.page)) { words in
+                if let group, let nodes = contexts[group.key], let reading = deckReading(nodes, theme: theme, picked: Set(card.p ?? [])) {
+                    DeckTextView(text: reading, inset: UIEdgeInsets(top: 0, left: Space.page, bottom: Space.l, right: Space.page), onAsk: { words in
                         sheet = .ask(topic(deck, card: card, selected: words))
-                    }
+                    }, onTap: { line in
+                        pick(line, card: card, group: group.key)
+                    })
                     .id(group.key)
                     .transition(.opacity)
                 } else if let group {
@@ -824,6 +833,18 @@ struct DeckScreen: View {
             }
         }
         if keep != local { local = keep }
+    }
+
+    /// A context line tapped: the page matches it to the card in front (or
+    /// unmatches it), then the context is read again so the line shows what
+    /// the page now says about it.
+    private func pick(_ line: String, card: DeckCard, group: String) {
+        Task {
+            _ = await engine.act(card.key, "deck-pick", line)
+            try? await Task.sleep(for: .milliseconds(250))
+            let raw = await engine.act(group, "deck-context") as? String
+            if let raw, let nodes = try? JSONDecoder().decode([PageNode].self, from: Data(raw.utf8)) { contexts[group] = nodes }
+        }
     }
 
     /// The group in front, and the next two, read from the page ahead of time.

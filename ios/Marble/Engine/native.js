@@ -2343,6 +2343,10 @@
   const listItem = (li) => {
     const box = li.querySelector(':scope > input[type=checkbox], :scope > label > input[type=checkbox], :scope > [data-marble-toggle]');
     const item = { key: keyOf(li) };
+    // A numbered line keeps the number the page gave it (<li value>), and a
+    // line that is a button is pressed when tapped.
+    if (li.parentElement?.tagName === 'OL' && li.getAttribute('value')) item.value = li.getAttribute('value');
+    if (li.getAttribute('role') === 'button') item.press = true;
     if (box) {
       const cs = getComputedStyle(box);
       item.check = control(box, cs);
@@ -2570,6 +2574,13 @@
   //   data-marble-deck-ramp      sprint lengths, in cards: "10 20 30"
   //   data-marble-deck-noun      what one card is called: "step"
   //   data-marble-deck-group-noun what one group is called: "workflow"
+  //   data-marble-deck-order     the answer buttons left to right, by value:
+  //                              "part unsure none full" (the thumb's end last)
+  //   data-marble-deck-picks     the attribute on a card that lists the
+  //                              context lines it is matched to, by number:
+  //                              data-t="3 5". A tap on a context line that is
+  //                              a button presses it with the card in focus
+  //                              (act 'deck-pick'), so the page files the match.
   //
   // Answering presses the card's own button (act 'deck'), so the page files it.
 
@@ -2599,6 +2610,7 @@
   function deckNode(el) {
     const { cards, a, inside, groupOf } = deckParts(el);
     const answerAttr = a('answer');
+    const picksAttr = a('picks');
     const groups = [];
     const groupAt = new Map();
     let choices = null;
@@ -2631,6 +2643,8 @@
       const item = { key: keyOf(card), g: groupAt.get(g), t: head ? plain(head) : plain(card).slice(0, 300) };
       if (body.length) item.s = body;
       if (v) item.v = v;
+      const picks = picksAttr ? (card.getAttribute(picksAttr) || '').split(/\s+/).filter(Boolean) : [];
+      if (picks.length) item.p = picks;
       if (!buttons.length) item.wait = true;
       return item;
     });
@@ -2647,6 +2661,7 @@
       if (/^(right|left|up|down)$/.test(dir) && v) swipe[dir] = v;
     }
     const ramp = a('ramp').split(/\s+/).map(Number).filter((n) => n > 0);
+    const order = a('order').split(/\s+/).filter(Boolean);
     budget -= 1;
     return {
       k: 'deck',
@@ -2658,6 +2673,7 @@
       choices: choices ?? [],
       swipe,
       ramp: ramp.length ? ramp : undefined,
+      order: order.length ? order : undefined,
       groups,
       cards: out.map(({ wait, ...c }) => c),
     };
@@ -3258,6 +3274,16 @@
         // A card answered on the phone (see deckChoose).
         if (!deckChoose(el, value?.v ?? null)) return false;
         break;
+      case 'deck-pick': {
+        // A context line tapped while this card is in front: the card takes
+        // focus first, so the page knows which card the line is matched to,
+        // then the line is pressed and the page files the match.
+        const line = typeof value === 'string' ? elementOf(value) : null;
+        if (!line) return false;
+        el.focus?.({ preventScroll: true });
+        press(line);
+        break;
+      }
       case 'deck-context':
         // What a group's cards are judged against, asked for when the app
         // deals that group, as JSON the app decodes into nodes.
