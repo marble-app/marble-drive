@@ -81,13 +81,67 @@ func deckPlainText(_ nodes: [PageNode]) -> String {
     return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+// MARK: - A word looked for
+
+/// Words not worth looking for in a card's context.
+private let deckStopWords: Set<String> = Set(("the and for with from into its this that then than each are was were has have not but all any can per via " +
+    "use uses used using one two who what when where which while also only more most such their them they there these those " +
+    "our out off over under very just like same some other both own get gets set sets new").split(separator: " ").map(String.init))
+
+/// What a word is looked for as: its stem, so "symmetry" finds "symmetric" too.
+func deckTermStem(_ word: String) -> String {
+    let lower = word.lowercased()
+    let cut = lower.replacingOccurrences(of: "(ations?|ings?|ities|ity|ies|ied|ed|es|s|ic|al|y)$", with: "", options: .regularExpression)
+    return cut.count >= 4 ? cut : lower
+}
+
+/// Whether a word is worth looking for: three letters or more, not a number, not a word every line has.
+func deckTermWorth(_ word: String) -> Bool {
+    word.count >= 3 && !deckStopWords.contains(word.lowercased()) && word.rangeOfCharacter(from: .letters) != nil
+}
+
+/// Where a word's stem starts a word in a text, each to the word's end.
+func deckTermRanges(in text: String, term: String) -> [NSRange] {
+    let stem = NSRegularExpression.escapedPattern(for: deckTermStem(term))
+    guard let re = try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])\(stem)[\\p{L}\\p{N}]*", options: [.caseInsensitive]) else { return [] }
+    return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range)
+}
+
+/// The numbers of a context's list lines that hold a word.
+func deckTermLines(_ nodes: [PageNode], term: String) -> [String] {
+    var out: [String] = []
+    for node in nodes where node.k == "list" {
+        for (i, item) in (node.items ?? []).enumerated() {
+            let t = (item.t ?? item.raw ?? "").marblePlain
+            if !deckTermRanges(in: t, term: term).isEmpty { out.append(item.value ?? String(i + 1)) }
+        }
+    }
+    return out
+}
+
+/// A card's words, each worth looking for a link (`marble-deck-term:`) a tap
+/// hands to the deck, and the word looked for now washed.
+func deckTermText(_ text: String, term: String?, wash: Color) -> AttributedString {
+    var out = AttributedString(text)
+    let stem = term.map(deckTermStem)
+    guard let re = try? NSRegularExpression(pattern: "[\\p{L}\\p{N}][\\p{L}\\p{N}'\u{2019}]*", options: []) else { return out }
+    for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+        guard let r = Range(m.range, in: text), let a = Range(r, in: out) else { continue }
+        let word = String(text[r]).trimmingCharacters(in: CharacterSet(charactersIn: "'\u{2019}"))
+        guard deckTermWorth(word), let url = URL(string: "marble-deck-term:" + (word.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? word)) else { continue }
+        out[a].link = url
+        if let stem, deckTermStem(word).hasPrefix(stem) || stem.hasPrefix(deckTermStem(word)) { out[a].backgroundColor = wash }
+    }
+    return out
+}
+
 /// A context made only of words (headings, lines, lists) as one run of text
 /// that can be selected across, or nil when it holds anything else. A list
 /// line keeps the page's own number, a line that is a button can be tapped
 /// (a `marble-deck-line:` link the text view hands to `onTap`), and the lines
 /// the card in front is matched to (`picked`, by number) are set apart.
 @MainActor
-func deckReading(_ nodes: [PageNode], theme: DocTheme, picked: Set<String> = []) -> NSAttributedString? {
+func deckReading(_ nodes: [PageNode], theme: DocTheme, picked: Set<String> = [], term: String? = nil) -> NSAttributedString? {
     guard !nodes.isEmpty, nodes.allSatisfy({ $0.k == "text" || $0.k == "list" }) else { return nil }
     let out = NSMutableAttributedString()
     let body = UIFont.preferredFont(forTextStyle: .body)
@@ -131,6 +185,10 @@ func deckReading(_ nodes: [PageNode], theme: DocTheme, picked: Set<String> = [])
         }
     }
     while out.string.hasSuffix("\n") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
+    // the word tapped on the card, washed wherever it is in the context
+    if let term {
+        for range in deckTermRanges(in: out.string, term: term) { out.addAttribute(.backgroundColor, value: accent.withAlphaComponent(0.3), range: range) }
+    }
     return out
 }
 
@@ -143,6 +201,8 @@ struct DeckTextView: UIViewRepresentable {
     let onAsk: (String) -> Void
     /// A tapped `marble-deck-line:` link, by the line's key.
     var onTap: ((String) -> Void)? = nil
+    /// Words to bring into view (the first place of a word looked for).
+    var focus: NSRange? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(onAsk: onAsk, onTap: onTap) }
 
@@ -181,6 +241,12 @@ struct DeckTextView: UIViewRepresentable {
             context.coordinator.shown = text.string
             context.coordinator.applied = text
         }
+        if context.coordinator.focused != focus {
+            context.coordinator.focused = focus
+            if let focus, focus.location + focus.length <= view.textStorage.length {
+                DispatchQueue.main.async { view.scrollRangeToVisible(focus) }
+            }
+        }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -195,6 +261,7 @@ struct DeckTextView: UIViewRepresentable {
         var onTap: ((String) -> Void)?
         var shown = ""
         var applied: NSAttributedString?
+        var focused: NSRange?
 
         init(onAsk: @escaping (String) -> Void, onTap: ((String) -> Void)?) {
             self.onAsk = onAsk
