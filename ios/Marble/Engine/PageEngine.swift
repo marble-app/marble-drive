@@ -196,6 +196,9 @@ final class PageEngine {
 
     func press(_ key: String) { Task { await act(key, "press") } }
 
+    /// The page is one of the sample drive's.
+    var isDemo: Bool { client?.isDemo == true }
+
     /// Files a DPML region's ops on the page: applied, filed and recorded
     /// for undo the way the page's own kit does it (`fileDpml` in native.js).
     /// `ops` is their JSON, an array of Marble ops.

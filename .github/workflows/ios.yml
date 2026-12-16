@@ -49,6 +49,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee test.log | tail -40
           # What the boards measured, surface by surface (BoardTests).
           grep -E '^fit ' test.log | sort -u | head -400 || true
+      # A deck answered by hand: real swipes and taps through XCUITest, on the
+      # sample drive's Method check (MarbleUITests/DeckFlowUITests).
+      - name: Deck by hand
+        run: |
+          cd ios
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9] Pro \(|iPhone 2[0-9] Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          set -o pipefail
+          xcodebuild -project Marble.xcodeproj -scheme MarbleFlow -derivedDataPath build-flow -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO -only-testing:MarbleUITests/DeckFlowUITests test 2>&1 | tee flow.log | grep -E "Test Case|error|passed|failed|TEST (SUCCEEDED|FAILED)" | tail -40
       - name: Screenshots
         env:
           SCREENS_WANTED: ${{ github.event.inputs.screens }}
@@ -85,4 +94,5 @@ jobs:
             ios/build.log
             ios/test.log
             ios/release.log
+            ios/flow.log
           if-no-files-found: ignore

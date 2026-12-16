@@ -207,6 +207,8 @@ struct NodeView: View {
             if pageTools == nil { ToolsRow(node: node, engine: engine) }
         case "dpml":
             DPMLRegion(node: node, engine: engine)
+        case "deck":
+            DeckLauncher(node: node, engine: engine)
         case "lanes":
             if node.axis == "y" {
                 DayColumnsBlock(node: node, engine: engine)

@@ -157,7 +157,59 @@ final class PageNode: Decodable, Identifiable {
     let labels: [PlaneLabel]?
     let regions: [PlaneRegion]?
 
+    // a deck (k "deck"): the same question asked of many cards, dealt one at
+    // a time to swipe. `t` is the question. See Deck.swift.
+    /// What one card is called ("step").
+    let noun: String?
+    /// What one group of cards is called ("workflow").
+    let gnoun: String?
+    /// Every card has its answer buttons drawn on the page.
+    let ready: Bool?
+    let choices: [DeckChoice]?
+    /// Which answer each swipe gives: "right", "left", "up", "down".
+    let swipe: [String: String]?
+    /// Sprint lengths, in cards.
+    let ramp: [Int]?
+    let groups: [DeckGroup]?
+    let cards: [DeckCard]?
+
     var isHeading: Bool { (h ?? 0) > 0 }
+}
+
+// MARK: - A deck
+
+/// One answer a deck's cards can take, as the page's button says it.
+struct DeckChoice: Decodable, Hashable {
+    let v: String
+    let t: String
+}
+
+/// Cards that share what they are judged against (a workflow, a photo),
+/// with the group's note when the page keeps one.
+struct DeckGroup: Decodable, Hashable {
+    let key: String
+    let t: String
+    /// The note's element, its words, and what it says when empty.
+    let nk: String?
+    let nt: String?
+    let ph: String?
+}
+
+/// A line under a card's title; `q` when the page sets it as a quote.
+struct DeckLine: Decodable, Hashable {
+    let t: String
+    let q: Bool?
+}
+
+/// One card: its group (an index into the deck's groups), its words, and
+/// its answer on the page.
+struct DeckCard: Decodable, Hashable, Identifiable {
+    let key: String
+    let g: Int
+    let t: String
+    let s: [DeckLine]?
+    let v: String?
+    var id: String { key }
 }
 
 // MARK: - Figures
