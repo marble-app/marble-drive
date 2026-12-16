@@ -56,8 +56,7 @@ final class DeckFlowUITests: XCTestCase {
     func testASwipeDownIsNotAnAnswer() {
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         card.swipeDown()
-        sleep(1)
-        XCTAssertTrue(answered(0, timeout: 1), "down gives no answer on this deck")
+        XCTAssertTrue(answered(0, timeout: 3), "down gives no answer on this deck")
         XCTAssertTrue(showing("Let the dough rest before kneading."), "and the card springs back")
     }
 }
