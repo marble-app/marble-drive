@@ -164,6 +164,7 @@ struct DeckTextView: UIViewRepresentable {
         view.attributedText = text
         view.accessibilityIdentifier = "deck-reading"
         context.coordinator.shown = text.string
+        context.coordinator.applied = text
         return view
     }
 
@@ -173,9 +174,12 @@ struct DeckTextView: UIViewRepresentable {
         // Only new words replace the old: setting the same words again would
         // drop a selection the person is making while the page redraws. A line
         // newly matched changes how the words look, not the words.
-        if context.coordinator.shown != text.string || !(view.attributedText?.isEqual(to: text) ?? false) {
+        // Compared with what was last set, not what the view hands back: the
+        // view adds attributes of its own, so its copy never equals ours.
+        if context.coordinator.shown != text.string || !(context.coordinator.applied?.isEqual(to: text) ?? false) {
             view.attributedText = text
             context.coordinator.shown = text.string
+            context.coordinator.applied = text
         }
     }
 
@@ -190,6 +194,7 @@ struct DeckTextView: UIViewRepresentable {
         var onAsk: (String) -> Void
         var onTap: ((String) -> Void)?
         var shown = ""
+        var applied: NSAttributedString?
 
         init(onAsk: @escaping (String) -> Void, onTap: ((String) -> Void)?) {
             self.onAsk = onAsk
