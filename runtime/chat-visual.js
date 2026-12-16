@@ -1026,8 +1026,9 @@ export const VISUAL_CSS = `
   .visual[data-page] .visual-frame { border: 0; border-radius: 0; background: transparent; max-height: none; }
   .visual[data-page] .visual-pending { height: 64px; border: 0; background: none; place-items: center start; }
   /* A page that asks for more than the column (margin notes, a wide figure, a
-     table) is given it, centred on the column, up to the room the host says
-     it has in --visual-room. A host that does not say keeps it in the column. */
+     table) is given it, centred on the column, up to the transcript's width
+     less the host's --visual-gutter (set as --visual-room by giveWidth). A
+     host that names no gutter keeps it in the column. */
   .visual[data-page][data-want] {
     --visual-w: min(var(--visual-want), var(--visual-room, 100%));
     width: max(100%, var(--visual-w)); max-width: none;
@@ -1129,14 +1130,39 @@ function listen() {
 /** Fill the shell the transcript made: a caption, the frame, the code behind
  *  it, and the wires between the frame and the composer. `view` is the
  *  <marble-conversation> the card is in. */
-/** Give a page card the width its frame asked for (see the bridge). */
+/** Give a page card the width its frame asked for (see the bridge). The room
+ *  it may take is the transcript's own width less the gutter the host keeps
+ *  at each side (--visual-gutter). A host that names no gutter keeps every
+ *  answer in its column. */
+const scrollers = new WeakSet();
+let roomWatch = null;
+const scrollerOf = (node) => {
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  }
+  return null;
+};
+const fitRoom = (card) => {
+  if (!getComputedStyle(card).getPropertyValue('--visual-gutter').trim()) return;
+  const scroller = scrollerOf(card);
+  if (!scroller) return;
+  card.style.setProperty('--visual-room', `calc(${scroller.clientWidth}px - 2 * var(--visual-gutter))`);
+  if (scrollers.has(scroller) || typeof ResizeObserver !== 'function') return;
+  scrollers.add(scroller);
+  roomWatch ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) for (const wide of target.querySelectorAll('.visual[data-want]')) fitRoom(wide);
+  });
+  roomWatch.observe(scroller);
+};
 function giveWidth(card, want, hang = false) {
   if (!card.hasAttribute('data-page')) return;
   if (want > 0) {
     card.style.setProperty('--visual-want', `${want}px`);
     card.dataset.want = hang ? 'hang' : '';
+    fitRoom(card);
   } else {
     card.style.removeProperty('--visual-want');
+    card.style.removeProperty('--visual-room');
     delete card.dataset.want;
   }
 }
