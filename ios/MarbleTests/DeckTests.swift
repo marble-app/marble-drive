@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import SwiftUI
 @testable import Marble
 
 /// The deck: how a page's description decodes, how its cards fall into
@@ -130,6 +131,40 @@ final class DeckTests: XCTestCase {
         let plain = reading.attribute(.foregroundColor, at: other, effectiveRange: nil) as? UIColor
         XCTAssertNotEqual(matched, plain, "the line the card is matched to is set apart")
         XCTAssertEqual(deckPlainText(nodes), "Choose the settings\n3. Set the relaxation\n4. Set the phonons")
+    }
+
+    func testAWordIsLookedForByItsStem() {
+        XCTAssertEqual(deckTermStem("symmetry"), "symmetr")
+        XCTAssertEqual(deckTermStem("Candidates"), "candidat")
+        XCTAssertEqual(deckTermStem("run"), "run", "a short word is looked for whole")
+        let text = "Constrain the symmetry of the candidates; keep symmetric cells"
+        let found = deckTermRanges(in: text, term: "symmetry").map { (text as NSString).substring(with: $0) }
+        XCTAssertEqual(found, ["symmetry", "symmetric"], "each place is washed to the end of its word")
+        XCTAssertTrue(deckTermRanges(in: "asymmetry", term: "symmetry").isEmpty, "only where a word starts")
+        XCTAssertFalse(deckTermWorth("the"))
+        XCTAssertFalse(deckTermWorth("with"))
+        XCTAssertFalse(deckTermWorth("42"))
+        XCTAssertTrue(deckTermWorth("Wyckoff"))
+    }
+
+    func testACardsWordsCanBeTappedAndTheOneLookedForIsWashed() {
+        let text = deckTermText("Relax the cubic parent", term: "relaxed", wash: .yellow)
+        let linked = text.runs.compactMap { run in run.link.map { _ in String(text[run.range].characters) } }
+        XCTAssertEqual(linked, ["Relax", "cubic", "parent"], "the words worth looking for, not \"the\"")
+        let washed = text.runs.compactMap { run in run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self].map { _ in String(text[run.range].characters) } }
+        XCTAssertEqual(washed, ["Relax"])
+    }
+
+    @MainActor
+    func testAWordIsWashedInTheContextAndItsLinesAreNamed() throws {
+        let json = #"[{"k":"text","key":"b","t":"Relax","h":4},{"k":"list","key":"c","ordered":true,"items":[{"key":"d","t":"Relax the cell","value":"5"},{"key":"e","t":"Set the phonons","value":"6"},{"key":"f","t":"Relaxation settings","value":"7"}]}]"#
+        let nodes = try JSONDecoder().decode([PageNode].self, from: Data(json.utf8))
+        XCTAssertEqual(deckTermLines(nodes, term: "relaxed"), ["5", "7"])
+        let reading = try XCTUnwrap(deckReading(nodes, theme: .drive, term: "relax"))
+        let at = (reading.string as NSString).range(of: "Relaxation").location
+        XCTAssertNotNil(reading.attribute(.backgroundColor, at: at, effectiveRange: nil))
+        let other = (reading.string as NSString).range(of: "phonons").location
+        XCTAssertNil(reading.attribute(.backgroundColor, at: other, effectiveRange: nil))
     }
 
     func testADragAnswersOnlyFarEnoughOrFastEnough() {

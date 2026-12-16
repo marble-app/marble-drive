@@ -365,6 +365,8 @@ struct DeckScreen: View {
     @State private var contexts: [String: [PageNode]] = [:]
     @State private var asked: Set<String> = []
     @State private var sheet: Sheet?
+    /// A word tapped on the card in front, looked for in its context.
+    @State private var term: String?
 
     private var deck: PageNode? { engine.tree.flatMap { findDeck(key, in: $0.nodes) } }
 
@@ -424,6 +426,8 @@ struct DeckScreen: View {
                     hold: engine.isDemo ? UserDefaults.standard.string(forKey: "MarbleDeckHold").flatMap(DeckWay.init(rawValue:)) : nil,
                     onArmed: { armed = $0 },
                     onAsk: { sheet = .ask(topic(deck, card: cards[at], selected: nil)) },
+                    term: term,
+                    onTerm: { word in term = term.map(deckTermStem) == deckTermStem(word) ? nil : word },
                     onCommit: { way, from in
                         guard let key = keys.byWay[way] else { return }
                         commit(key.choice.v, way: way, from: from, deck: deck, cards: cards, plan: plan, keys: keys)
@@ -441,6 +445,7 @@ struct DeckScreen: View {
         }
         .onAppear { start(plan, cards, deck: deck) }
         .onChange(of: engine.revision) { prune(cards) }
+        .onChange(of: index) { term = nil }
         .task(id: "\(index)-\(stage == .card)") { prefetch(deck, cards) }
         .task { await play(deck, cards, plan: plan, keys: keys) }
         .task {
@@ -532,7 +537,13 @@ struct DeckScreen: View {
                     Text(group?.t ?? "")
                         .font(.headline)
                         .foregroundStyle(theme.ink)
-                    if mates.count > 1 {
+                    if let term {
+                        let lines = contexts[group?.key ?? ""].map { deckTermLines($0, term: term) } ?? []
+                        Text(lines.isEmpty ? "\u{201C}\(term)\u{201D} is in no task" : "\u{201C}\(term)\u{201D} is in task\(lines.count > 1 ? "s" : "") \(lines.joined(separator: ", "))")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(theme.accent)
+                            .accessibilityIdentifier("deck-term")
+                    } else if mates.count > 1 {
                         Text("\(place) of \(mates.count) \(deck.noun ?? "card")s here")
                             .font(.footnote)
                             .foregroundStyle(theme.muted)
@@ -571,12 +582,12 @@ struct DeckScreen: View {
             .padding(.horizontal, Space.page)
             .padding(.bottom, Space.s)
             ZStack {
-                if let group, let nodes = contexts[group.key], let reading = deckReading(nodes, theme: theme, picked: Set(card.p ?? [])) {
+                if let group, let nodes = contexts[group.key], let reading = deckReading(nodes, theme: theme, picked: Set(card.p ?? []), term: term) {
                     DeckTextView(text: reading, inset: UIEdgeInsets(top: 0, left: Space.page, bottom: Space.l, right: Space.page), onAsk: { words in
                         sheet = .ask(topic(deck, card: card, selected: words))
                     }, onTap: { line in
                         pick(line, card: card, group: group.key)
-                    })
+                    }, focus: term.flatMap { deckTermRanges(in: reading.string, term: $0).first })
                     .id(group.key)
                     .transition(.opacity)
                 } else if let group {
@@ -936,11 +947,17 @@ struct DeckCardStack: View {
     let onArmed: (DeckWay?) -> Void
     /// A pull down asks about the card, where down gives no answer.
     var onAsk: (() -> Void)? = nil
+    /// A word looked for, and a word tapped on the card.
+    var term: String? = nil
+    var onTerm: ((String) -> Void)? = nil
     let onCommit: (DeckWay, CGSize) -> Void
 
     @State private var drag: CGSize = .zero
     @State private var armed: DeckWay?
     @State private var expanded = false
+    /// When a word on the card was last tapped: that tap is the word's, not
+    /// the card's, so it does not also open or close the card.
+    @State private var wordAt = Date.distantPast
 
     private var mapped: Set<DeckWay> { keys.mapped }
     /// The ways a card can be pulled: its answers, and down to ask.
@@ -953,7 +970,7 @@ struct DeckCardStack: View {
         let stamp = lead.flatMap { p in words(p.0).map { DeckStamp(words: $0, way: p.0, amount: p.1) } }
         // A card comes in from under the last one, or back from where it went.
         let entry: AnyTransition = reduceMotion ? .opacity : (arrival.map { AnyTransition.offset($0.from) } ?? .scale(scale: 0.95).combined(with: .opacity))
-        DeckCardFace(face: face, expanded: expanded, stamp: stamp)
+        DeckCardFace(face: face, expanded: expanded, stamp: stamp, term: term, onTerm: onTerm.map { act -> (String) -> Void in { word in wordAt = Date(); act(word) } })
             // The card in front is one element to VoiceOver and to tests, by
             // itself: the card under it and the ones flying off are not part
             // of it, so its frame is the card's own.
@@ -1014,7 +1031,11 @@ struct DeckCardStack: View {
                     }
             )
             .onTapGesture {
-                withAnimation(Motion.settle) { expanded.toggle() }
+                // A word's own tap lands too; wait a moment to tell them apart.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    guard Date().timeIntervalSince(wordAt) > 0.4 else { return }
+                    withAnimation(Motion.settle) { expanded.toggle() }
+                }
             }
             .background(alignment: .bottom) {
                 if let behind {
@@ -1080,7 +1101,15 @@ struct DeckCardFace: View {
     let face: DeckFace
     let expanded: Bool
     let stamp: DeckStamp?
+    /// A word looked for (washed where it is), and where a tapped word goes.
+    var term: String? = nil
+    var onTerm: ((String) -> Void)? = nil
     @Environment(\.docTheme) private var theme
+
+    /// The card's words: each worth looking for can be tapped, when the card can.
+    private func words(_ text: String) -> Text {
+        onTerm == nil ? Text(text) : Text(deckTermText(text, term: term, wash: theme.accent.opacity(0.28)))
+    }
 
     var body: some View {
         let lines = face.card.s ?? []
@@ -1099,21 +1128,29 @@ struct DeckCardFace: View {
                         .background(theme.accent.opacity(0.18), in: Capsule())
                 }
             }
-            Text(face.card.t)
+            words(face.card.t)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(theme.ink)
+                .tint(theme.ink)
                 .lineLimit(expanded ? nil : 5)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line.t)
+                words(line.t)
                     .font(line.q == true ? .callout.italic() : .callout)
                     .foregroundStyle(theme.muted)
+                    .tint(theme.muted)
                     .lineLimit(expanded ? nil : (line.q == true ? 3 : 4))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(Space.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "marble-deck-term" else { return .systemAction }
+            let word = String(url.absoluteString.dropFirst("marble-deck-term:".count)).removingPercentEncoding ?? ""
+            if !word.isEmpty { onTerm?(word) }
+            return .handled
+        })
         .background(theme.card, in: .marble(Radius.float))
         .overlay(RoundedRectangle(cornerRadius: Radius.float, style: .continuous).strokeBorder(theme.line, lineWidth: 0.5))
         .shadow(color: .black.opacity(theme.dark ? 0.35 : 0.08), radius: 14, y: 5)
