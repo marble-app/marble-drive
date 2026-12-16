@@ -259,7 +259,8 @@ struct DeckLauncher: View {
         if rated == plan.count { return "Every answer is saved in the page. You can look through them again." }
         if rated == 0 {
             let sizes = plan.sprints.map(\.count)
-            let lead = sizes.count > 1 ? "\(sizes.count) sprints, from \(sizes.first ?? 0) \(noun)s up to \(sizes.max() ?? 0). " : ""
+            let lo = sizes.first ?? 0, hi = sizes.max() ?? 0
+            let lead = sizes.count < 2 ? "" : lo == hi ? "\(sizes.count) sprints of \(plural(lo, noun)). " : "\(sizes.count) sprints, from \(plural(lo, noun)) up to \(hi). "
             return lead + swipes
         }
         guard let sprint else { return swipes }
