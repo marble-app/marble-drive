@@ -16,6 +16,14 @@
 // folders back by hand, so Auto puts them on Personal until it is unpaused; a
 // chat that picked the login by name still uses it.
 //
+// An entry with `id: 'personal'` and no config dir speaks for Personal itself:
+// its `label` names it, and its `fallback` is where Personal's turns go while
+// Personal is out, so a second plan can back the first:
+//
+//   { id: 'personal', label: 'Ultra', fallback: 'max' }
+//
+// A fallback that is out too hands on to its own fallback, once round.
+//
 // `apiKeyFile` makes a login pay with an Anthropic API key instead of a plan:
 // a file holding the key, or an env file with an ANTHROPIC_API_KEY= line (a
 // lab repo's .env.local, say), read at each turn so a rotated key is picked
@@ -35,10 +43,17 @@ const slug = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g,
 /** Every login, Personal first. `present` is false for a config dir this
  *  machine lacks (the drive moved hosts): it is listed, never used. */
 export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLabel = 'Personal' } = {}) {
-  const personal = { id: PERSONAL, label: personalLabel, configDir: null, folders: [], present: true };
+  const personal = { id: PERSONAL, label: personalLabel, configDir: null, folders: [], present: true, fallback: null };
   const byDir = new Map();
   for (const entry of Array.isArray(entries) ? entries : []) {
     const configDir = entry?.configDir;
+    if (configDir == null && slug(entry?.id) === PERSONAL) {
+      const label = String(entry.label ?? '').trim();
+      if (label) personal.label = label;
+      const fallback = slug(entry.fallback);
+      if (fallback && fallback !== PERSONAL) personal.fallback = fallback;
+      continue;
+    }
     if (typeof configDir !== 'string' || !path.isAbsolute(configDir)) continue;
     const folders = [entry.folder, ...(Array.isArray(entry.folders) ? entry.folders : [])].map(trimFolder).filter(Boolean);
     const apiKeyFile = typeof entry.apiKeyFile === 'string' && path.isAbsolute(entry.apiKeyFile) ? entry.apiKeyFile : null;
@@ -79,12 +94,11 @@ export function claudeLoginFor({ target = null, entries = null, choice = null, o
   const personal = accounts[0];
   const isOut = (account) => Boolean(out && (out instanceof Map || out instanceof Set ? out.has(account.id) : out[account.id]));
   const standIn = (account, how) => {
-    if (account.id === PERSONAL || !account.fallback || !isOut(account)) return { ...account, how };
-    const next = accounts.find((item) => item.id === account.fallback && item.present && item.id !== account.id);
-    if (!next || isOut(next)) return { ...account, how };
-    return { ...next, how: 'fallback', from: account.id, fromLabel: account.label };
+    if (!isOut(account)) return { ...account, how };
+    const next = fallbackFor(accounts, account, isOut);
+    return next ? { ...next, how: 'fallback', from: account.id, fromLabel: account.label } : { ...account, how };
   };
-  if (choice === PERSONAL) return { ...personal, how: 'chosen' };
+  if (choice === PERSONAL) return standIn(personal, 'chosen');
   const picked = choice ? accounts.find((account) => account.id === choice && account.present) : null;
   if (picked) return standIn(picked, 'chosen');
   const doc = typeof target === 'string' ? target.replace(/^\/+/, '') : '';
@@ -99,7 +113,23 @@ export function claudeLoginFor({ target = null, entries = null, choice = null, o
       }
     }
   }
-  return best ? standIn(best, 'folder') : { ...personal, how: 'default' };
+  return standIn(best ?? personal, best ? 'folder' : 'default');
+}
+
+/** Where a turn goes while `account` is out: its fallback, or, when that is
+ *  out too, the fallback's own, never coming back round to one already
+ *  passed. Null when the chain ends on nothing usable. */
+export function fallbackFor(accounts, account, isOut = () => false) {
+  const seen = new Set([account.id]);
+  let at = account;
+  while (at?.fallback && !seen.has(at.fallback)) {
+    seen.add(at.fallback);
+    const next = accounts.find((item) => item.id === at.fallback && item.present);
+    if (!next) return null;
+    if (!isOut(next)) return next;
+    at = next;
+  }
+  return null;
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

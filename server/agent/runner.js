@@ -39,7 +39,7 @@ import {
   usageHandoffDue,
   usageStopped,
 } from './usage-failover.js';
-import { PERSONAL, limitResetsAt, listClaudeAccounts, sharesSessions } from './claude-accounts.js';
+import { fallbackFor, limitResetsAt, listClaudeAccounts, sharesSessions } from './claude-accounts.js';
 
 // What a chat's progress card says, shared with the card itself.
 const words = globalThis.marbleAgentWords;
@@ -1201,7 +1201,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     // their own) is held out until the reset it named, and this turn goes on
     // there instead of to another provider.
     let loginHop = null;
-    if (!lostSession && !creditOut && status === 'failed' && turn.login && turn.login.id !== PERSONAL && usageStopped(error)) {
+    if (!lostSession && !creditOut && status === 'failed' && turn.login && usageStopped(error)) {
       try {
         loginHop = await loginOut(turn.login.id, error);
       } catch (err) {
@@ -1431,8 +1431,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     loginsOut.set(id, until);
     log.info?.(`[agents] Claude login ${id} is out until ${new Date(until).toISOString()}: ${String(error).slice(0, 160)}`);
     const out = accountsOut();
-    const to = accounts.find((account) => account.id === from.fallback && account.present && !out.has(account.id));
-    return to && to.id !== from.id ? { from, to } : null;
+    const to = fallbackFor(accounts, from, (account) => out.has(account.id));
+    return to ? { from, to } : null;
   }
 
   /** The turn that stopped goes on under the fallback login: Continue, with

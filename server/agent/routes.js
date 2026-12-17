@@ -669,7 +669,9 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
       const settings = (await store.settings?.().catch(() => null)) ?? {};
       const entries = Array.isArray(settings.claudeAccounts) ? settings.claudeAccounts : [];
       const account = listClaudeAccounts(entries).find((item) => item.id === id);
-      if (!account || account.id === PERSONAL) return json(res, 404, { error: `no Claude account "${id}" to switch` });
+      if (!account) return json(res, 404, { error: `no Claude account "${id}" to switch` });
+      // Personal has no folders to take back, but it can run out and be tried again.
+      if (account.id === PERSONAL && body.paused !== undefined) return json(res, 400, { error: 'Personal cannot be paused' });
       if (body.paused !== undefined && typeof body.paused !== 'boolean') return json(res, 400, { error: 'paused must be true or false' });
       if (typeof body.paused === 'boolean') {
         const next = entries.map((entry) => {
