@@ -26,7 +26,7 @@ import { driveWhere, pickCursorPickerModels, sortProviders } from './catalog.js'
 import { creditView } from './credit.js';
 import { createClaudeSignIn } from './claude-signin.js';
 import { createCodexSignIn } from './codex-signin.js';
-import { PERSONAL, describeLogin, listClaudeAccounts, publicAccount, sharesSessions } from './claude-accounts.js';
+import { PERSONAL, accountGroups, describeLogin, listClaudeAccounts, publicAccount, sharesSessions } from './claude-accounts.js';
 import { ANSWER_TOOLS, HAND_OFF_SCHEMA } from './answer.js';
 import { pickEnv } from './env.js';
 import { runCommand } from './providers/exec.js';
@@ -656,7 +656,7 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
         const until = guest ? null : runner.loginsOut?.().get(account.id) ?? null;
         return { ...publicAccount(account), ...(who?.value ?? {}), meter, ...(until ? { outUntil: until } : {}) };
       }));
-      return json(res, 200, { accounts: out });
+      return json(res, 200, { accounts: out, groups: guest ? [] : accountGroups(accounts, settings.providerGroups) });
     }
 
     // Take a login's folders back to Personal by hand, or give them back:

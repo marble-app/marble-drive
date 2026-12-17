@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PERSONAL, claudeLoginFor, describeLogin, limitResetsAt, listClaudeAccounts, publicAccount, readApiKey, sharesSessions } from '../server/agent/claude-accounts.js';
+import { PERSONAL, accountGroups, claudeLoginFor, describeLogin, limitResetsAt, listClaudeAccounts, publicAccount, readApiKey, sharesSessions } from '../server/agent/claude-accounts.js';
 
 const here = () => true;
 
@@ -20,7 +20,7 @@ test('logins are listed Personal first, one per config dir, named by label or fo
     ['ai2', 'Ai2', ['Ai2', 'Work/Ai2 Notes']],
     ['lab', 'Lab', ['Lab']],
   ]);
-  assert.deepEqual(Object.keys(publicAccount(accounts[1])).sort(), ['fallback', 'folders', 'id', 'kind', 'label', 'paused', 'present'], 'no config dir goes to the page');
+  assert.deepEqual(Object.keys(publicAccount(accounts[1])).sort(), ['fallback', 'folders', 'group', 'id', 'kind', 'label', 'paused', 'present'], 'no config dir goes to the page');
 });
 
 test('a chat on a picked login runs there, wherever its document is', () => {
@@ -141,4 +141,23 @@ test('an entry for Personal names it and backs it with another plan', () => {
   assert.equal(claudeLoginFor({ target: 'Ai2/x.mrbl', entries, out: new Set(['ai2', PERSONAL]), exists: here }).id, 'max', 'the chain goes on past an out fallback');
   assert.equal(claudeLoginFor({ target: 'Chat.mrbl', entries, out: new Set([PERSONAL, 'max']), exists: here }).id, PERSONAL, 'all out, no loop');
   assert.equal(listClaudeAccounts([{ id: 'personal', fallback: 'personal' }], { exists: here })[0].fallback, null);
+});
+
+test('logins sit under the account their group names, with other CLIs filed there by settings', () => {
+  const entries = [
+    { id: 'personal', label: 'Ultra', fallback: 'max' },
+    { id: 'max', label: 'Max', group: 'Personal', configDir: '/h/.claude-max' },
+    { folder: 'Ai2', configDir: '/h/.claude-ai2' },
+    { id: 'kix', label: 'KIXLAB Claude', group: 'KIXLAB', configDir: '/h/.claude-kix', unavailable: true },
+  ];
+  const accounts = listClaudeAccounts(entries, { exists: here });
+  assert.deepEqual(accountGroups(accounts, { codex: 'KIXLAB' }), [
+    { id: 'personal', label: 'Personal', logins: [PERSONAL, 'max'], providers: [] },
+    { id: 'ai2', label: 'Ai2', logins: ['ai2'], providers: [] },
+    { id: 'kixlab', label: 'KIXLAB', logins: ['kix'], providers: ['codex'] },
+  ]);
+  const kix = accounts.find((a) => a.id === 'kix');
+  assert.deepEqual([kix.present, publicAccount(kix).unavailable, publicAccount(kix).group], [false, true, 'KIXLAB']);
+  assert.equal(claudeLoginFor({ target: 'x.mrbl', entries, choice: 'kix', exists: here }).id, PERSONAL, 'an unavailable login is never used');
+  assert.deepEqual(accountGroups(listClaudeAccounts([], { exists: here })), [{ id: 'personal', label: 'Personal', logins: [PERSONAL], providers: [] }]);
 });
