@@ -1005,7 +1005,9 @@ test('a login can be paused by hand, which puts its folder on Personal, and unpa
     const back = await api('POST', '/agent/accounts/ai2', { paused: false, out: false });
     assert.equal(back.body.account.paused, false);
     assert.equal('paused' in (await drive.agents.store.settings()).claudeAccounts[0], false);
-    assert.equal((await api('POST', '/agent/accounts/personal', { paused: true })).status, 404);
+    assert.equal((await api('POST', '/agent/accounts/personal', { paused: true })).status, 400, 'Personal has no folders to pause');
+    assert.equal((await api('POST', '/agent/accounts/personal', { out: false })).status, 200, 'but it can be tried again after running out');
+    assert.equal((await api('POST', '/agent/accounts/nobody', { out: false })).status, 404);
     assert.equal((await api('POST', '/agent/accounts/ai2', { paused: 'yes' })).status, 400);
   } finally {
     await drive.agents.store.saveSettings({ claudeAccounts: before });

@@ -1548,12 +1548,21 @@
   const accountFor = (accounts, { choice = null, target = '' } = {}) => {
     if (!Array.isArray(accounts) || accounts.length < 2) return null;
     const isOut = (item) => Boolean(item?.outUntil && item.outUntil > Date.now());
+    // A fallback that is out too hands on to its own, never round to one passed.
     const standIn = (item, how) => {
-      if (!item.fallback || !isOut(item)) return { ...item, how };
-      const next = accounts.find((other) => other.id === item.fallback && other.present !== false && other.id !== item.id);
-      return next && !isOut(next) ? { ...next, how: 'fallback', from: item.id } : { ...item, how };
+      if (!isOut(item)) return { ...item, how };
+      const seen = new Set([item.id]);
+      let at = item;
+      while (at?.fallback && !seen.has(at.fallback)) {
+        seen.add(at.fallback);
+        const next = accounts.find((other) => other.id === at.fallback && other.present !== false);
+        if (!next) break;
+        if (!isOut(next)) return { ...next, how: 'fallback', from: item.id };
+        at = next;
+      }
+      return { ...item, how };
     };
-    if (choice === 'personal') return { ...accounts[0], how: 'chosen' };
+    if (choice === 'personal') return standIn(accounts[0], 'chosen');
     const picked = choice ? accounts.find((item) => item.id === choice && item.present !== false) : null;
     if (picked) return standIn(picked, 'chosen');
     const doc = String(target ?? '').replace(/^\/+/, '');
@@ -1568,7 +1577,7 @@
         }
       }
     }
-    return best ? standIn(best, 'folder') : { ...accounts[0], how: 'default' };
+    return standIn(best ?? accounts[0], best ? 'folder' : 'default');
   };
 
   // What a person reads about a login: who it is signed in as, and on what.
@@ -10562,7 +10571,7 @@
         const backup = account.fallback ? list.find((item) => item.id === account.fallback) : null;
         const out = account.outUntil && account.outUntil > Date.now();
         const where = account.id === 'personal'
-          ? 'Auto uses it for pages outside the other accounts’ folders.'
+          ? `Auto uses it for pages outside the other accounts’ folders.${backup ? ` If it runs out, they use ${backup.label}.` : ''}`
           : !folders.length ? 'Only chats that pick it use it.'
             : account.paused ? `Switched off: pages in ${folders.join(', ')} use ${list[0]?.label || 'Personal'}.`
               : `Auto uses it for pages in ${folders.join(', ')}.${backup ? ` If it runs out, they use ${backup.label}.` : ''}`;

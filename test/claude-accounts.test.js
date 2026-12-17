@@ -124,3 +124,21 @@ test('an API key login reads its key from a bare file or an env file, and never 
   assert.equal(asked, false, 'a key login is not asked who is signed in');
   assert.equal((await describeLogin({ ...key, apiKeyFile: '/k/empty' }, { exec, read })).signedIn, false);
 });
+
+test('an entry for Personal names it and backs it with another plan', () => {
+  const entries = [
+    { id: 'personal', label: 'Ultra', fallback: 'max' },
+    { id: 'max', label: 'Max', configDir: '/h/.claude-max', fallback: 'personal' },
+    { folder: 'Ai2', configDir: '/h/.claude-ai2', fallback: 'personal' },
+  ];
+  const accounts = listClaudeAccounts(entries, { exists: here });
+  assert.deepEqual(accounts.map((a) => [a.id, a.label, a.fallback]), [[PERSONAL, 'Ultra', 'max'], ['max', 'Max', PERSONAL], ['ai2', 'Ai2', PERSONAL]]);
+  assert.equal(claudeLoginFor({ target: 'Chat.mrbl', entries, exists: here }).id, PERSONAL);
+  const stand = claudeLoginFor({ target: 'Chat.mrbl', entries, out: new Set([PERSONAL]), exists: here });
+  assert.deepEqual([stand.id, stand.how, stand.from, stand.configDir], ['max', 'fallback', PERSONAL, '/h/.claude-max']);
+  assert.equal(claudeLoginFor({ target: 'Chat.mrbl', entries, choice: PERSONAL, out: new Set([PERSONAL]), exists: here }).id, 'max', 'a hand pick of Personal falls back too');
+  assert.equal(claudeLoginFor({ target: 'Chat.mrbl', entries, choice: 'max', exists: here }).id, 'max', 'Max can be picked by hand');
+  assert.equal(claudeLoginFor({ target: 'Ai2/x.mrbl', entries, out: new Set(['ai2', PERSONAL]), exists: here }).id, 'max', 'the chain goes on past an out fallback');
+  assert.equal(claudeLoginFor({ target: 'Chat.mrbl', entries, out: new Set([PERSONAL, 'max']), exists: here }).id, PERSONAL, 'all out, no loop');
+  assert.equal(listClaudeAccounts([{ id: 'personal', fallback: 'personal' }], { exists: here })[0].fallback, null);
+});

@@ -2083,7 +2083,7 @@ const SPEND = "You've hit your individual spend limit · run /usage-credits to a
 
 /** Claude with two logins: Ai2 for the Ai2 folder, backed by Personal. The
  *  fake answers with the spend limit on whichever login is in `spentOn`. */
-async function setupLogins({ fallback = 'personal', spentOn = ['ai2'] } = {}) {
+async function setupLogins({ fallback = 'personal', spentOn = ['ai2'], entries = null } = {}) {
   const spawned = [];
   const claude = createFakeProvider({
     id: 'claude-subscription',
@@ -2104,7 +2104,7 @@ async function setupLogins({ fallback = 'personal', spentOn = ['ai2'] } = {}) {
   cursor.detect = async () => ({ installed: true, signedIn: true });
   cursor.listModels = async () => GROK_MODELS;
   const made = await setup({ providerMap: new Map([['claude-subscription', claude], ['cursor', cursor]]) });
-  await made.store.saveSettings({ claudeAccounts: [{ folder: 'Ai2', configDir: os.tmpdir(), label: 'Ai2', ...(fallback ? { fallback } : {}) }] });
+  await made.store.saveSettings({ claudeAccounts: entries ?? [{ folder: 'Ai2', configDir: os.tmpdir(), label: 'Ai2', ...(fallback ? { fallback } : {}) }] });
   const chat = await made.store.createConversation({ provider: 'claude-subscription', model: 'opus', effort: 'high' });
   return { ...made, spawned, chat };
 }
@@ -2132,6 +2132,24 @@ test('a spend limit on a folder login continues the turn on its fallback login, 
   const next = await runner.send(chat.id, { prompt: 'and this', context: { target: 'Ai2/console.mrbl' } });
   assert.equal((await finished(store, next.turnId)).status, 'completed');
   assert.deepEqual(spawned.map((item) => item.login), ['ai2', 'personal', 'personal'], 'Ai2 is held out until its reset');
+  await runner.close();
+});
+
+test('Personal backed by a second plan continues there when it runs out', async () => {
+  const entries = [{ id: 'personal', label: 'Ultra', fallback: 'max' }, { id: 'max', label: 'Max', configDir: os.tmpdir() }];
+  const { store, runner, spawned, chat, published } = await setupLogins({ entries, spentOn: ['personal'] });
+  const { turnId } = await runner.send(chat.id, { prompt: 'fix it', context: { target: 'Chat.mrbl' } });
+  assert.equal((await finished(store, turnId)).account, 'personal');
+  await until(async () => (await store.turns(chat.id)).some((turn) => turn.prompt === 'Continue'));
+  const cont = (await store.turns(chat.id)).find((turn) => turn.prompt === 'Continue');
+  const done = await finished(store, cont.id);
+  assert.equal(done.status, 'completed');
+  assert.equal(done.account, 'max');
+  assert.equal((await store.conversation(chat.id)).provider, 'claude-subscription', 'not handed to Cursor');
+  assert.equal(published.some((item) => item.event.type === 'usage.continued' && item.event.label === 'the Max login'), true);
+  const next = await runner.send(chat.id, { prompt: 'and this', context: { target: 'Chat.mrbl' } });
+  assert.equal((await finished(store, next.turnId)).status, 'completed');
+  assert.deepEqual(spawned.map((item) => item.login), ['personal', 'max', 'max'], 'Ultra is held out until its reset');
   await runner.close();
 });
 
