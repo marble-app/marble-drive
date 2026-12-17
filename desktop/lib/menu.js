@@ -104,12 +104,16 @@ function buildMenu(c) {
         { role: 'zoom' },
         { type: 'separator' },
         // ⌃Tab goes back to the tab you used before, and on along the
-        // tabs you used, pressed again; ⌘⇧] and ⌘⇧[ step through them as
-        // they are drawn.
+        // tabs you used, pressed again. ⌘` and ⌘⇧` step through them as
+        // they are drawn, the keys the owner gave tabs in Dia (The Island,
+        // "Keys"); ⌘⇧] and ⌘⇧[, Safari's and Chrome's, still do the same.
+        // In this app ⌘` no longer cycles windows.
         { label: 'Show Last-Used Tab', accelerator: 'Ctrl+Tab', click: () => c.current()?.recentStep(1) },
         { label: 'Show Last-Used Tab Back', accelerator: 'Ctrl+Shift+Tab', visible: false, click: () => c.current()?.recentStep(-1) },
-        { label: 'Show Next Tab', accelerator: 'CmdOrCtrl+Shift+]', click: () => c.current()?.step(1) },
-        { label: 'Show Previous Tab', accelerator: 'CmdOrCtrl+Shift+[', click: () => c.current()?.step(-1) },
+        { label: 'Show Next Tab', accelerator: 'CmdOrCtrl+`', click: () => c.current()?.step(1) },
+        { label: 'Show Previous Tab', accelerator: 'CmdOrCtrl+Shift+`', click: () => c.current()?.step(-1) },
+        { label: 'Show Next Tab (Safari)', accelerator: 'CmdOrCtrl+Shift+]', visible: false, click: () => c.current()?.step(1) },
+        { label: 'Show Previous Tab (Safari)', accelerator: 'CmdOrCtrl+Shift+[', visible: false, click: () => c.current()?.step(-1) },
         { label: 'Next Tab', accelerator: 'Alt+CmdOrCtrl+Right', visible: false, click: () => c.current()?.step(1) },
         { label: 'Previous Tab', accelerator: 'Alt+CmdOrCtrl+Left', visible: false, click: () => c.current()?.step(-1) },
         ...tabKeys,
