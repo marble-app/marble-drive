@@ -89,6 +89,8 @@ test('who a login is comes from auth status under its config dir', async () => {
   const who = await describeLogin({ id: 'ai2', configDir: '/h/.claude-ai2' }, { exec });
   assert.deepEqual(who, { signedIn: true, email: 'a@b.org', org: 'Ai2', plan: 'enterprise' });
   assert.deepEqual(seen, ['/h/.claude-ai2']);
+  const sized = await describeLogin({ id: 'max', configDir: '/h/.claude-max' }, { exec: async () => ({ stdout: JSON.stringify({ loggedIn: true, email: 'c@d.org', orgName: 'Me', subscriptionType: 'max', planTier: 'max_5x' }) }) });
+  assert.deepEqual(sized, { signedIn: true, email: 'c@d.org', org: 'Me', plan: 'max', tier: 'max_5x' }, 'the plan\'s size comes with it');
   assert.deepEqual(await describeLogin({ id: 'x', configDir: null }, { exec: async () => ({ stdout: '{"loggedIn":false}' }) }), { signedIn: false });
   assert.deepEqual(await describeLogin({ id: 'x', configDir: null }, { exec: async () => { throw new Error('timed out'); } }), { signedIn: null }, 'a check that failed is not a sign-out');
 });

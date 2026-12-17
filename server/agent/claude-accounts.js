@@ -218,7 +218,7 @@ export const publicAccount = (account) => ({
 });
 
 /** Who a login is signed in as, from Claude Code's own `auth status`: the
- *  email, the organisation and the plan. Nothing secret comes back.
+ *  email, the organisation, the plan and its size. Nothing secret comes back.
  *  `signedIn` is null when the CLI could not be asked (slow, missing, or
  *  answering in words): not knowing is not being signed out. */
 export async function describeLogin(account, { exec, env = {}, timeout = 15_000, read } = {}) {
@@ -237,6 +237,9 @@ export async function describeLogin(account, { exec, env = {}, timeout = 15_000,
       email: typeof status.email === 'string' ? status.email : '',
       org: typeof status.orgName === 'string' ? status.orgName : '',
       plan: typeof status.subscriptionType === 'string' ? status.subscriptionType : '',
+      // How big the plan is ("max_20x", "max_5x"): a page that adds two
+      // logins' usage together weighs each by it.
+      ...(typeof status.planTier === 'string' && status.planTier ? { tier: status.planTier } : {}),
     };
   } catch {
     return { signedIn: null };
