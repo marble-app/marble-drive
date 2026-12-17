@@ -198,6 +198,25 @@ test('Agents is pinned beside Home; closing a tab goes back to the one before it
     });
     await until(async () => (await state(app)).active === 1, 'back on Garden, past Home');
 
+    // ⌘` and ⌘⇧`: the next tab and the one before, as drawn, from the
+    // menu bar's own items, so the keys are the ones the menu holds.
+    const byKey = (key) => app.evaluate(({ Menu }, key) => {
+      const walk = (items) => items.flatMap((i) => [i, ...(i.submenu ? walk(i.submenu.items) : [])]);
+      const item = walk(Menu.getApplicationMenu().items).find((i) => i.accelerator === key);
+      if (!item) return 'missing';
+      item.click(item);
+      return item.visible ? 'shown' : 'hidden';
+    }, key);
+    // From Garden, where closing the chat left us.
+    assert.equal(await byKey('CmdOrCtrl+`'), 'shown');
+    await until(async () => (await state(app)).active === 2, '⌘` on to Plan');
+    assert.equal(await byKey('CmdOrCtrl+`'), 'shown');
+    await until(async () => (await state(app)).active === 0, '⌘` past the last tab, round to Home');
+    assert.equal(await byKey('CmdOrCtrl+Shift+`'), 'shown');
+    await until(async () => (await state(app)).active === 2, '⌘⇧` back, round to Plan');
+    assert.equal(await byKey('CmdOrCtrl+Shift+['), 'hidden');
+    await until(async () => (await state(app)).active === 1, '⌘⇧[ still steps back');
+
     // ⌃Tab: the tab used before; again quickly, the one before that.
     await app.evaluate(() => globalThis.marbleDesktop.current().selectIndex(3));
     await until(async () => (await state(app)).active === 2, 'Plan open');
