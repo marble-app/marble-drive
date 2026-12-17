@@ -651,7 +651,9 @@
     const current = box.querySelector('.seg-current');
     const checked = box.querySelector('input:checked + span');
     if (current) {
-      current.textContent = checked?.textContent?.trim() || 'Choose';
+      const tag = checked?.querySelector('.seg-tag');
+      if (tag) current.replaceChildren(String(checked.firstChild?.textContent ?? '').trim(), tag.cloneNode(true));
+      else current.textContent = checked?.textContent?.trim() || 'Choose';
       current.hidden = !box.classList.contains('is-drop');
     }
   };
@@ -1126,7 +1128,7 @@
     const list = [];
     if (empty != null) list.push({ id: '', label: empty });
     for (const item of items ?? []) {
-      list.push(item && typeof item === 'object' ? { id: item.id, label: item.label ?? item.id } : { id: item, label: String(item) });
+      list.push(item && typeof item === 'object' ? { id: item.id, label: item.label ?? item.id, tag: item.tag ?? '', hint: item.hint ?? '' } : { id: item, label: String(item) });
     }
     if (value && !list.some((item) => item.id === value)) list.push({ id: value, label: value });
     box.classList.remove('is-drop', 'is-open');
@@ -1155,6 +1157,13 @@
       input.disabled = disabled.has(item.id);
       const text = document.createElement('span');
       text.textContent = item.label;
+      if (item.tag) {
+        const tag = document.createElement('span');
+        tag.className = 'seg-tag';
+        tag.textContent = item.tag;
+        text.append(tag);
+      }
+      if (item.hint) label.title = item.hint;
       label.append(input, text);
       menu.append(label);
     }
@@ -1547,7 +1556,9 @@
   // only one login.
   const accountFor = (accounts, { choice = null, target = '' } = {}) => {
     if (!Array.isArray(accounts) || accounts.length < 2) return null;
-    const isOut = (item) => Boolean(item?.outUntil && item.outUntil > Date.now());
+    // Out: held out by the host after a turn hit its limit, or its meter full.
+    const isOut = (item) => Boolean(item?.outUntil && item.outUntil > Date.now())
+      || Boolean(item?.meter && usageAvailable(item.meter) && Number(item.meter.used) >= 100);
     // A fallback that is out too hands on to its own, never round to one passed.
     const standIn = (item, how) => {
       if (!isOut(item)) return { ...item, how };
@@ -3736,6 +3747,18 @@
     .seg-opts.is-drop .seg-menu label:hover input:checked + span { background: var(--paper-3); }
     .seg-opts input:focus-visible + span { box-shadow: 0 0 0 3px var(--accent-soft); }
     .seg-opts input:disabled + span { opacity: .45; cursor: default; }
+    /* The plan an account is on (Personal: Ultra or Max), small beside its
+       name. On the chosen account it is also the switch to the other plan. */
+    .seg-opts span.seg-tag, .seg-opts.is-drop .seg-menu span.seg-tag {
+      width: auto; margin: 0 0 0 5px; padding: 1px 5px; border-radius: 5px;
+      font-size: 9.5px; font-weight: 600; letter-spacing: .02em; line-height: 1.3;
+      background: var(--paper-2); color: var(--muted);
+      transition: background-color .13s var(--snap), color .13s var(--snap);
+    }
+    .seg-opts input:checked + span .seg-tag, .seg-current .seg-tag { background: var(--paper-3); color: var(--ink); }
+    .seg-opts label:hover input:checked + span .seg-tag { background: var(--line); }
+    .seg-opts.is-drop .seg-menu span:has(> .seg-tag) { justify-content: flex-start; }
+    .seg-opts.is-drop .seg-menu span:has(> .seg-tag)::after { margin-left: auto; }
     .seg[hidden] { display: none; }
     .slash { max-height: 12rem; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lift); padding: 4px; }
     .slash[hidden] { display: none; }
@@ -4143,6 +4166,21 @@
     :host([data-chrome="phone"]) .setup-sheet .seg-opts input:checked + span,
     :host([data-chrome="phone"]) .setup-sheet .preset input:checked + span {
       background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink);
+    }
+    /* The sheet has the room the row does not: the accounts lie open as
+       buttons instead of hiding behind the word. */
+    :host([data-chrome="phone"]) .setup-sheet [data-seg="group"].is-drop .seg-current { display: none; }
+    :host([data-chrome="phone"]) .setup-sheet [data-seg="group"].is-drop .seg-menu {
+      display: flex; position: static; flex-flow: row wrap; gap: 8px; opacity: 1; transform: none;
+      min-width: 0; max-height: none; overflow: visible; padding: 0; margin: 0;
+      background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
+    :host([data-chrome="phone"]) .setup-sheet [data-seg="group"].is-drop .seg-menu label { width: auto; }
+    :host([data-chrome="phone"]) .setup-sheet [data-seg="group"].is-drop .seg-menu span:not(.seg-tag) { width: auto; justify-content: center; }
+    :host([data-chrome="phone"]) .setup-sheet [data-seg="group"].is-drop input:checked + span::after { content: none; }
+    :host([data-chrome="phone"]) .setup-sheet .seg-opts span.seg-tag {
+      display: inline-block; min-height: 0; min-width: 0; margin: 0 0 0 8px; padding: 2px 7px; border-radius: 6px;
+      font-size: 12px; box-shadow: none; background: var(--paper-3); color: var(--ink);
     }
     :host([data-chrome="phone"]) .setup-sheet .mode { color: var(--accent-ink); align-self: flex-start; margin-top: 0; }
     :host([data-chrome="phone"]) .setup-sheet .failover { color: var(--ink); gap: 8px; }
@@ -4622,6 +4660,7 @@
               <button type="button" class="setup-chip" hidden aria-haspopup="dialog" aria-expanded="false"><span class="setup-chip-what"></span></button>
               <div class="setup" hidden>
                 <div class="setup-row">
+                  <fieldset class="seg picker-group" hidden><legend>Account</legend><div class="seg-opts" data-seg="group"></div></fieldset>
                   <div class="presets" role="radiogroup" aria-label="Saved setups" hidden></div>
                   <button type="button" class="custom-toggle" aria-expanded="false" hidden>Custom</button>
                   <button type="button" class="failover" data-failover="auto" aria-label="When Claude usage stops"><span class="failover-mark"></span><span class="failover-word"></span></button>
@@ -4710,6 +4749,9 @@
       this.projectBox = root.querySelector('[data-seg="project"]');
       this.accountBox = root.querySelector('[data-seg="account"]');
       this.accountLabel = root.querySelector('.picker-account');
+      this.groupBox = root.querySelector('[data-seg="group"]');
+      this.groupLabel = root.querySelector('.picker-group');
+      this.armPlanTag();
       this.projectLabel = root.querySelector('.picker-project');
       this.also = root.querySelector('.also');
       this.alsoLong = root.querySelector('.also-long');
@@ -4808,14 +4850,18 @@
       this.usageMeters = [];
       this.customOpen = false;
 
-      this.picker.addEventListener('change', (event) => {
+      const onPick = (event) => {
         const name = event.target?.name;
         // Read now: the radio is in a shadow root, and once the event has
         // been dispatched its target is cleared, so after the await below
         // `event.target` is null and the bar was never repainted.
         const track = event.target?.closest?.('.seg-opts') ?? null;
         const run = async () => {
+          if (name === 'group') {
+            await this.pickGroup(radioValue(this.shadowRoot, 'group'));
+          }
           if (name === 'agent') {
+            this.loginForCli();
             this.mode = this.currentProvider()?.modes?.[0]?.id ?? this.mode;
             await this.syncCatalog({ switched: true });
             this.persistCatalog();
@@ -4835,7 +4881,10 @@
           this.fitSetup();
         };
         run();
-      });
+      };
+      this.picker.addEventListener('change', onPick);
+      // The account sits in the row beside the setups, not in the picker.
+      this.groupLabel.addEventListener('change', onPick);
       this.customToggle.addEventListener('click', () => {
         this.setCustomOpen(this.customToggle.getAttribute('aria-expanded') !== 'true');
       });
@@ -5675,10 +5724,15 @@
         id: provider.id,
         label: provider.installed && provider.signedIn ? provider.label : `${provider.label} — ${provider.detail}`,
       })), { empty: null, value: value ?? '', disabled: this.disabledAgentIds() });
+      this.fillGroups();
     }
 
     applyAgentDisabled() {
       const disabled = this.disabledAgentIds();
+      // And what the chosen account does not pay for (KIXLAB's Claude, off).
+      const view = this.groupView();
+      const group = view ? this.currentGroup(view) : null;
+      for (const cli of group?.clis ?? []) if (!cli.ok) disabled.add(cli.id);
       for (const input of this.agentBox?.querySelectorAll('input[name="agent"]') ?? []) {
         input.disabled = disabled.has(input.value);
       }
@@ -5851,7 +5905,15 @@
     }
 
     availablePresets() {
-      return PRESETS.filter((preset) => this.resolvePresetProvider(preset));
+      // On an account, only the setups it pays for: Personal's are Claude's,
+      // KIXLAB's are Codex's while its Claude key is off.
+      const view = this.groupView();
+      const group = view ? this.currentGroup(view) : null;
+      const allowed = group ? new Set(group.clis.filter((cli) => cli.ok).map((cli) => cli.id)) : null;
+      return PRESETS.filter((preset) => {
+        const provider = this.resolvePresetProvider(preset);
+        return provider && (!allowed || allowed.has(provider.id));
+      });
     }
 
     resolvePresetModel(preset, provider) {
@@ -6232,7 +6294,11 @@
       const modes = provider?.modes ?? [];
       const mode = modes.find((item) => item.id === this.mode);
       const preset = this.matchingPreset();
-      const parts = [provider?.label || 'Agent', (preset ? this.presetShownName(preset) : '') || this.customSetupName() || 'Custom'];
+      const view = this.groupView();
+      const group = view ? this.currentGroup(view) : null;
+      const plan = group && group.logins.length > 1 && provider?.id === 'claude-subscription' ? this.groupPlan(group) : null;
+      const who = group ? [group.label, plan?.label].filter(Boolean).join(' ') : '';
+      const parts = [who || provider?.label || 'Agent', (preset ? this.presetShownName(preset) : '') || this.customSetupName() || 'Custom'];
       if (mode && modes[0] && mode.id !== modes[0].id) parts.push(mode.label);
       return parts.join(' · ');
     }
@@ -6401,11 +6467,13 @@
         ]);
         this.usageMeters = usage?.meters ?? [];
         if (accounts?.accounts) this.accountList = accounts.accounts;
+        if (accounts?.groups) this.accountGroupList = accounts.groups;
       } catch {
         this.usageMeters = [];
       }
       this.fillAccounts();
       this.paintTags();
+      if (this.groupView()) this.paintPresets();
     }
 
     /** The login this chat runs on next. A new chat has no meta yet, so its
@@ -6424,7 +6492,8 @@
       if (!this.accountBox) return;
       const provider = this.currentProvider()?.id ?? this.meta?.provider ?? '';
       const list = this.accountList ?? [];
-      const show = list.length > 1 && provider === 'claude-subscription';
+      const grouped = this.fillGroups();
+      const show = !grouped && list.length > 1 && provider === 'claude-subscription';
       this.accountLabel.hidden = !show;
       if (!show) return;
       const started = Boolean(this.getAttribute('conversation'));
@@ -6448,6 +6517,205 @@
       }
       if (this.meta) this.meta = { ...this.meta, account };
       this.api.update(id, { account }).catch((err) => this.system(err.message, true));
+    }
+
+    // ------------------------------------------------------ account first
+    //
+    // A drive with more than one account to pay with (settings' claudeAccounts
+    // grouped by `group`, and providerGroups filing another CLI under one)
+    // offers the account before anything else: Personal, Ai2, KIXLAB. The
+    // CLI choice then holds only what that account pays for, and the models
+    // follow the CLI as they always did. An account with two Claude plans
+    // (Personal: Ultra and Max) wears the one in use as a tag, and a press on
+    // the tag of the chosen account swaps to the other plan.
+
+    /** The accounts offered, or null when there is only one to offer. */
+    groupView() {
+      const groups = this.accountGroupList ?? [];
+      if (!groups.length || (groups.length < 2 && !groups.some((group) => group.providers?.length))) return null;
+      const logins = this.accountList ?? [];
+      const providers = this.providerList ?? [];
+      const ready = (provider) => Boolean(provider?.installed && provider?.signedIn);
+      const claude = providers.find((provider) => provider.id === 'claude-subscription');
+      const filed = new Set(groups.flatMap((group) => group.providers ?? []));
+      const view = groups.map((group) => {
+        const members = (group.logins ?? []).map((id) => logins.find((item) => item.id === id)).filter(Boolean);
+        const live = members.filter((item) => item.present !== false);
+        const clis = [];
+        if (members.length && claude) {
+          clis.push({
+            id: claude.id,
+            label: claude.label,
+            ok: ready(claude) && live.length > 0,
+            hint: live.length ? '' : `${group.label}’s Claude is off for now`,
+          });
+        }
+        for (const id of group.providers ?? []) {
+          const provider = providers.find((item) => item.id === id);
+          if (provider) clis.push({ id, label: provider.label, ok: ready(provider), hint: ready(provider) ? '' : provider.detail || '' });
+        }
+        return { id: group.id, label: group.label, logins: live, clis };
+      });
+      // A CLI no account names, ready on this machine, is an account of its own.
+      for (const provider of providers) {
+        if (String(provider.id).startsWith('claude') || filed.has(provider.id) || !ready(provider)) continue;
+        view.push({ id: `cli-${provider.id}`, label: provider.label, logins: [], clis: [{ id: provider.id, label: provider.label, ok: true, hint: '' }] });
+      }
+      return view.filter((group) => group.clis.length);
+    }
+
+    /** The account the composer is on: the one that holds its Claude login,
+     *  or the one its other CLI is filed under. */
+    currentGroup(view = this.groupView()) {
+      if (!view) return null;
+      const provider = this.currentProvider()?.id ?? this.meta?.provider ?? '';
+      if (provider === 'claude-subscription') {
+        const login = this.currentAccount();
+        const from = login?.from ?? null;
+        return view.find((group) => group.logins.some((item) => item.id === (from ?? login?.id ?? 'personal')))
+          ?? view.find((group) => group.logins.some((item) => item.id === login?.id))
+          ?? null;
+      }
+      return view.find((group) => group.clis.some((cli) => cli.id === provider)) ?? null;
+    }
+
+    /** The plan an account would run on: the chat's own, when it is this
+     *  account's, else its first; then whatever stands in while that one is
+     *  out. */
+    groupPlan(group, current = this.currentAccount()) {
+      if (!group?.logins.length) return null;
+      const target = this.api?.context?.().target || this.meta?.target || '';
+      const own = current && group.logins.some((item) => item.id === (current.from ?? current.id)) ? current : null;
+      return own ?? accountFor(this.accountList, { choice: group.logins[0].id, target });
+    }
+
+    /** Draws the Account choice and narrows the CLI choice to it. False when
+     *  the drive has one account, and the old row stands. */
+    fillGroups() {
+      if (!this.groupBox) return false;
+      const view = this.groupView();
+      if (!view) {
+        if (!this.groupLabel.hidden) {
+          this.groupLabel.hidden = true;
+          this.agentLabel.hidden = false;
+        }
+        return false;
+      }
+      const started = Boolean(this.getAttribute('conversation'));
+      if (started && this.meta?.id && this.meta.id !== this.getAttribute('conversation')) return true;
+      const current = this.currentAccount();
+      const group = this.currentGroup(view);
+      fillRadios(this.groupBox, 'group', view.map((item) => {
+        const plan = item.logins.length > 1 ? this.groupPlan(item, current) : null;
+        const other = plan ? item.logins.find((login) => login.id !== plan.id) : null;
+        return {
+          id: item.id,
+          label: item.label,
+          tag: plan?.label ?? '',
+          hint: plan && item.id === group?.id && other ? `${item.label} on ${plan.label}. Press ${plan.label} to use ${other.label}` : '',
+        };
+      }), {
+        empty: null,
+        value: group?.id ?? '',
+        disabled: new Set(view.filter((item) => !item.clis.some((cli) => cli.ok)).map((item) => item.id)),
+      });
+      // A word with a menu, like the setup beside it: the account you are on
+      // is what the row says, the others are a press away.
+      this.groupBox.classList.add('is-drop');
+      syncSegCurrent(this.groupBox);
+      this.groupLabel.hidden = false;
+      if (group) {
+        const cli = this.currentProvider()?.id ?? '';
+        fillRadios(this.agentBox, 'agent', group.clis.map((item) => ({ id: item.id, label: item.label, hint: item.hint })), {
+          empty: null,
+          value: cli,
+          disabled: new Set(group.clis.filter((item) => !item.ok || this.disabledAgentIds().has(item.id)).map((item) => item.id)),
+        });
+        this.agentLabel.hidden = group.clis.length < 2;
+      }
+      return true;
+    }
+
+    /** Puts the chat (or the one about to start) on Claude login `id`. */
+    setLogin(id) {
+      const conversation = this.getAttribute('conversation');
+      if (!conversation) {
+        this.pendingAccount = id;
+        return;
+      }
+      if (this.meta) this.meta = { ...this.meta, account: id };
+      this.api.update(conversation, { account: id }).catch((err) => this.system(err.message, true));
+    }
+
+    /** An account was picked: its CLI if the chat's is not one it pays for,
+     *  and its Claude plan when that is the CLI. */
+    async pickGroup(id) {
+      const view = this.groupView();
+      const group = view?.find((item) => item.id === id);
+      if (!group) return;
+      const was = this.currentProvider()?.id ?? '';
+      const usable = group.clis.filter((cli) => cli.ok);
+      const cli = usable.find((item) => item.id === was) ?? usable[0];
+      if (!cli) return;
+      if (cli.id === 'claude-subscription') {
+        const plan = this.groupPlan(group);
+        this.setLogin(plan?.from ?? plan?.id ?? group.logins[0].id);
+      }
+      if (cli.id !== was) {
+        fillRadios(this.agentBox, 'agent', group.clis.map((item) => ({ id: item.id, label: item.label })), { empty: null, value: cli.id });
+        this.mode = this.currentProvider()?.modes?.[0]?.id ?? this.mode;
+        await this.syncCatalog({ switched: true });
+        this.persistCatalog();
+        this.persistMode();
+        this.paintStatus();
+      } else {
+        this.fillGroups();
+      }
+      this.applyAgentDisabled();
+      this.paintTags();
+    }
+
+    /** Claude picked inside an account: that account's plan. */
+    loginForCli() {
+      if (radioValue(this.shadowRoot, 'agent') !== 'claude-subscription') return;
+      const view = this.groupView();
+      const group = view?.find((item) => item.id === radioValue(this.shadowRoot, 'group'));
+      if (!group?.logins.length) return;
+      const plan = this.groupPlan(group);
+      this.setLogin(plan?.from ?? plan?.id ?? group.logins[0].id);
+    }
+
+    /** A press on the plan tag of the chosen account swaps its plan. The tag
+     *  sits under the radio that covers the whole pill, so it is found by
+     *  where the press landed. */
+    armPlanTag() {
+      this.groupBox?.addEventListener('click', (event) => {
+        const current = event.target.closest?.('.seg-current');
+        const label = current ? null : event.target.closest?.('label');
+        const input = current
+          ? this.groupBox.querySelector('input[name="group"]:checked')
+          : label?.querySelector('input[type="radio"]');
+        const tag = (current ?? label)?.querySelector('.seg-tag');
+        if (!input?.checked || !tag) return;
+        const box = tag.getBoundingClientRect();
+        if (event.clientX < box.left - 4 || event.clientX > box.right + 4) return;
+        const group = this.groupView()?.find((item) => item.id === input.value);
+        if (!group || group.logins.length < 2) return;
+        const plan = this.groupPlan(group);
+        const at = group.logins.findIndex((item) => item.id === (plan?.from ?? plan?.id ?? ''));
+        const next = group.logins[(at + 1) % group.logins.length];
+        event.preventDefault();
+        event.stopPropagation();
+        if (radioValue(this.shadowRoot, 'agent') !== 'claude-subscription') return;
+        this.setLogin(next.id);
+        // The swap is the pick: an open menu closes on it, and the word says
+        // the plan now in use.
+        collapseSegBox(this.groupBox);
+        this.fillGroups();
+        this.paintTags();
+        this.paintPresets();
+        this.fitSetup();
+      }, { capture: true });
     }
 
     async refreshChrome() {
@@ -6548,7 +6816,18 @@
       const projects = new Map((this.projectList ?? []).map((p) => [p.id, p]));
       const tags = conversationTags(summary, labels, projects);
       const account = summary.provider === 'claude-subscription' ? this.currentAccount() : null;
-      if (account) {
+      const view = this.groupView();
+      const group = view ? this.currentGroup(view) : null;
+      if (group) {
+        const plan = account && group.logins.length > 1 ? ` · ${account.label}` : '';
+        const who = account ? accountWho(account) : '';
+        tags.push({
+          kind: 'account',
+          label: `${group.label}${plan}`,
+          hue: 5,
+          title: `Runs on the ${group.label} account${plan ? ` (${account.label}${who ? `, ${who}` : ''})` : ''}${account?.how === 'folder' ? ', because of the folder this page is in' : ''}${account?.how === 'fallback' ? `, while ${account.fromLabel || 'the other plan'} is out` : ''}`,
+        });
+      } else if (account) {
         const who = accountWho(account);
         tags.push({
           kind: 'account',
@@ -10570,7 +10849,8 @@
         const folders = (account.folders ?? []).map((folder) => `${folder}/`);
         const backup = account.fallback ? list.find((item) => item.id === account.fallback) : null;
         const out = account.outUntil && account.outUntil > Date.now();
-        const where = account.id === 'personal'
+        const where = account.unavailable ? 'Off for now: no chat runs on it.'
+          : account.id === 'personal'
           ? `Auto uses it for pages outside the other accounts’ folders.${backup ? ` If it runs out, they use ${backup.label}.` : ''}`
           : !folders.length ? 'Only chats that pick it use it.'
             : account.paused ? `Switched off: pages in ${folders.join(', ')} use ${list[0]?.label || 'Personal'}.`

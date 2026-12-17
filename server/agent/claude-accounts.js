@@ -24,6 +24,12 @@
 //
 // A fallback that is out too hands on to its own fallback, once round.
 //
+// `group` puts logins together under one account in the composer's Account
+// choice (Personal: Ultra and Max), and settings' `providerGroups` puts
+// another CLI there too (`{ codex: 'KIXLAB' }`, a lab that pays for both).
+// Without a group a login is an account of its own. `unavailable: true`
+// keeps a login listed but never used, like a key with no credit yet.
+//
 // `apiKeyFile` makes a login pay with an Anthropic API key instead of a plan:
 // a file holding the key, or an env file with an ANTHROPIC_API_KEY= line (a
 // lab repo's .env.local, say), read at each turn so a rotated key is picked
@@ -43,7 +49,7 @@ const slug = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g,
 /** Every login, Personal first. `present` is false for a config dir this
  *  machine lacks (the drive moved hosts): it is listed, never used. */
 export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLabel = 'Personal' } = {}) {
-  const personal = { id: PERSONAL, label: personalLabel, configDir: null, folders: [], present: true, fallback: null };
+  const personal = { id: PERSONAL, label: personalLabel, configDir: null, folders: [], present: true, fallback: null, group: 'Personal' };
   const byDir = new Map();
   for (const entry of Array.isArray(entries) ? entries : []) {
     const configDir = entry?.configDir;
@@ -52,6 +58,8 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
       if (label) personal.label = label;
       const fallback = slug(entry.fallback);
       if (fallback && fallback !== PERSONAL) personal.fallback = fallback;
+      const group = String(entry.group ?? '').trim();
+      if (group) personal.group = group;
       continue;
     }
     if (typeof configDir !== 'string' || !path.isAbsolute(configDir)) continue;
@@ -63,6 +71,7 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
       for (const folder of folders) if (!known.folders.includes(folder)) known.folders.push(folder);
       if (entry.paused === true) known.paused = true;
       if (!known.fallback && entry.fallback) known.fallback = slug(entry.fallback) || null;
+      if (entry.unavailable === true) Object.assign(known, { unavailable: true, present: false });
       continue;
     }
     const fallback = folders[0] || path.basename(configDir).replace(/^\.?claude-?/, '') || 'Other';
@@ -74,7 +83,9 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
       label,
       configDir,
       folders,
-      present: Boolean(exists(configDir)) && (!apiKeyFile || Boolean(exists(apiKeyFile))),
+      present: entry.unavailable !== true && Boolean(exists(configDir)) && (!apiKeyFile || Boolean(exists(apiKeyFile))),
+      ...(entry.unavailable === true ? { unavailable: true } : {}),
+      group: String(entry.group ?? '').trim() || label,
       ...(apiKeyFile ? { apiKeyFile } : {}),
       paused: entry.paused === true,
       fallback: slug(entry.fallback) || null,
@@ -206,6 +217,25 @@ export function sharesSessions(dirA, dirB, { home = os.homedir() } = {}) {
   return projects(dirA) === projects(dirB);
 }
 
+/** The accounts the composer offers first, in the order their logins are
+ *  listed: each with the Claude logins under it and any other CLI that
+ *  `providerGroups` (CLI id → account name) files there. A name only
+ *  `providerGroups` uses is an account with no Claude login. */
+export function accountGroups(accounts, providerGroups = null) {
+  const groups = new Map();
+  const groupOf = (label) => {
+    const id = slug(label) || 'account';
+    if (!groups.has(id)) groups.set(id, { id, label, logins: [], providers: [] });
+    return groups.get(id);
+  };
+  for (const account of accounts ?? []) groupOf(account.group || account.label).logins.push(account.id);
+  for (const [provider, label] of Object.entries(providerGroups && typeof providerGroups === 'object' ? providerGroups : {})) {
+    const name = String(label ?? '').trim();
+    if (name && provider) groupOf(name).providers.push(provider);
+  }
+  return [...groups.values()];
+}
+
 /** What the page is told: no config dirs, which are paths on the host. */
 export const publicAccount = (account) => ({
   id: account.id,
@@ -215,6 +245,8 @@ export const publicAccount = (account) => ({
   paused: account.paused === true,
   fallback: account.fallback ?? null,
   kind: account.apiKeyFile ? 'key' : 'login',
+  group: account.group ?? account.label,
+  ...(account.unavailable ? { unavailable: true } : {}),
 });
 
 /** Who a login is signed in as, from Claude Code's own `auth status`: the
