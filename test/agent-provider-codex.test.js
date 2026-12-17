@@ -119,12 +119,12 @@ test('reasoning, plans and transport notices are not the turn\'s words', () => {
 
 test('the catalog keeps the models Codex lists, each with its own efforts', () => {
   const json = JSON.stringify({ models: [
-    { slug: 'gpt-6-astra', display_name: 'GPT-6-Astra', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }, { effort: 'ultra' }] },
+    { slug: 'gpt-6-astra', display_name: 'GPT-6-Astra', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }, { effort: 'ultra' }, { effort: 'persistent' }] },
     { slug: 'gpt-reserve', display_name: 'GPT-Reserve', visibility: 'hide', supported_reasoning_levels: [{ effort: 'low' }] },
     { slug: 'gpt-5.5', display_name: 'GPT-5.5', visibility: 'list', supported_reasoning_levels: [{ effort: 'xhigh' }] },
   ] });
   assert.deepEqual(parseCodexModels(json), [
-    { id: 'gpt-6-astra', label: 'GPT-6-Astra', efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }], hasBare: true },
+    { id: 'gpt-6-astra', label: 'GPT-6-Astra', efforts: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }, { id: 'persistent', label: 'Persistent' }], hasBare: true },
     { id: 'gpt-5.5', label: 'GPT-5.5', efforts: [{ id: 'xhigh', label: 'Extra High' }], hasBare: true },
   ]);
   assert.deepEqual(parseCodexModels('not json'), []);

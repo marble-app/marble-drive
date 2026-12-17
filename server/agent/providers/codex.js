@@ -34,8 +34,8 @@ import { writePrivateFile } from './private-file.js';
 // The efforts every listed model shares, for the settings panel's one menu.
 // The composer offers each model its own (parseCodexModels).
 export const CODEX_EFFORTS = ['low', 'medium', 'high', 'xhigh'];
-const EFFORTS = new Set(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
-const EFFORT_LABELS = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max', ultra: 'Ultra' };
+const EFFORTS = new Set(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']);
+const EFFORT_LABELS = { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra High', max: 'Max', ultra: 'Ultra', persistent: 'Persistent' };
 const SANDBOX = { full: 'danger-full-access', workspace: 'workspace-write', read: 'read-only' };
 const SUMMARY = 200;
 // Codex gives up on an MCP call after 60 s unless told otherwise, and
