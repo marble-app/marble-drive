@@ -460,9 +460,8 @@ __ICON__
   .pin[data-kind="doc"] .ico { color: var(--accent-ink); }
   .item .name b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A folder that is its own git repository wears GitHub's mark after its
-     name, quietly; Publish is a chip in the toolbar while you are inside it. */
-  .item .name .gh, .chip .gh { width: .85rem; height: .85rem; flex: 0 0 auto; color: var(--faint); }
-  .chip .gh { color: inherit; }
+     name, quietly; Publish is in the Drive's bar while you are inside it. */
+  .item .name .gh { width: .85rem; height: .85rem; flex: 0 0 auto; color: var(--faint); }
   .item .row-meta { color: var(--faint); font-size: .82rem; white-space: nowrap; }
   /* What a drop would land in. One rule rather than one per target, because a
      row, a breadcrumb and a nav entry all mean the same thing when something is
@@ -2884,7 +2883,6 @@ __ICON__
             drawQuietly = false;
           }
           drawCrumbs();
-          drawGitChip();
           drawPins();
           weigh();
         } catch (err) {
@@ -2910,41 +2908,6 @@ __ICON__
         kinds: entry.kinds,
         trashId: entry.id,
       });
-
-      /** The repository the folder on screen is in: the nearest folder at or
-       *  above it with its own `.git`. */
-      function repoAt(path) {
-        let node = root;
-        let found = null;
-        for (const part of path ? path.split('/') : []) {
-          node = (node?.children ?? []).find((child) => child.kind === 'folder' && leaf(child.path) === part);
-          if (!node) break;
-          if (node.repo) found = node.path;
-        }
-        return found;
-      }
-
-      /** Publish, in the toolbar, inside a repository. It asks the Drive's
-       *  chrome for the popover by event; this page names no route. */
-      function drawGitChip() {
-        let chip = document.querySelector('#git');
-        const repo = view === 'drive' && root && gitOn() ? repoAt(here) : null;
-        if (!repo) {
-          chip?.remove();
-          return;
-        }
-        if (!chip) {
-          chip = document.createElement('button');
-          chip.className = 'chip';
-          chip.id = 'git';
-          chip.setAttribute('data-marble-transient', '');
-          chip.innerHTML = GH.replace('role="img" aria-label="Git repository"', 'aria-hidden="true"') + '<span>Publish</span>';
-          chip.addEventListener('click', () => dispatchEvent(new CustomEvent('marble:publish', { detail: { path: chip.dataset.repo, anchor: chip } })));
-          document.querySelector('#up').after(chip);
-        }
-        chip.dataset.repo = repo;
-        chip.title = `Publish ${leaf(repo)} to GitHub`;
-      }
 
       function at(folder, path) {
         if (!path) return folder;
@@ -3043,7 +3006,6 @@ __ICON__
         items.dataset.gallery = '1';
         items.replaceChildren(lead, grid);
         drawCrumbs();
-        drawGitChip();
       }
 
       // ------------------------------------------------------------ the brief
