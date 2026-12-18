@@ -308,7 +308,9 @@ svg.i { width: 20px; height: 20px; display: block; flex: none; }
 .md li.task { list-style: none; position: relative; }
 .md li.task > input { position: absolute; left: -1.45em; top: .35em; width: 1em; height: 1em; margin: 0; accent-color: var(--accent-ink); cursor: pointer; }
 .md li.task > input[disabled] { cursor: default; }
-.md blockquote { margin-left: 0; padding: .1em 1.1em; color: var(--muted); border-left: 3px solid var(--line); }
+/* A quote is an indent in the serif, never a stripe down its side (Design Don'ts, "Callouts too"). */
+.md blockquote { margin-left: 1.6em; padding: 0; color: var(--muted); font-style: italic; }
+.md blockquote :is(code, pre) { font-style: normal; }
 .md hr { border: 0; height: 1px; background: var(--line); margin: 2.2em 0; }
 .md img { max-width: 100%; height: auto; border-radius: 6px; }
 .md p > img:only-child { display: block; margin: .5em auto; }
