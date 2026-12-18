@@ -1258,7 +1258,7 @@
         else if (act === 'share') this.toggleSharing();
         else if (act === 'settings') this.toggleSettings();
         else if (act === 'me') this.toggleMe();
-        else if (act === 'publish') this.togglePublishing(this.repoOf(this.here));
+        else if (act === 'publish') this.togglePublishing(this.repoOf(this.gitHere()));
         else if (act === 'describe') dispatchEvent(new CustomEvent('marble-marks:toggle'));
         else if (act === 'pieces') dispatchEvent(new CustomEvent('marble-build:toggle-pieces'));
         else if (act === 'comments') dispatchEvent(new CustomEvent('marble-build:toggle-comments'));
@@ -1305,7 +1305,7 @@
       this.$('.foot .row').addEventListener('click', (event) => this.openView('trash', event));
       this.$('.foot .disk').addEventListener('click', () => this.toggleMe());
       if (this.home) {
-        this.onHash = () => this.fillCrumbs();
+        this.onHash = () => { this.fillCrumbs(); this.drawGit(); };
         addEventListener('hashchange', this.onHash);
       }
       this.arrive();
@@ -2937,12 +2937,18 @@
       return found;
     }
 
+    /** Where the bar looks for a repository: on the Drive, the folder it is
+     *  showing (its fragment); anywhere else, the document that is open. */
+    gitHere() {
+      return this.home ? this.folderHere() : this.here;
+    }
+
     /** The bar's Publish: there inside a repository, with a dot while
      *  something is unpublished. Asked again a moment after the drive changes,
      *  not on every keystroke's save. */
     drawGit() {
       const button = this.$('[data-act="publish"]');
-      const repo = GIT && window.marble?.drive?.git ? this.repoOf(this.here) : null;
+      const repo = GIT && window.marble?.drive?.git ? this.repoOf(this.gitHere()) : null;
       button.hidden = !repo;
       if (!repo) {
         this.gitBar = null;
