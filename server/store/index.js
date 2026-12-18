@@ -15,6 +15,7 @@
 //   readRaw(path)       → {path,name,ext,bytes,open()}|null   a file that is not a document
 //   putFile(path, stream, {limit}) → {path, bytes}   refuses to overwrite
 //   placeFile(path, from) → {path, bytes}  link a file already on this volume into place, refusing to overwrite
+//   replaceFile(path, text, {was}) → {path, bytes, modified, version}  an edited file over the one it was; 409 if `was` is stale
 //   has(path)           → boolean          a document is there
 //   hasFolder(path)     → boolean          a folder is there
 //   hasFile(path)       → boolean          something that is neither is there

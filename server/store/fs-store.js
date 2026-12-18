@@ -252,6 +252,58 @@ export function createFsStore({ root, historyMinInterval = null }) {
     return { path: clean, bytes: info.size };
   }
 
+  /**
+   * A file that is not a document, written over with new text: an edit made
+   * in the file viewer (server/file-view.js). The only write here that
+   * replaces a file, so it asks two things first: that the file is still
+   * there and still a file, and, when `was` is given, that it is still the
+   * version the editor read (`${bytes}-${mtime}`), so an edit made against a
+   * copy somebody has since changed is refused rather than laid over theirs.
+   *
+   * The copy it replaces is kept under `.marble/file-versions/`, the last
+   * twenty per file, because a file has no restore points of its own and an
+   * edit is the one thing here a person may want back. The new text is
+   * written beside the file under a hidden name and renamed into place, so
+   * nobody ever reads half of it, and keeps the old file's mode.
+   */
+  const FILE_VERSIONS_KEPT = 20;
+  async function replaceFile(filePath, text, { was = null } = {}) {
+    const clean = parsePath(filePath, { allowRoot: false });
+    if (clean.endsWith(DOC_EXT)) throw new PathError('a .mrbl is a document, not a file');
+    const at = abs(clean);
+    const info = await fsp.stat(at).catch(() => null);
+    if (!info || !info.isFile()) {
+      const err = new Error(`no file "${clean}"`);
+      err.status = 404;
+      throw err;
+    }
+    const now = `${info.size}-${Math.round(info.mtimeMs)}`;
+    if (was && was !== now) {
+      const err = new Error('the file changed since it was opened');
+      err.status = 409;
+      err.version = now;
+      throw err;
+    }
+    const kept = path.join(marbleDir, 'file-versions', ...clean.split('/'));
+    await fsp.mkdir(kept, { recursive: true });
+    const stamp = new Date(info.mtimeMs).toISOString().replace(/[:.]/g, '-');
+    await fsp.copyFile(at, path.join(kept, `${stamp}.${extOf(clean) || 'txt'}`));
+    const old = (await fsp.readdir(kept)).sort();
+    for (const name of old.slice(0, Math.max(0, old.length - FILE_VERSIONS_KEPT))) {
+      await fsp.rm(path.join(kept, name), { force: true });
+    }
+    const part = path.join(path.dirname(at), `.${path.basename(at)}.${process.pid}.${Date.now()}.part`);
+    try {
+      await fsp.writeFile(part, text, { flag: 'wx', mode: info.mode & 0o777 });
+      await fsp.rename(part, at);
+    } finally {
+      await fsp.rm(part, { force: true });
+    }
+    wrote(clean);
+    const after = await fsp.stat(at);
+    return { path: clean, bytes: after.size, modified: after.mtimeMs, version: `${after.size}-${Math.round(after.mtimeMs)}` };
+  }
+
   async function hasFolder(folderPath) {
     const at = abs(parsePath(folderPath));
     return fsp
@@ -776,6 +828,7 @@ export function createFsStore({ root, historyMinInterval = null }) {
     readRaw,
     putFile,
     placeFile,
+    replaceFile,
     has,
     hasFolder,
     hasFile,

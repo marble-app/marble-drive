@@ -66,6 +66,7 @@ import { createSocketHub } from './socket.js';
 import { consoleAllowed, createConsole } from './console/index.js';
 import { createGit, gitAllowed } from './git.js';
 import { fromOwnPage, sameOrigin } from './sessions.js';
+import { EDIT_MAX, SITE_SANDBOX, SITE_TYPES, createSiteLinks, fileVersion, viewOf, viewerHeaders, viewerHref, viewerPage, wantsViewer } from './file-view.js';
 import { createStems } from './stems/index.js';
 import { cleanFileName, createUploads } from './uploads.js';
 import { createStorage } from './storage.js';
@@ -198,6 +199,14 @@ const RUNTIME = {
   'agent-phone.js': () => path.join(REPO, 'runtime', 'agent-phone.js'),
   // What a chat's progress card says, read by the card and by the host.
   'agent-words.js': () => path.join(REPO, 'runtime', 'agent-words.js'),
+  // The page a JSON, Markdown or HTML file opens on (server/file-view.js),
+  // and the two libraries it draws Markdown with: marked turns it into HTML,
+  // DOMPurify takes out anything in that HTML that could run. Copies of their
+  // own (runtime/vendor), pinned, so a drive with no way out still draws them.
+  'file-view.js': () => path.join(REPO, 'runtime', 'file-view.js'),
+  'file-view.css': () => path.join(REPO, 'runtime', 'file-view.css'),
+  'marked.js': () => path.join(REPO, 'runtime', 'vendor', 'marked.umd.js'),
+  'purify.js': () => path.join(REPO, 'runtime', 'vendor', 'purify.min.js'),
   'choice-question.js': () => path.join(REPO, 'runtime', 'choice-question.js'),
   // The card a ```marble-visual block becomes in the transcript: a sandboxed
   // frame wearing the page's own palette. Imported by agent-ui.js on the first
@@ -347,6 +356,8 @@ export function callbackOrigin(address) {
 
 export async function createDrive(config, { log = console, agentProviders = null, agents: withAgents = true, usage = null, usageHistory = null, typesafe: typesafeOpts = null, genui: genuiOpts = null, agentSandbox = null, drawSummary = null, deepHealth: deepHealthOpts = null, pageRelease: releaseOf = pageRelease } = {}) {
   const store = createStore({ root: config.root });
+  // An HTML file's own address, for the frame that shows it (server/file-view.js).
+  const siteLinks = createSiteLinks({ root: store.root });
   await store.ready();
 
   const channels = createChannels();
@@ -1362,10 +1373,35 @@ export async function createDrive(config, { log = console, agentProviders = null
     },
   };
 
+  /** The file a /drive/site address names, read the way `store.readRaw` reads
+   *  one but by the name a website uses (`_next/`, `@assets/` included), and
+   *  only if it is really inside the drive once its links are followed. */
+  const driveReal = fsp.realpath(store.root).catch(() => path.resolve(store.root));
+  async function siteFile(found) {
+    if (!found) return null;
+    const info = await fsp.stat(found.abs).catch(() => null);
+    if (!info?.isFile()) return null;
+    const real = await fsp.realpath(found.abs).catch(() => null);
+    const base = await driveReal;
+    if (!real || !real.startsWith(base + path.sep)) return null;
+    const name = path.basename(found.abs);
+    const dot = name.lastIndexOf('.');
+    return {
+      path: found.rel,
+      name,
+      ext: dot < 1 ? '' : name.slice(dot + 1).toLowerCase(),
+      bytes: info.size,
+      modified: info.mtimeMs,
+      open: (range) => fs.createReadStream(found.abs, range),
+    };
+  }
+
   /** A file that is not a document, answered the one way the drive answers
    *  one: inert unless the allowlist says otherwise, and seekable. */
-  function sendFile(req, res, file) {
-    const type = INLINE_TYPES[file.ext] ?? null;
+  function sendFile(req, res, file, { site = false } = {}) {
+    // Inside an HTML file's sandbox (/drive/site) a page's own files are what
+    // they are, so its stylesheet styles and its script runs — in the sandbox.
+    const type = (site ? SITE_TYPES[file.ext] : INLINE_TYPES[file.ext]) ?? null;
     const headers = {
       'Cache-Control': 'no-store',
       'Content-Type': type ?? 'application/octet-stream',
@@ -1385,6 +1421,9 @@ export async function createDrive(config, { log = console, agentProviders = null
       // A song is played by seeking into it. Without this a browser will
       // play one from the top and refuse to move the playhead anywhere.
       'Accept-Ranges': 'bytes',
+      // Which version this is, for an editor to say when it saves
+      // (POST /drive/file/save refuses an edit of a version that is gone).
+      'X-Marble-File-Version': fileVersion(file),
     };
     // A PDF is the one exception to the sandbox. The browser's viewer is a
     // plugin, and it refuses to draw inside a sandboxed page (or under a
@@ -1392,6 +1431,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     // as a blank tab. The viewer runs its own document, not script on
     // this origin, so the file has nothing to reach even without it.
     if (file.ext === 'pdf') delete headers['Content-Security-Policy'];
+    if (site) headers['Content-Security-Policy'] = SITE_SANDBOX;
 
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
     if (range && file.bytes > 0 && (range[1] || range[2])) {
@@ -1521,6 +1561,15 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (link && req.method === 'GET') return shareDoor(req, res, link[1]);
       // In front of the gate: the MCP bridge carries a turn's token, not the
       // drive's secret, and the tool routes check that token themselves.
+      // An HTML file and what sits beside it, in its sandbox: in front of the
+      // gate, because the frame's own requests come from an origin of their
+      // own that carries no cookie. The address's token is the permission,
+      // and only for the folder it names (server/file-view.js).
+      if (route.startsWith('/drive/site/') && SAFE_METHODS.has(req.method)) {
+        const file = await siteFile(siteLinks.resolve(route));
+        if (!file) return text(res, 404, 'not found', { 'Cache-Control': 'no-store' });
+        return sendFile(req, res, file, { site: true });
+      }
       if (route === '/agent/tools' || route.startsWith('/agent/tools/')) {
         // Awaited, so a refusal thrown inside reaches the catch below as a status.
         return agents ? await agents.handleTools(req, res, url) : text(res, 404, 'not found');
@@ -2251,7 +2300,70 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (route === '/drive/file' && req.method === 'GET') {
         const file = await store.readRaw(url.searchParams.get('path') ?? '');
         if (!file) return text(res, 404, `no file "${url.searchParams.get('path')}"`);
+        // The owner opening a JSON, Markdown or HTML file gets it drawn as
+        // what it is, on the viewer; a page reading it still gets the bytes.
+        if (!visit && wantsViewer(req, url, file.ext)) {
+          return send(res, 302, '', { Location: viewerHref(file.path), 'Cache-Control': 'no-store' });
+        }
         return sendFile(req, res, file);
+      }
+
+      // The viewer for one of those files (server/file-view.js): the owner's,
+      // never a share link's. A kind it does not draw goes back to the file.
+      if (route.startsWith('/view/') && req.method === 'GET') {
+        if (visit) return text(res, 404, 'not found');
+        let asked;
+        try {
+          asked = decodeURIComponent(route.slice('/view/'.length));
+        } catch {
+          return text(res, 400, 'that address is not a path');
+        }
+        const file = await store.readRaw(asked);
+        if (!file) return text(res, 404, `no file "${asked}"`);
+        const view = viewOf(file.ext);
+        if (!view) return send(res, 302, '', { Location: `/drive/file?path=${encodeURIComponent(file.path)}` });
+        const nonce = crypto.randomBytes(16).toString('base64');
+        const page = viewerPage({
+          file,
+          view,
+          runtimeUrl,
+          home: config.home,
+          nonce,
+          editable: file.bytes <= EDIT_MAX,
+          site: view === 'json' ? null : await siteLinks.link(file.path),
+        });
+        return html(res, 200, page, viewerHeaders(nonce));
+      }
+
+      // A fresh address for an HTML file's sandbox (and a Markdown file's
+      // pictures), for a viewer left open past its link's twelve hours and
+      // for the Drive's own previews.
+      if (route === '/drive/site-href' && req.method === 'GET') {
+        if (visit) return json(res, 404, { error: 'not found' });
+        const file = await store.readRaw(url.searchParams.get('path') ?? '');
+        if (!file || !['html', 'md'].includes(viewOf(file.ext))) return json(res, 404, { error: 'no HTML or Markdown file there' });
+        return json(res, 200, { href: await siteLinks.href(file.path), ...(await siteLinks.link(file.path)) });
+      }
+
+      // An edit from the viewer, written over the file — if the file is still
+      // the version the viewer read (`was`); otherwise 409 and what it is now.
+      if (route === '/drive/file/save' && req.method === 'POST') {
+        if (visit) return json(res, 404, { error: 'not found' });
+        const body = await readJson(req, EDIT_MAX * 2 + 4096);
+        if (typeof body.path !== 'string' || typeof body.text !== 'string') {
+          return json(res, 400, { error: 'a save needs a path and the text' });
+        }
+        const file = await store.readRaw(body.path);
+        if (!file) return json(res, 404, { error: `no file "${body.path}"` });
+        if (!viewOf(file.ext)) return json(res, 422, { error: 'only JSON, Markdown and HTML files are edited here' });
+        if (Buffer.byteLength(body.text) > EDIT_MAX) return json(res, 413, { error: 'that is too large to save from here' });
+        try {
+          const saved = await store.replaceFile(file.path, body.text, { was: typeof body.was === 'string' ? body.was : null });
+          return json(res, 200, { ok: true, ...saved });
+        } catch (err) {
+          if (err.status === 409) return json(res, 409, { error: err.message, version: err.version });
+          throw err;
+        }
       }
 
       // A picture of a file, for the tile it sits in: a PDF's first page, a
