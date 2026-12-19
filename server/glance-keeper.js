@@ -42,6 +42,7 @@ export function createGlanceKeeper({
   fullEveryMs = 15 * 60_000,
   readDay = async () => null,
   readProjects = async () => null,
+  readWatches = async () => [],
   design = null,
   designDrive = null,
   skill = readBoardSkill,
@@ -93,7 +94,11 @@ export function createGlanceKeeper({
   async function compose() {
     // A drive whose agents are not up (or not on this host) has none to show.
     const list = await summaries();
-    entries = agentEntries(list, openAsks() ?? [], { now: now() });
+    const extra = await readWatches().catch((err) => {
+      log.error?.(`[glance] watches: ${err.message}`);
+      return [];
+    });
+    entries = agentEntries(list, openAsks() ?? [], { now: now(), extra });
     const shape = shapeOf(entries);
     const next = composeBoard(entries, { now: now(), design: designed?.shape === shape ? designed.value : null });
     const changed = !board || JSON.stringify({ ...next, at: 0 }) !== JSON.stringify({ ...board, at: 0 });

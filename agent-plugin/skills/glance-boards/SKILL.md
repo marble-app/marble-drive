@@ -26,6 +26,14 @@ The person runs several coding agents at once. Each is at one of these:
 - `new`: finished, not yet read. `fail`: stopped with an error, not yet read.
 - `done`, `stop`: finished and read, or stopped, in the last two hours.
 
+An entry with `watch: true` is not a chat. It is work the person asked the
+drive to keep an eye on: a batch of runs on other computers, or how much
+of a Claude plan is used. It is drawn as an agent is, with its `now` line,
+its `progress` and its `steps`. A watch at work is usually the reason the
+board exists: unless something waits on the person, give it a place on the
+Lock Screen, and keep a usage watch's bar beside the runs it pays for
+(`rows` with `show: "bar"`). Never say a watch is "thinking" or "replying".
+
 A finished agent's `now` is the chat's own last line and its `drawing` the
 title of the last picture of its work; nothing about it is still under way,
 so never write a finished agent's headline as if it were ("one test from

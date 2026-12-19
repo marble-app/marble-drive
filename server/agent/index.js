@@ -385,6 +385,21 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
 
   runnerRef = runner;
 
+  const usageReader = usage ?? createUsageReader({
+    // Each other login in settings (claudeAccounts) is read from its own
+    // config dir, so the Usage tab shows every account the drive runs on.
+    collect: async () => {
+      if (config.guest) return config.cliUsage ? collectUsageFromCli({ env: hostEnv }) : { meters: [] };
+      const settings = (await agentStore.settings().catch(() => null)) ?? {};
+      const accounts = listClaudeAccounts(settings.claudeAccounts);
+      const logins = accounts
+        .filter((account) => account.configDir && account.present && !account.apiKeyFile)
+        .map((account) => ({ id: account.id, label: account.label, credentialsFile: path.join(account.configDir, '.credentials.json') }));
+      return collectUsage({ logins, personalLabel: accounts[0].label });
+    },
+    file: path.join(store.marbleDir, 'usage-last.json'),
+  });
+
   const routes = createAgentRoutes({
     store: agentStore,
     runner,
@@ -409,20 +424,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     // On a drive hosted for someone else the meter never opens their login.
     // It shows nothing for Claude until Claude Code's own /usage can say the
     // plan's limits (usage.js, collectUsageFromCli; config.cliUsage says why).
-    usage: usage ?? createUsageReader({
-      // Each other login in settings (claudeAccounts) is read from its own
-      // config dir, so the Usage tab shows every account the drive runs on.
-      collect: async () => {
-        if (config.guest) return config.cliUsage ? collectUsageFromCli({ env: hostEnv }) : { meters: [] };
-        const settings = (await agentStore.settings().catch(() => null)) ?? {};
-        const accounts = listClaudeAccounts(settings.claudeAccounts);
-        const logins = accounts
-          .filter((account) => account.configDir && account.present && !account.apiKeyFile)
-          .map((account) => ({ id: account.id, label: account.label, credentialsFile: path.join(account.configDir, '.credentials.json') }));
-        return collectUsage({ logins, personalLabel: accounts[0].label });
-      },
-      file: path.join(store.marbleDir, 'usage-last.json'),
-    }),
+    usage: usageReader,
     usageHistory: usageHistory ?? createUsageHistory(),
     root: config.root,
     streams,
@@ -513,6 +515,8 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     /** That write landed as version `v`. */
     noteBase: (conversationId, docPath, v) => tools.noteWrote(conversationId, docPath, v),
     running: () => runner.running(),
+    /** The plans' usage, as the Usage tab reads it (cached, backs off on limits). */
+    usage: usageReader,
     store: agentStore,
     runner,
     hub,

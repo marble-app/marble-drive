@@ -80,6 +80,7 @@ import { createAlive } from './alive.js';
 import { createApns } from './apns.js';
 import { createLiveActivities, createLiveTaps } from './live-activities.js';
 import { createGlanceKeeper } from './glance-keeper.js';
+import { readWatchFiles, wantsMeters, watchEntries } from './glance-watch.js';
 import { createGameWatch } from './game-watch.js';
 import { readDay } from './day.js';
 import { createNotices } from './notices.js';
@@ -1351,6 +1352,13 @@ export async function createDrive(config, { log = console, agentProviders = null
     openAsks: () => agents?.runner.openAsks?.() ?? [],
     readDay: () => theDay(),
     readProjects: async () => JSON.parse(await fsp.readFile(glanceFile, 'utf8')),
+    // Outside work on the board beside the agents (server/glance-watch.js).
+    readWatches: async () => {
+      const watches = await readWatchFiles(path.join(store.marbleDir, 'watch'));
+      if (!watches.length) return [];
+      const meters = wantsMeters(watches) && agents?.usage ? (await agents.usage().catch(() => null))?.meters ?? [] : [];
+      return watchEntries(watches, { meters, zone: config.dayZone ?? 'America/Los_Angeles' });
+    },
     design: config.glanceDesign ? askSide(config.glanceModel, 'designing the agents’ board') : null,
     designDrive: config.glanceDesign ? askSide(config.glanceDriveModel, 'designing the drive’s board') : null,
     activities: liveActivities,

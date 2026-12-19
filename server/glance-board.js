@@ -26,7 +26,7 @@
 //     agents: [Agent],                            // most pressing first
 //     lock: [Block], island: [Block], small: [Block], medium: [Block], large: [Block],
 //   }
-//   Agent { id, t, s, p?, ph: 'ask'|'work'|'new'|'fail'|'done'|'stop', now?, q?, st?, up?, turn?, g? }
+//   Agent { id, t, s, p?, ph: 'ask'|'work'|'new'|'fail'|'done'|'stop', now?, q?, st?, up?, turn?, g?, w? }   (w: a watch, glance-watch.js)
 //
 // Blocks (`k` is the kind; every other key is optional unless named):
 //   head   { text, sub }           a line that says how the work stands
@@ -162,7 +162,7 @@ const RANK = { ask: 0, work: 1, fail: 2, new: 3, done: 4, stop: 5 };
 /** The conversations as the board's agents, most pressing first: questions
  *  waiting, then work under way, then work to read, then the rest; newest
  *  first within each. */
-export function agentEntries(summaries, asks = [], { now = Date.now() } = {}) {
+export function agentEntries(summaries, asks = [], { now = Date.now(), extra = [] } = {}) {
   const questions = new Map();
   for (const ask of asks ?? []) {
     if (!ask?.conversation || questions.has(ask.conversation)) continue;
@@ -207,6 +207,8 @@ export function agentEntries(summaries, asks = [], { now = Date.now() } = {}) {
     if (glance) entry.g = glance;
     out.push(entry);
   }
+  // Watches (glance-watch.js): outside work drawn as agents are.
+  for (const entry of extra ?? []) if (entry?.id && RANK[entry.ph] !== undefined) out.push(entry);
   out.sort((a, b) => (RANK[a.ph] - RANK[b.ph]) || ((b.up ?? 0) - (a.up ?? 0)));
   return out.slice(0, MAX.agents);
 }
@@ -770,6 +772,7 @@ export function designBrief(agents, { now = Date.now(), zone = 'America/Los_Ange
       short: a.s,
       place: a.p ?? null,
       phase: a.ph,
+      ...(a.w ? { watch: true } : {}),
       ...(a.q ? { question: a.q } : {}),
       ...(a.now ? { now: a.now } : {}),
       ...(a.st ? { runningFor: ago(a.st) } : {}),
