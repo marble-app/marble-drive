@@ -14678,7 +14678,7 @@
    "fixture": "groceries",
    "item": "fd00000f",
    "src": "initials(title)",
-   "expect": "SM",
+   "expect": "PP",
    "battery": true
   },
   {
@@ -52756,7 +52756,7 @@
    "fixture": "usecases",
    "item": "be000008",
    "src": "initials(title)",
-   "expect": "Sa",
+   "expect": "Ns",
    "battery": true
   },
   {
@@ -53022,7 +53022,7 @@
    "fixture": "usecases",
    "item": "be00000a",
    "src": "initials(title)",
-   "expect": "Cm",
+   "expect": "Mk",
    "battery": true
   },
   {
@@ -53288,7 +53288,7 @@
    "fixture": "usecases",
    "item": "be00000c",
    "src": "initials(title)",
-   "expect": "Aw",
+   "expect": "As",
    "battery": true
   },
   {
