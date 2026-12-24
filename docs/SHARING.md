@@ -203,3 +203,77 @@ through.
 - **Cost.** A link's batch is judged against the page as each op leaves it,
   which parses the page twice per op. Typing files one op at a time, so this
   matters only for a large page and a long batch.
+
+## Sharing one part
+
+A page's link opens the page. A part's link opens a **copy** of one part of it,
+or of one answer in a chat, for someone who has no Marble at all: they press
+it, type in it, undo, and keep their own version in their browser. Nothing they
+do comes back to the drive, and changing the original does not change the copy.
+
+**Selecting.** Whatever is selected offers Copy and Share beside it
+(`offer` in `runtime/parts.js`): a part picked with Select in Build mode, a thing
+held whole on a page of parts, and any piece of a chat answer. In an answer the
+selecting is Marble's own (`lib/records/select.js`): drag across things,
+⌥-click the thing under the pointer and again for what holds it, ⌥↑ and ⌥↓ to go
+wider and back. A drag that starts on a drawing is left to the drawing. ⌘C in an
+answer still copies its words. A whole answer or card has its own Share.
+
+**Taking** (`runtime/part-take.js`). Marble's `copy` brings the look and what a
+part leans on. On top of that a row brings its table's head, a shape its whole
+drawing, several things the box that held them, and nothing that was not picked.
+What was typed in its fields goes along. If a script on the page names anything
+in the part, that script and the JSON it reads go too, and the panel says so:
+anyone with the link can read them.
+
+**The panel** (`runtime/share-part.js`) shows the part running as they will get
+it. A page's script was written for a whole page, so the panel tries it as it
+is, then with a stand-in for each thing it cannot find while it starts, and
+then without it, as the part looks now. No link exists until Copy link is
+pressed. Pictures are put inside the copy; one it cannot fetch is counted.
+
+**What the link opens** (`GET /p/<token>`, `server/part-shares.js`,
+`runtime/part-player.js`) is one self-contained page, also what Save as a file
+writes. The part runs two frames in, sealed as a chat's visuals are: it can
+load nothing, send nothing and go nowhere. Marble's carrier runs in there
+unchanged, with its requests answered inside the frame, so affordances, records
+and undo are the real ones. The page around it keeps the changed copy in
+`localStorage` under the part's id. It is served in front of the gate, sets no
+cookie, and reads nothing but `.marble/parts/<id>.json`. It is built when it is
+opened, so a fix to the seal reaches links already sent. Turning a link off
+(in the panel, or under Share on the page it came from) deletes what was shared.
+
+**Addresses.** Links are written at `MARBLE_DRIVE_PUBLIC_URL`, or else the last
+https address the owner opened the drive at (`.marble/address.json`), so one made
+at 127.0.0.1 works elsewhere. With neither, the panel says the link opens only
+on this computer.
+
+**Pictures.** `/p/<token>.png` is the part, drawn once by the agents' Chromium
+with no network, for the app the link is pasted in. `MARBLE_PART_PICTURES=0`
+turns this off; without Chromium there is no picture.
+
+### In other apps
+
+| Where | How |
+|---|---|
+| Messages, mail, anywhere | paste the link; it unfurls with its name and picture, and opens in a browser |
+| A web page | `<script src="https://<drive>/p/embed.js" async></script>` and `<marble-part src="https://<drive>/p/<token>"></marble-part>`; or an `<iframe sandbox="allow-scripts">`, which is told the height by `{ marblePart: true, id, height }` |
+| A site that knows oEmbed | `/oembed?url=…`, named in the page's head |
+| Slack | the app below: the part opens working, in the panel beside the message |
+
+**Slack** (`server/hosts/slack.js`). Slack frames a page with scripts and no
+origin, which is what a part's page is written for. The owner makes the app once:
+
+1. Open the drive at its https address, then `/hosts/slack/manifest`, and copy it.
+2. At api.slack.com/apps choose Create New App, From a manifest, and paste it.
+   Slack checks the events address, which answers only after step 4; if it
+   complains, finish and press Retry there afterwards.
+3. Install it to the workspace. Copy the Signing Secret (Basic Information) and
+   the Bot User OAuth Token (OAuth & Permissions).
+4. Set `MARBLE_SLACK_SIGNING_SECRET` and `MARBLE_SLACK_BOT_TOKEN` in the drive's
+   environment and restart it.
+
+It asks for `links:read` and `links:write` and reads no messages. A request is
+believed with Slack's signature, inside five minutes. Only `/p/` links are
+answered; a page's own link is never described to a channel. A workspace where
+Slack refuses the Work Object gets a plain card with the picture and the link.

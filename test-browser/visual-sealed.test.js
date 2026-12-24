@@ -7,6 +7,7 @@ import http from 'node:http';
 import { after, before, test } from 'node:test';
 
 import { pageDocument, visualDocument } from '../runtime/chat-visual.js';
+import { partPage, readSpec } from '../runtime/part-player.js';
 
 // Playwright comes with the Marble package, as in harness.js.
 const PLAYWRIGHT = new URL('node_modules/playwright/index.mjs', import.meta.resolve('@bdhmin/marble/package.json'));
@@ -75,6 +76,27 @@ for (const [name, build] of [['a card', visualDocument], ['a page', pageDocument
         source: `<p>Hi.</p><script>parent.postMessage({ ran: true }, '*'); setTimeout(() => { ${script} }, 60)</script>`,
       }));
       await page.waitForFunction(() => window.got.some((m) => m?.ran) && window.got.some((m) => m?.what === 'size'));
+      await page.waitForTimeout(400);
+      assert.deepEqual(hits, [], way);
+      await page.close();
+    }
+  });
+}
+
+// A shared part is somebody's markup and script on this drive's own address, so
+// it is sealed the same way inside its page (runtime/part-player.js). That page
+// passes nothing on but the part's height, which is how the script here says
+// it ran.
+for (const kind of ['part', 'answer']) {
+  test(`a shared ${kind} has no way out to the web`, async () => {
+    for (const [way, script] of Object.entries(ways(`${outside.at}secret`, stun.address().port))) {
+      hits = [];
+      const page = await browser.newPage();
+      await page.goto(host.at);
+      await page.evaluate((html) => { document.getElementById('f').srcdoc = html; }, partPage(readSpec({
+        kind, html: '<p id="p">Hi.</p>', scripts: [`document.getElementById('p').style.height = '333px'; setTimeout(() => { ${script} }, 60)`],
+      })));
+      await page.waitForFunction(() => window.got.some((m) => m?.marblePart && m.height > 333));
       await page.waitForTimeout(400);
       assert.deepEqual(hits, [], way);
       await page.close();

@@ -129,6 +129,11 @@ async function readDrive(env, name, now) {
 const enterUrl = (name, url) => `https://${APEX}/enter?${new URLSearchParams({ drive: name, to: returnPath(url.pathname + url.search) })}`;
 const wantsHtml = (request) => (request.headers.get('accept') ?? '').includes('text/html');
 const SHARE_LINK = /^\/s\/[A-Za-z0-9_-]+$/;
+/** A shared part, its picture and its embed tag, which are for people with no
+ *  drive at all (server/part-shares.js), and Slack's signed events
+ *  (server/hosts/slack.js). The drive judges each itself. */
+const PART_LINK = /^\/(p\/([A-Za-z0-9_-]{38}(\.png)?|embed\.js)|oembed)$/;
+const SLACK_EVENTS = '/hosts/slack/events';
 /** Claude's and ChatGPT's way in (server/connector): their servers hold no
  *  pass, and the drive judges each of these itself. The Allow page is not
  *  here: that one is the owner's, in a browser, and signs in like any page. */
@@ -188,6 +193,8 @@ async function guard(request, env, { name, record, url, now }) {
   }
   // Share links are the drive's, not the account's: the drive judges them.
   if ((SHARE_LINK.test(url.pathname) && request.method === 'GET') || carriesShare(request)) return {};
+  if (PART_LINK.test(url.pathname) && (request.method === 'GET' || request.method === 'HEAD')) return {};
+  if (url.pathname === SLACK_EVENTS && request.method === 'POST') return {};
   // A script with the drive's passphrase as a bearer: the drive judges that too.
   if (request.headers.get('authorization')) return {};
   if (CONNECTOR.test(url.pathname)) return {};

@@ -394,6 +394,10 @@
       list: (path) => ask(`/drive/shares?path=${encodeURIComponent(path)}`),
       make: (path, role) => ask('/drive/shares', { method: 'POST', body: { path, role } }),
       off: (id) => ask('/drive/shares/off', { method: 'POST', body: { id } }),
+      // The parts sent from a page, each a copy with a link of its own
+      // (server/part-shares.js). They are made in the Share panel for a part.
+      parts: (path) => ask(`/drive/parts?from=${encodeURIComponent(path)}`),
+      partOff: (id) => ask('/drive/parts/off', { method: 'POST', body: { id } }),
     };
 
     // Publish: a folder that is its own git repository, committed and pushed

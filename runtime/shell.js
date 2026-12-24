@@ -626,6 +626,19 @@
     .sharing .own b { font-weight: 500; color: var(--ink); }
     .sharing .own button { height: 26px; padding: 0 8px; margin-right: -8px; border-radius: 7px; font-weight: 500; color: var(--muted); flex: none; }
     .sharing .own button:hover { background: var(--paper-2); color: var(--ink); }
+    /* A part is a copy with a link of its own (runtime/share-part.js): listed
+       here because here is where a link is turned off. */
+    .sharing .sent { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .sharing .sent[hidden] { display: none; }
+    .sharing .sent h4 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+    .sharing .sent ul { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow: auto; overscroll-behavior: contain; }
+    .sharing .sent li { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 12px; color: var(--muted); }
+    .sharing .sent li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sharing .sent b { font-weight: 500; color: var(--ink); }
+    .sharing .sent button { height: 26px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--muted); flex: none; }
+    .sharing .sent button:last-child { margin-right: -8px; }
+    .sharing .sent button:hover { background: var(--paper-2); color: var(--ink); }
+    .sharing .sent button[data-sure] { color: var(--danger); background: var(--paper-2); }
     .sharing button:disabled { opacity: .5; cursor: default; }
     @media (prefers-reduced-motion: reduce) { .level, .lv-dot, .lv-dot::after, .sharing .copy { transition: none; } }
     /* Move or rename: the name, then where. */
@@ -836,10 +849,10 @@
       /* Every press is at least 44 square. The bar's buttons keep the size
          they are drawn at and reach past it with an invisible ring; the
          lists and menus get rows a finger can land on. */
-      .ib, .home, .new, .send, .crumbs .here, .chips a, .sharing .off, .sharing .own button, .offer .go, .offer .no { position: relative; }
+      .ib, .home, .new, .send, .crumbs .here, .chips a, .sharing .off, .sharing .own button, .sharing .sent button, .offer .go, .offer .no { position: relative; }
       :is(.ib, .home, .send)::before { content: ''; position: absolute; inset: -8px; }
       :is(.new, .share, .crumbs .here)::before { content: ''; position: absolute; inset: -8px -2px; }
-      :is(.chips a, .sharing .off, .sharing .own button, .offer .go)::before { content: ''; position: absolute; inset: -9px -3px; }
+      :is(.chips a, .sharing .off, .sharing .own button, .sharing .sent button, .offer .go)::before { content: ''; position: absolute; inset: -9px -3px; }
       .offer .no::before { content: ''; position: absolute; inset: -12px; }
       .chips { gap: 8px 6px; }
       /* Two such rings side by side meet in the middle of the gap rather
@@ -874,7 +887,7 @@
     /* With no hover, a press answers on the way down, in colour. Rows never
        scale. A key named in the chrome is no use to a hand with no keys. */
     @media (hover: none) {
-      :is(.ib, .home, .crumbs a, .crumbs .here, .row, .row.app .go, .sec-fold, .sec-act, .menu button, .dest, .tpl, .lines button, .lines a, .level, .chips a, .all, .apps > .to, .sharing .off, .sharing .own button):active {
+      :is(.ib, .home, .crumbs a, .crumbs .here, .row, .row.app .go, .sec-fold, .sec-act, .menu button, .dest, .tpl, .lines button, .lines a, .level, .chips a, .all, .apps > .to, .sharing .off, .sharing .own button, .sharing .sent button):active {
         background: var(--paper-2); color: var(--ink); }
       .pill kbd, .search kbd { display: none; }
       /* Without a hover to raise it, the pill is always there, over whatever
@@ -1071,6 +1084,7 @@
           <p class="meta"><span></span><button type="button" class="off" hidden>Turn off</button></p>
           <p class="warn" hidden></p>
           <div class="own"><span><b>Your own link</b> · asks for your passphrase</span><button type="button" class="own-copy">Copy</button></div>
+          <div class="sent" hidden><h4>Parts you shared from here</h4><ul></ul></div>
           <span class="heard" role="status" aria-live="polite"></span>
         </div>
         <div class="pop publishing" role="dialog" aria-label="Publish" hidden>
@@ -2456,6 +2470,7 @@
       this.shareRole = 'view';
       this.sharePicked = false;
       this.drawShares(null);
+      this.drawParts({});
       this.sharing.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       this.place(this.sharing, button, 'right');
@@ -3245,6 +3260,61 @@
         // Copy link still works: making a link hands back the one that is on.
         if (asked === this.sharesAsked) this.drawShares({ failed: true });
       }
+      try {
+        const sent = await shares.parts(this.here);
+        if (asked === this.sharesAsked) this.drawParts(sent);
+      } catch { /* the page's own links are drawn; these wait for next time */ }
+    }
+
+    /** The parts sent from this page, newest first, each to copy again or
+     *  turn off. Nothing is drawn when there are none. */
+    drawParts({ base, links = [] }) {
+      const box = this.sharing.querySelector('.sent');
+      const list = box.querySelector('ul');
+      box.hidden = !links.length;
+      list.replaceChildren(...[...links].reverse().map((link) => {
+        const row = document.createElement('li');
+        const says = document.createElement('span');
+        const name = document.createElement('b');
+        name.textContent = link.title;
+        says.append(name, ` · ${link.opened ? `opened ${when(link.opened)}` : 'not opened yet'}`);
+        const again = document.createElement('button');
+        again.type = 'button';
+        again.textContent = 'Copy';
+        again.setAttribute('aria-label', `Copy the link to ${link.title}`);
+        again.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(new URL(link.href, base || location.origin).href);
+            this.say('Link copied');
+          } catch { this.say('Could not copy the link'); }
+        });
+        const off = document.createElement('button');
+        off.type = 'button';
+        off.textContent = 'Turn off';
+        off.setAttribute('aria-label', `Turn off the link to ${link.title}`);
+        // Two presses, as the page's own link takes: what was shared is
+        // deleted, and the link cannot be turned back on.
+        off.addEventListener('click', async () => {
+          if (!off.hasAttribute('data-sure')) {
+            off.setAttribute('data-sure', '');
+            off.textContent = 'Yes, turn off';
+            setTimeout(() => { off.removeAttribute('data-sure'); off.textContent = 'Turn off'; }, 4000);
+            return;
+          }
+          off.disabled = true;
+          try {
+            await window.marble.drive.shares.partOff(link.id);
+            row.remove();
+            box.hidden = !list.children.length;
+            this.say('Link turned off');
+          } catch {
+            off.disabled = false;
+            this.say('Could not turn the link off. Try again.');
+          }
+        });
+        row.append(says, again, off);
+        return row;
+      }));
     }
 
     /** The popover as the drive says it is. `null` while that is not known. */

@@ -132,6 +132,13 @@ export function loadConfig(env = process.env) {
     // and a share link made there would open only on that Mac. Share links
     // are written against this origin (`https://bryan.marbledrive.app`).
     publicUrl: originOf(str('MARBLE_DRIVE_PUBLIC_URL', null)),
+    // A shared part's link has a picture of it, for the app it is pasted in
+    // (server/part-picture.js). Drawn by the Chromium the agents use.
+    partPictures: bool('MARBLE_PART_PICTURES', true),
+    // Slack, as a place shared parts open (server/hosts/slack.js). Both, from
+    // the owner's own Slack app, or the drive answers Slack nothing.
+    slackSigningSecret: str('MARBLE_SLACK_SIGNING_SECRET', null),
+    slackBotToken: str('MARBLE_SLACK_BOT_TOKEN', null),
 
     // Multi-tenant, or not, and where its data lives. `accountsDir` is
     // deliberately not under any drive root — a file the Drive can see is a

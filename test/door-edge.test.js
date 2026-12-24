@@ -184,6 +184,16 @@ test('a pass over an hour old is renewed while its session lives, and cleared on
   assert.match(after.headers.get('set-cookie') ?? '', /^__Host-md_pass=; .*Max-Age=0/);
 });
 
+test('a shared part, its picture and Slack’s events reach the drive; nothing beside them does', async () => {
+  const w = await world();
+  const ask = async (path, init = {}) => (await route(new Request(`https://ana.marbledrive.app${path}`, init), w.env, { fetchImpl: w.fetchImpl })).status;
+  const part = `/p/${'a'.repeat(38)}`;
+  for (const path of [part, `${part}.png`, '/p/embed.js', '/oembed?url=x']) assert.equal(await ask(path), 200, path);
+  assert.equal(await ask('/hosts/slack/events', { method: 'POST', body: '{}' }), 200);
+  for (const path of ['/p/short', `${part}/more`, '/hosts/slack/manifest', '/hosts/slack/events']) assert.equal(await ask(path), 401, path);
+  assert.equal(await ask(part, { method: 'POST', body: '' }), 401);
+});
+
 test('share links and a share cookie reach the drive, which judges them', async () => {
   const w = await world();
   const link = await route(new Request('https://ana.marbledrive.app/s/abcDEF123_-', { headers: { accept: 'text/html' } }), w.env, { fetchImpl: w.fetchImpl });
