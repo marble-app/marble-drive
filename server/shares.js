@@ -105,10 +105,21 @@ export function createShares({ dir, cookieName = 'marble_share', days = 30, secu
     return key;
   }
 
-  const macOf = async (id) =>
-    crypto.createHmac('sha256', await secret()).update(`share:${id}`).digest('base64url').slice(0, MAC_CHARS);
+  // `what` keeps one kind of link from opening another: a page's link and a
+  // shared part's (server/part-shares.js) are under one key.
+  const macOf = async (id, what = 'share') =>
+    crypto.createHmac('sha256', await secret()).update(`${what}:${id}`).digest('base64url').slice(0, MAC_CHARS);
 
   const tokenOf = async (id) => `${id}${await macOf(id)}`;
+
+  /** The id a token was made for, or null. Constant-time on the MAC. */
+  async function idOf(what, token) {
+    if (typeof token !== 'string' || !TOKEN.test(token)) return null;
+    const id = token.slice(0, 16);
+    const given = Buffer.from(token.slice(16));
+    const wanted = Buffer.from(await macOf(id, what));
+    return given.length === wanted.length && crypto.timingSafeEqual(given, wanted) ? id : null;
+  }
 
   const shape = async (share) => ({
     id: share.id,
@@ -119,13 +130,10 @@ export function createShares({ dir, cookieName = 'marble_share', days = 30, secu
     href: `/s/${await tokenOf(share.id)}`,
   });
 
-  /** The link a token names, if it is still on. Constant-time on the MAC. */
+  /** The link a token names, if it is still on. */
   async function resolve(token) {
-    if (typeof token !== 'string' || !TOKEN.test(token)) return null;
-    const id = token.slice(0, 16);
-    const given = Buffer.from(token.slice(16));
-    const wanted = Buffer.from(await macOf(id));
-    if (given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) return null;
+    const id = await idOf('share', token);
+    if (!id) return null;
     return (await load()).find((s) => s.id === id) ?? null;
   }
 
@@ -234,5 +242,7 @@ export function createShares({ dir, cookieName = 'marble_share', days = 30, secu
   /** Did this browser come by a link at all, on or off? */
   const carries = (req) => tokensIn(req).length > 0;
 
-  return { resolve, forPath, make, off, opened, moved, visitor, carries, cookieWith, track, cookieName };
+  const seal = { idOf, tokenOf: async (what, id) => `${id}${await macOf(id, what)}` };
+
+  return { seal, resolve, forPath, make, off, opened, moved, visitor, carries, cookieWith, track, cookieName };
 }

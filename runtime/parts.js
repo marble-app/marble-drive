@@ -15,6 +15,11 @@
 // The host still injects no affordance. This file is the Drive's tool, like
 // Describe; what a pasted part does is written in the file it lands in.
 //
+// Sharing sends a part to someone with no Marble (runtime/share-part.js, the
+// panel; server/part-shares.js, the link). Whatever is selected offers it: a
+// part picked in Build mode, a thing selected on a page of parts, a piece of a
+// chat answer (runtime/chat-visual.js, which calls offer() here).
+//
 // The tools (marble-parts.js, about 120 KB) load the first time a part is
 // picked or pasted.
 
@@ -25,19 +30,22 @@
   const RECORDS = me?.dataset.records || '/runtime/marble-records.js';
   const isPartMarkup = (s) => /^\s*<[a-z][\w-]*\b[^>]*\sdata-marble-part[\s=>]/i.test(s || '');
 
-  let loading = null;
-  const tools = () => {
-    if (window.marbleParts) return Promise.resolve(window.marbleParts);
-    loading ??= new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = TOOLS;
-      s.setAttribute('data-marble-transient', '');
-      s.onload = () => (window.marbleParts ? resolve(window.marbleParts) : reject(new Error('the parts tools did not start')));
-      s.onerror = () => { loading = null; reject(new Error('the parts tools could not load')); };
-      document.head.append(s);
-    });
-    return loading;
+  const loading = new Map();
+  const load = (src, name) => {
+    if (window[name]) return Promise.resolve(window[name]);
+    if (!loading.has(name)) {
+      loading.set(name, new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.setAttribute('data-marble-transient', '');
+        s.onload = () => (window[name] ? resolve(window[name]) : reject(new Error(`${name} did not start`)));
+        s.onerror = () => { loading.delete(name); s.remove(); reject(new Error(`${name} could not load`)); };
+        document.head.append(s);
+      }));
+    }
+    return loading.get(name);
   };
+  const tools = () => load(TOOLS, 'marbleParts');
   const say = (words) => {
     const shell = document.querySelector('marble-shell');
     if (shell?.say) shell.say(words, 2600);
@@ -101,6 +109,127 @@
     copy(els);
   }, true);
 
+  // ------------------------------------------------------------ share
+
+  const beside = (name) => TOOLS.replace(/marble-parts\.js.*$/, name);
+  /** Elements of this page, or a whole visual from a chat (a spec), or a
+   *  function that takes the part when it is asked: into the Share panel. */
+  async function share(what) {
+    try {
+      const panel = load(me?.dataset.share || beside('share-part.js'), 'marbleSharePart');
+      let take = what;
+      if (Array.isArray(what)) {
+        if (!what.length) return;
+        await Promise.all([tools(), load(me?.dataset.take || beside('part-take.js'), 'marbleTakePart')]);
+        take = async ({ code }) => window.marbleTakePart(what, { code });
+      } else if (typeof what !== 'function') take = async () => what;
+      await (await panel).open(take);
+    } catch (err) {
+      console.error('[marble parts]', err);
+      say('That part could not be shared.');
+    }
+  }
+  addEventListener('marble-parts:share', (event) => { share((event.detail?.ids ?? []).map(byId).filter(Boolean)); });
+
+  // The two things to do with what is selected, beside it.
+  const BAR = `
+    :host { all: initial; color-scheme: light dark; }
+    div {
+      position: fixed; inset: auto; margin: 0; padding: 3px; display: flex; gap: 1px; border-radius: 10px; border: 1px solid light-dark(#e6e2d8, #272c30);
+      background: light-dark(#ffffff, #1c1f22); color: light-dark(#111111, #e8e6e1); font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      box-shadow: 0 1px 2px light-dark(rgba(60, 50, 30, .06), rgba(0, 0, 0, .4)), 0 6px 18px light-dark(rgba(60, 50, 30, .12), rgba(0, 0, 0, .4));
+      animation: rise 140ms cubic-bezier(.22, 1, .36, 1);
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(3px); } }
+    button { font: inherit; color: inherit; background: none; border: 0; border-radius: 7px; min-height: 28px; padding: 0 10px; cursor: pointer; }
+    button:hover { background: light-dark(#f3f1ea, #262a2e); }
+    button:active { color: light-dark(#738698, #9dc0dc); }
+    button:focus-visible { outline: 2px solid light-dark(#738698, #9dc0dc); outline-offset: -2px; }
+    @media (pointer: coarse) { button { min-height: 44px; padding: 0 14px; } }
+    @media (prefers-reduced-motion: reduce) { div { animation: none; } }
+  `;
+  let shown = null;
+  /** `at()` is where the selection is now, or null when it is gone; `take()`
+   *  gives the part; `inside` a frame whose own presses are not "away". */
+  function offer({ at, take, els = null, inside = null, onClose = null }) {
+    shown?.close(true);
+    const node = document.createElement('marble-part-bar');
+    node.setAttribute('data-marble-transient', '');
+    const root = node.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${BAR}</style><div role="toolbar" aria-label="Selection"><button type="button" class="c">Copy</button><button type="button" class="s">Share</button></div>`;
+    const bar = root.querySelector('div');
+    if ('popover' in bar) bar.popover = 'manual';
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const r = at();
+      if (!r) { self.close(); return; }
+      const w = bar.offsetWidth, h = bar.offsetHeight;
+      const y = r.top - h - 8 >= 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8);
+      bar.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, (r.left + r.right - w) / 2))}px`;
+      bar.style.top = `${Math.max(8, y)}px`;
+    };
+    const soon = () => { frame ||= requestAnimationFrame(place); };
+    const away = (event) => { if (!event.composedPath().includes(node)) self.close(); };
+    const esc = (event) => { if (event.key === 'Escape') self.close(); };
+    const self = {
+      close(quiet = false) {
+        if (shown !== self) return;
+        shown = null;
+        cancelAnimationFrame(frame);
+        removeEventListener('scroll', soon, true);
+        removeEventListener('resize', soon);
+        removeEventListener('pointerdown', away, true);
+        removeEventListener('keydown', esc, true);
+        node.remove();
+        if (!quiet) onClose?.();
+      },
+    };
+    shown = self;
+    root.querySelector('.c').addEventListener('click', async () => {
+      if (els) await copy(els);
+      else {
+        try {
+          const T = await tools();
+          // The clipboard is handed a promise inside the press (Safari).
+          const html = take({ code: false }).then((part) => { T.rememberCopy(part.html); return part.html; });
+          const blob = (type) => html.then((text) => new Blob([text], { type }));
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob('text/plain'), 'text/html': blob('text/html') })]);
+          say('Copied. Paste it into a note or another app.');
+        } catch (err) { console.error('[marble parts]', err); say('That part could not be copied.'); }
+      }
+      self.close();
+    });
+    root.querySelector('.s').addEventListener('click', () => { self.close(true); share(els ?? take); });
+    document.body.append(node);
+    bar.showPopover?.();
+    place();
+    addEventListener('scroll', soon, true);
+    addEventListener('resize', soon);
+    addEventListener('pointerdown', away, true);
+    addEventListener('keydown', esc, true);
+    return self;
+  }
+
+  // On a page of parts, selecting is Marble's (lib/records/select.js). Words
+  // alone are left to the browser; a thing held whole can go somewhere.
+  let mine = null;
+  document.addEventListener('marble:select', (event) => {
+    const d = event.detail;
+    mine?.close(true);
+    mine = null;
+    if (!d || d.level === 'text' || window.marbleMarks?.describing) return;
+    const els = d.things.map((t) => t.element).filter((el) => el?.isConnected);
+    if (!els.length) return;
+    mine = offer({
+      els,
+      at: () => {
+        const all = els.filter((el) => el.isConnected).map((el) => el.getBoundingClientRect());
+        return all.length ? { left: Math.min(...all.map((r) => r.left)), top: Math.min(...all.map((r) => r.top)), right: Math.max(...all.map((r) => r.right)), bottom: Math.max(...all.map((r) => r.bottom)) } : null;
+      },
+    });
+  });
+
   // A part picked: the tools load now, so ⌘C is quick.
   const watchPicks = () => window.marbleMarks?.onPicked?.((detail) => { if (detail?.parts?.length) tools().catch(() => {}); });
   if (document.readyState === 'complete') watchPicks();
@@ -161,6 +290,10 @@
     tools,
     /** Copy elements (or ids) as one part, onto the clipboard. */
     copy: (els) => copy([].concat(els).map((x) => (typeof x === 'string' ? byId(x) : x)).filter(Boolean)),
+    /** Share elements (or ids), or a visual from a chat, with someone else. */
+    share: (what) => share(Array.isArray(what) ? what.map((x) => (typeof x === 'string' ? byId(x) : x)).filter(Boolean) : what),
+    /** Copy and Share, beside something selected. */
+    offer,
     /** Paste a part's markup at { parent, before }: checked, one undo step. */
     paste,
     /** For an editor that puts blocks in itself (a note): the part checked

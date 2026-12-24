@@ -46,9 +46,12 @@ import { createMoves } from './moves.js';
 import { insideShared, sharedFolders } from './share-files.js';
 import { shareRefusal } from './share-policy.js';
 import { RANK, createShares } from './shares.js';
+import { createPartShares } from './part-shares.js';
+import { createPartPicture } from './part-picture.js';
+import { createSlackHost, slackManifest } from './hosts/slack.js';
 import { createPendingWrites } from './pending-writes.js';
 import { PathError, isInside, joinPath, parsePath, safePath, safeSegment, splitPath, withoutDocExt } from './paths.js';
-import { build as buildStarter, list as listStarters, preview as starterPreview } from './gallery.js';
+import { build as buildStarter, composeScript, list as listStarters, preview as starterPreview } from './gallery.js';
 import { RESET_FRAME, batchFrame, createChannels, forVisitor, lookFrame } from './sse.js';
 import { createStore } from './store/index.js';
 import { readDriveSettings } from './drive-settings.js';
@@ -68,6 +71,7 @@ import { consoleAllowed, createConsole } from './console/index.js';
 import { createGit, gitAllowed } from './git.js';
 import { fromOwnPage, sameOrigin } from './sessions.js';
 import { isText } from '../runtime/file-kinds.js';
+import { FRAME_CSP } from '../runtime/chat-visual.js';
 import { createConverter } from './convert.js';
 import { EDIT_MAX, SITE_SANDBOX, SITE_TYPES, createSiteLinks, fileVersion, viewOf, viewerHeaders, viewerHref, viewerPage, wantsViewer, WORKER_POLICY } from './file-view.js';
 import { createStems } from './stems/index.js';
@@ -151,6 +155,9 @@ const INLINE_TYPES = {
   bak: 'text/plain; charset=utf-8',
 };
 
+/** What a part may weigh on its way in: its pictures travel inside it. */
+const PART_MAX = 6 * 1024 * 1024;
+
 const RUNTIME = {
   // Marble's carrier, served from the package. Not copied into this repo: two
   // copies of the contract is how two hosts stop rendering a file the same way.
@@ -166,6 +173,10 @@ const RUNTIME = {
   // a paste writes into the file it lands in when the part needs it. Neither
   // bundle is injected; the file carries what it runs.
   'parts.js': () => path.join(REPO, 'runtime', 'parts.js'),
+  // The Share panel for one part, loaded the first time it is asked for.
+  'share-part.js': () => path.join(REPO, 'runtime', 'share-part.js'),
+  // Takes a part off its page: also sent into a chat answer's sealed frame.
+  'part-take.js': () => path.join(REPO, 'runtime', 'part-take.js'),
   'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
   'marble-records.js': () => enginePath('lib/records/marble-records.js'),
   // What a page answer in the chat can do with no script of the agent's:
@@ -452,6 +463,43 @@ export async function createDrive(config, { log = console, agentProviders = null
     days: config.sessionDays,
     secureFor: (req) => Boolean(config.secureCookie) || overHttps(req),
   });
+  // One part of a page or one answer, copied out for someone with no Marble
+  // (server/part-shares.js), and the apps such a link opens inside.
+  const runtimeText = new Map();
+  const readRuntime = (name) => () => {
+    if (!runtimeText.has(name)) runtimeText.set(name, fsp.readFile(RUNTIME[name](), 'utf8').catch((err) => { runtimeText.delete(name); throw err; }));
+    return runtimeText.get(name);
+  };
+  const partShares = createPartShares({
+    dir: store.marbleDir,
+    seal: shares.seal,
+    runtimes: {
+      carrier: readRuntime('marble.js'),
+      records: readRuntime('marble-records.js'),
+      kit: readRuntime('page-kit.js'),
+      affordances: async (names) => (names.length ? composeScript(names) : ''),
+    },
+    picture: config.partPictures ? createPartPicture({ busy: () => Boolean(memoryGuard?.reading()?.pressure) }) : null,
+    log,
+  });
+  // Where other people reach this drive: what it was told, or else the last
+  // https address its owner opened it at. A link made at 127.0.0.1 would open
+  // on this machine alone.
+  const addressFile = path.join(store.marbleDir, 'address.json');
+  let knownAddress = null;
+  const publicBase = async () => {
+    if (config.publicUrl) return config.publicUrl;
+    knownAddress ??= await fsp.readFile(addressFile, 'utf8').then((raw) => ({ origin: new URL(JSON.parse(raw).origin).origin })).catch(() => ({ origin: null }));
+    return knownAddress.origin;
+  };
+  const learnAddress = async (req) => {
+    if (config.publicUrl || gate.open || isLocal(req)) return;
+    const { origin, usable } = addressOf(req, { secure: config.secureCookie });
+    if (!usable || !origin.startsWith('https://') || origin === (await publicBase())) return;
+    knownAddress = { origin };
+    await fsp.writeFile(addressFile, `${JSON.stringify({ origin })}\n`).catch((err) => log.error(`[share] could not keep this drive's address: ${err.message}`));
+  };
+  const slack = createSlackHost({ secret: config.slackSigningSecret, token: config.slackBotToken, parts: partShares, base: publicBase, log });
   const intents = createIntents({ store, log });
   const stems = createStems({ store, channels, log });
   const uploads = createUploads({
@@ -709,7 +757,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     // their link lets them do, and keeps a read-only page read-only.
     // The owner's copy and paste of parts; not a share link's visitor's.
     if (!visit) {
-      tags += `\n<script src="${runtimeUrl('parts.js')}" data-tools="${runtimeUrl('marble-parts.js')}" data-records="${runtimeUrl('marble-records.js')}" data-marble-transient></script>`;
+      tags += `\n<script src="${runtimeUrl('parts.js')}" data-tools="${runtimeUrl('marble-parts.js')}" data-records="${runtimeUrl('marble-records.js')}" data-share="${runtimeUrl('share-part.js')}" data-take="${runtimeUrl('part-take.js')}" data-marble-transient></script>`;
       // A file dropped where the page has no use for it goes in its folder.
       tags += `\n<script src="${runtimeUrl('file-drop.js')}" data-marble-transient></script>`;
     }
@@ -921,6 +969,11 @@ export async function createDrive(config, { log = console, agentProviders = null
       await shares.moved(at);
     } catch (err) {
       log.error(`[move] share links did not follow ${from} → ${to}: ${err.message}`);
+    }
+    try {
+      await partShares.moved(at);
+    } catch (err) {
+      log.error(`[move] shared parts did not follow ${from} → ${to}: ${err.message}`);
     }
     try {
       const home = config.home;
@@ -1583,7 +1636,9 @@ export async function createDrive(config, { log = console, agentProviders = null
       // another drive is same-site with this one, and its posts would carry
       // this drive's cookies. Claude's and ChatGPT's doors are the exception:
       // open to any origin by design, and judged by their own tokens.
-      if (!SAFE_METHODS.has(req.method) && !(connector && CONNECTOR_PUBLIC.has(route)) && !fromOwnPage(req)) {
+      // Slack's events are judged by Slack's signature (server/hosts/slack.js).
+      const fromSlack = slack.on && route === '/hosts/slack/events' && req.method === 'POST';
+      if (!SAFE_METHODS.has(req.method) && !fromSlack && !(connector && CONNECTOR_PUBLIC.has(route)) && !fromOwnPage(req)) {
         return json(res, 403, { error: 'a change has to come from this drive’s own pages' });
       }
       // What marble-host asks a drive on the PC about its person: the study's
@@ -1617,6 +1672,14 @@ export async function createDrive(config, { log = console, agentProviders = null
       // the page (server/shares.js).
       const link = /^\/s\/([A-Za-z0-9_-]+)$/.exec(route);
       if (link && req.method === 'GET') return shareDoor(req, res, link[1]);
+      // A shared part, for anyone who has its link: a page of its own that
+      // reads nothing of the drive's and is handed no cookie.
+      if ((route.startsWith('/p/') || route === '/oembed') && SAFE_METHODS.has(req.method)) return await partDoor(req, res, url, route);
+      if (fromSlack) {
+        const { status, answer, after } = await slack.receive({ headers: req.headers, body: await readBody(req, slack.bodyMax) });
+        await json(res, status, answer);
+        return after?.();
+      }
       // In front of the gate: the MCP bridge carries a turn's token, not the
       // drive's secret, and the tool routes check that token themselves.
       // An HTML file and what sits beside it, in its sandbox: in front of the
@@ -1670,7 +1733,7 @@ export async function createDrive(config, { log = console, agentProviders = null
           return json(res, 401, { error: 'this drive is closed', hint: 'POST /gate with the secret' });
         }
         visit = asked.grant;
-      }
+      } else await learnAddress(req);
       // marble-host's look inside a drive on the PC: the owner's, asked on
       // this machine. Through a tunnel, the edge or marble-host's router (each
       // adds a forwarded header) it is not there at all.
@@ -2098,6 +2161,28 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (route === '/drive/shares/off' && req.method === 'POST') {
         const body = await readJson(req, 4096);
         return json(res, 200, { ok: await shares.off(String(body.id ?? '')) });
+      }
+
+      // One part, for someone else (server/part-shares.js): built to be looked
+      // at or saved as a file, or kept and given a link.
+      if (route === '/drive/parts' && req.method === 'GET') {
+        return json(res, 200, { base: await publicBase(), links: await partShares.list(url.searchParams.get('from')) });
+      }
+      if (route === '/drive/parts/build' && req.method === 'POST') {
+        const { spec, html: page } = await partShares.build(await readJson(req, PART_MAX));
+        return json(res, 200, { title: spec.title, html: page });
+      }
+      if (route === '/drive/parts' && req.method === 'POST') {
+        const { from, ...raw } = await readJson(req, PART_MAX);
+        return json(res, 200, { open: gate.open, base: await publicBase(), link: await partShares.make(raw, from) });
+      }
+      if (route === '/drive/parts/off' && req.method === 'POST') {
+        const body = await readJson(req, 4096);
+        return json(res, 200, { ok: await partShares.off(String(body.id ?? '')) });
+      }
+      if (route === '/hosts/slack/manifest' && req.method === 'GET') {
+        const base = await publicBase();
+        return base ? json(res, 200, slackManifest({ base })) : json(res, 409, { error: 'open this drive at its https address once, or set MARBLE_DRIVE_PUBLIC_URL, so Slack has an address to call' });
       }
 
       // Publish (server/git.js): a folder that is its own git repository,
@@ -2955,6 +3040,42 @@ export async function createDrive(config, { log = console, agentProviders = null
     // reason to turn the visitor away.
     await shares.opened(share.id).catch((err) => log.error(`[share] could not note an open: ${err.message}`));
     return send(res, 302, '', { ...quiet, Location: to, 'Set-Cookie': await shares.cookieWith(req, token) });
+  }
+
+  /** `/p/<token>`: one shared part, as a page of its own; `.png` is its
+   *  picture, `/p/embed.js` the tag another site shows it with, `/oembed` what
+   *  an app that knows oEmbed asks. Nothing here looks at who is asking. */
+  async function partDoor(req, res, url, route) {
+    const quiet = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
+    if (route === '/p/embed.js') {
+      return send(res, 200, await fsp.readFile(path.join(REPO, 'runtime', 'part-embed.js')), { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' });
+    }
+    const here = (await publicBase()) ?? addressOf(req, { secure: config.secureCookie }).origin;
+    if (route === '/oembed') {
+      let token = null;
+      try { token = /^\/p\/([A-Za-z0-9_-]{38})$/.exec(new URL(url.searchParams.get('url')).pathname)?.[1]; } catch { /* not an address */ }
+      const share = token && await partShares.resolve(token);
+      if (!share) return json(res, 404, { error: 'not found' }, quiet);
+      const src = `${here}/p/${token}`;
+      return json(res, 200, {
+        version: '1.0', type: 'rich', provider_name: 'Marble', title: share.title, width: 640, height: 420, thumbnail_url: `${src}.png`, thumbnail_width: 1200, thumbnail_height: 630,
+        html: `<iframe src="${escapeHtml(src)}" title="${escapeHtml(share.title)}" sandbox="allow-scripts allow-popups" referrerpolicy="no-referrer" width="640" height="420" style="border:0;width:100%"></iframe>`,
+      }, { ...quiet, 'Access-Control-Allow-Origin': '*' });
+    }
+    const asked = /^\/p\/([A-Za-z0-9_-]{38})(\.png)?$/.exec(route);
+    const share = asked && await partShares.resolve(asked[1]);
+    if (!share) return asked?.[2] ? text(res, 404, 'not found', quiet) : linkIsOff(res);
+    if (asked[2]) {
+      const png = await partShares.pictureOf(share, { wait: 6000 });
+      return png ? send(res, 200, png, { ...quiet, 'Content-Type': 'image/png' }) : text(res, 404, 'not found', quiet);
+    }
+    if (!isOwner(req) && req.method === 'GET') await partShares.opened(share).catch(() => {});
+    const href = `${here}/p/${asked[1]}`;
+    const page = await partShares.page(share, {
+      words: 'Open it to use it. You get your own copy.', url: href, picture: config.partPictures ? `${href}.png` : null,
+      oembed: `${here}/oembed?url=${encodeURIComponent(href)}`,
+    });
+    return html(res, 200, page, { ...quiet, 'Content-Security-Policy': FRAME_CSP });
   }
 
   /** The page for a link that opens nothing: it says so, and nothing about

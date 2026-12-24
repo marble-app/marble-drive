@@ -783,6 +783,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       // asks for it.
       const env = { ...base, ...(spec.env ?? {}) };
       delete env.MARBLE_DRIVE_SECRET;
+      delete env.MARBLE_SLACK_SIGNING_SECRET;
+      delete env.MARBLE_SLACK_BOT_TOKEN;
       // The drive may sit inside the app's own checkout (it does on a
       // development machine). An agent working in the drive must not find that
       // repository: git's search stops at the drive's parent, so a `git status`

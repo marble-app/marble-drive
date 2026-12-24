@@ -359,6 +359,7 @@ const BRIDGE = `
         requestAnimationFrame(() => setTimeout(() => {
           for (const text of event.data.scripts) {
             const run = document.createElement('script');
+            run.setAttribute('data-rig', '');
             run.textContent = String(text);
             document.body.append(run);
           }
@@ -414,7 +415,7 @@ export const FRAME_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe
 // server of the visual's choosing. So it is taken out before anything in the
 // visual runs, and a frame inside the visual, which would bring a fresh one,
 // is taken out before it loads.
-const GUARD = `
+export const GUARD = `
   (() => {
     for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection', 'WebTransport']) {
       try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch {}
@@ -466,7 +467,7 @@ const RELAY = `
  *  in, and the frame around it, which holds nothing of the agent's, lets it go
  *  nowhere. Setting the rule here and not on the page leaves a document free to
  *  show other sites in frames of its own. */
-const sealed = (html) => `<!doctype html>
+export const sealed = (html) => `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color-scheme: light; } iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: light; }</style>
@@ -1044,7 +1045,7 @@ export function pageInner({ source = '', records = '', kit = '', tokens = {}, da
   const runtime = String(records ?? '').replace(/<\/script/gi, '<\\/script');
   const kitScript = String(kit ?? '').replace(/<\/script/gi, '<\\/script');
   return innerDocument({
-    source: `<style data-sheet>${PAGE_CSS}</style>${source}${runtime ? `<script>${runtime}</script>` : ''}<script>${SVG_CAP}</script>${kitScript ? `<script>${kitScript}</script>` : ''}`,
+    source: `<style data-sheet>${PAGE_CSS}</style>${source}${runtime ? `<script data-rig>${runtime}</script>` : ''}<script data-rig>${SVG_CAP}</script>${kitScript ? `<script data-rig>${kitScript}</script>` : ''}`,
     tokens,
     dark,
     flush: true,
@@ -1179,12 +1180,143 @@ export function readVisualMessage(data) {
     if (!text.trim() || text.length > LIMITS.copy) return null;
     return { what: 'copy', text };
   }
+  if (data.what === 'picked') {
+    // What is selected in the visual, by where it is: null when nothing whole.
+    const r = data.rect;
+    if (!r || !['left', 'top', 'right', 'bottom'].every((k) => Number.isFinite(r[k]))) return { what: 'picked', rect: null };
+    return { what: 'picked', rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
+  }
+  if (data.what === 'part') {
+    const part = data.part;
+    return part && typeof part.html === 'string' && part.html.length < 8_000_000 ? { what: 'part', part } : { what: 'part', part: null };
+  }
   if (data.what === 'answer' || data.what === 'draft') {
     const text = String(data.text ?? '').trim().slice(0, LIMITS.answer);
     if (!text) return null;
     return { what: data.what, text };
   }
   return null;
+}
+
+// ------------------------------------------------------------------ taking a piece of one
+
+// Selecting in a visual is Marble's own (lib/records/select.js): a drag marks
+// the things it went over, ⌥-click picks the thing under the pointer and again
+// what holds it, ⌥↑ and ⌥↓ go wider and back, Esc lets go. It works on a page
+// that holds a part, so while a visual is being selected in, the whole of it is
+// one. Nothing is drawn differently for that.
+const PICK = `
+  (() => {
+    if (window.marblePick) return;
+    window.marblePick = true;
+    const fit = document.querySelector('.marble-fit');
+    const post = (message) => parent.postMessage({ marbleVisual: true, ...message }, '*');
+    // The boxes a visual is laid out in are things too, not only its words.
+    const boxes = () => {
+      for (const el of fit.querySelectorAll('.card, .pick, .grid, .row, .stack, section, article, aside, table, ul, ol, dl, details, form')) {
+        if (!el.hasAttribute('data-marble-select')) el.setAttribute('data-marble-select', '');
+      }
+    };
+    const own = fit.hasAttribute('data-marble-part');
+    const on = () => { if (!own) fit.setAttribute('data-marble-part', 'answer {}'); };
+    const off = () => { if (!own) fit.removeAttribute('data-marble-part'); };
+    boxes();
+    on();
+    // A drag that starts on a drawing is the drawing's: a slider, a map, a
+    // simulation. ⌥-click still picks it.
+    addEventListener('pointerdown', (event) => {
+      boxes();
+      if (!event.altKey && event.target.closest && event.target.closest('svg, canvas, video, [role="slider"], [draggable="true"]')) off();
+      else on();
+    }, true);
+    for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(on), true);
+    let held = [];
+    document.addEventListener('marble:select', (event) => {
+      const d = event.detail;
+      held = d && d.level !== 'text' ? d.things.map((t) => t.element) : [];
+      if (d && d.level === 'page') held = [fit];
+      if (!held.length) { post({ what: 'picked', rect: null }); return; }
+      const all = held.map((el) => el.getBoundingClientRect());
+      const edge = (side, of) => of(...all.map((r) => r[side]));
+      post({ what: 'picked', rect: { left: edge('left', Math.min), top: edge('top', Math.min), right: edge('right', Math.max), bottom: edge('bottom', Math.max) } });
+    });
+    // ⌘C in an answer is still the words of it.
+    addEventListener('copy', (event) => {
+      const said = window.marbleRecords && window.marbleRecords.selection && window.marbleRecords.selection();
+      const words = said ? said.text : String(getSelection());
+      if (!words || (event.target.closest && event.target.closest('input, textarea'))) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      event.clipboardData.setData('text/plain', words);
+    }, true);
+    addEventListener('message', (event) => {
+      if (event.source !== parent || !event.data || event.data.marbleHost !== true) return;
+      if (event.data.what === 'unpick' && window.marbleRecords) window.marbleRecords.select(null);
+      if (event.data.what === 'take') {
+        // Copied without the marks of being selected, or of being selectable.
+        const els = held;
+        let part = null;
+        off();
+        try { part = window.marbleTakePart(els, { code: event.data.code !== false, chat: true }); } catch (err) { console.error(err); }
+        on();
+        post({ what: 'part', part });
+      }
+    });
+  })();
+`;
+let takeText = null;
+const takeTools = () => {
+  takeText ??= Promise.all(['marble-parts.js', 'part-take.js'].map((name) => fetch(`/runtime/${name}`).then((r) => {
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    return r.text();
+  }))).catch((err) => { takeText = null; throw err; });
+  return takeText;
+};
+/** The Share and Copy this page offers for a part (runtime/parts.js): the
+ *  owner's, so there is none on a page somebody else was sent. */
+const sharer = () => (window.marbleDriveParts?.offer ? window.marbleDriveParts : null);
+
+/** Let pieces of this visual be selected, copied and shared. */
+function pickable({ card, frame, records }) {
+  let ready = false;
+  let waiting = null;
+  let offer = null;
+  const say = (message) => frame.contentWindow?.postMessage({ marbleHost: true, ...message }, '*');
+  // Nothing is sent to a visual nobody points at.
+  frame.addEventListener('pointerenter', async (event) => {
+    if (ready || event.pointerType === 'touch' || !sharer()) return;
+    ready = true;
+    const runtime = records ? '' : await recordsRuntime();
+    say({ what: 'run', scripts: [runtime, PICK].filter(Boolean) });
+  });
+  let sent = null;
+  const take = async ({ code = true } = {}) => {
+    sent ??= takeTools().then((scripts) => say({ what: 'run', scripts }));
+    try { await sent; } catch (err) { sent = null; throw err; }
+    // The scripts run a frame after they arrive; the question waits its turn.
+    await new Promise((done) => setTimeout(done, 120));
+    return new Promise((done, fail) => {
+      const late = setTimeout(() => { waiting = null; fail(new Error('the visual did not answer')); }, 8000);
+      waiting = (part) => { clearTimeout(late); waiting = null; if (part) done(part); else fail(new Error('that part could not be copied')); };
+      say({ what: 'take', code });
+    });
+  };
+  return (message) => {
+    if (message.what === 'part') { waiting?.(message.part); return true; }
+    if (message.what !== 'picked') return false;
+    offer?.close();
+    offer = message.rect && sharer()?.offer({
+      at: () => {
+        const f = frame.getBoundingClientRect();
+        const r = message.rect;
+        return card.isConnected ? { left: f.left + r.left, right: f.left + r.right, top: f.top + r.top, bottom: f.top + r.bottom } : null;
+      },
+      take,
+      inside: frame,
+      onClose: () => say({ what: 'unpick' }),
+    });
+    return true;
+  };
 }
 
 // ------------------------------------------------------------------ the card
@@ -1205,6 +1337,11 @@ export const VISUAL_CSS = `
   .visual-act:hover, .visual-act:focus-visible { background: var(--paper-2); color: var(--ink); outline: none; }
   .visual-act[aria-pressed="true"] { color: var(--accent-ink); }
   .visual-act[hidden] { display: none; }
+  /* A page has no head to put Share in: it waits under the page's corner. */
+  .visual[data-page] { position: relative; }
+  .visual-under { position: absolute; right: 0; top: calc(100% - 2px); opacity: 0; transition: opacity 200ms var(--settle); }
+  .visual:hover > .visual-under, .visual-under:focus-within { opacity: 1; }
+  @media (hover: none) { .visual-under { opacity: 1; } }
   /* The card's own words (Code, Open) keep their size and get a thumb's reach. */
   @media (pointer: coarse) {
     .visual-act { position: relative; }
@@ -1594,6 +1731,22 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   expand.hidden = true;
   const showCode = act('Code', 'Show the markup behind this');
   acts.append(expand, showCode);
+  if (sharer()) {
+    // The whole of it, with the script it was written with.
+    const share = act('Share', 'Send this, working, to someone else');
+    share.removeAttribute('aria-pressed');
+    share.addEventListener('click', () => {
+      const { source: html, pictures } = holdPictures(source);
+      const heading = /<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/i.exec(source)?.[1] ?? '';
+      const said = new DOMParser().parseFromString(heading, 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+      sharer()?.share({ kind: read.page ? 'answer' : 'card', title: read.caption || said || (read.page ? 'Answer' : 'Visual'), html, pictures, width: Math.round(frame.getBoundingClientRect().width) });
+    });
+    if (read.page) {
+      const under = el('div', 'visual-under');
+      under.append(share);
+      card.append(under);
+    } else acts.append(share);
+  }
 
   // The one honest reason to offer Expand is that the card is holding
   // something back. That is the cap against the content's height, and not the
@@ -1672,9 +1825,10 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
     return (Number.parseFloat(style.borderTopWidth) || 0) + (Number.parseFloat(style.borderBottomWidth) || 0);
   };
 
+  const piece = pickable({ card, frame, records: read.page });
   const handle = (data) => {
     const message = readVisualMessage(data);
-    if (!message) return;
+    if (!message || piece(message)) return;
     if (message.what === 'size') {
       tall = message.height;
       giveWidth(card, message.want, message.hang);
