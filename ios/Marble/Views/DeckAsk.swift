@@ -178,7 +178,21 @@ func deckReading(_ nodes: [PageNode], theme: DocTheme, picked: Set<String> = [],
                 if item.press == true, let url = URL(string: "marble-deck-line:" + (item.key.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? item.key)) {
                     words[.link] = url
                 }
-                line.append(NSAttributedString(string: (item.t ?? item.raw ?? "").marblePlain, attributes: words))
+                // A line's first line is its name; what follows a break (how it
+                // is done, say) is set smaller and quieter under it.
+                let whole = (item.t ?? item.raw ?? "").marblePlain
+                let parts = whole.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+                line.append(NSAttributedString(string: String(parts[0]), attributes: words))
+                if parts.count > 1 {
+                    let rest = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !rest.isEmpty {
+                        var quiet = words
+                        quiet[.font] = UIFont.preferredFont(forTextStyle: .subheadline)
+                        quiet[.foregroundColor] = on ? accent.withAlphaComponent(0.8) : muted
+                        // a line separator, so it stays one numbered paragraph
+                        line.append(NSAttributedString(string: "\u{2028}" + rest, attributes: quiet))
+                    }
+                }
                 line.append(NSAttributedString(string: "\n", attributes: [.font: body, .paragraphStyle: para]))
                 out.append(line)
             }
