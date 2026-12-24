@@ -1,0 +1,131 @@
+{
+ "events": [
+  {
+   "id": "401873095",
+   "date": "2026-12-06T18:00Z",
+   "status": {
+    "clock": 489.0,
+    "displayClock": "8:09",
+    "period": 4,
+    "type": {
+     "id": "2",
+     "name": "STATUS_IN_PROGRESS",
+     "state": "in",
+     "completed": false,
+     "description": "In Progress",
+     "detail": "8:09 - 4th Quarter",
+     "shortDetail": "8:09 - 4th"
+    }
+   },
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "23",
+       "records": [
+        {
+         "summary": "7-3-1"
+        }
+       ],
+       "team": {
+        "id": "19",
+        "abbreviation": "NYG",
+        "shortDisplayName": "Giants",
+        "color": "003c7f",
+        "alternateColor": "c9243f"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "26",
+       "records": [
+        {
+         "summary": "10-1"
+        }
+       ],
+       "team": {
+        "id": "25",
+        "abbreviation": "SF",
+        "shortDisplayName": "49ers",
+        "color": "aa0000",
+        "alternateColor": "b3995d"
+       }
+      }
+     ],
+     "situation": {
+      "lastPlay": {
+       "id": "-530504",
+       "type": {
+        "id": "61",
+        "text": "Extra Point Good",
+        "abbreviation": "XP"
+       },
+       "text": "(Dominic Zvada Kick)",
+       "scoreValue": 1,
+       "team": {
+        "id": "19"
+       },
+       "statYardage": 0,
+       "drive": {
+        "description": "6 plays, 71 yards, 3:22",
+        "start": {
+         "yardLine": 29,
+         "text": "NYG 29"
+        },
+        "end": {
+         "yardLine": 100,
+         "text": "SF 0"
+        },
+        "timeElapsed": {
+         "displayValue": "3:22"
+        },
+        "result": "TD"
+       },
+       "start": {
+        "yardLine": 85,
+        "team": {
+         "id": "19"
+        }
+       },
+       "end": {
+        "yardLine": 35,
+        "team": {
+         "id": "19"
+        }
+       },
+       "athletesInvolved": [
+        {
+         "id": "4361050",
+         "shortName": "I. Likely",
+         "displayName": "Isaiah Likely",
+         "team": {
+          "id": "19"
+         }
+        }
+       ]
+      },
+      "down": 1,
+      "yardLine": 35,
+      "distance": 10,
+      "isRedZone": false,
+      "homeTimeouts": 3,
+      "awayTimeouts": 2,
+      "possession": "19"
+     },
+     "broadcasts": [
+      {
+       "market": "national",
+       "names": [
+        "Fox"
+       ]
+      }
+     ],
+     "venue": {
+      "fullName": "MetLife Stadium"
+     }
+    }
+   ]
+  }
+ ]
+}

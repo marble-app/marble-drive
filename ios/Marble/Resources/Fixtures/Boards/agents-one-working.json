@@ -1,0 +1,111 @@
+{
+ "v": 1,
+ "kind": "agents",
+ "at": 1796421600,
+ "by": "rules",
+ "mode": "single",
+ "focus": "f00000000001",
+ "head": "1 at work",
+ "n": {
+  "ask": 0,
+  "work": 1,
+  "new": 0,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000001",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "work",
+   "p": "Trips › Kyoto Trip",
+   "now": "Placing the tea house",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000001-t2",
+   "g": {
+    "title": "April 10",
+    "now": "Placing the tea house",
+    "done": 3,
+    "of": 4,
+    "rows": [
+     {
+      "t": "Nishiki market",
+      "s": "done"
+     },
+     {
+      "t": "Long lunch, Okazaki",
+      "s": "done"
+     },
+     {
+      "t": "Philosopher’s Path",
+      "s": "done"
+     },
+     {
+      "t": "Tea at Hakusasonso",
+      "s": "now"
+     }
+    ]
+   }
+  }
+ ],
+ "lock": [
+  {
+   "k": "hero",
+   "id": "f00000000001",
+   "rows": 1
+  }
+ ],
+ "island": [
+  {
+   "k": "rows",
+   "ids": [
+    "f00000000001"
+   ],
+   "show": "bar"
+  },
+  {
+   "k": "steps",
+   "id": "f00000000001",
+   "rows": 2
+  }
+ ],
+ "small": [
+  {
+   "k": "hero",
+   "id": "f00000000001",
+   "rows": 0
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "hero",
+     "id": "f00000000001",
+     "rows": 0
+    }
+   ],
+   "b": [
+    {
+     "k": "steps",
+     "id": "f00000000001",
+     "rows": 4
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "label",
+   "text": "Working"
+  },
+  {
+   "k": "hero",
+   "id": "f00000000001",
+   "rows": 1
+  }
+ ]
+}

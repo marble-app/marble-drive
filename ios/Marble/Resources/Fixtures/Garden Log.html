@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-marble-id="gl-html"><head data-marble-id="gl-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Garden log</title>
+<style>
+:root{--paper:#f4f6f1;--card:#fff;--ink:#17201a;--muted:#5d6b61;--line:#dde4da;--accent-ink:#4f7a5b;--l0:#e9eee6;--l1:#c4dcc0;--l2:#8fbf8a;--l3:#4f8f55}
+@media (prefers-color-scheme: dark){:root{--paper:#141815;--card:#1b211d;--ink:#e3eae4;--muted:#9aa89e;--line:#27302a;--accent-ink:#8fbf9c;--l0:#222a24;--l1:#2f4d33;--l2:#3f7a46;--l3:#6fb576}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif;padding:22px 16px}
+h1{font-size:1.9rem;margin:0 0 14px}
+h2{font-size:1.1rem;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
+.heat{display:grid;grid-template-columns:30px repeat(12,18px);gap:3px;font-size:10px;color:var(--muted)}
+.heat i{width:18px;height:18px;border-radius:4px;background:var(--l0)}
+.heat i.l1{background:var(--l1)}.heat i.l2{background:var(--l2)}.heat i.l3{background:var(--l3)}
+.bed{display:grid;grid-template-columns:90px 1fr 40px;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.track{height:8px;border-radius:4px;background:var(--l0)}
+.track i{display:block;height:8px;border-radius:4px;background:var(--accent-ink)}
+.val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.map{position:relative;height:240px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.map .ax{position:absolute;font-size:11px;color:var(--muted)}
+.map .p{position:absolute;padding:2px 8px;border-radius:999px;font-size:12px;background:color-mix(in srgb,var(--accent-ink) 18%,var(--card));transform:translate(-50%,-50%)}
+</style></head>
+<body data-marble-id="gl-body">
+<h1 data-marble-id="gl-h1">Garden log</h1>
+<h2 data-marble-id="gl-h2a">Watering, last twelve weeks</h2>
+<div class="card" data-marble-id="gl-heatcard"><div class="heat" id="heat" data-marble-id="gl-heat"></div></div>
+<h2 data-marble-id="gl-h2b">How full the beds are</h2>
+<div class="card" data-marble-id="gl-beds">
+  <div class="bed" data-marble-id="gl-b1"><span data-marble-id="gl-b1n">Bed one</span><span class="track" data-marble-id="gl-b1t"><i style="width:72%" data-marble-id="gl-b1f"></i></span><span class="val" data-marble-id="gl-b1v">72%</span></div>
+  <div class="bed" data-marble-id="gl-b2"><span data-marble-id="gl-b2n">Bed two</span><span class="track" data-marble-id="gl-b2t"><i style="width:40%" data-marble-id="gl-b2f"></i></span><span class="val" data-marble-id="gl-b2v">40%</span></div>
+  <div class="bed" data-marble-id="gl-b3"><span data-marble-id="gl-b3n">Herb pots</span><span class="track" data-marble-id="gl-b3t"><i style="width:90%" data-marble-id="gl-b3f"></i></span><span class="val" data-marble-id="gl-b3v">90%</span></div>
+</div>
+<h2 data-marble-id="gl-h2c">Sun and water</h2>
+<div class="map" data-marble-id="gl-map">
+  <span class="ax" style="right:8px;bottom:6px" data-marble-id="gl-ax1">more sun →</span>
+  <span class="ax" style="left:8px;top:6px" data-marble-id="gl-ax2">↑ more water</span>
+  <span class="p" style="left:78%;top:30%" title="Tomatoes: full sun, water daily" data-marble-id="gl-p1">Tomatoes</span>
+  <span class="p" style="left:62%;top:48%" title="Basil: sun, keep moist" data-marble-id="gl-p2">Basil</span>
+  <span class="p" style="left:28%;top:36%" title="Lettuce: part shade, water often" data-marble-id="gl-p3">Lettuce</span>
+  <span class="p" style="left:84%;top:78%" title="Rosemary: full sun, let it dry" data-marble-id="gl-p4">Rosemary</span>
+  <span class="p" style="left:22%;top:70%" title="Mint: shade, anything goes" data-marble-id="gl-p5">Mint</span>
+  <span class="p" style="left:50%;top:22%" title="Beans: sun, water at the root" data-marble-id="gl-p6">Beans</span>
+</div>
+<script data-marble-id="gl-js">
+(() => {
+  // The watering grid is drawn from the log: one cell per day, darker for
+  // more cans.
+  const heat = document.getElementById('heat');
+  const months = { 0: 'Mar', 4: 'Apr', 9: 'May' };
+  heat.append(document.createElement('span'));
+  for (let w = 0; w < 12; w++) { const m = document.createElement('span'); m.textContent = months[w] || ''; heat.append(m); }
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const start = new Date(2027, 2, 1);
+  days.forEach((d, r) => {
+    const label = document.createElement('span');
+    label.textContent = d;
+    heat.append(label);
+    for (let w = 0; w < 12; w++) {
+      const cans = (w * 7 + r * 3 + (w % 3)) % 4;
+      const cell = document.createElement('i');
+      if (cans) cell.className = 'l' + cans;
+      const day = new Date(start.getTime() + (w * 7 + r) * 864e5);
+      cell.title = `${day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${cans ? cans + (cans === 1 ? ' can' : ' cans') : 'not watered'}`;
+      heat.append(cell);
+    }
+  });
+})();
+</script>
+</body></html>

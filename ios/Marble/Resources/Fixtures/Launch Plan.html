@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" data-marble-id="lp-html"><head data-marble-id="lp-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Launch plan</title>
+<style>
+:root{--paper:#fbfaf7;--card:#fff;--ink:#1d1c1a;--muted:#6f6a62;--line:#e6e1d8;--accent-ink:#b0476e;--danger:#b4442e;--paper-2:#f3efe8}
+@media (prefers-color-scheme: dark){:root{--paper:#171614;--card:#1f1d1a;--ink:#ece8e1;--muted:#a59e93;--line:#34302a;--accent-ink:#e58aab;--danger:#e0806b;--paper-2:#24211d}}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif;padding:22px 16px}
+h1{font-size:1.9rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 14px}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.tools button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--paper-2)}
+.seg button{border:0;background:none;padding:4px 10px;border-radius:6px}
+.seg button.on{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.chart{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.in{position:relative;width:calc(150px + 28 * 32px)}
+.row{display:grid;grid-template-columns:150px 896px;min-height:44px;border-top:1px solid var(--line)}
+.row.head{border-top:0;min-height:42px}
+.lab{position:sticky;left:0;z-index:3;background:var(--card);display:flex;align-items:center;gap:6px;padding:0 8px;font-size:13px}
+.grp .lab{background:var(--paper-2)}
+.grp{background:color-mix(in srgb,var(--paper-2) 60%,transparent)}
+.wk{font-weight:600}.ct{color:var(--muted);font-size:12px}
+.track{position:relative}
+.wh{position:absolute;top:4px;height:18px;display:flex;gap:6px;padding-left:6px;font-size:12px}
+.wh span{color:var(--muted)}
+.dl{position:absolute;top:24px;height:16px;text-align:center;font-size:11px;color:var(--muted)}
+.back{position:absolute;top:0;bottom:0;left:150px;width:896px;pointer-events:none}
+.wl{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.we{position:absolute;top:42px;bottom:0;background:color-mix(in srgb,var(--paper-2) 70%,transparent)}
+.today{position:absolute;top:0;bottom:0;border-left:1.5px solid var(--accent-ink);z-index:2}
+.due{position:absolute;top:0;bottom:0;border-left:1px dashed var(--danger)}
+.band{position:absolute;top:5px;bottom:5px;border-radius:6px;background:color-mix(in srgb,var(--accent-ink) 7%,transparent)}
+.bar{position:absolute;top:50%;height:24px;margin-top:-12px;border-radius:6px;background:color-mix(in srgb,var(--accent-ink) 22%,var(--card));border:1px solid color-mix(in srgb,var(--accent-ink) 45%,var(--card));cursor:grab}
+.bar .h{position:absolute;top:0;bottom:0;width:12px;cursor:ew-resize}
+.bar .h.s{left:-6px}.bar .h.e{right:-6px}
+.done .bar{background:var(--paper-2);border-color:var(--line)}
+.sum .bar{height:8px;margin-top:-4px;background:none;border:0}
+.sum .bar::before{content:"";position:absolute;inset:0;border-radius:3px;background:color-mix(in srgb,var(--ink) 35%,var(--card))}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent-ink);z-index:1}
+.ms .bar{width:13px!important;height:13px;margin-top:-6.5px;rotate:45deg;border-radius:2px;background:var(--accent-ink);border-color:var(--accent-ink)}
+.box{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);background:var(--card);padding:0;flex:none}
+.box[aria-checked="true"]{background:var(--accent-ink);border-color:var(--accent-ink)}
+.fold{border:0;background:none;width:16px;padding:0;color:var(--muted)}
+.name{flex:1;min-width:0}
+.acts{display:none;position:absolute;right:4px}
+.lab:hover .acts{display:flex}
+.plus{border:0;background:none;color:var(--accent-ink);font-size:18px;margin-left:auto}
+.sub1 .lab{padding-left:30px}
+</style></head>
+<body data-marble-id="lp-body">
+<h1 data-marble-id="lp-h1">Spring launch</h1>
+<p class="sub" data-marble-id="lp-sub">Four weeks from brief to opening day. Bars carry; their ends stretch.</p>
+<div class="tools" data-marble-id="lp-tools">
+  <button type="button" data-marble-id="lp-add">Add task</button>
+  <span class="seg" role="group" aria-label="Scale" data-marble-id="lp-seg"><button type="button" data-marble-id="lp-wk">Weeks</button><button type="button" class="on" data-marble-id="lp-dy">Days</button></span>
+</div>
+<div class="chart" data-marble-id="lp-chart"><div class="in" id="in" data-marble-id="lp-in"></div></div>
+<script data-marble-id="lp-js">
+(() => {
+  // A small Gantt: tasks are data, the chart is drawn from them, and a bar
+  // carried or stretched changes its task's days and draws again.
+  const DAY = 32, start = new Date(2027, 2, 1); // Mon 1 March 2027
+  const tasks = [
+    { id: 't1', week: 1, name: 'Write the brief', s: 0, l: 3, done: true },
+    { id: 't2', week: 1, name: 'Book the venue', s: 2, l: 3 },
+    { id: 't3', week: 2, name: 'Menu tasting', s: 7, l: 5, sum: true, p: 0.4 },
+    { id: 't4', week: 2, name: 'Pastry trials', s: 7, l: 3, depth: 1 },
+    { id: 't5', week: 2, name: 'Drinks list', s: 9, l: 3, depth: 1 },
+    { id: 't6', week: 3, name: 'Print the menus', s: 15, l: 2 },
+    { id: 't7', week: 3, name: 'Train the floor team', s: 16, l: 4 },
+    { id: 't8', week: 4, name: 'Soft opening', s: 23, l: 0, ms: true },
+    { id: 't9', week: 4, name: 'Opening day', s: 25, l: 0, ms: true },
+  ];
+  const fmt = (d) => new Date(start.getTime() + d * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const span = (t) => t.ms ? fmt(t.s) : `${fmt(t.s)} – ${fmt(t.s + t.l - 1)} · ${t.l} days`;
+  const el = (tag, cls, attrs = {}, text) => { const n = document.createElement(tag); if (cls) n.className = cls; for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text) n.textContent = text; return n; };
+  const folded = new Set();
+  function draw() {
+    const root = document.getElementById('in');
+    root.replaceChildren();
+    const head = el('div', 'row head');
+    head.append(el('div', 'lab', {}, 'Task'));
+    const ht = el('div', 'track');
+    for (let w = 0; w < 4; w++) {
+      const wh = el('div', 'wh', { style: `left:${w * 7 * DAY}px;width:${7 * DAY}px` });
+      wh.append(el('b', '', {}, `Week ${w + 1}`), el('span', '', {}, fmt(w * 7)));
+      ht.append(wh);
+      'MTWTFSS'.split('').forEach((c, i) => ht.append(el('span', 'dl', { style: `left:${(w * 7 + i) * DAY}px;width:${DAY}px` }, c)));
+    }
+    head.append(ht);
+    root.append(head);
+    const back = el('div', 'back', { 'aria-hidden': 'true' });
+    for (let w = 0; w < 4; w++) {
+      back.append(el('div', 'wl', { style: `left:${w * 7 * DAY}px` }));
+      back.append(el('div', 'we', { style: `left:${(w * 7 + 5) * DAY}px;width:${2 * DAY}px` }));
+    }
+    back.append(el('div', 'today', { style: `left:${10.5 * DAY}px` }));
+    back.append(el('div', 'due', { style: `left:${25.5 * DAY}px`, title: 'Opening day' }));
+    root.append(back);
+    for (let w = 1; w <= 4; w++) {
+      const mine = tasks.filter((t) => t.week === w);
+      const g = el('div', 'row grp', { 'data-week': w });
+      const gl = el('div', 'lab');
+      gl.append(el('span', 'wk', {}, `Week ${w}`), el('span', 'ct', {}, `${mine.filter((t) => t.done).length} of ${mine.length}`), el('button', 'plus', { type: 'button', 'aria-label': `Add a task to Week ${w}` }, '+'));
+      const gt = el('div', 'track');
+      gt.append(el('div', 'band', { style: `left:${(w - 1) * 7 * DAY}px;width:${7 * DAY}px` }));
+      g.append(gl, gt);
+      root.append(g);
+      for (const t of mine) {
+        if (t.depth && folded.has('t3')) continue;
+        const r = el('div', `row task${t.done ? ' done' : ''}${t.sum ? ' sum' : ''}${t.ms ? ' ms' : ''}${t.depth ? ' sub1' : ''}`, { 'data-for': t.id, 'data-depth': t.depth || 0 });
+        const l = el('div', 'lab');
+        if (t.sum) l.append(el('button', 'fold', { type: 'button', 'aria-expanded': String(!folded.has(t.id)), 'aria-label': 'Fold its subtasks' }, '▸'));
+        l.append(el('button', 'box', { type: 'button', role: 'checkbox', 'aria-checked': String(Boolean(t.done)), 'aria-label': `Done: ${t.name}` }));
+        l.append(el('span', 'name', { tabindex: '0' }, t.name));
+        const acts = el('span', 'acts');
+        acts.append(el('button', '', { type: 'button', 'data-act': 'sub', 'aria-label': `Add a subtask to ${t.name}` }, '+'), el('button', '', { type: 'button', 'data-act': 'drop', 'aria-label': 'Delete this task' }, '×'));
+        l.append(acts);
+        const tr = el('div', 'track');
+        const bar = el('div', 'bar', { role: 'button', tabindex: '0', 'aria-label': `${t.name}, ${span(t)}. Arrow keys move it.`, style: `left:${t.ms ? (t.s + 0.5) * DAY - 6.5 : t.s * DAY}px;width:${Math.max(1, t.l) * DAY}px` });
+        if (!t.ms && !t.sum) bar.append(el('i', 'h s'), el('i', 'h e'));
+        if (t.sum) bar.append(el('i', 'fill', { style: `width:${t.p * 100}%` }));
+        tr.append(bar);
+        r.append(l, tr);
+        root.append(r);
+      }
+    }
+  }
+  let drag = null;
+  document.addEventListener('pointerdown', (e) => {
+    const bar = e.target.closest?.('.bar');
+    if (!bar) return;
+    const t = tasks.find((x) => x.id === bar.closest('.row').dataset.for);
+    drag = { t, x0: e.clientX, s: t.s, l: t.l, edge: e.target.closest('.h')?.classList.contains('s') ? 'start' : e.target.closest('.h') ? 'end' : 'move' };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const n = Math.round((e.clientX - drag.x0) / DAY);
+    if (drag.edge === 'move') drag.t.s = Math.max(0, Math.min(27, drag.s + n));
+    else if (drag.edge === 'end') drag.t.l = Math.max(1, drag.l + n);
+    else { drag.t.s = Math.min(drag.s + drag.l - 1, drag.s + n); drag.t.l = drag.l - (drag.t.s - drag.s); }
+  });
+  document.addEventListener('pointerup', () => { if (drag) { drag = null; draw(); } });
+  document.addEventListener('click', (e) => {
+    const box = e.target.closest?.('.box');
+    if (box) { const t = tasks.find((x) => x.id === box.closest('.row').dataset.for); t.done = !t.done; return draw(); }
+    const fold = e.target.closest?.('.fold');
+    if (fold) { const id = fold.closest('.row').dataset.for; folded.has(id) ? folded.delete(id) : folded.add(id); return draw(); }
+    const drop = e.target.closest?.('[data-act="drop"]');
+    if (drop) { tasks.splice(tasks.findIndex((x) => x.id === drop.closest('.row').dataset.for), 1); return draw(); }
+  });
+  draw();
+  document.querySelector('.chart').scrollLeft = 6 * DAY;
+})();
+</script>
+</body></html>

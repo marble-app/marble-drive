@@ -1,0 +1,357 @@
+/* The frame (runtime/frame.js): the window's one sidebar, drawn with the
+   drive's Design System tokens so it is one app with the page beside it. */
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#111111, #e8e6e1);
+  --muted: light-dark(#5a5a5a, #a3a7ab);
+  --faint: light-dark(#8a8a8a, #71767a);
+  --line: light-dark(#e6e2d8, #272c30);
+  --paper: light-dark(#fafaf7, #16181a);
+  --paper-2: light-dark(#f3f1ea, #1e2124);
+  --paper-3: light-dark(#eceae1, #262a2e);
+  --card: light-dark(#ffffff, #1c1f22);
+  --accent: light-dark(#9bb6cf, #7fa8c9);
+  --accent-ink: light-dark(#738698, #9dc0dc);
+  --caution: light-dark(#a07a2c, #d9b25e);
+  /* An agent at work: the drive's blue, a step deeper than its icons. */
+  --working: light-dark(#4f7fae, #5d9ad6);
+  --shadow: 0 1px 2px light-dark(rgba(74,66,52,.05), rgba(0,0,0,.28)), 0 2px 4px light-dark(rgba(74,66,52,.03), rgba(0,0,0,.18));
+  --shadow-lift: 0 2px 6px light-dark(rgba(74,66,52,.07), rgba(0,0,0,.32)), 0 8px 18px light-dark(rgba(74,66,52,.08), rgba(0,0,0,.26));
+  --r-sm: 8px;
+  /* The Design System's clocks (05 · Motion). What comes into the frame
+     opens its own room on --t-slow; what leaves closes it on --t-close, a
+     settle with no bounce; colour and a count take --t. A tab let go of
+     springs into its slot: response .34 s, damping 1, written out as a
+     curve. frame.js reads the same numbers for what it moves itself. */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --spring: linear(0, .048 5.6%, .155 11.1%, .282 16.7%, .407 22.2%, .521 27.8%, .619 33.3%, .701 38.9%, .768 44.4%, .821 50%, .863 55.6%, .896 61.1%, .921 66.7%, .941 72.2%, .956 77.8%, .967 83.3%, .975 88.9%, .982 94.4%, 1);
+  --t-fast: 110ms;
+  --t: 200ms;
+  --t-close: 260ms;
+  --t-slow: 340ms;
+  --ui: "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* The drive's bar is shaded a step off the page's paper (runtime/shell.js);
+     until a page says its own colour, the head wears that shade over it. */
+  --bar: color-mix(in srgb, var(--paper-2) 80%, var(--paper));
+  /* As tall as that bar, so the window's buttons, the sidebar's and the
+     page's sit on one line. */
+  --head: 44px;
+  /* The sidebar's own paper, and a row on it: pointed at, and open. In the
+     dark the open row is lighter than the sidebar, as it is in the light. */
+  --side: light-dark(#eceae1, #121416);
+  --row: light-dark(#f3f1ea, #1c1f22);
+  --row-on: light-dark(#ffffff, #292d31);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--side);
+  color: var(--ink);
+  font: 13px/1.5 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
+}
+img, svg { -webkit-user-drag: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: default; }
+[hidden] { display: none !important; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* The column moves the window wherever nothing is under the pointer. */
+.strip {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 8px 10px;
+  -webkit-app-region: drag;
+}
+
+/* ---- the head: the traffic lights in its inset, then the button that puts
+   the sidebar away, and back, forward and reload for the open tab. */
+.nav { display: flex; align-items: center; gap: 2px; flex: none; height: var(--head); padding-left: calc(var(--inset, 84px) - 8px); }
+.nav .gap { flex: 1; }
+.nav button {
+  -webkit-app-region: no-drag;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), opacity var(--t) var(--ease);
+}
+.nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nav button:not(:disabled):hover { background: var(--row); color: var(--ink); }
+.nav button:not(:disabled):active { background: var(--row-on); transition-duration: var(--t-fast); }
+.nav button:disabled { opacity: .35; }
+.where { display: none; }
+
+/* ---- a row: a place, a tab, New tab. The one you are on is raised. */
+.pin, .tab, .add {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  width: auto;
+  height: 32px;
+  margin: 0 0 2px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  text-align: left;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), box-shadow var(--t) var(--ease), transform var(--t) var(--ease-out);
+}
+:is(.pin, .tab):not([aria-selected="true"]):hover, .add:hover { background: var(--row); color: var(--ink); }
+:is(.pin, .tab):not([aria-selected="true"]):active, .add:active { background: var(--row-on); transition-duration: var(--t-fast); }
+:is(.pin, .tab)[aria-selected="true"] { background: var(--row-on); color: var(--ink); font-weight: 500; box-shadow: var(--shadow); z-index: 1; }
+
+/* The places. */
+.pins { flex: none; padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.pins:empty { display: none; }
+.pin > svg, .add > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.pin .n { font-size: 11.5px; font-weight: 600; line-height: 1; color: var(--caution); font-variant-numeric: tabular-nums; transition: opacity var(--t) var(--ease); }
+.pin .n:empty { display: none; }
+
+/* What a tab's chat is doing, the tree's own marks (runtime/shell.js): a dot
+   that breathes while an agent works, and an amber ring while it waits on
+   you. A reply not yet read sets the title in ink. Nothing moves unless an
+   agent is working right now. */
+.mk {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 0 solid var(--caution);
+  background-color: transparent;
+  /* One mark that changes its look rather than three that swap: when a
+     chat at work turns to you, the blue dot opens into the amber ring. */
+  transition: width var(--t-slow) var(--ease-out), height var(--t-slow) var(--ease-out), border-width var(--t-slow) var(--ease-out), background-color var(--t) var(--ease), opacity var(--t) var(--ease), transform var(--t-slow) var(--ease-out);
+}
+.mk[hidden] { display: none; }
+.mk[data-spare] { position: absolute; visibility: hidden; }
+[data-mark="working"] .mk:not([data-m]), .mk[data-m="working"] { width: 7px; height: 7px; background-color: var(--working); animation: frame-breathe 2s ease-in-out infinite; }
+[data-mark="waiting"] .mk:not([data-m]), .mk[data-m="waiting"] { width: 8px; height: 8px; border-width: 1.8px; background-color: transparent; }
+/* A reply you haven't read: a still ink dot, smaller, and the name in ink. */
+[data-mark="unread"] .mk:not([data-m]), .mk[data-m="unread"] { width: 6px; height: 6px; background-color: var(--ink); }
+.tab[data-unread] .title { color: var(--ink); }
+/* The breath: to .55 and back in two seconds, and it never goes out. */
+@keyframes frame-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* What appears inside a tab or a name grows in from its own centre: a mark,
+   a count, the line that says what a column cuts. Not while the window opens
+   or is resized (data-still): then everything is simply where it is. */
+@starting-style {
+  html:not([data-still], [data-fitting]) .mk:not(.ghost .mk) { opacity: 0; transform: scale(.3); }
+  html:not([data-still], [data-fitting]) .pin .n { opacity: 0; }
+  html:not([data-still], [data-fitting]) :is(.below, .above) { opacity: 0; transform: translateY(3px); }
+}
+html[data-still] *, html[data-still] *::before, html[data-still] *::after { transition: none !important; }
+
+/* ---- the tabs, each by its whole name, on as many lines as it takes. */
+.tabs { position: relative; display: flex; flex-direction: column; align-items: stretch; min-height: 0; flex: 0 1 auto; margin: 0 -8px; padding: 0 8px 2px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { height: auto; min-height: 32px; align-items: flex-start; padding: 7px 8px 7px 10px; }
+.title { flex: 1; min-width: 0; white-space: nowrap; }
+.tab .title { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+.slot { position: relative; display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.tab .mk { margin-top: 6px; }
+.icon { width: 16px; height: 16px; flex: none; border-radius: 4px; object-fit: contain; transition: opacity var(--t) var(--ease); }
+svg.icon { color: var(--g, var(--faint)); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.tab[data-loading] .icon { opacity: .4; }
+.tab[data-failed] .icon { opacity: .4; filter: grayscale(1); }
+/* A page kept offline: a small mark after its title. */
+.tab[data-kept] .title::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--faint); }
+
+/* Close sits where the icon is, under the pointer only: no tab keeps room
+   for it. */
+.x {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.tab:hover .x, .x:focus-visible { opacity: 1; pointer-events: auto; }
+.tab:hover .slot, .tab:has(.x:focus-visible) .slot { opacity: 0; }
+.tabs[data-dragging] .x, .tab.incoming .x { opacity: 0 !important; }
+.x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.x:active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+
+/* ---- a group's name, over its tabs, with a dot in the folder's colour, as
+   the Drive draws it. A press folds the group. */
+.group-head {
+  -webkit-app-region: no-drag;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 28px;
+  margin: 10px 0 2px;
+  padding: 5px 8px 5px 14px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.group-head:first-child { margin-top: 0; }
+.group-head:hover { background: var(--row); color: var(--ink); }
+.group-head:active { background: var(--row-on); transition-duration: var(--t-fast); }
+.group-head .dot { width: 8px; height: 8px; flex: none; border-radius: 2.5px; background: var(--g, var(--accent-ink)); }
+.group-head .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 16px; }
+.group-head[data-current] .name, .group-head[data-mark="unread"] .name { color: var(--ink); }
+.group-head .n { font-size: 11px; font-weight: 560; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; transition: opacity var(--t) var(--ease); }
+.group-head .n:empty { display: none; }
+.group-head .mk + .mk { margin-left: -2px; }
+.mk[data-m="waiting"][data-seen] { opacity: .5; }
+.group-head .chev { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transition: transform var(--t) var(--ease-out), opacity var(--t) var(--ease); color: var(--faint); }
+.group-head[data-state="folded"] .chev { transform: none; }
+.group-head[data-state="shown"]:not(:hover, :focus-visible) .chev { opacity: 0; }
+
+/* Over and under a list the column cuts: how many tabs are out of sight
+   there, and their marks. The list fades where it is cut. */
+:is(.below, .above) {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  align-self: flex-start;
+  height: 24px;
+  margin: 2px 0 2px 10px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--row);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), opacity var(--t) var(--ease), transform var(--t-slow) var(--ease-out);
+}
+:is(.below, .above):hover { color: var(--ink); background: var(--row-on); }
+.tabs[data-below] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.tabs[data-above] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px); mask-image: linear-gradient(to bottom, transparent, #000 20px); }
+.tabs[data-above][data-below] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent); }
+
+/* Lifted: it follows the pointer one to one, over the others, and springs
+   into its slot when let go. */
+.tabs[data-dragging] .tab { transition: transform var(--t) var(--ease-out), background-color var(--t) var(--ease); }
+.tabs[data-dragging] .tab.lifted { transition: none; z-index: 3; }
+.tab.lifted:not([aria-selected="true"]) { background: var(--card); box-shadow: var(--shadow-lift); }
+.tab.settling { transition: transform var(--t-slow) var(--spring), background-color var(--t) var(--ease), box-shadow var(--t) var(--ease); }
+
+/* A tab from another window held over this column: a real slot among the
+   tabs, so they make room with the numbers it will land with, drawn lifted
+   under the pointer, which it follows one to one. */
+.tab.incoming { z-index: 3; pointer-events: none; transition: none; color: var(--ink); background: var(--card); box-shadow: var(--shadow-lift); }
+
+/* A tab, name or count on its way out: a copy where it was, closing its
+   room (frame.js shut). Nothing can press it. While the frame measures where
+   things rest it counts as gone (data-rest). */
+.ghost { pointer-events: none; }
+.tabs[data-rest] > .ghost { display: none !important; }
+
+/* ---- the foot: the tabs closed lately, and, in words, when the PC isn't
+   answering or an edit is waiting for it; nothing when all is saved there. */
+.grow { flex: 1 1 0; min-height: 8px; }
+.closed { flex: none; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.closed-head {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  text-align: left;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.closed-head .n { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.closed-head .chev { margin-left: auto; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--faint); transition: transform var(--t) var(--ease-out); }
+.closed-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.closed-head:hover { background: var(--row); color: var(--ink); }
+.closed-list { max-height: 136px; overflow-y: auto; }
+.closed-list[data-below] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+.gone {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  text-align: left;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.gone .icon { margin-top: 1px; color: var(--faint); --g: var(--faint); }
+.gone .what { display: flex; flex-direction: column; min-width: 0; }
+.gone .title { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+.gone .when { font-size: 11.5px; line-height: 16px; color: var(--faint); }
+.gone .when:empty { display: none; }
+.gone:hover { background: var(--row); color: var(--ink); }
+.gone:active { background: var(--row-on); transition-duration: var(--t-fast); }
+
+.status {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+.status svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.status:hover { background: var(--row); color: var(--ink); }
+.status:active { background: var(--row-on); transition-duration: var(--t-fast); }
+.status[data-tone="danger"] { color: light-dark(#b4533e, #e08a74); }
+
+/* The column's edge, which drags it wider. */
+.resize { position: fixed; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; z-index: 5; }
+.resize::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--line); }
+.resize:hover::after, html[data-resizing] .resize::after { background: var(--accent); }
+html[data-resizing], html[data-resizing] * { cursor: col-resize !important; }
+
+/* Over the page, in a window too narrow for both (desktop/lib/window.js). */
+html[data-out] .resize { cursor: default; pointer-events: none; }
+
+/* ---- put away: only the head is left. Over a page with a bar it sits at
+   that bar's start and wears its colour; over a page with none it is a bar
+   of its own, with the page's name in the middle. */
+html[data-away] body { background: var(--tone, var(--bar)); }
+html[data-away] .strip { height: var(--head); padding-bottom: 0; }
+html[data-away] :is(.strip > :not(.nav), .resize, .nav .gap) { display: none; }
+html[data-away]:not([data-over]) .where { display: block; position: absolute; left: 212px; right: 212px; text-align: center; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Reduce Motion: every change still happens, at once. The marks keep their
+   looks and stop breathing; only putting the sidebar away keeps its
+   crossfade, which the app draws (desktop/lib/crossfade.js). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
+  .mk { animation: none !important; }
+}

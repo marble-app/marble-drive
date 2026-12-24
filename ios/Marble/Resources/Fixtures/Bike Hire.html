@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-marble-id="bh-html"><head data-marble-id="bh-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bike hire</title>
+<style>
+:root{--paper:#fafaf7;--card:#fff;--ink:#111;--muted:#5a5a5a;--line:#e6e2d8;--accent-ink:#738698}
+@media (prefers-color-scheme: dark){:root{--paper:#16181a;--card:#1c1f22;--ink:#e8e6e1;--muted:#a3a7ab;--line:#272c30;--accent-ink:#9dc0dc}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;padding:24px 18px}
+h1{font-size:2rem;margin:0 0 4px}.meta{color:var(--muted);font-size:.85rem;margin:0 0 18px}
+ul.form{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+ul.form li{padding:10px 14px;border-top:1px solid var(--line)}ul.form li:first-child{border-top:0}
+label{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.name{min-width:6rem}.hint{color:var(--muted);font-size:.8rem;flex-basis:100%}
+input,select{font:inherit}
+.distance{display:flex;gap:8px;align-items:baseline;margin:18px 0}
+button{font:inherit;border:0;border-radius:999px;padding:8px 16px;background:var(--ink);color:var(--paper)}
+</style></head>
+<body data-marble-id="bh-body">
+<h1 data-marble-id="bh-h1">Bike hire</h1>
+<p class="meta" data-marble-id="bh-meta">A bike for Saturday’s ride along the coast.</p>
+<ul class="form" data-marble-id="bh-form">
+<li data-marble-id="bh-date"><label data-marble-id="bh-date-l"><span class="name" data-marble-id="bh-date-n">Date</span><input type="date" value="2026-12-05" data-marble-id="bh-date-c"></label></li>
+<li data-marble-id="bh-pick"><label data-marble-id="bh-pick-l"><span class="name" data-marble-id="bh-pick-n">Pick up</span><input type="time" value="09:30" data-marble-id="bh-pick-c" required><span class="hint" data-marble-id="bh-pick-h">The shop opens at nine</span></label></li>
+<li data-marble-id="bh-back"><label data-marble-id="bh-back-l"><span class="name" data-marble-id="bh-back-n">Return by</span><input type="time" data-marble-id="bh-back-c"><span class="hint" data-marble-id="bh-back-h">Empty is closing time</span></label></li>
+<li data-marble-id="bh-bike"><label data-marble-id="bh-bike-l"><span class="name" data-marble-id="bh-bike-n">Bike</span><select data-marble-id="bh-bike-c"><option>City bike</option><option selected>E-bike</option><option>Tandem</option></select></label></li>
+</ul>
+<p class="distance" data-marble-id="bh-dist"><span data-marble-id="bh-dist-n">Distance</span><input type="number" value="24" aria-label="Distance in kilometres" data-marble-id="bh-dist-c"><span data-marble-id="bh-dist-u">km</span></p>
+<button data-marble-id="bh-book">Check the price</button>
+</body></html>

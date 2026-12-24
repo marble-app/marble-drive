@@ -1,0 +1,248 @@
+import SwiftUI
+
+@main
+struct MarbleApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var session = DriveSession()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+                .tint(Palette.accentInk)
+        }
+        // iOS wakes the app now and then to look for notices (Notifications.swift).
+        .backgroundTask(.appRefresh(Notifier.refreshTask)) {
+            await Notifier.backgroundLook()
+        }
+    }
+}
+
+/// Three tabs: the drive, the agents in it, and the projects they add up to.
+///
+/// The tab bar is for moving between lists, and stays where it is: it never
+/// shrinks away on a scroll. What a list opens (a page, a
+/// conversation, the day) takes the whole screen, with its own bar at its
+/// foot (the ask bar, the composer), so there is only ever one bar there.
+/// A card opens by growing into its screen and the screen shrinks back into
+/// it, so the way back is the way in.
+struct RootView: View {
+    enum Tabs: Hashable { case drive, agents, projects }
+
+    @Environment(DriveSession.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var tab: Tabs = .drive
+    @State private var drivePath: [Route] = []
+    @State private var agentsPath: [Route] = []
+    @State private var projectsPath: [Route] = []
+    @State private var started = false
+    @State private var notifier = Notifier.shared
+    @Namespace private var zoom
+    /// Screens opened from a card, which grow out of it.
+    @State private var zoomed: Set<Route> = []
+
+    private var startScreen: String { UserDefaults.standard.string(forKey: "MarbleScreen") ?? "" }
+
+    var body: some View {
+        Group {
+            if startScreen.hasPrefix("game") {
+                // CI's pictures of a game on the Lock Screen and in the island.
+                GameGallery(islandFirst: startScreen == "game:island")
+            } else if startScreen.hasPrefix("glance") {
+                // CI's pictures of the widgets and the Lock Screen.
+                GlanceGallery(lock: startScreen == "glance:lock")
+            } else if startScreen.hasPrefix("dpml:") {
+                // CI's pictures of DPML 2 apps drawn natively (Patterns/).
+                DPMLGallery(screen: startScreen)
+            } else if startScreen.hasPrefix("board") {
+                // CI's pictures of the boards: `board:<fixture>`, `board-large:<fixture>`.
+                BoardGallery(screen: startScreen)
+            } else if session.phase == .ready && !startScreen.hasPrefix("signin") {
+                tabs
+            } else {
+                SignInView()
+            }
+        }
+        .onOpenURL { url in open(url) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, session.phase == .ready {
+                // The followed team's game: looked at every ten seconds while open.
+                GameWatch.shared.wake(session)
+                Task {
+                    await session.refreshAgents()
+                    // A compile that went on, or ended, while the app was away.
+                    if let client = session.client {
+                        let projects = session.projects
+                        Task { tab == .projects ? await projects.refresh(with: client) : await projects.catchUp(with: client) }
+                    }
+                    await session.refreshDay()
+                    await notifier.readStatus()
+                }
+            }
+            if phase == .background {
+                Notifier.scheduleLook()
+                GameWatch.shared.sleep()
+            }
+        }
+        .onChange(of: notifier.pendingRoute) { _, route in
+            guard let route, session.phase == .ready else { return }
+            notifier.pendingRoute = nil
+            follow(route)
+        }
+        .animation(Motion.crossfade, value: session.phase == .ready)
+    }
+
+    /// One tab's stack: its first screen, the screens it pushes, and the two
+    /// ways a screen is opened on it.
+    private func stack<Root: View>(_ path: Binding<[Route]>, @ViewBuilder root: () -> Root) -> some View {
+        NavigationStack(path: path) {
+            root()
+                .navigationDestination(for: Route.self) { route in
+                    RouteView(route: route, zoom: zoomed.contains(route) ? zoom : nil)
+                }
+        }
+        .environment(\.openRoute) { path.wrappedValue.append($0) }
+        .environment(\.openZoomed) { route in
+            zoomed.insert(route)
+            path.wrappedValue.append(route)
+        }
+        .environment(\.zoomSpace, zoom)
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            Tab("Drive", systemImage: "square.grid.2x2", value: Tabs.drive) {
+                stack($drivePath) { DriveHomeView() }
+            }
+            Tab("Agents", systemImage: "bubble.left.and.text.bubble.right", value: Tabs.agents) {
+                stack($agentsPath) { AgentsView() }
+            }
+            // A question waiting is marked, not counted: a digit reads as
+            // a pile to clear, and one answer is all it asks for.
+            .badge(session.asks.isEmpty ? nil : Text(""))
+            Tab("Projects", systemImage: "checklist", value: Tabs.projects) {
+                stack($projectsPath) { ProjectsView() }
+            }
+        }
+        // On an iPad the tabs are a sidebar; on an iPhone, the tab bar.
+        .tabViewStyle(.sidebarAdaptable)
+        .tabBarMinimizeBehavior(.never)
+        .sensoryFeedback(.selection, trigger: tab)
+        .onChange(of: drivePath + agentsPath + projectsPath) { _, open in
+            // A screen closed: it no longer grows out of anything.
+            zoomed.formIntersection(open)
+        }
+        .task {
+            guard !started else { return }
+            started = true
+            await session.refresh()
+            goToStartScreen()
+            // A notice tapped to launch the app arrives before the tabs exist.
+            if let route = notifier.pendingRoute {
+                notifier.pendingRoute = nil
+                follow(route)
+            }
+        }
+    }
+
+    /// Where a tapped notice points: the day, a page, or a conversation.
+    private func follow(_ route: NoticeRoute) {
+        if route.today == true {
+            tab = .drive
+            drivePath = [.today]
+        } else if let path = route.path {
+            tab = .drive
+            drivePath = [.document(path)]
+        } else if let conversation = route.conversation {
+            tab = .agents
+            agentsPath = [.conversation(conversation)]
+        }
+    }
+
+    /// A screen named at launch (`-MarbleScreen doc:Groceries`), for the demo
+    /// and for the screenshots CI takes of it.
+    private func goToStartScreen() {
+        let screen = startScreen.removingPercentEncoding ?? startScreen
+        let parts = screen.split(separator: ":", maxSplits: 1).map(String.init)
+        guard let kind = parts.first else { return }
+        let arg = parts.count > 1 ? parts[1] : ""
+        func doc(_ name: String) -> String? {
+            session.documents.first { $0.path.hasSuffix("/" + name) || $0.path == name || $0.displayName == name }?.path
+        }
+        switch kind {
+        case "folder": drivePath = [.folder(arg)]
+        case "today", "story": drivePath = [.today]
+        case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
+        case "agents":
+            tab = .agents
+            // `agents:c5` brings that agent into view, for the screenshots.
+            if !arg.isEmpty {
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    session.agentFocus = arg
+                }
+            }
+        case "chat":
+            tab = .agents
+            agentsPath = [.conversation(arg)]
+        case "projects": tab = .projects
+        case "project":
+            tab = .projects
+            projectsPath = [.project(arg)]
+        default: break
+        }
+    }
+
+    /// A drive link (…/a/Some/Page) opens that page; a widget's link
+    /// (marble://chat/<id>) opens that conversation.
+    private func open(_ url: URL) {
+        if url.scheme == "marble" {
+            let id = url.pathComponents.dropFirst().first
+            if url.host == "chat", let id, !id.isEmpty {
+                tab = .agents
+                agentsPath = [.conversation(id)]
+            } else if url.host == "agents" {
+                tab = .agents
+            } else if url.host == "today" {
+                // The Drive widget: the day it was drawn from.
+                tab = .drive
+                drivePath = [.today]
+            }
+            return
+        }
+        guard url.path.hasPrefix("/a/") else { return }
+        let raw = String(url.path.dropFirst(3))
+        let path = raw.removingPercentEncoding ?? raw
+        tab = .drive
+        drivePath.append(.document(path))
+    }
+}
+
+struct RouteView: View {
+    let route: Route
+    /// Set when the screen grows out of the card that opened it.
+    var zoom: Namespace.ID? = nil
+    /// The conversation stepped to from this one: going back shrinks into
+    /// its card, not the first one's.
+    @State private var stepped: String?
+
+    var body: some View {
+        screen
+            .modifier(ZoomDestination(route: stepped.map { Route.conversation($0) } ?? route, space: zoom))
+            // A list keeps the tab bar; what a list opens has the screen.
+            .toolbar(route.isList ? .automatic : .hidden, for: .tabBar)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
+        switch route {
+        case .folder(let path): FolderView(path: path)
+        case .document(let path): DocumentScreen(path: path).id(path)
+        case .place(let path, let key): DocumentScreen(path: path, reveal: key ?? "").id("\(path)#\(key ?? "")")
+        case .conversation(let id):
+            ConversationView(id: id, onShown: { stepped = $0 })
+        case .today: TodayView()
+        case .project(let name): ProjectScreen(name: name)
+        }
+    }
+}

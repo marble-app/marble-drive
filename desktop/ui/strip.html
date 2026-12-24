@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self'">
+<title>Tabs</title>
+<!-- The frame is the drive's own (runtime/frame.js, frame.css), copied in at
+     build by scripts/copy-frame.js so the tabs draw with no network. -->
+<link rel="stylesheet" href="frame.css">
+</head>
+<body>
+<div class="strip">
+  <div class="nav" role="group" aria-label="The window and the open tab">
+    <button type="button" class="side-toggle" title="Hide the sidebar (⌃⌘S)" aria-label="Hide the sidebar"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/></svg></button>
+    <span class="gap"></span>
+    <button type="button" data-nav="back" title="Back (⌘[)" aria-label="Back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+    <button type="button" data-nav="forward" title="Forward (⌘])" aria-label="Forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    <button type="button" data-nav="reload" title="Reload (⌘R)" aria-label="Reload"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2"/><path d="M12.6 3v2.4h-2.4"/></svg></button>
+    <span class="where"></span>
+  </div>
+  <div class="pins" role="tablist" aria-label="Places"></div>
+  <button class="above" type="button" hidden></button>
+  <div class="tabs" role="tablist" aria-label="Tabs"></div>
+  <button class="below" type="button" hidden></button>
+  <button class="add" type="button" title="New tab: Home, ready to type (⌘T)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span class="title">New tab</span></button>
+  <div class="grow"></div>
+  <section class="closed" aria-label="Recently closed" hidden>
+    <button class="closed-head" type="button" aria-expanded="false"><span>Recently closed</span><span class="n"></span><svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
+    <div class="closed-list" role="list"></div>
+  </section>
+  <button class="status" type="button" hidden title="What this Mac keeps, and what waits for your PC (⌥⌘O)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 11.5h6.9a2.9 2.9 0 0 0 .3-5.8 4 4 0 0 0-7.6 1.1 2.4 2.4 0 0 0 .4 4.7z"/><path d="M3 3l10 10"/></svg><span></span></button>
+</div>
+<div class="resize" title="Drag to widen the sidebar; double-click for the usual width" aria-hidden="true"></div>
+<script src="frame.js"></script>
+</body>
+</html>

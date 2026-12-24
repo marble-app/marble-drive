@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-marble-id="sw-html"><head data-marble-id="sw-head"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Studio week</title>
+<style>
+:root{--paper:#f7f8fa;--card:#fff;--ink:#16191d;--muted:#666d76;--line:#e1e5ea;--accent-ink:#3d6f9e}
+@media (prefers-color-scheme: dark){:root{--paper:#121416;--card:#1a1d20;--ink:#e6e9ec;--muted:#9aa2ab;--line:#2b3035;--accent-ink:#86b3dd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif;padding:22px 16px}
+h1{font-size:1.9rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 14px}
+.week{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.col{flex:1;min-width:0;border-left:1px solid var(--line)}
+.gutter{flex:0 0 38px;border-left:0}
+.dh{height:34px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border-bottom:1px solid var(--line)}
+.dh.today{color:var(--accent-ink)}
+.day,.hours{position:relative;height:600px}
+.hours span{position:absolute;right:4px;font-size:10px;color:var(--muted);transform:translateY(-50%)}
+.day{background:repeating-linear-gradient(to bottom,transparent 0 59px,var(--line) 59px 60px)}
+.ev{position:absolute;left:2px;right:2px;border-radius:6px;padding:3px 4px;font-size:11px;overflow:hidden;cursor:pointer}
+.ev b{display:block;font-weight:600}
+.ev small{color:var(--muted)}
+.class{background:color-mix(in srgb,#3d6f9e 18%,var(--card))}
+.studio{background:color-mix(in srgb,#5f8f5a 20%,var(--card))}
+.meet{background:color-mix(in srgb,#c48a2c 22%,var(--card))}
+.now{position:absolute;left:0;right:0;height:2px;background:#d4493a}
+</style></head>
+<body data-marble-id="sw-body">
+<h1 data-marble-id="sw-h1">Studio week</h1>
+<p class="sub" data-marble-id="sw-sub">Classes, open studio and the two meetings, Monday to Friday.</p>
+<div class="week" data-marble-id="sw-week">
+  <div class="col gutter" data-marble-id="sw-g"><div class="dh" data-marble-id="sw-gh"></div><div class="hours" data-marble-id="sw-hours">
+    <span style="top:0" data-marble-id="sw-h8">8 AM</span><span style="top:120px" data-marble-id="sw-h10">10 AM</span><span style="top:240px" data-marble-id="sw-h12">12 PM</span><span style="top:360px" data-marble-id="sw-h2">2 PM</span><span style="top:480px" data-marble-id="sw-h4">4 PM</span><span style="top:590px" data-marble-id="sw-h6">6 PM</span>
+  </div></div>
+  <div class="col" data-marble-id="sw-mon"><div class="dh" data-marble-id="sw-monh">Mon 8</div><div class="day" data-marble-id="sw-mond">
+    <div class="ev class" style="top:60px;height:120px" title="Wheel throwing, 9 – 11 AM" data-marble-id="sw-e1"><b data-marble-id="sw-e1t">Wheel throwing</b><small data-marble-id="sw-e1s">9 – 11</small></div>
+    <div class="ev studio" style="top:300px;height:180px" title="Open studio, 1 – 4 PM" data-marble-id="sw-e2"><b data-marble-id="sw-e2t">Open studio</b><small data-marble-id="sw-e2s">1 – 4</small></div>
+  </div></div>
+  <div class="col" data-marble-id="sw-tue"><div class="dh" data-marble-id="sw-tueh">Tue 9</div><div class="day" data-marble-id="sw-tued">
+    <div class="ev meet" style="top:90px;height:60px" title="Glaze order call, 9:30 – 10:30 AM" data-marble-id="sw-e3"><b data-marble-id="sw-e3t">Glaze order call</b></div>
+    <div class="ev class" style="top:360px;height:120px" title="Hand building, 2 – 4 PM" data-marble-id="sw-e4"><b data-marble-id="sw-e4t">Hand building</b><small data-marble-id="sw-e4s">2 – 4</small></div>
+  </div></div>
+  <div class="col" data-marble-id="sw-wed"><div class="dh today" data-marble-id="sw-wedh">Wed 10</div><div class="day" data-marble-id="sw-wedd">
+    <div class="ev class" style="top:60px;height:120px" title="Wheel throwing, 9 – 11 AM" data-marble-id="sw-e5"><b data-marble-id="sw-e5t">Wheel throwing</b><small data-marble-id="sw-e5s">9 – 11</small></div>
+    <div class="ev studio" style="top:240px;height:240px" title="Kiln load and firing, 12 – 4 PM" data-marble-id="sw-e6"><b data-marble-id="sw-e6t">Kiln firing</b><small data-marble-id="sw-e6s">12 – 4</small></div>
+    <div class="now" style="top:200px" data-marble-id="sw-now"></div>
+  </div></div>
+  <div class="col" data-marble-id="sw-thu"><div class="dh" data-marble-id="sw-thuh">Thu 11</div><div class="day" data-marble-id="sw-thud">
+    <div class="ev meet" style="top:150px;height:60px" title="Members meeting, 10:30 – 11:30 AM" data-marble-id="sw-e7"><b data-marble-id="sw-e7t">Members meeting</b></div>
+    <div class="ev class" style="top:420px;height:120px" title="Glazing basics, 3 – 5 PM" data-marble-id="sw-e8"><b data-marble-id="sw-e8t">Glazing basics</b><small data-marble-id="sw-e8s">3 – 5</small></div>
+  </div></div>
+  <div class="col" data-marble-id="sw-fri"><div class="dh" data-marble-id="sw-frih">Fri 12</div><div class="day" data-marble-id="sw-frid">
+    <div class="ev studio" style="top:120px;height:300px" title="Open studio, 10 AM – 3 PM" data-marble-id="sw-e9"><b data-marble-id="sw-e9t">Open studio</b><small data-marble-id="sw-e9s">10 – 3</small></div>
+  </div></div>
+</div>
+</body></html>

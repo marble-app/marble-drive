@@ -1,0 +1,173 @@
+# Marble for iPhone and iPad. Generate the Xcode project with XcodeGen:
+#   brew install xcodegen && xcodegen generate && open Marble.xcodeproj
+name: Marble
+options:
+  bundleIdPrefix: app.marbledrive
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_PREVIEWS: YES
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Marble:
+    type: application
+    platform: iOS
+    sources:
+      - path: Marble
+        excludes:
+          - "Engine/*.js"
+          - "Resources/Fixtures/**"
+          - "PrivacyInfo.xcprivacy"
+      - path: Marble/Engine/native.js
+        buildPhase: resources
+      - path: Marble/Engine/dpml-read.js
+        buildPhase: resources
+      # Says why the app reads UserDefaults; App Store Connect refuses an
+      # upload without it. The widgets use none of the APIs it covers.
+      - path: Marble/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Marble/Resources/Fixtures
+        type: folder
+        buildPhase: resources
+    info:
+      path: Marble/Info.plist
+      properties:
+        CFBundleDisplayName: Marble
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchPaper
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Marble connects to your drive on this network when you sign in with a local address.
+        NSCameraUsageDescription: Marble sends the photo you take to the agent you are writing to.
+        # Notices: Apple's push, and a look now and then in the background
+        # (Marble/App/Notifications.swift).
+        UIBackgroundModes:
+          - fetch
+          - remote-notification
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.marbledrive.Marble.notices
+        # Agents at work on the Lock Screen and in the Dynamic Island, moved
+        # by the drive's pushes as often as a turn changes (Marble/Glance).
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        # Widgets open a conversation with marble://chat/<id>.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.marbledrive.Marble
+            CFBundleURLSchemes:
+              - marble
+        # The team's prefix, for the keychain group the widgets share.
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+    # Push needs a paid Apple Developer membership. With a free Apple ID,
+    # delete the two push lines before `xcodegen generate` (see README); the
+    # app group and the keychain group are what the widgets read.
+    entitlements:
+      path: Marble/Marble.entitlements
+      properties:
+        aps-environment: development
+        # An agent waiting on your OK breaks through a Focus.
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups:
+          - group.app.marbledrive.Marble
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.marbledrive.Marble.shared
+    dependencies:
+      - target: MarbleWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: NO
+  MarbleWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MarbleWidgets
+      - path: Marble/Glance
+      - path: Marble/Design/Palette.swift
+    info:
+      path: MarbleWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Marble
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MarbleWidgets/MarbleWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.marbledrive.Marble
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.marbledrive.Marble.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Marble.Widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: ""
+  MarbleTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MarbleTests
+    dependencies:
+      - target: Marble
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleTests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Marble.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Marble
+  MarbleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MarbleUITests
+    dependencies:
+      - target: Marble
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleUITests
+        TEST_TARGET_NAME: Marble
+schemes:
+  Marble:
+    build:
+      targets:
+        Marble: all
+        MarbleTests: [test]
+    test:
+      targets:
+        - MarbleTests
+  # The thumb's path through the Agents tab on the sample drive: open, swipe
+  # the capsule, compose, go back. Run on a simulator; CI runs Marble only.
+  MarbleFlow:
+    build:
+      targets:
+        Marble: all
+        MarbleUITests: [test]
+    test:
+      targets:
+        - MarbleUITests

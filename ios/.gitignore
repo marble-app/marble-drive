@@ -1,0 +1,15 @@
+Marble.xcodeproj/
+build/
+build.log
+*.xcuserstate
+xcuserdata/
+Marble/Marble.entitlements
+MarbleWidgets/MarbleWidgets.entitlements
+MarbleWidgets/Info.plist
+Marble/Info.plist
+build-release/
+release.log
+build-tf/
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/

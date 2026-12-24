@@ -1,0 +1,32 @@
+{
+  "name": "marble-drive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A Drive for Marble documents. Folders, a template gallery, and a host that serves every file as the app it is.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "marble-drive": "bin/marble-drive.js"
+  },
+  "scripts": {
+    "dev": "mkdir -p scratchpad/heapsnapshots && node --diagnostic-dir=scratchpad/heapsnapshots --heapsnapshot-near-heap-limit=1 --env-file-if-exists=.env --env-file-if-exists=.env.local bin/marble-drive.js serve",
+    "start": "mkdir -p scratchpad/heapsnapshots && node --diagnostic-dir=scratchpad/heapsnapshots --heapsnapshot-near-heap-limit=1 --env-file-if-exists=.env --env-file-if-exists=.env.local bin/marble-drive.js serve",
+    "weigh": "node bin/marble-drive.js weigh",
+    "backup": "node bin/marble-drive.js backup",
+    "remote": "node --env-file-if-exists=.env --env-file-if-exists=.env.local bin/marble-drive.js remote",
+    "funnel": "tailscale funnel --bg 4400",
+    "agents": "node --env-file-if-exists=.env --env-file-if-exists=.env.local bin/marble-drive.js agents",
+    "daemon": "macos/launchd/daemon.sh",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.js\"",
+    "test:browser": "node --test --test-concurrency=1 --test-reporter=spec \"test-browser/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.128.0",
+    "@bdhmin/marble": "file:../marble",
+    "playwright": "^1.63.0",
+    "ws": "^8.22.1"
+  }
+}

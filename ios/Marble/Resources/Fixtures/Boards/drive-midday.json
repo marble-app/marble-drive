@@ -1,0 +1,222 @@
+{
+ "v": 1,
+ "kind": "drive",
+ "at": 1796415000,
+ "by": "rules",
+ "part": "day",
+ "head": "1 agent needs you",
+ "sub": "The lab talk, then a quiet evening",
+ "n": {
+  "ask": 1,
+  "work": 2,
+  "new": 1,
+  "fail": 0,
+  "done": 0
+ },
+ "agents": [
+  {
+   "id": "f00000000007",
+   "t": "Tidy the grocery list",
+   "s": "Tidy the grocery",
+   "ph": "ask",
+   "p": "Home › Groceries",
+   "now": "Asking which aisle order you shop in",
+   "q": "Which order do you walk the shop in?",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000007-t2"
+  },
+  {
+   "id": "f00000000008",
+   "t": "Plan the slow day in Kyoto",
+   "s": "Plan the slow day",
+   "ph": "work",
+   "p": "Trips › Kyoto Trip",
+   "now": "Placing the tea house",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000008-t2",
+   "g": {
+    "title": "April 10",
+    "now": "Placing the tea house",
+    "done": 3,
+    "of": 4,
+    "rows": [
+     {
+      "t": "Nishiki market",
+      "s": "done"
+     },
+     {
+      "t": "Long lunch, Okazaki",
+      "s": "done"
+     },
+     {
+      "t": "Philosopher’s Path",
+      "s": "done"
+     },
+     {
+      "t": "Tea at Hakusasonso",
+      "s": "now"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f00000000009",
+   "t": "Fix the sync tests",
+   "s": "Fix the sync tests",
+   "ph": "work",
+   "p": "Code › Sync",
+   "now": "Running the sync suite",
+   "st": 1796421000,
+   "up": 1796421570,
+   "turn": "f00000000009-t2",
+   "g": {
+    "title": "Unit tests",
+    "now": "Running the sync suite",
+    "done": 41,
+    "of": 58,
+    "rows": [
+     {
+      "t": "Parser",
+      "s": "done"
+     },
+     {
+      "t": "Merge",
+      "s": "done"
+     },
+     {
+      "t": "Sync",
+      "s": "now"
+     },
+     {
+      "t": "Upload",
+      "s": "next"
+     }
+    ]
+   }
+  },
+  {
+   "id": "f00000000010",
+   "t": "Pull quotes from chapter two",
+   "s": "Pull quotes from",
+   "ph": "new",
+   "p": "Reading › Reading Notes",
+   "now": "Three quotes, pages 41 to 52",
+   "up": 1796420880
+  }
+ ],
+ "small": [
+  {
+   "k": "head",
+   "text": "1 agent needs you"
+  },
+  {
+   "k": "tally",
+   "of": [
+    "ask",
+    "work",
+    "new"
+   ]
+  }
+ ],
+ "medium": [
+  {
+   "k": "cols",
+   "a": [
+    {
+     "k": "next",
+     "t": "Lunch with Ana",
+     "at": 1796418000
+    },
+    {
+     "k": "tally",
+     "of": [
+      "ask",
+      "work",
+      "new"
+     ]
+    }
+   ],
+   "b": [
+    {
+     "k": "todo",
+     "items": [
+      {
+       "id": "r1",
+       "t": "Finish the results slide before the lab talk",
+       "done": false
+      },
+      {
+       "id": "r2",
+       "t": "Answer the ryokan about April dates",
+       "done": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "large": [
+  {
+   "k": "head",
+   "text": "1 agent needs you",
+   "sub": "The lab talk, then a quiet evening"
+  },
+  {
+   "k": "next",
+   "t": "Lunch with Ana",
+   "at": 1796418000
+  },
+  {
+   "k": "tally",
+   "of": [
+    "ask",
+    "work",
+    "new"
+   ]
+  },
+  {
+   "k": "label",
+   "text": "Still to do"
+  },
+  {
+   "k": "todo",
+   "items": [
+    {
+     "id": "r1",
+     "t": "Finish the results slide before the lab talk",
+     "done": false
+    },
+    {
+     "id": "r2",
+     "t": "Answer the ryokan about April dates",
+     "done": false
+    }
+   ]
+  },
+  {
+   "k": "proj",
+   "items": [
+    {
+     "t": "Kyoto trip",
+     "state": "moving",
+     "f": 0.8,
+     "next": "Book the ryokan"
+    },
+    {
+     "t": "Lab talk",
+     "state": "needs-you",
+     "f": 0.6,
+     "next": "Finish the results slide"
+    },
+    {
+     "t": "Sync app",
+     "state": "waiting",
+     "f": 0.45
+    }
+   ]
+  }
+ ],
+ "until": 1796418000
+}
