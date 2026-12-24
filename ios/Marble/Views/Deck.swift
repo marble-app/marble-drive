@@ -1292,6 +1292,9 @@ struct DeckRoundButton: View {
                     .overlay(Circle().strokeBorder(chosen ? tint : theme.line, lineWidth: chosen ? 2 : 1))
                     .shadow(color: .black.opacity(theme.dark ? 0.3 : 0.06), radius: 6, y: 2)
                     .scaleEffect(armed ? 1.1 : 1)
+                    // every circle sits in the biggest one's room, so the
+                    // words under a row of them share one line
+                    .frame(width: max(size, 64), height: max(size, 64))
                 Text(label)
                     .font(.caption.weight(chosen ? .semibold : .medium))
                     .foregroundStyle(chosen ? theme.ink : theme.muted)
