@@ -1211,22 +1211,17 @@ const PICK = `
     window.marblePick = true;
     const fit = document.querySelector('.marble-fit');
     const post = (message) => parent.postMessage({ marbleVisual: true, ...message }, '*');
-    // The boxes a visual is laid out in are things too, not only its words.
-    const boxes = () => {
-      for (const el of fit.querySelectorAll('.card, .pick, .grid, .row, .stack, section, article, aside, table, ul, ol, dl, details, form')) {
-        if (!el.hasAttribute('data-marble-select')) el.setAttribute('data-marble-select', '');
-      }
-    };
     const own = fit.hasAttribute('data-marble-part');
     const on = () => { if (!own) fit.setAttribute('data-marble-part', 'answer {}'); };
     const off = () => { if (!own) fit.removeAttribute('data-marble-part'); };
-    boxes();
     on();
-    // A drag that starts on a drawing is the drawing's: a slider, a map, a
-    // simulation. ⌥-click still picks it.
+    // A drag that starts on a drawing is the drawing's when something could be
+    // listening: a slider, a map, a simulation. A drawing in an answer with no
+    // script only sits there, so a drag over it selects. ⌥-click always picks.
+    const scripted = [...fit.querySelectorAll('script')].some((s) => !/json/.test(s.type));
+    const works = (el) => el.closest('canvas, video, [role="slider"], [draggable="true"]') || (el.closest('svg') && (scripted || el.closest('[data-marble-part]') !== fit));
     addEventListener('pointerdown', (event) => {
-      boxes();
-      if (!event.altKey && event.target.closest && event.target.closest('svg, canvas, video, [role="slider"], [draggable="true"]')) off();
+      if (!event.altKey && event.target.closest && works(event.target)) off();
       else on();
     }, true);
     for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(on), true);

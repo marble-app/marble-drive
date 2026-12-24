@@ -129,6 +129,13 @@ An answer is not a card: it is a page.
 9. **Write it once and finish it.** The block is not streamed into the page as
    it arrives — until the fence closes the person sees *Drawing…* — so an
    unclosed fence is a card that never comes.
+10. **Every piece can be picked up.** The person can select any piece of a card
+   or a page (a drag, or ⌥-click and again for what holds it), copy it and send
+   it to someone. It goes as the element it is, so put all of one thing in one
+   element, name each group with a heading or an `aria-label`, leave no words
+   loose beside boxes, and give each bar, dot or label of a drawing its own `<g>`
+   with a `<title>`. What only CSS draws (a background, `::before`) cannot be
+   picked up.
 
 ## Recipes
 
