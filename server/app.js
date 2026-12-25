@@ -46,6 +46,7 @@ import { createMoves } from './moves.js';
 import { insideShared, sharedFolders } from './share-files.js';
 import { shareRefusal } from './share-policy.js';
 import { RANK, createShares } from './shares.js';
+import { askForPart } from './part-ask.js';
 import { createPartShares } from './part-shares.js';
 import { createPartPicture } from './part-picture.js';
 import { createSlackHost, slackManifest } from './hosts/slack.js';
@@ -175,6 +176,8 @@ const RUNTIME = {
   'parts.js': () => path.join(REPO, 'runtime', 'parts.js'),
   // The Share panel for one part, loaded the first time it is asked for.
   'share-part.js': () => path.join(REPO, 'runtime', 'share-part.js'),
+  // Picks things in that panel's preview (runtime/part-player.js puts it there).
+  'part-edit.js': () => path.join(REPO, 'runtime', 'part-edit.js'),
   // Takes a part off its page: also sent into a chat answer's sealed frame.
   'part-take.js': () => path.join(REPO, 'runtime', 'part-take.js'),
   'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
@@ -477,6 +480,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       carrier: readRuntime('marble.js'),
       records: readRuntime('marble-records.js'),
       kit: readRuntime('page-kit.js'),
+      edit: readRuntime('part-edit.js'),
       affordances: async (names) => (names.length ? composeScript(names) : ''),
     },
     picture: config.partPictures ? createPartPicture({ busy: () => Boolean(memoryGuard?.reading()?.pressure) }) : null,
@@ -2169,8 +2173,19 @@ export async function createDrive(config, { log = console, agentProviders = null
         return json(res, 200, { base: await publicBase(), links: await partShares.list(url.searchParams.get('from')) });
       }
       if (route === '/drive/parts/build' && req.method === 'POST') {
-        const { spec, html: page } = await partShares.build(await readJson(req, PART_MAX));
+        const { edit, ...raw } = await readJson(req, PART_MAX);
+        const { spec, html: page } = await partShares.build(raw, { edit: edit === true });
         return json(res, 200, { title: spec.title, html: page });
+      }
+      // A change to the copy in the Share panel, asked for in words
+      // (server/part-ask.js). Nothing is written: the panel makes the change.
+      if (route === '/drive/parts/ask' && req.method === 'POST') {
+        const body = await readJson(req, PART_MAX);
+        const stop = new AbortController();
+        res.on('close', () => stop.abort());
+        const said = await askForPart(body, { side: agents?.side ?? null, signal: stop.signal, log });
+        if (stop.signal.aborted) return undefined;
+        return json(res, said.status ?? 200, said.error ? { error: said.error } : { ops: said.ops, say: said.say });
       }
       if (route === '/drive/parts' && req.method === 'POST') {
         const { from, ...raw } = await readJson(req, PART_MAX);
