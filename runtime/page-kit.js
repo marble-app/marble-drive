@@ -136,9 +136,12 @@
   const noteSheet = doc.createElement('style');
   noteSheet.setAttribute('data-kit', 'notes');
   doc.head.append(noteSheet);
-  const desk = matchMedia('(min-width: 720px)');
+  // A margin wants a full measure of words and a note beside it. It is asked of
+  // the page itself: a page in half a window is as wide as that half.
+  const pageOf = (fit) => fit.querySelector(':scope > .kit-page') || fit;
+  const wideEnough = (fit) => pageOf(fit).clientWidth >= 57 * (parseFloat(getComputedStyle(doc.documentElement).fontSize) || 16);
   const WIDE = 'figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as';
-  const BASE = '.marble-fit[data-kit-notes] { position: relative; } .marble-fit[data-kit-notes] aside.note[data-kit-n] { position: absolute; right: 0; width: 29%; margin: 0; float: none; clear: none; }';
+  const BASE = '.marble-fit[data-kit-notes] { position: relative; } .marble-fit[data-kit-notes] aside.note[data-kit-n] { position: absolute; right: 0; margin: 0; float: none; clear: none; }';
   let lastNotes = '';
   let lastShape = '';
   function flowOf(fit) {
@@ -162,7 +165,7 @@
     // A frame widened for a table or a wide figure has that part running under
     // the margin too, so it makes way for a note as it does with no margin.
     const clear = margin === 'room' && !doc.documentElement.hasAttribute('data-wide');
-    if (!list.length || !desk.matches || margin === 'inline') {
+    if (!list.length || !(margin === 'room' || (!margin && wideEnough(fit)))) {
       if (fit.hasAttribute('data-kit-notes')) fit.removeAttribute('data-kit-notes');
       if (lastNotes) { lastNotes = ''; lastShape = ''; noteSheet.textContent = ''; }
       return;
@@ -211,8 +214,13 @@
     lastNotes = css;
     noteSheet.textContent = css;
   }
-  desk.addEventListener?.('change', () => notes());
   addEventListener('resize', () => notes());
+  if (typeof ResizeObserver === 'function') {
+    const fit = doc.querySelector('.marble-fit');
+    let was = 0;
+    const sizes = new ResizeObserver(() => { const w = fit ? pageOf(fit).clientWidth : 0; if (w !== was) { was = w; notes(); } });
+    if (fit) for (const el of [fit, ...fit.querySelectorAll(':scope > div[data-marble-part]')]) sizes.observe(el);
+  }
   addEventListener('load', () => notes());
   if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(() => notes());
 

@@ -523,14 +523,21 @@ strong, b { font-weight: 600; }
 figure { margin: 0; }
 figure > svg, figure > img { display: block; width: 100%; height: auto; }
 figcaption { font-size: .82em; line-height: 1.45; color: var(--muted); margin-top: .45em; }
-figure.beside { float: right; width: 46%; margin: .25em 0 .9em 1.5em; }
-figure.beside.left { float: left; margin: .25em 1.5em .9em 0; }
+/* Beside its paragraph where what holds both is wide enough for two, on a line
+   of its own where it is not: 100% is the room it is in, so the sum is either
+   far below nothing or far past everything, and clamp picks an end. */
+figure.beside { float: right; width: clamp(46%, (30rem - 100%) * 9999, 100%); margin: .25em 0 .9em clamp(0px, (100% - 30rem) * 9999, 1.5em); }
+figure.beside.left { float: left; margin: .25em clamp(0px, (100% - 30rem) * 9999, 1.5em) .9em 0; }
+/* What follows it goes under it when the line has no room left: a grid would
+   otherwise take the nothing that is over. */
+:where(figure.beside) ~ :is(div, ol, ul, dl, table, section, article, form, fieldset, details, figure) { min-width: min(100%, 14rem); }
 figure.round { shape-outside: circle(50%); shape-margin: .6em; }
 figure.wide { clear: both; margin: .5em 0 1.1em; }
-aside.note {
-  float: right; clear: right; width: 31%; margin: .2em 0 .7em 1.3em; padding-top: .4em;
-  border-top: 1px solid var(--line); font-size: .8em; line-height: 1.45; color: var(--muted);
-}
+/* A note is a small line under what it is about. It is set in a margin only
+   where there is one: beside the column in a chat with room to spare (the host
+   says, data-margin), or on a page wide enough for a margin and a full
+   measure of words (the kit measures the page, data-kit-notes). */
+aside.note { margin: -.35em 0 .9em; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .inline { display: inline-flex; align-items: center; gap: .3em; vertical-align: -.2em; }
 .inline > svg { display: inline-block; height: 1.25em; width: auto; }
 input[type="range"] { vertical-align: middle; width: 7.5em; }
@@ -544,7 +551,7 @@ ol.steps > li::before {
   content: counter(step); position: absolute; left: 0; top: .15em; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--paper-2);
   display: grid; place-items: center; font-size: .78em; font-weight: 600; color: var(--muted);
 }
-.walk { clear: both; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.4em; align-items: start; margin: .5em 0 1.1em; }
+.walk { clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.4em; align-items: start; margin: .5em 0 1.1em; }
 .walk > figure { position: sticky; top: 0; }
 .ask { clear: both; margin: 1.1em 0 .4em; }
 .ask p { font-weight: 500; margin-bottom: .5em; }
@@ -566,29 +573,6 @@ th { font-size: .85em; font-weight: 600; color: var(--muted); }
 /* A checklist's box is its marker. */
 ul[data-marble-records], ol[data-marble-records] { list-style: none; padding-left: 0; }
 [data-marble-records] > li { display: block; position: relative; padding-left: 1.65rem; }
-@media (min-width: 720px) {
-  /* With notes, the reading column leaves the margin they sit in. */
-  .marble-fit:has(> aside.note) > :not(aside.note):not(figure.wide):not(.row):not(.walk):not(table) { margin-right: 33%; }
-  .marble-fit:has(> aside.note) > aside.note { width: 29%; margin-left: 0; }
-  /* Beside a column that already gives a third to the margin, a figure takes
-     less of the frame, so the paragraph it explains keeps a readable measure. */
-  .marble-fit:has(> aside.note) > figure.beside { width: 30%; }
-  /* With the kit, notes may sit inside a part that wraps the whole page: the
-     reading column leaves the same margin there. */
-  .marble-fit[data-kit-notes] > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, div.kit-page, style, script),
-  .marble-fit[data-kit-notes] > div.kit-page > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, style, script) { margin-right: 33%; }
-  .marble-fit[data-kit-notes] figure.beside { width: 30%; }
-}
-@media (max-width: 560px) {
-  figure.beside, figure.beside.left, aside.note { float: none; width: auto; margin: .4em 0 1em; }
-  aside.note { margin: -.35em 0 .9em; padding: 0; border: 0; background: none; font-size: 12.5px; }
-  aside.note b, aside.note strong { display: inline; margin: 0 .35em 0 0; }
-  .walk { grid-template-columns: minmax(0, 1fr); }
-  .walk > figure { position: static; }
-  /* A table wider than a phone scrolls inside itself instead of crushing its columns. */
-  table { display: block; overflow-x: auto; font-size: .86em; }
-  th, td { min-width: 6.5em; }
-}
 
 /* ======== v6 sheet (v8 answers): a normal chat answer's type ========
    The chat's own sans throughout, the way answers read in any chatbot: talk at
@@ -605,8 +589,7 @@ h2 { font: 600 15px/1.35 var(--uix); color: var(--ink); margin: 1.4em 0 .45em; l
 figure, figcaption, table, .card, .pick, .row, .walk, ol.steps, aside.note, button, input, select, .chips, .checks, .ui { font-family: var(--uix); }
 figcaption { font-family: var(--read); }
 ol.steps > li { font: 14px/1.5 var(--uix); }
-aside.note { border-top: 0; padding-top: 0; font-size: 12.5px; }
-aside.note b, aside.note strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: .1rem; }
+aside.note :is(b, strong) { color: var(--ink); font-weight: 600; margin-right: .2em; }
 .card { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .pick { margin: .4rem 0 .9rem; padding: .85rem .95rem; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line)); border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .card > :last-child, .pick > :last-child { margin-bottom: 0; }
@@ -639,9 +622,6 @@ button[aria-pressed="true"], button.on { background: var(--ink); color: var(--pa
 .checks li:has(input:checked) span, [data-marble-records] li:has(input:checked) [data-marble-field] { color: var(--muted); }
 pre, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 pre { margin: .3rem 0 1rem; padding: .8rem .9rem; background: var(--paper-2); border-radius: 12px; font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
-@media (max-width: 560px) {
-  h1 { font-size: 1.2rem; }
-}
 
 a { color: var(--accent-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); }
 
@@ -661,6 +641,8 @@ time[data-clock] { font-weight: 600; font-variant-numeric: tabular-nums; }
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.7em; padding: 0 .45em; margin: 0 .08em; border: 1px solid var(--line); border-radius: 6px; background: var(--card); box-shadow: 0 1.5px 0 var(--line); font: 600 .82em var(--uix); color: var(--ink); vertical-align: .08em; white-space: nowrap; }
 /* A settings group, the way a phone draws one: rows, a chevron, a switch. */
 ul.settings { list-style: none; margin: .3rem 0 1rem; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: 14px/1.35 var(--uix); overflow: hidden; }
+ul.settings { max-width: 42rem; }
+.marble-fit ul.settings > li { max-width: none; }
 ul.settings > li { display: flex; align-items: center; gap: .65rem; min-height: 44px; margin: 0; padding: .35rem .9rem; }
 ul.settings > li + li { box-shadow: inset 0 1px 0 var(--line); }
 ul.settings > li > :last-child:not(:first-child) { margin-left: auto; color: var(--muted); }
@@ -696,7 +678,7 @@ dl.receipt dt.total, dl.receipt dt.total + dd { margin-top: .25rem; padding-top:
 dl.receipt dt.total::after { border: 0; }
 /* A nutrition label, the way the label is ruled. */
 .facts { width: min(100%, 15.5rem); padding: .3rem .55rem .45rem; border: 1px solid var(--ink); background: var(--card); color: var(--ink); font: 13px/1.25 var(--uix); font-variant-numeric: tabular-nums; }
-figure.beside > .facts { margin-left: auto; }
+figure.beside > .facts { margin-inline: auto; }
 .facts > h4 { margin: 0 0 .1rem; font: 800 1.9em/1.05 var(--uix); letter-spacing: -.01em; }
 .facts > p { display: flex; justify-content: space-between; gap: .5rem; margin: 0; padding: .2rem 0; border-top: 1px solid var(--ink); }
 .facts > p.thick { border-top-width: 8px; }
@@ -704,7 +686,8 @@ figure.beside > .facts { margin-left: auto; }
 .facts > p.big { font: 800 1.55em/1.1 var(--uix); }
 .facts > p.sub { padding-left: 1em; }
 .facts > p.note { display: block; font-size: 11.5px; line-height: 1.35; }
-/* Dates in order: across the column on a desk, down it on a phone. */
+/* Dates in order: across where each has the width of a few words, down where
+   it does not. */
 ol.line { list-style: none; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .9rem; margin: .6rem 0 1.2rem; padding: 0; font: 13.5px/1.4 var(--uix); clear: both; }
 ol.line::before { content: ''; position: absolute; top: .42rem; left: 0; right: 0; border-top: 1.5px solid var(--line); }
 ol.line > li { position: relative; margin: 0; padding-top: 1.3rem; }
@@ -716,18 +699,30 @@ ol.line > li.now::before { border-color: var(--ink); background: var(--ink); }
 ol.line > li.mark::before { border-color: var(--accent-ink); background: var(--accent); }
 /* Amounts side by side as bars, labels kept as text so they read on a phone.
    A bar's length is --v over the part's --max; --v can be a value of the part. */
-.bars { display: grid; grid-template-columns: max-content minmax(4rem, 1fr) max-content; gap: .5rem .75rem; align-items: center; margin: .5rem 0 1.1rem; font: 13.5px/1.3 var(--uix); font-variant-numeric: tabular-nums; clear: both; }
-.bars > i { display: block; height: .72rem; min-width: 2px; width: calc(min(var(--v, 0), var(--max, 100)) / var(--max, 100) * 100%); border-radius: 3px; background: var(--accent); transition: width 260ms var(--settle); }
-.bars > i.on { background: var(--accent-ink); }
-.bars > b { font-weight: 600; }
-@media (max-width: 560px) {
-  ol.line { grid-auto-flow: row; gap: .6rem; }
+.bars { display: grid; grid-template-columns: minmax(min-content, max-content) minmax(4rem, 1fr) max-content; gap: .5rem .75rem; align-items: center; margin: .5rem 0 1.1rem; font: 13.5px/1.3 var(--uix); font-variant-numeric: tabular-nums; clear: both; }
+.bars > div, .bars > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; margin: 0; }
+:is(.bars, .bars > div, .bars > li) > i { display: block; height: .72rem; min-width: 2px; width: calc(min(var(--v, 0), var(--max, 100)) / var(--max, 100) * 100%); border-radius: 3px; background: var(--accent); transition: width 260ms var(--settle); }
+:is(.bars, .bars > div, .bars > li) > i.on { background: var(--accent-ink); }
+:is(.bars, .bars > div, .bars > li) > b { font-weight: 600; }
+/* Each of these answers to its own width, wherever it is put: in the column, a
+   card, half of a row, another page. A part that asks how wide it is cannot
+   take its width from what it holds, so it says the least it can be. */
+ol.line, .bars, .item { container-type: inline-size; min-width: min(100%, 12rem); }
+.item { min-width: min(100%, 15rem); }
+@container (max-width: 26rem) {
   ol.line::before { top: .35rem; bottom: .35rem; left: .3rem; right: auto; border-top: 0; border-left: 1.5px solid var(--line); }
-  ol.line > li { padding: 0 0 0 1.5rem; }
+  ol.line > li { grid-column: 1; padding: 0 0 0 1.5rem; }
   ol.line > li::before { top: .3rem; }
-  .bars { grid-template-columns: minmax(3rem, 1fr) max-content; gap: .15rem .7rem; }
-  .bars > span { grid-column: 1 / -1; margin-top: .3rem; }
-  figure.beside > .facts { margin-left: 0; }
+}
+@container (max-width: 38rem) {
+  ol.line:has(> li:nth-child(5))::before { top: .35rem; bottom: .35rem; left: .3rem; right: auto; border-top: 0; border-left: 1.5px solid var(--line); }
+  ol.line:has(> li:nth-child(5)) > li { grid-column: 1; padding: 0 0 0 1.5rem; }
+  ol.line:has(> li:nth-child(5)) > li::before { top: .3rem; }
+}
+/* A name goes over its bar, and the bar keeps a length worth comparing. */
+@container (max-width: 24rem) {
+  :is(.bars, .bars > div, .bars > li) > span { grid-column: 1 / -1; margin: .3rem 0 -.3rem; }
+  :is(.bars, .bars > div, .bars > li) > i { grid-column: 1 / span 2; }
 }
 
 /* ======== v5 additions ======== */
@@ -752,10 +747,7 @@ time[data-until] { font-weight: 600; font-variant-numeric: tabular-nums; }
    phone no wider than they were drawn to be read. */
 figure > svg { max-height: 420px; }
 figure.beside > svg { max-height: 360px; }
-@media (max-width: 560px) {
-  figure.beside > svg, figure.beside > img { max-width: 320px; margin-inline: auto; }
-  figure > svg { max-height: 320px; }
-}
+figure.beside > svg, figure.beside > img { max-width: min(100%, 22rem); margin-inline: auto; }
 /* The clean text of a draft: what they take away, with a Copy button. */
 .draft { position: relative; margin: .3rem 0 .9rem; padding: .8rem 4.6rem .8rem .95rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .draft > button.kit-copy { top: .55rem; right: .55rem; }
@@ -885,7 +877,7 @@ details.flash[open] > summary { color: var(--muted); font-size: 15px; }
 figure.plot { color: var(--ink); } figure.plot svg { display: block; width: 100%; height: auto; max-width: 420px; }
 .tzstrip { margin: .4rem 0 1rem; overflow-x: auto; font: 12px/1 var(--uix); scroll-behavior: auto; }
 .tz-row > .tz-name { position: sticky; left: 0; z-index: 1; background: var(--paper); }
-.tz-row { display: grid; grid-template-columns: 6.2rem repeat(24, minmax(1.6rem, 1fr)); gap: 2px; margin-bottom: 2px; }
+.tz-row { display: grid; grid-template-columns: clamp(4.6rem, 20%, 6.2rem) repeat(24, minmax(1.5rem, 1fr)); gap: 2px; margin-bottom: 2px; }
 .tz-name { align-self: center; font-weight: 600; font-size: 12.5px; padding-right: .4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tz-h { display: grid; place-items: center; height: 1.8rem; border-radius: 4px; background: var(--paper-2); color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
 .tz-h.work { background: var(--accent-soft); color: var(--ink); }
@@ -902,7 +894,7 @@ figure.plot { color: var(--ink); } figure.plot svg { display: block; width: 100%
 .random ul { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .6rem; padding: 0; }
 .random li { margin: 0; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 999px; font: 13.5px var(--uix); transition: background-color 80ms; }
 .random li.lit { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; margin: .4rem 0 1rem; }
+.palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: .6rem; margin: .4rem 0 1rem; }
 .palette [data-color] { display: grid; gap: .15rem; font: 13px/1.3 var(--uix); }
 .palette [data-color] > i { display: block; height: 64px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .palette [data-color] small { color: var(--muted); font-size: 11.5px; }
@@ -911,10 +903,6 @@ figure.plot { color: var(--ink); } figure.plot svg { display: block; width: 100%
 .metronome .mt-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--paper-3); transition: background-color 60ms; }
 .metronome .mt-dots i:first-child { width: 18px; height: 18px; }
 .metronome .mt-dots i.on { background: var(--accent-ink); }
-@media (max-width: 560px) {
-  .tz-row { grid-template-columns: 4.6rem repeat(24, 1.5rem); }
-  .score .pts { font-size: 22px; }
-}
 
 /* ======== v10 sheet (v13 answers): pictures with their words, links out, more one press away, margins that fit ======== */
 :root { --i-map: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z'/%3E%3Ccircle cx='12' cy='9' r='2.5'/%3E%3C/svg%3E"); --i-web: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/%3E%3C/svg%3E"); --i-photos: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='M21 16l-5-5-8 8'/%3E%3C/svg%3E"); --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l5 5'/%3E%3C/svg%3E"); --i-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3v18M10 3v6a2 2 0 0 1-4 0M16 3c-1.7 1-3 3.5-3 6.5V13h3v8'/%3E%3C/svg%3E"); --i-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
@@ -935,7 +923,7 @@ h2 { margin-top: 1.7em; }
 figure.photo { margin: .4rem 0 1rem; max-width: 30rem; }
 /* Things, one card each: a picture, the words, the links out, and more behind a press. */
 .items { display: grid; gap: .8rem; margin: .4rem 0 1.2rem; }
-.item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 1rem; align-items: start; padding: .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.item { display: grid; grid-template-columns: clamp(84px, 24%, 132px) minmax(0, 1fr); gap: 0 1rem; align-items: start; padding: .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 /* A card whose picture did not come keeps no empty column for it. */
 .item:not(:has(> img.thumb:not(.failed))) { grid-template-columns: minmax(0, 1fr); }
 .item > img.thumb { grid-column: 1; grid-row: 1 / span 8; aspect-ratio: 1; border-radius: 10px; }
@@ -945,7 +933,7 @@ figure.photo { margin: .4rem 0 1rem; max-width: 30rem; }
 .item > h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: .3rem; }
 .item > p { margin: .1rem 0 .25rem; font-size: 14px; line-height: 1.5; max-width: none; }
 .item .tag { display: inline-block; margin-right: .3rem; padding: 1px 7px; border-radius: 6px; background: var(--paper-2); font: 500 11.5px var(--uix); color: var(--muted); }
-@media (max-width: 560px) { .item { grid-template-columns: 84px minmax(0, 1fr); padding: .65rem; } .item > img.thumb { grid-row: 1 / span 2; } .item:has(> img.thumb:not(.failed)) > :not(img.thumb, h3, h3 + p) { grid-column: 1 / -1; } }
+@container (max-width: 30rem) { .item > img.thumb { grid-row: 1 / span 2; } .item:has(> img.thumb:not(.failed)) > :not(img.thumb, h3, h3 + p) { grid-column: 1 / -1; } }
 /* Links out: drawn by the kit from data-q (and data-site). */
 nav.out { display: flex; flex-wrap: wrap; gap: .25rem .4rem; margin: .2rem 0 .1rem; }
 nav.out a { display: inline-flex; align-items: center; gap: .3em; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; font: 500 12.5px var(--uix); color: var(--ink); text-decoration: none; background: var(--card); }
@@ -959,7 +947,7 @@ details.more > summary::-webkit-details-marker { display: none; }
 details.more > summary::before { content: ''; width: .9em; height: .9em; background: currentColor; -webkit-mask: var(--i-chev) center / contain no-repeat; mask: var(--i-chev) center / contain no-repeat; transition: transform 160ms var(--settle); }
 details.more[open] > summary::before { transform: rotate(90deg); }
 details.more > :not(summary) { margin: .45rem 0 .2rem; font-size: 14px; }
-details.more dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; margin: .4rem 0; font-size: 13.5px; }
+details.more dl { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: .2rem .8rem; margin: .4rem 0; font-size: 13.5px; }
 details.more dt { color: var(--muted); } details.more dd { margin: 0; }
 details.rest > summary { display: inline-flex; margin: .2rem 0 .6rem; padding: 0 .85rem; min-height: 32px; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: 500 13.5px var(--uix); cursor: pointer; list-style: none; }
 details.rest > summary::-webkit-details-marker { display: none; }
@@ -997,37 +985,32 @@ figure.shot img { border: 1px solid var(--line); border-radius: 10px; width: aut
 .pinned > i { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent-ink); color: var(--paper); box-shadow: 0 0 0 2px var(--paper); font: 600 12px/1 var(--uix); font-style: normal; }
 .pinned:has(> img.failed) { display: none; }
 figure.shot:has(img.failed) { display: none; }
-/* Margin notes in the host's whitespace. With data-margin="room" the host has
-   widened the frame by --note-room past the column (--col-w): the reading
-   column keeps the width and left edge it had, and the notes sit in the room
-   to its right. With "inline" there was no room: the notes go between the
-   paragraphs, as on a phone, and the column keeps its full width. */
-:root[data-margin="room"] { --pad-x: 2px; }
-:root[data-margin="room"] .marble-fit { padding-left: var(--pad-x) !important; padding-right: 0 !important; }
-:root[data-margin="room"] .marble-fit > :not(aside.note, figure.beside, div.kit-page, style, script),
-:root[data-margin="room"] .marble-fit > div.kit-page > :not(aside.note, figure.beside, style, script),
-:root[data-margin="room"] .marble-fit figure.beside:not(.left) { margin-right: calc(var(--note-room) + var(--pad-x)) !important; }
+/* Notes in a margin. On a page wide enough for both, the words leave 15.5rem at
+   the right; with data-margin="room" the host has widened the frame by
+   --note-room past the column (--col-w), and the column keeps the width and
+   the left edge it had. A figure beside its paragraph keeps clear of both. */
+.marble-fit[data-kit-notes] { --margin: 15.5rem; }
+:root[data-margin="room"] .marble-fit { --margin: calc(var(--note-room) + 2px); padding-left: 2px !important; padding-right: 0 !important; }
+:is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) aside.note { float: right; clear: right; width: calc(var(--margin) - 1.25rem); margin: .2em 0 .7em; }
+:is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) aside.note :is(b, strong) { display: block; margin: 0 0 .1rem; }
+/* On a page, what runs the full width runs under the margin, and the kit moves
+   it down past a note; in a chat's own margin nothing does. */
+.marble-fit[data-kit-notes] > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, figure.beside.left, div.kit-page, style, script),
+.marble-fit[data-kit-notes] > div.kit-page > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, figure.beside.left, style, script),
+:root[data-margin="room"] .marble-fit > :not(aside.note, figure.beside.left, div.kit-page, style, script),
+:root[data-margin="room"] .marble-fit > div.kit-page > :not(aside.note, figure.beside.left, style, script) { margin-right: var(--margin) !important; }
 /* A table is as wide as it is told, whatever its margins say. */
-:root[data-margin="room"] .marble-fit > table, :root[data-margin="room"] .marble-fit > div.kit-page > table { width: calc(var(--col-w) - 2 * var(--pad-x)) !important; }
-:root[data-margin="room"] .marble-fit figure.beside { width: calc((var(--col-w) - 2 * var(--pad-x)) * .46) !important; }
-:root[data-margin="room"] .marble-fit aside.note { width: calc(var(--note-room) - 1.25rem) !important; margin-left: 0 !important; margin-right: 0 !important; }
-:root[data-margin="inline"] .marble-fit > :not(aside.note, figure.beside, div.kit-page, style, script),
-:root[data-margin="inline"] .marble-fit > div.kit-page > :not(aside.note, figure.beside, style, script) { margin-right: 0 !important; }
-/* Not on a phone: a figure there is under its paragraph, as wide as the column. */
-@media (min-width: 561px) { :root[data-margin="inline"] .marble-fit figure.beside { width: 46% !important; } }
-:root[data-margin="inline"] .marble-fit figure.beside:not(.left) { margin-right: 0 !important; }
-:root[data-margin] .marble-fit figure.beside.left { margin-right: 1.5em !important; }
-:root[data-margin="inline"] .marble-fit aside.note { position: static !important; float: none !important; width: auto !important; margin: -.35em 0 .9em !important; padding: 0; border: 0; background: none; font-size: 12.5px; }
-:root[data-margin="inline"] .marble-fit aside.note :is(b, strong) { display: inline; margin: 0 .35em 0 0; }
+:root[data-margin="room"] .marble-fit > table, :root[data-margin="room"] .marble-fit > div.kit-page > table { width: calc(100% - var(--margin)) !important; }
+:is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) > figure.beside, :is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) > div.kit-page > figure.beside { width: calc((100% - var(--margin)) * .46); }
 /* Widened for a table or a wide figure: that part has the frame, and the words
    keep the column they would have had, --col-x in from its edge. */
 :root[data-wide] .marble-fit > :not(aside.note, figure.beside, figure.wide, table.marble-cols, div.kit-page, style, script),
 :root[data-wide] .marble-fit > div.kit-page > :not(aside.note, figure.beside, figure.wide, table.marble-cols, style, script) { margin-left: calc(var(--col-x) + 0px) !important; margin-right: calc(var(--col-x) + 0px) !important; }
 :root[data-wide] .marble-fit > table:not(.marble-cols), :root[data-wide] .marble-fit > div.kit-page > table:not(.marble-cols) { width: calc(var(--col-w) - 4px) !important; }
 :root[data-wide] .marble-fit > :is(figure.wide, table.marble-cols), :root[data-wide] .marble-fit > div.kit-page > :is(figure.wide, table.marble-cols) { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; }
-:root[data-wide] .marble-fit figure.beside { width: calc(var(--col-w) * .46) !important; }
-:root[data-wide] .marble-fit figure.beside:not(.left) { margin-right: var(--col-x) !important; }
-:root[data-wide] .marble-fit figure.beside.left { margin-left: var(--col-x) !important; }
+:root[data-wide] .marble-fit > figure.beside, :root[data-wide] .marble-fit > div.kit-page > figure.beside { width: calc(var(--col-w) * .46) !important; }
+:root[data-wide] .marble-fit > figure.beside:not(.left), :root[data-wide] .marble-fit > div.kit-page > figure.beside:not(.left) { margin-right: var(--col-x) !important; }
+:root[data-wide] .marble-fit > figure.beside.left, :root[data-wide] .marble-fit > div.kit-page > figure.beside.left { margin-left: var(--col-x) !important; }
 :root[data-wide][data-margin="inline"] .marble-fit aside.note { margin-left: var(--col-x) !important; margin-right: var(--col-x) !important; }
 `;
 
