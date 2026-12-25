@@ -234,6 +234,22 @@ is, then with a stand-in for each thing it cannot find while it starts, and
 then without it, as the part looks now. No link exists until Copy link is
 pressed. Pictures are put inside the copy; one it cannot fetch is counted.
 
+**Changing what goes.** Edit turns the preview into something to pick things in
+(`runtime/part-edit.js`, put in the preview's frame and in no page a link opens).
+Click picks a thing, a drag or ⇧-click picks several, Wider (⌥↑) takes what
+holds it. What is picked can be removed (Delete), kept alone, or have its words
+typed over (double-click). The box below takes a change in words, about what is
+picked or the whole part: `POST /drive/parts/ask` (`server/part-ask.js`) asks the
+drive's side model once, with no tools, and answers with a list of changes. The
+panel makes every change itself, to the copy it holds, as steps over what was
+taken, so each can be undone and the page is never touched. After each change the
+part is built and tried again as above. A change after a link was made needs
+another link, and the panel offers to turn the earlier one off.
+
+What a script draws cannot be taken out of the markup alone. It is hidden, and
+the panel says that the script still holds it; leaving the script out takes it
+out for good. The same is said of anything removed whose words a script contains.
+
 **What the link opens** (`GET /p/<token>`, `server/part-shares.js`,
 `runtime/part-player.js`) is one self-contained page, also what Save as a file
 writes. The part runs two frames in, sealed as a chat's visuals are: it can

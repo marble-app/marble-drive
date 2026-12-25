@@ -26,6 +26,14 @@
     return (HOLDS[el.localName] && el.closest(HOLDS[el.localName])) || el;
   }
 
+  // A thing with no name on its page is given one, the same each time it is
+  // taken: the Share panel changes a copy by name, with its script or without.
+  const names = new WeakMap();
+  const nameFor = (source) => {
+    if (source && !names.has(source)) names.set(source, `p${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`);
+    return source ? names.get(source) : null;
+  };
+
   const topmost = (els) => [...new Set(els)].filter((el) => !els.some((o) => o !== el && o.contains(el)))
     .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 
@@ -103,7 +111,7 @@
 
   // A drawing made by a script, taken without the script, is a picture.
   function still(sources) {
-    for (const [copy, source] of sources) {
+    for (const [copy, source] of [...sources]) {
       if (source.localName !== 'canvas') continue;
       try {
         const img = document.createElement('img');
@@ -111,6 +119,7 @@
         img.alt = source.getAttribute('aria-label') || '';
         for (const name of ['class', 'id', 'style']) if (source.hasAttribute(name)) img.setAttribute(name, source.getAttribute(name));
         copy.replaceWith(img);
+        sources.set(img, source);
       } catch { /* drawn from another site's picture: it stays a canvas */ }
     }
   }
@@ -254,7 +263,7 @@
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (chat && el.getAttribute('data-marble-select') === '') el.removeAttribute('data-marble-select');
       if (el.matches('style, script, template *')) continue;
-      let id = sources.get(el)?.getAttribute(ID) || null;
+      let id = sources.get(el)?.getAttribute(ID) || nameFor(sources.get(el));
       while (!id || taken.has(id)) id = `p${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
       taken.add(id);
       el.setAttribute(ID, id);

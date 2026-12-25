@@ -52,10 +52,11 @@ export function createPartShares({ dir, seal, runtimes, picture = null, log = co
     return { carrier, records, kit, affordances };
   }
 
-  /** The page for something not shared yet: the preview, and a saved file. */
-  async function build(raw, options) {
+  /** The page for something not shared yet: the preview, and a saved file.
+   *  Only the preview is built with `edit`, to be picked at in the panel. */
+  async function build(raw, { edit = false, ...options } = {}) {
     const spec = readSpec(raw);
-    return { spec, html: await partPage(spec, await needs(spec), { id: `file-${crypto.randomBytes(9).toString('base64url')}`, ...options }) };
+    return { spec, html: await partPage(spec, { ...await needs(spec), edit: edit ? await runtimes.edit() : '' }, { id: `file-${crypto.randomBytes(9).toString('base64url')}`, ...options }) };
   }
 
   async function make(raw, from = null) {
