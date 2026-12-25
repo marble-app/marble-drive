@@ -13,7 +13,7 @@ const ENV = '# t-sid\nMARBLE_DRIVE_SECRET=pass-t-sid\nMARBLE_DRIVE_AGENT_PROVIDE
 const world = await consoleWorld({ fleet: { exec: { 't-sid': { cat: { stdout: ENV } } } } });
 test.after(() => world.host.close());
 
-const ASLEEP = ['t-bryan', 't-iris', 't-petra', 't-silas'];
+const ASLEEP = ['t-dora', 't-iris', 't-petra', 't-silas'];
 const execs = async () => (await world.fleet.calls()).filter((c) => c[0] === 'exec').map((c) => c[c.indexOf('-s') + 1]);
 
 test('every drive is drawn, grouped, awake or asleep, and drawing it wakes nobody', async () => {

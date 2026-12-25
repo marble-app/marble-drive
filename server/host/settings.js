@@ -146,6 +146,6 @@ export function loadHostSettings(env = process.env) {
     interestLink: get('HOST_INTEREST_LINK'),
     interestList: get('HOST_INTEREST_LIST'),
     mode,
-    ownerName: get('HOST_OWNER_NAME', 'Bryan'),
+    ownerName: get('HOST_OWNER_NAME'),
   };
 }

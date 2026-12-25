@@ -130,7 +130,7 @@ export function loadConfig(env = process.env) {
     // The address other people reach this drive at, when it is not the one
     // its owner has open: a drive at home on the Mac is opened at 127.0.0.1,
     // and a share link made there would open only on that Mac. Share links
-    // are written against this origin (`https://bryan.marbledrive.app`).
+    // are written against this origin (`https://dora.marbledrive.app`).
     publicUrl: originOf(str('MARBLE_DRIVE_PUBLIC_URL', null)),
     // A shared part's link has a picture of it, for the app it is pasted in
     // (server/part-picture.js). Drawn by the Chromium the agents use.
@@ -215,6 +215,9 @@ export function loadConfig(env = process.env) {
     consoleOrg: str('MARBLE_DRIVE_CONSOLE_ORG', 'marble-drive'),
     consoleSrc: str('MARBLE_DRIVE_CONSOLE_SRC', '/home/sprite/src'),
     consoleSprite: str('MARBLE_DRIVE_CONSOLE_SPRITE', 'sprite'),
+    // The drive a change is tried on before everyone's. Unset, it is the
+    // owner's own trial, t-<HUB_DRIVE>, when the hub settings name a drive.
+    consoleTrial: str('MARBLE_DRIVE_CONSOLE_TRIAL', ''),
     consoleSelf: str('MARBLE_DRIVE_CONSOLE_SELF', ''),
     // The Console's people on the PC (server/console/pchost.js): marble-host's
     // and the door's settings files, and the backups' status folder. Unset, a
@@ -337,7 +340,7 @@ export function loadConfig(env = process.env) {
     // the PC on Oct 25). Until a version prints the limits, a guest shows no
     // Claude meter, which locks nothing: an unknown meter never greys a model.
     cliUsage: bool('MARBLE_DRIVE_CLI_USAGE', false),
-    // Who hosts this drive, for words like "Bryan never sees your password".
+    // Who hosts this drive, for words like "Dora never sees your password".
     // A plain name or nothing: it is shown on the page as it is.
     hostOwner: (() => {
       const name = str('MARBLE_HOST_OWNER', '').replace(/\s+/g, ' ').trim();

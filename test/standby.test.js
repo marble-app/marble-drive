@@ -58,7 +58,7 @@ const exitOf = (child) => new Promise((resolve) => {
   const timer = setTimeout(() => child.kill('SIGKILL'), 15_000);
   child.on('exit', (code) => { clearTimeout(timer); resolve(code); });
 });
-const SETTINGS = 'HUB_DRIVE=bryan\nHUB_MACHINE=mac\nHUB_PASSPHRASE=p\nHUB_SALT=s\nLEASE_URL=http://127.0.0.1:1\nLEASE_TOKEN=t\nHUB_BACKEND=local\nHUB_LOCAL_DIR=/nowhere\n';
+const SETTINGS = 'HUB_DRIVE=dora\nHUB_MACHINE=mac\nHUB_PASSPHRASE=p\nHUB_SALT=s\nLEASE_URL=http://127.0.0.1:1\nLEASE_TOKEN=t\nHUB_BACKEND=local\nHUB_LOCAL_DIR=/nowhere\n';
 
 test('serve with MARBLE_HUB_ENV naming a missing file exits 75 before opening the drive', async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'serve-nohub-'));
@@ -77,11 +77,11 @@ test('serve with MARBLE_HUB_ENV naming a missing file exits 75 before opening th
 test('serve with a hold file beside the hub settings exits 75 before opening the drive', async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'serve-held-'));
   const config = await fsp.mkdtemp(path.join(os.tmpdir(), 'serve-held-config-'));
-  await fsp.writeFile(path.join(config, 'hub-bryan.env'), SETTINGS);
-  await fsp.writeFile(path.join(config, 'hold-bryan'), '');
+  await fsp.writeFile(path.join(config, 'hub-dora.env'), SETTINGS);
+  await fsp.writeFile(path.join(config, 'hold-dora'), '');
   let stderr = '';
   const child = spawn(process.execPath, ['bin/marble-drive.js', 'serve'], {
-    env: { ...process.env, MARBLE_DRIVE_ROOT: root, PORT: '4496', HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(config, 'hub-bryan.env'), MARBLE_DRIVE_AGENTS: '0' },
+    env: { ...process.env, MARBLE_DRIVE_ROOT: root, PORT: '4496', HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(config, 'hub-dora.env'), MARBLE_DRIVE_AGENTS: '0' },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   child.stderr.on('data', (d) => (stderr += d));
@@ -93,7 +93,7 @@ test('serve with a hold file beside the hub settings exits 75 before opening the
 test('standby with a malformed hub file still answers /health', async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'standby-bad-'));
   const bad = path.join(root, '..', `${path.basename(root)}-hub.env`);
-  await fsp.writeFile(bad, 'HUB_DRIVE=bryan\n'); // missing every other key
+  await fsp.writeFile(bad, 'HUB_DRIVE=dora\n'); // missing every other key
   const child = spawn(process.execPath, ['bin/marble-drive.js', 'standby'], {
     env: { ...process.env, MARBLE_DRIVE_ROOT: root, PORT: '4495', HOST: '127.0.0.1', MARBLE_HUB_ENV: bad },
     stdio: 'ignore',
@@ -124,7 +124,7 @@ test('a held machine says the drive is served from the other one, naming no plac
 });
 
 test('where home is: a fresh lease over the remembered one, the remembered one when the lease is unreachable', async () => {
-  const settings = { HUB_DRIVE: 'bryan', file: '/x/hub.env' };
+  const settings = { HUB_DRIVE: 'dora', file: '/x/hub.env' };
   const client = (get) => ({ get, cached: async () => ({ home: 'fly', since: 'old' }) });
   const notHeld = () => false;
   assert.deepEqual(await whereIsHome({ settings, client: client(async () => ({ home: 'mac', since: 'new' })), held: notHeld }), { home: 'mac', since: 'new', held: false });
@@ -141,10 +141,10 @@ test('the standby command asks the lease afresh, over a stale remembered one', a
   const leaseUrl = await listen(lease);
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'standby-fresh-'));
   const config = await fsp.mkdtemp(path.join(os.tmpdir(), 'standby-fresh-config-'));
-  await fsp.writeFile(path.join(config, 'hub-bryan.env'), SETTINGS.replace('HUB_MACHINE=mac', 'HUB_MACHINE=fly').replace('http://127.0.0.1:1', leaseUrl));
-  await fsp.writeFile(path.join(config, 'lease-bryan.json'), JSON.stringify({ home: 'fly', epoch: 6 }));
+  await fsp.writeFile(path.join(config, 'hub-dora.env'), SETTINGS.replace('HUB_MACHINE=mac', 'HUB_MACHINE=fly').replace('http://127.0.0.1:1', leaseUrl));
+  await fsp.writeFile(path.join(config, 'lease-dora.json'), JSON.stringify({ home: 'fly', epoch: 6 }));
   const child = spawn(process.execPath, ['bin/marble-drive.js', 'standby'], {
-    env: { ...process.env, MARBLE_DRIVE_ROOT: root, PORT: '4494', HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(config, 'hub-bryan.env') },
+    env: { ...process.env, MARBLE_DRIVE_ROOT: root, PORT: '4494', HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(config, 'hub-dora.env') },
     stdio: 'ignore',
   });
   try {

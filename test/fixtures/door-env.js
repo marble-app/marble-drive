@@ -42,7 +42,7 @@ export function edgeKeys() {
   };
 }
 
-export const DRIVES = JSON.stringify({ bryan: { mac: 'https://mac-bryan.marbledrive.app', pc: 'https://pc-bryan.marbledrive.app', fly: 'https://admin-p2-b3fwm.sprites.app' } });
+export const DRIVES = JSON.stringify({ dora: { mac: 'https://mac-dora.marbledrive.app', pc: 'https://pc-dora.marbledrive.app', fly: 'https://admin-p2-x1y2z.sprites.app' } });
 
 export function doorEnv({ lease = { home: 'pc', epoch: 3, since: null }, maxDrives = '10', ...vars } = {}) {
   const keys = edgeKeys();

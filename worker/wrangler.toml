@@ -11,6 +11,11 @@ main = "src/index.js"
 compatibility_date = "2026-09-01"
 # The lease API stays on workers.dev.
 workers_dev = true
+# A var the deployed Worker has and this file does not is kept: DRIVES and
+# PC_HOST_URL say where the operator's own machines are, so they are not in the
+# repository. Set them on the first deploy, or in the dashboard:
+#   npx wrangler@latest deploy --var "DRIVES:$DRIVES" --var "PC_HOST_URL:$PC_HOST_URL"
+keep_vars = true
 
 # Explicit names, never a wildcard: mac-<name>.marbledrive.app and
 # pc-<name>.marbledrive.app are Cloudflare tunnels (a drive's own, or
@@ -19,22 +24,23 @@ routes = [
   { pattern = "marbledrive.app/*", zone_name = "marbledrive.app" },
   { pattern = "www.marbledrive.app/*", zone_name = "marbledrive.app" },
   # The owner's drive goes straight to the PC (2026-12-08): its name is on the
-  # PC's tunnel (linux/systemd/tunnel.sh direct bryan), with no Worker in
+  # PC's tunnel (linux/systemd/tunnel.sh direct <name>), with no Worker in
   # front: every request through this Worker counts against its plan's day.
   # Put this line back and deploy only to move the drive off the PC
   # (docs/HOSTING.md, "The owner's drive, straight to the PC").
-  # { pattern = "bryan.marbledrive.app/*", zone_name = "marbledrive.app" },
+  # { pattern = "ana.marbledrive.app/*", zone_name = "marbledrive.app" },
   # The door (docs/ACCOUNTS.md, "To turn it on"): every drive name comes
   # through here, so a drive made by sign-up needs no route of its own. Turn
-  # it on only after routes with no Worker for pc-bryan.marbledrive.app/*,
-  # mac-bryan.marbledrive.app/* and pc-host.marbledrive.app/* are added in the
+  # it on only after routes with no Worker for pc-<name>.marbledrive.app/*,
+  # mac-<name>.marbledrive.app/* and pc-host.marbledrive.app/* are added in the
   # dashboard and proven to keep the tunnels off this Worker.
   # { pattern = "*.marbledrive.app/*", zone_name = "marbledrive.app" },
 ]
 
 [vars]
 # Each drive's homes; its lease says which one it is at.
-DRIVES = '{"bryan":{"mac":"https://mac-bryan.marbledrive.app","pc":"https://pc-bryan.marbledrive.app","fly":"https://admin-p2-b3fwm.sprites.app"}}'
+# Kept in Cloudflare and not here (keep_vars, above), as PC_HOST_URL is.
+# DRIVES = '{"ana":{"mac":"https://mac-ana.marbledrive.app","pc":"https://pc-ana.marbledrive.app","fly":"https://ana-xxxxx.sprites.app"}}'
 # The door (worker/src/door/). Nothing here turns it on: it is on only once
 # the secret DOOR_SIGNING_KEY is set. Its other secrets, each with
 # `npx wrangler@latest secret put <NAME>`:
@@ -68,7 +74,7 @@ MAX_DRIVES = "10"
 # ~/.config/marble-drive/host.env. A second secret, ALERT_NTFY_URL
 # (https://ntfy.sh/<a private topic>), is where the check below tells you the
 # PC isn't answering; without it nothing is sent.
-PC_HOST_URL = "https://pc-host.marbledrive.app"
+# PC_HOST_URL = "https://pc-host.marbledrive.app"
 # Where a drive made by sign-up lives: "fly" (the door sprite makes it, as
 # before) or "pchost" (marble-host makes it on the PC, with no starter credit).
 # Unset is fly.

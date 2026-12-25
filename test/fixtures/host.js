@@ -56,7 +56,7 @@ export async function scratchPc({ releases = ['20261025T161133Z-4b2103a'], ...mo
     doorKeys: 'k1:AAAA k2:BBBB',
     ntfyUrl: null,
     mode: 'user',
-    ownerName: 'Bryan',
+    ownerName: 'Dora',
     ...more,
   };
   return { ...dirs, settings, cleanup: () => fsp.rm(root, { recursive: true, force: true }) };

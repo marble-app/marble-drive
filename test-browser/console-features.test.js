@@ -37,10 +37,10 @@ test('each feature is a line, lit where its commits are', async (t) => {
   const names = await page.$$eval('.fx-feat .fx-name', (els) => els.map((e) => e.textContent));
   assert.deepEqual(names, ['Hold the sprite while it works', 'Say which document is newest', 'Widgets view in Agents'], 'in the board’s area order');
   // head is on admin-p1, t-iris and t-silas; the older commit everywhere
-  // but t-bryan, whose release is a --local one of head.
+  // but t-dora, whose release is a --local one of head.
   const lit = (id) => page.$$eval(`.fx-feat[data-id="${id}"] .fx-dv.lit`, (els) => els.length);
   assert.equal(await lit('hold'), 3, 'admin-p1, t-iris and t-silas');
-  assert.equal(await page.$$eval('.fx-feat[data-id="hold"] .fx-dv.tried', (els) => els.length), 1, 't-bryan only tried it, with --local');
+  assert.equal(await page.$$eval('.fx-feat[data-id="hold"] .fx-dv.tried', (els) => els.length), 1, 't-dora only tried it, with --local');
   assert.equal(await lit('settings-test'), 5, 'every release but the --local one');
   assert.equal(await page.$$eval('.fx-feat[data-id="widgets"] .fx-dv', (els) => els.length), 0, 'a drive-only feature never reaches a drive');
   assert.match(await page.textContent('.fx-feat[data-id="widgets"] .fx-lives'), /Agents page/);

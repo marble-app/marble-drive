@@ -731,17 +731,17 @@ export function createFeatures({ dir, driveDir, src, log = console }) {
 // ------------------------------------------------------------------ drives
 
 /** The drives in their rings: Yours (this Mac or PC, when it is a drive's
- *  home, and the owner's sprite), t-bryan, then everyone else. admin-p1 is
+ *  home, and the owner's sprite), the trial drive, then everyone else. admin-p1 is
  *  retired and never deployed to (docs/HOSTING.md), so it is not on the line
  *  unless it is the console's own drive. `home` is 'mac' or 'pc' (`mac: true`
  *  is 'mac'). */
-export function ringDrives({ fleet = [], self = null, selfRelease = null, mac = false, home = mac ? 'mac' : null }) {
+export function ringDrives({ fleet = [], self = null, trial = null, selfRelease = null, mac = false, home = mac ? 'mac' : null }) {
   const sha = (release) => /-([0-9a-f]{7,40})$/.exec(String(release ?? ''))?.[1] ?? null;
   const out = [];
   if (home) out.push({ key: home, name: home === 'pc' ? 'PC' : 'Mac', ring: 'yours', release: selfRelease, sha: sha(selfRelease), local: /-local-/.test(String(selfRelease ?? '')), role: 'home' });
   for (const d of fleet) {
     if (d.name === 'admin-p1' && !d.self) continue;
-    const ring = d.role === 'owner' ? 'yours' : d.name === 't-bryan' ? 'tb' : d.role === 'user' ? 'all' : null;
+    const ring = d.role === 'owner' ? 'yours' : d.name === trial ? 'tb' : d.role === 'user' ? 'all' : null;
     if (!ring) continue;
     const release = d.self && selfRelease ? selfRelease : d.release;
     out.push({ key: d.name, name: d.name, ring, release: release ?? null, sha: sha(release), local: /-local-/.test(String(release ?? '')), from: d.releaseFrom ?? null, awake: Boolean(d.awake) });

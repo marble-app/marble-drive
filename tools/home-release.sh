@@ -102,7 +102,7 @@ for name in ${names[@]+"${names[@]}"}; do
   # A restart ends any agent turn the host is running, so wait until none is
   # (up to MARBLE_RELEASE_IDLE_WAIT seconds, default 600), as a sprite's
   # hand-off does. A host still busy then is restarted by a waiter, later.
-  port=$([[ $name == bryan ]] && echo 4401 || echo 4402)
+  port=$([[ $name == t-* ]] && echo 4402 || echo 4401)
   waited=0
   while :; do
     working="$(curl -fsS --max-time 5 "http://127.0.0.1:$port/health" 2>/dev/null | sed -n 's/.*"working":\([0-9]*\).*/\1/p')"

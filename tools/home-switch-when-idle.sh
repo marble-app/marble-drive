@@ -24,7 +24,7 @@ name="${1:?usage: home-switch-when-idle.sh <name>}"
 [[ $name =~ ^[a-z0-9-]+$ ]] || { echo "home-switch-when-idle: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-port=$([[ $name == bryan ]] && echo 4401 || echo 4402)
+port=$([[ $name == t-* ]] && echo 4402 || echo 4401)
 CHECK_EVERY="${MARBLE_SWITCH_CHECK_SECONDS:-15}"
 GIVE_UP_AFTER="${MARBLE_SWITCH_GIVE_UP_SECONDS:-86400}"
 if [[ "$(uname -s)" == Darwin ]]; then

@@ -37,7 +37,7 @@ test('the defaults are the PC\'s: ports 4460 and 4461, guests on 4500-4599, /opt
   assert.equal(s.guestStateDir, '/var/lib/marble-guests');
   assert.equal(s.state, path.join(h.dir, '.local', 'state', 'marble-host'));
   assert.equal(s.hostEnv, h.file);
-  assert.equal(s.ownerName, 'Bryan');
+  assert.equal(s.ownerName, null, 'no name until HOST_OWNER_NAME says one');
   assert.equal(s.key, null);
   assert.deepEqual(NEVER_PORTS, [4400, 4401, 4402, 4498]);
 });

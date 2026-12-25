@@ -28,6 +28,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ownerSprite } from '../server/hub/home-paths.js';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const ID = /^[0-9TZ]{15}-[0-9a-f]{8}$/;
@@ -64,7 +66,7 @@ function run(cmd, argv, { input = null, timeout = 0, cwd, env, onData } = {}) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const opts = { sprite: 'admin-p2', org: 'marble-drive', scratch: null };
+  const opts = { sprite: ownerSprite(), org: 'marble-drive', scratch: null };
   if (args[0] && !args[0].startsWith('-')) opts.sprite = args.shift();
   while (args.length) {
     const flag = args.shift();
@@ -75,8 +77,8 @@ async function main() {
       process.exit(2);
     }
   }
-  if (!NAME.test(opts.sprite)) {
-    console.error('test-runner: not a drive name');
+  if (!NAME.test(opts.sprite ?? '')) {
+    console.error('test-runner: say which drive: a sprite\'s name');
     process.exit(2);
   }
   const SPRITE = process.env.SPRITE_BIN || 'sprite';

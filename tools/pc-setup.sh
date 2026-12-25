@@ -4,7 +4,7 @@
 # checkout, inside Ubuntu, as yourself (it asks for sudo when it needs it).
 # Safe to run again: every step checks first.
 #
-#   tools/pc-setup.sh [<name>]      (default bryan)
+#   tools/pc-setup.sh <name>        (your drive's name)
 #
 # It installs what the home needs (node 22, the pinned rclone, cloudflared,
 # the sprite CLI, Chromium's libraries), turns on lingering so the service runs
@@ -17,8 +17,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 SRC="$(dirname "$REPO")"
-NAME="${1:-bryan}"
-[[ $NAME =~ ^[a-z0-9-]+$ ]] || { echo "pc-setup: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
+NAME="${1:-}"
+[[ $NAME =~ ^[a-z0-9-]+$ ]] || { echo "usage: tools/pc-setup.sh <name>: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'pc-setup: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }

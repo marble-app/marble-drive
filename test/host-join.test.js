@@ -33,7 +33,7 @@ async function rig({ code = CODE, max = 10, dnsOk = true, makeOk = true, drives 
       return { ok: true, drive: drives[name] };
     },
   };
-  const settings = { publicSuffix: 'marbledrive.app', signingKey, inviteCohort: 'study', maxDrives: max, ownerName: 'Bryan' };
+  const settings = { publicSuffix: 'marbledrive.app', signingKey, inviteCohort: 'study', maxDrives: max, ownerName: 'Dora' };
   let current = code;
   const join = createJoin({ settings, registry, maker, readCode: () => current, readInterest: () => interest, routeDns: async (h) => (routed.push(h), { ok: dnsOk, said: dnsOk ? '' : 'already exists' }), log: quiet });
   const router = createRouter({ key: 'k', lookup: () => null, direct: { suffix: 'marbledrive.app' }, join, log: quiet });
@@ -179,7 +179,7 @@ test('an email left on the page lands as a row in the owner\'s list, through an 
   t.after(r.close);
   const page = (await ask(r.port)).body;
   assert.match(page, /<section id="ask">/);
-  assert.match(page, /Bryan will write to you/);
+  assert.match(page, /Dora will write to you/);
 
   const sent = await leave(r.port, 'ana@example.org');
   assert.equal(sent.status, 200, sent.body);

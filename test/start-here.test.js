@@ -74,7 +74,7 @@ test('a new drive gets Start here first, with its four rows and what they need',
   // Opens as a page to use, not in Describe.
   assert.match(source, /<meta name="marble-build" content="off">/);
   // Names nobody: no owner, and no credit it may not have.
-  assert.doesNotMatch(source, /Bryan/);
+  assert.doesNotMatch(source, /Dora/);
   assert.doesNotMatch(source.replace(/<script>[\s\S]*?<\/script>/g, ''), /starter credit/);
   // Unique ids, the fixed ones included.
   const markup = source.replace(/<script>[\s\S]*?<\/script>/g, '');

@@ -32,7 +32,7 @@ The app adds the frame around them:
   the window. ⌘K searches the drive over the page; ⌘\ puts the bar away.
 - **Tabs in project groups, by their whole names** (`lib/groups.js`,
   The Island's "Tabs by project"). A tab's group is its folder two levels
-  down (Acme/Orchard, Research/Marble, Bryan's Days), in the colour the Drive
+  down (Acme/Orchard, Research/Marble, Dora's Days), in the colour the Drive
   gives that folder; a chat's file sits with the app it works on, else in
   Chats; pages at the top of the drive are in This drive. The app keeps a
   group's tabs together, and no tab's name is ever cut short: a long one takes

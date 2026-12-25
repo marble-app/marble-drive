@@ -80,7 +80,7 @@ async function makeDrive({ key = KEY, secret = null } = {}) {
     ...(secret ? { MARBLE_DRIVE_SECRET: secret } : {}),
   });
   const drive = await createDrive(config, { log: quiet, agentProviders: new Map([['fake', createFakeProvider({ scripts: SCRIPTS })]]) });
-  await drive.createDocument('Board', '<!doctype html><html><head><title>Bryan’s Board</title></head><body data-marble-id="b"><h1 data-marble-id="h">Board</h1></body></html>\n');
+  await drive.createDocument('Board', '<!doctype html><html><head><title>Dora’s Board</title></head><body data-marble-id="b"><h1 data-marble-id="h">Board</h1></body></html>\n');
   const port = await new Promise((resolve) => drive.server.listen(0, '127.0.0.1', () => resolve(drive.server.address().port)));
   const base = `http://127.0.0.1:${port}`;
   drives.push(drive);
@@ -196,7 +196,7 @@ test('a good clip comes back as words, spelled the drive’s way, and nothing of
   assert.equal(seen[0].authorization, `Bearer ${KEY}`);
   assert.equal(seen[0].form.get('file').name, 'clip.m4a');
   const keywords = seen[0].form.getAll('keywords[]');
-  assert.ok(keywords.includes('Bryan’s Board'), keywords.join(' | '));
+  assert.ok(keywords.includes('Dora’s Board'), keywords.join(' | '));
   assert.ok(keywords.length <= 40);
   const after = await walk(root);
   assert.deepEqual(after, before, 'no new file under the drive or .marble/');

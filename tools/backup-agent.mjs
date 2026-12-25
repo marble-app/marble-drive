@@ -33,6 +33,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ownerSprite } from '../server/hub/home-paths.js';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const SNAPSHOT = /^\d{4}-\d{2}-\d{2}T\d{6}Z$/;
@@ -42,7 +44,7 @@ const HOUR = 60 * 60_000;
 
 const args = process.argv.slice(2);
 const opts = {
-  sprite: 'admin-p2',
+  sprite: ownerSprite(),
   org: 'marble-drive',
   to: path.join(os.homedir(), 'Marble Backups'),
   link: path.join(os.homedir(), 'Marble Drive'),
@@ -62,8 +64,8 @@ while (args.length) {
     process.exit(2);
   }
 }
-if (!NAME.test(opts.sprite)) {
-  console.error('backup-agent: not a drive name');
+if (!NAME.test(opts.sprite ?? '')) {
+  console.error('backup-agent: say which drive: a sprite\'s name');
   process.exit(2);
 }
 

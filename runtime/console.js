@@ -1646,11 +1646,12 @@
     const commits = shop?.main?.commits ?? [];
     const known = S.fleet.filter((d) => Number.isFinite(d.behind) && d.releaseFrom !== 'checkpoint');
     const head = commits[0];
+    const trial = S.fleet.find((d) => d.trial)?.name;
     const main = h('div.card.wide', { style: { '--i': '0' } },
       h('div.card-head', {}, h('h2', { text: 'Main' }),
         head ? h('span.soft', {}, h('span.sha', { text: head.sha.slice(0, 7) }), ` · ${since(head.at)}`) : null,
         h('div.end', {},
-          jobButton({ key: 'try', target: 't-bryan', kind: 'deploy-workshop', label: 'Try the workshop on t-bryan', cls: 'quiet', onclick: (e) => deployPlan(e.currentTarget, 't-bryan', 'workshop') }))),
+          trial ? jobButton({ key: 'try', target: trial, kind: 'deploy-workshop', label: `Try the workshop on ${trial}`, cls: 'quiet', onclick: (e) => deployPlan(e.currentTarget, trial, 'workshop') }) : null)),
       h('div.card-body', {},
         commits.length ? h('ul.commits', {}, commits.slice(0, 10).map((c, i) => {
           const have = known.filter((d) => d.behind <= i).length;
@@ -1833,7 +1834,7 @@
   const EDIT = { '??': 'new', M: 'changed', A: 'added', D: 'deleted', R: 'renamed', C: 'copied', U: 'conflict' };
   function repoCard(r, i, shop) {
     const next = r.next ?? { state: r.exists ? 'current' : 'missing', action: null };
-    const head = h('div.card-head', {}, h('h2', { text: r.name }), r.exists ? h('span.soft', { text: `admin-p2’s copy · ${r.branch}` }) : null);
+    const head = h('div.card-head', {}, h('h2', { text: r.name }), r.exists ? h('span.soft', { text: `${S.self}’s copy · ${r.branch}` }) : null);
     const where = whereItStands(r, next, shop);
     if (!r.exists) return h('div.card', { style: { '--i': String(i) } }, head, h('div.card-body', {}, h('p.where', { 'data-tone': 'warn', text: where.say }), h('p.soft', { text: where.more })));
 

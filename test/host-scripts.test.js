@@ -147,11 +147,11 @@ test('install.sh refuses without sudo, for root or a user who is not there, on a
   assert.match(broken.stderr, /install\.d\/30-broken\.sh failed/);
 });
 
-/** The polkit rule, run the way polkit runs it, with @OWNER@ as `bryan`. */
+/** The polkit rule, run the way polkit runs it, with @OWNER@ as `dora`. */
 function polkitRule() {
   const rules = [];
   const Result = { YES: 'yes', NOT_HANDLED: 'not handled' };
-  const source = fs.readFileSync(path.join(DIR, '50-marble-host.rules'), 'utf8').replaceAll('@OWNER@', 'bryan');
+  const source = fs.readFileSync(path.join(DIR, '50-marble-host.rules'), 'utf8').replaceAll('@OWNER@', 'dora');
   vm.runInNewContext(source, { polkit: { addRule: (fn) => rules.push(fn), Result } });
   assert.equal(rules.length, 1);
   return (user, unit, verb, id = 'org.freedesktop.systemd1.manage-units') => rules[0]({ id, lookup: (k) => ({ unit, verb })[k] }, { user });
@@ -160,16 +160,16 @@ function polkitRule() {
 test('the polkit rule: the owner may start, stop and restart the guests\' units and their helpers, and nothing else', () => {
   const ask = polkitRule();
   for (const unit of ['marble-guest@ana.service', 'marble-guest-backup@ana.service', 'marble-guest-export@ana-b.service', 'marble-guest-remove@a1.service', 'marble-guests-backup.service']) {
-    for (const verb of ['start', 'stop', 'restart', 'try-restart', 'reload-or-restart']) assert.equal(ask('bryan', unit, verb), 'yes', `${unit} ${verb}`);
+    for (const verb of ['start', 'stop', 'restart', 'try-restart', 'reload-or-restart']) assert.equal(ask('dora', unit, verb), 'yes', `${unit} ${verb}`);
   }
-  for (const verb of ['enable', 'disable', 'reset-failed', 'kill', 'mask', 'reload', 'freeze', 'set-property']) assert.equal(ask('bryan', 'marble-guest@ana.service', verb), 'not handled', verb);
-  for (const unit of ['marble-drive-home-bryan.service', 'ssh.service', 'marble-host.service', 'marble-guest@.service', 'marble-guest@Ana.service', 'marble-guest@ana.service.d', 'marble-guest@ana.socket', 'marble-guest@../x.service', 'marble-guest@ana.service x', 'xmarble-guest@ana.service', 'marble-guests.slice', 'marble-guest-other@ana.service', '']) {
-    assert.equal(ask('bryan', unit, 'start'), 'not handled', unit);
+  for (const verb of ['enable', 'disable', 'reset-failed', 'kill', 'mask', 'reload', 'freeze', 'set-property']) assert.equal(ask('dora', 'marble-guest@ana.service', verb), 'not handled', verb);
+  for (const unit of ['marble-drive-home-dora.service', 'ssh.service', 'marble-host.service', 'marble-guest@.service', 'marble-guest@Ana.service', 'marble-guest@ana.service.d', 'marble-guest@ana.socket', 'marble-guest@../x.service', 'marble-guest@ana.service x', 'xmarble-guest@ana.service', 'marble-guests.slice', 'marble-guest-other@ana.service', '']) {
+    assert.equal(ask('dora', unit, 'start'), 'not handled', unit);
   }
   assert.equal(ask('someone', 'marble-guest@ana.service', 'start'), 'not handled');
   assert.equal(ask('root', 'marble-guest@ana.service', 'start'), 'not handled');
-  assert.equal(ask('bryan', 'marble-guest@ana.service', 'start', 'org.freedesktop.systemd1.manage-unit-files'), 'not handled');
-  assert.equal(ask('bryan', undefined, undefined), 'not handled');
+  assert.equal(ask('dora', 'marble-guest@ana.service', 'start', 'org.freedesktop.systemd1.manage-unit-files'), 'not handled');
+  assert.equal(ask('dora', undefined, undefined), 'not handled');
 });
 
 /** A unit file's settings, `key` to every value it is given. */
@@ -378,7 +378,7 @@ test('tunnel.sh will not start unless its config sends one name to the router al
 test('tunnel.sh setup refuses a name that is not one label under marbledrive.app, or one the Worker routes, before cloudflared is asked', async (t) => {
   const home = await homeRig();
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  for (const [name, why] of [['pc-host.example.com', /one label under marbledrive\.app/], ['a.b.marbledrive.app', /one label/], ['bryan.marbledrive.app', /routed through the front door Worker/]]) {
+  for (const [name, why] of [['pc-host.example.com', /one label under marbledrive\.app/], ['a.b.marbledrive.app', /one label/], ['dora.marbledrive.app', /routed through the front door Worker/]]) {
     const res = await sh(path.join(DIR, 'tunnel.sh'), ['setup', name], { HOME: home, PATH: '/usr/bin:/bin' });
     assert.equal(res.status, 2, name);
     assert.match(res.stderr, why);

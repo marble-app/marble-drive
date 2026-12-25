@@ -69,13 +69,13 @@ export function addressOf(req, { secure = false } = {}) {
 
 /** The domain the edge names drives under (worker/src/router.js). */
 const EDGE = 'marbledrive.app';
-/** The tunnels of the machines a drive can be at home on (`pc-bryan`,
- *  `mac-bryan`), which the edge never answers for itself. */
+/** The tunnels of the machines a drive can be at home on (`pc-dora`,
+ *  `mac-dora`), which the edge never answers for itself. */
 const MACHINES = ['pc', 'mac'];
 
-/** The drive a host names under the edge's naming: `bryan` for
- *  bryan.marbledrive.app, and for pc-bryan.marbledrive.app or
- *  mac-bryan.marbledrive.app too, since those are its machines' own tunnels.
+/** The drive a host names under the edge's naming: `dora` for
+ *  dora.marbledrive.app, and for pc-dora.marbledrive.app or
+ *  mac-dora.marbledrive.app too, since those are its machines' own tunnels.
  *  Null for any other host. */
 function edgeName(host) {
   if (typeof host !== 'string' || !host.endsWith(`.${EDGE}`)) return null;
@@ -173,8 +173,8 @@ export function createPasskeys({ dir, log = console }) {
    *  was made for it, or where none was made at any of this drive's
    *  addresses; otherwise the address of this drive's passkeys, which the
    *  browser lets this one use because /.well-known/webauthn there lists it.
-   *  So a passkey added at bryan.marbledrive.app opens
-   *  pc-bryan.marbledrive.app too, and one added later at either is made for
+   *  So a passkey added at dora.marbledrive.app opens
+   *  pc-dora.marbledrive.app too, and one added later at either is made for
    *  the same relying party as the first. */
   function at(where) {
     if (!where.usable || where.rpId === 'localhost' || state.passkeys.some((p) => p.rpId === where.rpId)) return where;

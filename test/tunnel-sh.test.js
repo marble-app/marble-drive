@@ -17,12 +17,12 @@ const MACHINES = [
   { machine: 'mac', shell: 'zsh', script: path.resolve(import.meta.dirname, '../macos/launchd/tunnel.sh') },
   { machine: 'pc', shell: 'bash', script: path.resolve(import.meta.dirname, '../linux/systemd/tunnel.sh') },
 ];
-const CONFIG = '.cloudflared/marble-bryan.yml';
+const CONFIG = '.cloudflared/marble-dora.yml';
 
 for (const { machine, shell, script } of MACHINES) {
 const skip = !has(shell) && `no ${shell}`;
-const SETTINGS = `.config/marble-drive/${machine}-bryan.env`;
-const config = (service) => `tunnel: x\ncredentials-file: /x.json\ningress:\n  - hostname: ${machine}-bryan.marbledrive.app\n    service: ${service}\n  - service: http_status:404\n`;
+const SETTINGS = `.config/marble-drive/${machine}-dora.env`;
+const config = (service) => `tunnel: x\ncredentials-file: /x.json\ningress:\n  - hostname: ${machine}-dora.marbledrive.app\n    service: ${service}\n  - service: http_status:404\n`;
 const test_ = (name, opts, fn) => test(`${machine}: ${name}`, opts, fn);
 
 // Async, so a server in this process can answer the script's curl.
@@ -64,10 +64,10 @@ test_('no passphrase, no tunnel: install, start and restart refuse and say why',
   ];
   for (const files of cases) {
     for (const verb of ['install', 'start', 'restart', 'check']) {
-      const res = await run([verb, 'bryan'], files);
+      const res = await run([verb, 'dora'], files);
       assert.notEqual(res.status, 0, `${verb} with ${JSON.stringify(files)}`);
       assert.match(res.stderr, /MARBLE_DRIVE_SECRET/);
-      assert.match(res.stderr, new RegExp(`${machine}-bryan\\.env`));
+      assert.match(res.stderr, new RegExp(`${machine}-dora\\.env`));
       assert.match(res.stderr, /ungated/);
     }
   }
@@ -75,10 +75,10 @@ test_('no passphrase, no tunnel: install, start and restart refuse and say why',
 
 test_('with a passphrase set, it still needs setup first (and says so) before touching launchd', { skip }, async () => {
   for (const line of ['MARBLE_DRIVE_SECRET=pw-1234\n', 'export MARBLE_DRIVE_SECRET="pw 1234"\n', 'MARBLE_DRIVE_SECRET=\nMARBLE_DRIVE_SECRET=pw-1234\n']) {
-    const res = await run(['install', 'bryan'], { [SETTINGS]: line });
+    const res = await run(['install', 'dora'], { [SETTINGS]: line });
     assert.notEqual(res.status, 0);
     assert.doesNotMatch(res.stderr, /MARBLE_DRIVE_SECRET/);
-    assert.match(res.stderr, /tunnel\.sh setup bryan/);
+    assert.match(res.stderr, /tunnel\.sh setup dora/);
     assert.doesNotMatch(res.stdout + res.stderr, /pw.1234/, 'the passphrase is never printed');
   }
 });
@@ -100,17 +100,17 @@ test_('the drive answering now must ask for its passphrase', { skip }, async () 
     const h = await host(answer);
     try {
       const files = { ...secret, [CONFIG]: config(`http://127.0.0.1:${h.port}`) };
-      const res = await run(['check', 'bryan'], files);
+      const res = await run(['check', 'dora'], files);
       if (allowed) {
         assert.equal(res.status, 0, `${kind}: ${res.stderr}`);
         assert.match(res.stdout, /may run/);
       } else {
         assert.notEqual(res.status, 0, kind);
         assert.match(res.stderr, /answers without its passphrase/, kind);
-        assert.match(res.stderr, /home\.sh restart bryan/, kind);
+        assert.match(res.stderr, /home\.sh restart dora/, kind);
       }
       if (!allowed) {
-        const install = await run(['install', 'bryan'], files);
+        const install = await run(['install', 'dora'], files);
         assert.notEqual(install.status, 0, `${kind}: install`);
         assert.match(install.stderr, /answers without its passphrase/);
       }
@@ -121,7 +121,7 @@ test_('the drive answering now must ask for its passphrase', { skip }, async () 
   const nobody = await host(() => {});
   const port = nobody.port;
   await nobody.close();
-  const res = await run(['start', 'bryan'], { ...secret, [CONFIG]: config(`http://localhost:${port}/`) });
+  const res = await run(['start', 'dora'], { ...secret, [CONFIG]: config(`http://localhost:${port}/`) });
   assert.notEqual(res.status, 0);
   assert.match(res.stderr, /nothing answers/);
 });
@@ -132,11 +132,11 @@ test_('the port checked is the one the tunnel forwards to, from its config', { s
   try {
     const secret = { [SETTINGS]: 'MARBLE_DRIVE_SECRET=pw-1234\n' };
     // The computed port says gated; the config forwards to an open host.
-    const res = await run(['check', 'bryan'], { ...secret, [CONFIG]: config(`http://127.0.0.1:${open.port}`) }, { MARBLE_TUNNEL_PORT: gated.port });
+    const res = await run(['check', 'dora'], { ...secret, [CONFIG]: config(`http://127.0.0.1:${open.port}`) }, { MARBLE_TUNNEL_PORT: gated.port });
     assert.notEqual(res.status, 0);
     assert.match(res.stderr, new RegExp(`:${open.port} answers without its passphrase`));
     for (const service of ['http://192.168.1.2:4401', 'https://127.0.0.1:4401', 'unix:/tmp/x.sock', 'http_status:404']) {
-      const odd = await run(['check', 'bryan'], { ...secret, [CONFIG]: config(service) }, { MARBLE_TUNNEL_PORT: gated.port });
+      const odd = await run(['check', 'dora'], { ...secret, [CONFIG]: config(service) }, { MARBLE_TUNNEL_PORT: gated.port });
       assert.notEqual(odd.status, 0, service);
       assert.match(odd.stderr, /not to http on 127\.0\.0\.1/, service);
     }
@@ -150,7 +150,7 @@ test_('a node too old to read the settings file is named, and the tunnel refused
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'old-node-'));
   fs.writeFileSync(path.join(bin, 'node'), '#!/bin/sh\necho "node: bad option: --env-file-if-exists=x" >&2\nexit 9\n', { mode: 0o755 });
   try {
-    const res = await run(['check', 'bryan'], { [SETTINGS]: 'MARBLE_DRIVE_SECRET=pw-1234\n' }, { PATH: `${bin}:${process.env.PATH}` });
+    const res = await run(['check', 'dora'], { [SETTINGS]: 'MARBLE_DRIVE_SECRET=pw-1234\n' }, { PATH: `${bin}:${process.env.PATH}` });
     assert.notEqual(res.status, 0);
     assert.match(res.stderr, /too old to read the settings file \(needs --env-file-if-exists/);
     assert.doesNotMatch(res.stderr, /pw-1234/);
@@ -160,22 +160,22 @@ test_('a node too old to read the settings file is named, and the tunnel refused
 });
 
 test_('setup takes only a tunnel name of its own under marbledrive.app', { skip }, async () => {
-  for (const name of ['bryan.marbledrive.app', 'www.marbledrive.app', 'marbledrive.app']) {
-    const res = await run(['setup', 'bryan', name]);
+  for (const name of ['dora.marbledrive.app', 'www.marbledrive.app', 'marbledrive.app']) {
+    const res = await run(['setup', 'dora', name]);
     assert.equal(res.status, 2, name);
     assert.match(res.stderr, /routed through the front door Worker/, name);
   }
-  for (const name of ['evil.example', 'a.b.marbledrive.app', `${machine}-bryan.marbledrive.app.evil.example`]) {
-    const res = await run(['setup', 'bryan', name]);
+  for (const name of ['evil.example', 'a.b.marbledrive.app', `${machine}-dora.marbledrive.app.evil.example`]) {
+    const res = await run(['setup', 'dora', name]);
     assert.equal(res.status, 2, name);
     assert.match(res.stderr, /one label under marbledrive\.app/, name);
   }
-  const fine = await run(['setup', 'bryan', `${machine}-bryan.marbledrive.app`]);
+  const fine = await run(['setup', 'dora', `${machine}-dora.marbledrive.app`]);
   assert.doesNotMatch(fine.stderr, /routed through|one label/);
 });
 
 test_('an unknown verb is a usage error', { skip }, async () => {
-  const res = await run(['fly', 'bryan']);
+  const res = await run(['fly', 'dora']);
   assert.equal(res.status, 2);
   assert.match(res.stderr, /usage/);
 });
@@ -192,7 +192,7 @@ test_('an unknown verb is a usage error', { skip }, async () => {
     fs.writeFileSync(path.join(bin, 'cloudflared'), [
       '#!/usr/bin/env bash',
       'echo "cloudflared $*"',
-      'if [[ "$*" == *"route dns"* ]]; then cat "$HOME/.cloudflared/marble-bryan.yml"; fi',
+      'if [[ "$*" == *"route dns"* ]]; then cat "$HOME/.cloudflared/marble-dora.yml"; fi',
       'exit 0',
       '',
     ].join('\n'), { mode: 0o755 });
@@ -209,7 +209,7 @@ test_('an unknown verb is a usage error', { skip }, async () => {
     fs.rmSync(home, { recursive: true, force: true });
     return res;
   };
-  const tunnelOnly = 'tunnel: x\ncredentials-file: /x.json\ningress:\n  - hostname: pc-bryan.marbledrive.app\n    service: http://127.0.0.1:4401\n  - service: http_status:404\n';
+  const tunnelOnly = 'tunnel: x\ncredentials-file: /x.json\ningress:\n  - hostname: pc-dora.marbledrive.app\n    service: http://127.0.0.1:4401\n  - service: http_status:404\n';
 
   test('pc: direct refuses a name the Worker still routes', { skip }, () => {
     const res = run(['direct', 'www']);
@@ -218,24 +218,24 @@ test_('an unknown verb is a usage error', { skip }, async () => {
   });
 
   test('pc: direct needs the tunnel set up first', { skip }, () => {
-    const res = run(['direct', 'bryan']);
+    const res = run(['direct', 'dora']);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /setup bryan pc-bryan\.marbledrive\.app/);
+    assert.match(res.stderr, /setup dora pc-dora\.marbledrive\.app/);
   });
 
   test('pc: direct puts the drive\'s own name on the tunnel, once, and points its DNS there', { skip }, () => {
     const bin = fake();
     try {
-      const res = run(['direct', 'bryan'], { [CONFIG]: tunnelOnly }, bin);
+      const res = run(['direct', 'dora'], { [CONFIG]: tunnelOnly }, bin);
       assert.equal(res.status, 0, res.stderr);
-      assert.match(res.stdout, /cloudflared tunnel route dns --overwrite-dns marble-bryan-pc bryan\.marbledrive\.app/);
+      assert.match(res.stdout, /cloudflared tunnel route dns --overwrite-dns marble-dora-pc dora\.marbledrive\.app/);
       const rules = res.stdout.match(/- hostname: \S+|- service: \S+/g);
-      assert.deepEqual(rules, ['- hostname: pc-bryan.marbledrive.app', '- hostname: bryan.marbledrive.app', '- service: http_status:404']);
-      assert.match(res.stdout, /bryan\.marbledrive\.app\n    service: http:\/\/127\.0\.0\.1:4401/);
+      assert.deepEqual(rules, ['- hostname: pc-dora.marbledrive.app', '- hostname: dora.marbledrive.app', '- service: http_status:404']);
+      assert.match(res.stdout, /dora\.marbledrive\.app\n    service: http:\/\/127\.0\.0\.1:4401/);
 
-      const again = run(['direct', 'bryan'], { [CONFIG]: res.stdout.slice(res.stdout.indexOf('tunnel: x')).split('\nbryan.marbledrive.app ->')[0] + '\n' }, bin);
+      const again = run(['direct', 'dora'], { [CONFIG]: res.stdout.slice(res.stdout.indexOf('tunnel: x')).split('\ndora.marbledrive.app ->')[0] + '\n' }, bin);
       assert.equal(again.status, 0, again.stderr);
-      assert.equal(again.stdout.match(/- hostname: bryan\.marbledrive\.app/g).length, 1, 'not added twice');
+      assert.equal(again.stdout.match(/- hostname: dora\.marbledrive\.app/g).length, 1, 'not added twice');
     } finally {
       fs.rmSync(bin, { recursive: true, force: true });
     }

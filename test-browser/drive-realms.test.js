@@ -30,7 +30,7 @@ const realmsOnPage = async () => {
 
 test('the shipped Drive names no one\'s folders', async () => {
   const source = await buildDrive();
-  assert.doesNotMatch(source, /Bryan/);
+  assert.doesNotMatch(source, /Dora/);
   assert.deepEqual(await realmsOnPage(), { Research: '', Days: '' });
 });
 

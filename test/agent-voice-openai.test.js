@@ -78,14 +78,14 @@ test('with no OpenAI key, voice is not available, and says why', async () => {
 test('a clip is sent as the API wants it, with the key as a bearer token, and its words come back', async () => {
   const voice = createVoice({ keys: await keysWith(KEY), baseURL: base });
   assert.deepEqual(voice.available(), { ok: true });
-  const result = await voice.transcribe({ audio: Buffer.from('webm-bytes'), type: 'audio/webm;codecs=opus', keywords: ["Bryan's Days", 'Mashup Studio'] });
+  const result = await voice.transcribe({ audio: Buffer.from('webm-bytes'), type: 'audio/webm;codecs=opus', keywords: ["Dora's Days", 'Mashup Studio'] });
   assert.deepEqual(result, { text: 'hello there' });
   assert.equal(seen.length, 1);
   const [call] = seen;
   assert.equal(call.url, '/v1/audio/transcriptions');
   assert.equal(call.authorization, `Bearer ${KEY}`);
   assert.equal(call.form.get('model'), 'gpt-transcribe');
-  assert.deepEqual(call.form.getAll('keywords[]'), ["Bryan's Days", 'Mashup Studio']);
+  assert.deepEqual(call.form.getAll('keywords[]'), ["Dora's Days", 'Mashup Studio']);
   const file = call.form.get('file');
   assert.equal(file.name, 'clip.webm');
   assert.equal(Buffer.from(await file.arrayBuffer()).toString(), 'webm-bytes');

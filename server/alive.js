@@ -3,7 +3,7 @@
 // An automation is an element carrying its own brief (runtime/agent-run.js):
 //
 //   <button data-marble-run="Gather what is new about the Acme project from
-//     Bryan's Days and update the notes under Progress."
+//     Dora's Days and update the notes under Progress."
 //     data-marble-scope="progress" data-marble-on="daily 07:00">Update now</button>
 //
 // `press` runs it when it is pressed. Any other `data-marble-on` is a

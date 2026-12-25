@@ -13,7 +13,7 @@
 # reboot (a Windows update), the drive is back once you sign in.
 #
 # -NoSleep also stops the PC from sleeping while it is plugged in: a sleeping
-# PC is a drive out of reach (bryan.marbledrive.app says so).
+# PC is a drive out of reach (dora.marbledrive.app says so).
 # -Remove takes the task away again.
 param(
   [string]$Distro = "Ubuntu",

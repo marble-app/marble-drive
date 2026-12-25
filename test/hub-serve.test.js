@@ -29,8 +29,8 @@ test('a write request holds the hub keep-awake at once', async () => {
   await new Promise((r) => sprite.listen(socket, r));
   const lease = http.createServer((req, res) => res.writeHead(200, { 'content-type': 'application/json' }).end('{"home":"fly","epoch":1}'));
   await new Promise((r) => lease.listen(0, '127.0.0.1', r));
-  await fsp.writeFile(path.join(dir, 'hub-bryan.env'), [
-    'HUB_DRIVE=bryan', 'HUB_MACHINE=fly', 'HUB_PASSPHRASE=p', 'HUB_SALT=s', `LEASE_URL=http://127.0.0.1:${lease.address().port}`,
+  await fsp.writeFile(path.join(dir, 'hub-dora.env'), [
+    'HUB_DRIVE=dora', 'HUB_MACHINE=fly', 'HUB_PASSPHRASE=p', 'HUB_SALT=s', `LEASE_URL=http://127.0.0.1:${lease.address().port}`,
     'LEASE_TOKEN=t', 'HUB_BACKEND=local', `HUB_LOCAL_DIR=${path.join(dir, 'hub')}`, '',
   ].join('\n'));
   const free = http.createServer();
@@ -39,7 +39,7 @@ test('a write request holds the hub keep-awake at once', async () => {
   await new Promise((r) => free.close(r));
   const child = spawn(process.execPath, ['bin/marble-drive.js', 'serve'], {
     env: {
-      ...process.env, MARBLE_DRIVE_ROOT: root, PORT: port, HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(dir, 'hub-bryan.env'),
+      ...process.env, MARBLE_DRIVE_ROOT: root, PORT: port, HOST: '127.0.0.1', MARBLE_HUB_ENV: path.join(dir, 'hub-dora.env'),
       MARBLE_DRIVE_SPRITE_SOCKET: socket, MARBLE_DRIVE_AGENTS: '0', MARBLE_DRIVE_APP_UPDATES: '0', MARBLE_DRIVE_SECRET: '',
     },
     stdio: 'ignore',

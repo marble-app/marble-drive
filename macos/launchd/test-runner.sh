@@ -2,7 +2,7 @@
 # Run the owner's sprite's browser tests on this Mac (tools/test-runner.mjs;
 # the sprite's half is tools/browser-tests.mjs).
 #
-#   macos/launchd/test-runner.sh install [<sprite>]   keep it running, from login on (default admin-p2)
+#   macos/launchd/test-runner.sh install [<sprite>]   keep it running, from login on (yours unless named)
 #   macos/launchd/test-runner.sh status               installed? the log's tail
 #   macos/launchd/test-runner.sh uninstall            stop; the sprite runs its tests itself again
 #   macos/launchd/test-runner.sh logs                 follow the log
@@ -23,7 +23,8 @@ domain="gui/$(id -u)"
 case "${1:-status}" in
 
 install)
-  sprite="${2:-admin-p2}"
+  sprite="${2:-}"
+  [[ -n $sprite ]] || sprite="$("$repo/tools/owner.sh" sprite)" || exit 2
   node="$(command -v node)" || { print -u2 "test-runner: no node on PATH"; exit 1; }
   mkdir -p "${plist:h}" "$logdir"
   sed -e "s#@LABEL@#$label#g" -e "s#@REPO@#$repo#g" -e "s#@HOME@#$HOME#g" -e "s#@SPRITE@#$sprite#g" \

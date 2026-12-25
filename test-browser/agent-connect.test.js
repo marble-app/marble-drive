@@ -54,7 +54,7 @@ const host = await startDrive({
     'claude-subscription': async () => ({ installed: true, signedIn: fs.existsSync(claudeLogin), detail: fs.existsSync(claudeLogin) ? 'signed in (claude.ai)' : 'run `claude` once to sign in' }),
     codex: async () => ({ installed: true, signedIn: fs.existsSync(codexLogin), detail: fs.existsSync(codexLogin) ? 'signed in with ChatGPT' : 'add an OpenAI API key, or run `codex login`' }),
   },
-  env: { MARBLE_HOST_OWNER: 'Bryan', MARBLE_DRIVE_AGENT_PROVIDER: 'claude-subscription' },
+  env: { MARBLE_HOST_OWNER: 'Dora', MARBLE_DRIVE_AGENT_PROVIDER: 'claude-subscription' },
 });
 const pages = [];
 test.after(async () => {
@@ -102,7 +102,7 @@ test('the first page of a visit opens Connect an agent, in the plan\'s words', a
   assert.equal(await viewOf(page), 'choose');
   assert.deepEqual(await words(page), {
     title: 'Connect an agent',
-    lede: 'Agents on this drive run on your own Claude or ChatGPT plan. You sign in on their page, so Bryan never sees your password.',
+    lede: 'Agents on this drive run on your own Claude or ChatGPT plan. You sign in on their page, so Dora never sees your password.',
     rows: ['Claude', 'ChatGPT Its agent is called Codex here'],
     buttons: ['Use an API key instead', 'Not now'],
     status: '',

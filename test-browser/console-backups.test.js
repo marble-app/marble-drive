@@ -82,15 +82,15 @@ test('the copy is restored onto a drive with its name typed', async () => {
   const go = page.locator('.pop:popover-open .btn.danger');
   assert.equal(await go.isDisabled(), true);
   assert.match(await page.textContent('.pop:popover-open'), /this page goes away/);
-  await page.selectOption('.pop:popover-open select', 't-bryan');
+  await page.selectOption('.pop:popover-open select', 't-dora');
   assert.doesNotMatch(await page.textContent('.pop:popover-open'), /this page goes away/);
   await page.fill('.pop:popover-open input', 'admin-p1');
   assert.equal(await go.isDisabled(), true, 'the name typed is the target’s');
-  await page.fill('.pop:popover-open input', 't-bryan');
+  await page.fill('.pop:popover-open input', 't-dora');
   await go.click();
   for (let i = 0; i < 50 && !(await requests()).length; i += 1) await page.waitForTimeout(100);
   const [req] = await requests();
-  assert.deepEqual([req.kind, req.snapshot, req.target], ['restore', COPY, 't-bryan']);
+  assert.deepEqual([req.kind, req.snapshot, req.target], ['restore', COPY, 't-dora']);
   await fsp.rm(path.join(dir, 'requests'), { recursive: true, force: true });
   await page.close();
 });

@@ -12,7 +12,7 @@ test('the list is one row per drive: name, awake or asleep since when, link, acc
   const fleet = await fakeFleet();
   const sprites = createSprites({ bin: fleet.bin, org: 'marble-drive' });
   const rows = await sprites.list();
-  assert.deepEqual(rows.map((r) => r.name), ['admin-p1', 't-bryan', 't-iris', 't-petra', 't-sid', 't-silas']);
+  assert.deepEqual(rows.map((r) => r.name), ['admin-p1', 't-dora', 't-iris', 't-petra', 't-sid', 't-silas']);
   const sid = rows.find((r) => r.name === 't-sid');
   assert.equal(sid.awake, true);
   assert.ok(sid.since, 'awake since it woke');
@@ -22,18 +22,18 @@ test('the list is one row per drive: name, awake or asleep since when, link, acc
   assert.equal(iris.access, 'public');
   assert.equal(rows[0].access, 'private');
   assert.deepEqual(rows[0].labels, ['marble-owner']);
-  assert.equal(iris.url, 'https://t-iris-b3fwm.sprites.app');
+  assert.equal(iris.url, 'https://t-iris-x1y2z.sprites.app');
   assert.deepEqual(Object.keys(iris).sort(), ['access', 'awake', 'createdAt', 'labels', 'name', 'pausedAt', 'ranAt', 'since', 'status', 'url']);
   assert.deepEqual((await fleet.calls())[0], ['api', '-o', 'marble-drive', '/v1/sprites/']);
 });
 
 test('checkpoints leave out the live one, newest first', async () => {
-  const fleet = await fakeFleet({ checkpoints: { 't-bryan': [
+  const fleet = await fakeFleet({ checkpoints: { 't-dora': [
     { id: 'v6', create_time: '2026-09-24T05:16:53Z', comment: 'before deploy x' },
     { id: 'v5', create_time: '2026-09-24T05:08:00Z', comment: 'before deploy y' },
   ] } });
   const sprites = createSprites({ bin: fleet.bin, org: 'marble-drive' });
-  assert.deepEqual(await sprites.checkpoints('t-bryan'), [
+  assert.deepEqual(await sprites.checkpoints('t-dora'), [
     { id: 'v6', at: '2026-09-24T05:16:53Z', comment: 'before deploy x' },
     { id: 'v5', at: '2026-09-24T05:08:00Z', comment: 'before deploy y' },
   ]);

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// The LaTeX pair is exempt, at Bryan's word: they are already good, and they
+// The LaTeX pair is exempt, at Dora's word: they are already good, and they
 // are one document with two projects in it rather than an app you lay out.
 const HELD = ['doc', 'note', 'sheet', 'board', 'canvas', 'slides'];
 

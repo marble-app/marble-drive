@@ -20,7 +20,7 @@ test('a tab’s group is its folder two levels down, in the colour the Drive giv
   const tints = [{ path: 'Acme', hex: '#d067bd' }, { path: 'Research/Marble', hex: '#7e91a3' }];
   assert.deepEqual(groupOf('Acme/Orchard/Season Plan Comparison', { tints }), { key: 'Acme/Orchard', name: 'Orchard', color: '#d067bd' });
   assert.deepEqual(groupOf('Research/Marble/Publication/Framing', { tints }), { key: 'Research/Marble', name: 'Marble', color: '#7e91a3' });
-  assert.equal(groupOf("Bryan's Days/today", {}).name, "Bryan's Days");
+  assert.equal(groupOf("Dora's Days/today", {}).name, "Dora's Days");
   assert.deepEqual(groupOf('Agents', {}), { key: '', name: 'This drive', color: null });
   // A realm's colour when the folder has no tint of its own.
   assert.equal(groupOf('Research/Field Notes/Plan', { realms: { Research: 'research' } }).color, '#2f6f5b');

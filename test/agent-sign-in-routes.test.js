@@ -272,8 +272,8 @@ test('ChatGPT: Cancel ends it; a second start ends the first; Disconnect is `cod
 });
 
 test('the line about passwords names whoever hosts the drive, and a drive without Codex has no ChatGPT', async () => {
-  const hosted = await host({ MARBLE_HOST_OWNER: 'Bryan' });
-  assert.equal((await hosted.api('GET', '/agent/setup')).body.host, 'Bryan');
+  const hosted = await host({ MARBLE_HOST_OWNER: 'Dora' });
+  assert.equal((await hosted.api('GET', '/agent/setup')).body.host, 'Dora');
   const own = await host();
   assert.equal((await own.api('GET', '/agent/setup')).body.host, null);
 

@@ -76,3 +76,25 @@ test('unpacking turns the Mac paths into the PC ones and keeps where they were',
   assert.equal(carry('KEYS=/Users/ana/keys\n'), `KEYS=${home}/keys\n`, 'no checkouts named');
   assert.equal(carry('PLAIN=1\n'), 'PLAIN=1\n', 'no Mac path at all');
 });
+
+test('the owner’s drive and sprite come from this machine’s settings, the same in shell and node', async (t) => {
+  const { ownDrive, ownerSprite, homePaths } = await import('../server/hub/home-paths.js');
+  const { home, conf } = pc(t);
+  const ask = (what, env = {}) => spawnSync('bash', [path.join(REPO, 'tools/owner.sh'), what], { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, ...env } });
+  const both = (drive, sprite) => {
+    assert.deepEqual([ask('drive').stdout.trim() || null, ownDrive({ home })], [drive, drive]);
+    assert.deepEqual([ask('sprite').stdout.trim() || null, ownerSprite({ home, env: {} })], [sprite, sprite]);
+  };
+  both(null, null);
+  assert.equal(ask('drive').status, 2);
+  fs.writeFileSync(path.join(conf, 'hub-t-ana.env'), '');
+  fs.writeFileSync(path.join(conf, 'hub-ana.env.fly'), '');
+  both(null, null);
+  fs.writeFileSync(path.join(conf, 'hub-ana.env'), '');
+  fs.writeFileSync(path.join(conf, 'owner-sprite'), 'ana-1\n');
+  both('ana', 'ana-1');
+  assert.equal(ask('sprite', { MARBLE_OWNER_SPRITE: 'ana-2' }).stdout.trim(), 'ana-2');
+  fs.writeFileSync(path.join(conf, 'hub-ben.env'), '');
+  both(null, 'ana-1');
+  assert.deepEqual(['ana', 't-ana'].map((n) => homePaths(n, { home }).port), [4401, 4402]);
+});

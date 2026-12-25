@@ -27,7 +27,7 @@ test('a title becomes a name the drive takes', () => {
   assert.equal(chatName('Protein in a steak'), 'Protein in a steak');
   assert.equal(chatName('How much protein is in an 8 oz NY strip?'), 'How much protein is in an 8 oz NY strip');
   assert.equal(chatName('In Progress, Paused (for now)'), 'In Progress Paused for now');
-  assert.equal(chatName('Bryan’s day: 9/12'), "Bryan's day 9 12");
+  assert.equal(chatName('Dora’s day: 9/12'), "Dora's day 9 12");
   assert.equal(chatName('...hello'), 'hello');
   assert.equal(chatName('<pasted-image>'), 'pasted-image');
   assert.equal(chatName('   '), 'Chat');

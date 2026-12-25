@@ -29,7 +29,7 @@ const fresh = async () => {
   await store.ready();
   return { root, store };
 };
-const STUDY = { study: true, host: 'Bryan', publicUrl: 'https://ana.marbledrive.app' };
+const STUDY = { study: true, host: 'Dora', publicUrl: 'https://ana.marbledrive.app' };
 const visible = (source) => source.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('a study drive gets the page, at its top, saying what the study records and how to leave', async () => {
@@ -41,11 +41,11 @@ test('a study drive gets the page, at its top, saying what the study records and
   assert.doesNotMatch(source, /__[A-Z_]+__/, 'every placeholder filled');
   const words = visible(source);
   for (const said of [
-    'Bryan is studying how people make their own tools by asking an AI.',
+    'Dora is studying how people make their own tools by asking an AI.',
     'What is recorded', 'the pages you open', 'what you ask the agent, and what it does to answer', 'what the agent makes',
     'What is never recorded', 'Your Claude or ChatGPT password.', 'Anything outside this drive.',
-    'What Bryan sees', 'Counts and states, in Bryan’s Console', 'Never what you wrote.',
-    'only when Bryan exports them for the study, and only while your consent is on file',
+    'What Dora sees', 'Counts and states, in Dora’s Console', 'Never what you wrote.',
+    'only when Dora exports them for the study, and only while your consent is on file',
     'Where things are kept', 'Where your prompts go', 'goes to Anthropic or OpenAI under your account',
     'How to leave', 'choose Leave the study',
   ]) assert.ok(words.includes(said), `the page says "${said}"`);
@@ -69,7 +69,7 @@ test('a study drive gets the page, at its top, saying what the study records and
 test('written once: a page its person changed stays changed, and one they deleted stays gone', async () => {
   const { store } = await fresh();
   await seedStudy(store, STUDY);
-  const theirs = (await store.read(STUDY_PAGE)).replace('How to leave', 'How to leave (I asked Bryan about this)');
+  const theirs = (await store.read(STUDY_PAGE)).replace('How to leave', 'How to leave (I asked Dora about this)');
   await store.write(STUDY_PAGE, theirs);
   assert.deepEqual(await seedStudy(store, STUDY), { seeded: false, path: STUDY_PAGE });
   assert.equal(await store.read(STUDY_PAGE), theirs);
@@ -101,7 +101,7 @@ test('who hosts the drive is named as the setting says, and only safely', async 
   const unnamed = visible(await buildStudy({}));
   assert.ok(unnamed.includes('The researcher is studying'));
   assert.ok(unnamed.includes('What the researcher sees'));
-  assert.ok(!unnamed.includes('Bryan'));
+  assert.ok(!unnamed.includes('Dora'));
   const odd = await buildStudy({ host: "Ana O'Brien", publicUrl: 'https://ana.example.org' });
   assert.ok(odd.includes('Ana O&#39;Brien is studying'));
   assert.match(odd, /href="https:\/\/example\.org\/account"/);
@@ -134,9 +134,9 @@ test('marble-drive serve writes it for a study drive and for no other', async ()
       child.kill('SIGTERM');
     }
   };
-  const study = await serve({ MARBLE_STUDY: '1', MARBLE_HOST_OWNER: 'Bryan', MARBLE_DRIVE_PUBLIC_URL: 'https://ana.marbledrive.app' });
+  const study = await serve({ MARBLE_STUDY: '1', MARBLE_HOST_OWNER: 'Dora', MARBLE_DRIVE_PUBLIC_URL: 'https://ana.marbledrive.app' });
   const page = await fsp.readFile(path.join(study, `${STUDY_PAGE}.mrbl`), 'utf8');
-  assert.ok(visible(page).includes('What Bryan sees'));
+  assert.ok(visible(page).includes('What Dora sees'));
   const plain = await serve({});
   await assert.rejects(fsp.access(path.join(plain, `${STUDY_PAGE}.mrbl`)));
   assert.ok(await fsp.access(path.join(plain, 'start-here.mrbl')).then(() => true), 'the plain drive was seeded as usual');

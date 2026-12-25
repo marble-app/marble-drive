@@ -49,7 +49,7 @@ test('init: random keys, the door\'s token and keys copied, the alert topic, the
   assert.equal(env.DOOR_ADMIN_TOKEN, 'door-admin-secret');
   assert.equal(env.MARBLE_DOOR_KEYS, `${k1} ${k2}`, 'the keys on one line, one space between');
   assert.equal(env.HOST_NTFY_URL, 'https://ntfy.sh/marble-0123456789abcdef');
-  assert.equal(env.HOST_OWNER_NAME, 'Bryan');
+  assert.equal(env.HOST_OWNER_NAME, undefined, 'nobody is named for you');
   assert.equal(env.HOST_MODE, 'system');
   assert.equal(env.HOST_ROUTER_PORT, '4460');
   assert.equal(env.HOST_ADMIN_PORT, '4461');

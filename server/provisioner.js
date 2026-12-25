@@ -263,7 +263,7 @@ export function createProvisioner({
 
   /** One spare made, if fewer than `spares` are ready or being made and the
    *  door has room for another drive. A spare that failed stops this until
-   *  Bryan has looked at it (node tools/door.mjs spares), so a fault can't
+   *  Dora has looked at it (node tools/door.mjs spares), so a fault can't
    *  make sprite after sprite. */
   async function makeSpare() {
     const { spares: list = [], room = 0 } = await api('GET', '/spares');

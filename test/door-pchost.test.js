@@ -392,7 +392,7 @@ test('pc-host.marbledrive.app, caught by the wildcard, goes on to its tunnel as 
 test('the drive headers are taken off every request the Worker forwards, wherever its home', async () => {
   const env = doorEnv({ DOOR_SIGNING_KEY: '', lease: { home: 'pc', epoch: 1 } });
   const seen = [];
-  await route(new Request('https://bryan.marbledrive.app/', { headers: { 'x-marble-drive': 'ana', 'x-marble-host-key': 'guessed' } }), env, {
+  await route(new Request('https://dora.marbledrive.app/', { headers: { 'x-marble-drive': 'ana', 'x-marble-host-key': 'guessed' } }), env, {
     fetchImpl: async (url, init) => {
       seen.push(new Headers(init.headers));
       return new Response('ok');

@@ -14,7 +14,7 @@ import { tempDirs } from './fixtures/host.js';
 const temp = tempDirs();
 after(temp.cleanup);
 
-const base = { name: 'ana', release: '20261025T161133Z-4b2103a', port: 4501, secret: 'a'.repeat(64), doorKeys: 'k1:AAAA', owner: 'acct_1', publicSuffix: 'marbledrive.app', ownerName: 'Bryan' };
+const base = { name: 'ana', release: '20261025T161133Z-4b2103a', port: 4501, secret: 'a'.repeat(64), doorKeys: 'k1:AAAA', owner: 'acct_1', publicSuffix: 'marbledrive.app', ownerName: 'Dora' };
 
 test('a drive\'s settings: its name, release, port, passphrase, the door, its address and its git name', () => {
   const env = Object.fromEntries(guestEntries(base));
@@ -33,7 +33,7 @@ test('a drive\'s settings: its name, release, port, passphrase, the door, its ad
     GIT_AUTHOR_EMAIL: 'ana@users.marbledrive.app',
     GIT_COMMITTER_NAME: 'ana',
     GIT_COMMITTER_EMAIL: 'ana@users.marbledrive.app',
-    MARBLE_HOST_OWNER: 'Bryan',
+    MARBLE_HOST_OWNER: 'Dora',
   });
 });
 
@@ -75,7 +75,7 @@ test('nothing systemd and node might read differently gets in, and the value is 
   checkEntry('MARBLE_DOOR_KEYS', '');
   assert.throws(() => guestEntries({ ...base, name: 'Ana' }), /not a drive's name/);
   assert.throws(() => guestEntries({ ...base, release: '../x' }), /not a release's name/);
-  assert.throws(() => guestEntries({ ...base, ownerName: 'Bryan Min' }), /MARBLE_HOST_OWNER/);
+  assert.throws(() => guestEntries({ ...base, ownerName: 'Dora Lane' }), /MARBLE_HOST_OWNER/);
 });
 
 test('written mode 600, read back, changed in place keeping its order, and removed', async () => {

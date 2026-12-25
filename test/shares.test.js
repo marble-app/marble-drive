@@ -341,10 +341,10 @@ test('the owner is told when a link was last opened, and not by their own visits
 test('links are written against the drive’s public address when it has one', async (t) => {
   const plain = await boot(t);
   assert.equal((await (await plain.ask('/drive/shares?path=Potluck', { cookie: plain.owner })).json()).base, null);
-  const { ask, owner } = await boot(t, { MARBLE_DRIVE_PUBLIC_URL: 'https://bryan.marbledrive.app/a/ignored?x=1' });
-  assert.equal((await (await ask('/drive/shares?path=Potluck', { cookie: owner })).json()).base, 'https://bryan.marbledrive.app');
+  const { ask, owner } = await boot(t, { MARBLE_DRIVE_PUBLIC_URL: 'https://dora.marbledrive.app/a/ignored?x=1' });
+  assert.equal((await (await ask('/drive/shares?path=Potluck', { cookie: owner })).json()).base, 'https://dora.marbledrive.app');
   const made = await (await ask('/drive/shares', { cookie: owner, method: 'POST', body: { path: 'Potluck', role: 'edit' } })).json();
-  assert.equal(made.base, 'https://bryan.marbledrive.app');
+  assert.equal(made.base, 'https://dora.marbledrive.app');
   assert.match(made.link.href, /^\/s\/[A-Za-z0-9_-]{38}$/);
 });
 

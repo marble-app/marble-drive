@@ -22,7 +22,7 @@ final class MarbleTests: XCTestCase {
     }
 
     func testAddresses() {
-        XCTAssertEqual(DriveSession.origin(from: "pc-bryan.marbledrive.app")?.absoluteString, "https://pc-bryan.marbledrive.app")
+        XCTAssertEqual(DriveSession.origin(from: "pc-dora.marbledrive.app")?.absoluteString, "https://pc-dora.marbledrive.app")
         XCTAssertEqual(DriveSession.origin(from: "192.168.1.20:4401")?.absoluteString, "http://192.168.1.20:4401")
         XCTAssertEqual(DriveSession.origin(from: "https://x.marbledrive.app/a/Agents")?.absoluteString, "https://x.marbledrive.app")
         XCTAssertNil(DriveSession.origin(from: "  "))

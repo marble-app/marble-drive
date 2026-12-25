@@ -37,7 +37,7 @@ async function worker() {
 }
 async function settingsFor(url, machine = 'mac') {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'lease-client-'));
-  return { HUB_DRIVE: 'bryan', HUB_MACHINE: machine, LEASE_URL: url, LEASE_TOKEN: 'tok', file: path.join(dir, 'hub.env') };
+  return { HUB_DRIVE: 'dora', HUB_MACHINE: machine, LEASE_URL: url, LEASE_TOKEN: 'tok', file: path.join(dir, 'hub.env') };
 }
 
 test('no hub settings: the drive has one home, so serve', async () => {
@@ -75,7 +75,7 @@ test('offline, the last lease decides', async () => {
   const online = createLeaseClient({ settings: s });
   await online.move('mac', 0);
   w.close();
-  const offline = createLeaseClient({ settings: { ...s, LEASE_URL: 'http://127.0.0.1:1' }, cacheFile: path.join(path.dirname(s.file), 'lease-bryan.json'), timeoutMs: 500 });
+  const offline = createLeaseClient({ settings: { ...s, LEASE_URL: 'http://127.0.0.1:1' }, cacheFile: path.join(path.dirname(s.file), 'lease-dora.json'), timeoutMs: 500 });
   const decided = await decideMode({ settings: s, client: offline });
   assert.equal(decided.mode, 'serve');
   assert.match(decided.why, /unreachable.*last one seen/);
@@ -92,7 +92,7 @@ test('a hold file means standby without asking the lease', async () => {
   const s = await settingsFor('http://127.0.0.1:1', 'mac');
   let asked = 0;
   const client = { get: async () => { asked += 1; return { home: 'mac', epoch: 1 }; }, cached: async () => ({ home: 'mac', epoch: 1 }) };
-  await fsp.writeFile(path.join(path.dirname(s.file), 'hold-bryan'), '');
+  await fsp.writeFile(path.join(path.dirname(s.file), 'hold-dora'), '');
   const decided = await decideMode({ settings: s, client });
   assert.equal(decided.mode, 'standby');
   assert.match(decided.why, /held by drive-home/);
