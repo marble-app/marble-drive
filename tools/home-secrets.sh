@@ -57,12 +57,15 @@ case "$verb" in
     mkdir -p "$CONF"; chmod 700 "$CONF"
     stamp="$(date -u +%Y%m%dT%H%M%SZ)"
     # The Mac's home and checkouts become the PC's; the sprite CLI is the PC's own.
-    mac_home="$(sed -n 's#^MARBLE_DRIVE_CONSOLE_SRC=\(/Users/[^/]*\)/.*#\1#p' "$tmp/mac-$name.env" | head -1)"
-    mac_home="${mac_home:-/Users/bryanmin}"
-    node - "$tmp/hub-$name.env" "$tmp/mac-$name.env" "$tmp/hub.out" "$tmp/pc.out" "$mac_home" "$HOME" "$(dirname "$REPO")" <<'JS'
+    # Where they were on the Mac is read from its settings; the checkouts' folder
+    # is kept as MARBLE_MAC_SRC, for the projects registered there (home.sh).
+    mac_src="$(sed -n 's#^MARBLE_DRIVE_CONSOLE_SRC=\(/Users/.*\)$#\1#p' "$tmp/mac-$name.env" | head -1)"
+    mac_src="${mac_src%/}"
+    mac_home="$(sed -n 's|^[^#]*\(/Users/[^/]*\)/.*|\1|p' "$tmp/mac-$name.env" | head -1)"
+    node - "$tmp/hub-$name.env" "$tmp/mac-$name.env" "$tmp/hub.out" "$tmp/pc.out" "$mac_home" "$mac_src" "$HOME" "$(dirname "$REPO")" <<'JS'
 const fs = require('fs');
-const [hubIn, macIn, hubOut, pcOut, macHome, home, src] = process.argv.slice(2);
-const macSrc = `${macHome}/Development/3rd-year-projects`;
+const [hubIn, macIn, hubOut, pcOut, macHome, macSrc, home, src] = process.argv.slice(2);
+const move = (line, from, to) => (from ? line.split(from).join(to) : line);
 const hub = fs.readFileSync(hubIn, 'utf8')
   .replace(/^HUB_MACHINE=.*$/m, 'HUB_MACHINE=pc')
   .replace(/mac side/g, 'pc side');
@@ -72,9 +75,10 @@ const pc = fs.readFileSync(macIn, 'utf8')
   .map((line) => {
     if (/^MARBLE_DRIVE_CONSOLE_SPRITE=/.test(line)) return `MARBLE_DRIVE_CONSOLE_SPRITE=${home}/.local/bin/sprite`;
     if (line.startsWith('#')) return line.replace(/this Mac/g, 'this PC');
-    return line.split(macSrc).join(src).split(macHome).join(home);
+    return move(move(line, macSrc, src), macHome, home);
   })
-  .join('\n');
+  .join('\n')
+  .replace(/\n*$/, macSrc ? `\nMARBLE_MAC_SRC=${macSrc}\n` : '\n');
 fs.writeFileSync(hubOut, hub);
 fs.writeFileSync(pcOut, pc);
 JS

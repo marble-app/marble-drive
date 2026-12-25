@@ -40,15 +40,28 @@ warn_linger() {
   echo "home: note: lingering is off, so the drive stops when the last Ubuntu window closes. Turn it on: sudo loginctl enable-linger $USER" >&2
 }
 
+# Which folders on the drive's other machines are this PC's checkouts. The
+# Mac's is a setting, MARBLE_MAC_SRC; without it, the one the installed unit
+# already names is kept, so a restart onto a new release does not lose it.
+prefixes() {
+  local src mac_src settings="$HOME/.config/marble-drive/pc-$name.env"
+  src="$(dirname "$repo")"
+  mac_src="$(sed -n 's/^MARBLE_MAC_SRC=//p' "$settings" 2>/dev/null | head -1)"
+  [[ -n $mac_src ]] || mac_src="$(sed -n 's#^Environment="MARBLE_PROJECT_PREFIXES=.*,\(/Users/[^=,]*\)=.*#\1#p' "$unit_file" 2>/dev/null | head -1)"
+  printf '/home/sprite/src=%s' "$src"
+  [[ -z $mac_src ]] || printf ',%s=%s' "${mac_src%/}" "$src"
+}
+
 render() {
   [[ -L "$app/current" ]] || { echo "home: no release yet: run tools/home-release.sh" >&2; return 1; }
-  local node_dir
+  local node_dir prefixes
   command -v node >/dev/null || { echo "home: node is not on PATH" >&2; return 1; }
   node_dir="$(dirname "$(command -v node)")"
   mkdir -p "$(dirname "$unit_file")" "$state" "$root"
+  prefixes="$(prefixes)" # before the unit it may read is written over
   sed -e "s#@NAME@#$name#g" -e "s#@APP@#$app#g" -e "s#@HOME@#$HOME#g" -e "s#@STATE@#$state#g" \
       -e "s#@ROOT@#$root#g" -e "s#@PORT@#$port#g" -e "s#@HUB_ENV@#$hub_env#g" \
-      -e "s#@NODE_DIR@#$node_dir#g" -e "s#@SRC@#$(dirname "$repo")#g" "$template" > "$unit_file"
+      -e "s#@NODE_DIR@#$node_dir#g" -e "s#@PREFIXES@#$prefixes#g" "$template" > "$unit_file"
   sc daemon-reload
 }
 wait_health() {
