@@ -16,6 +16,11 @@
 //                answers the carrier's requests inside the frame, and the
 //                changed part is handed out to the player to keep.
 //
+// The Share panel's preview is this page too, with one thing more: `edit` puts
+// runtime/part-edit.js in with the part, so things in it can be picked, and
+// opens the two frames' messages to the panel for that. A link's page and a
+// saved file are built without it.
+//
 // Pure: server/part-shares.js builds with it and the node suite imports it.
 
 import { FRAME_CSP, GUARD, innerDocument, pageInner, sealed } from './chat-visual.js';
@@ -229,7 +234,7 @@ export function readSpec(raw = {}) {
 
 /** The document the part itself runs in. */
 export function partInner(spec, runtimes = {}) {
-  const { carrier = '', records = '', kit = '', affordances = '' } = runtimes;
+  const { carrier = '', records = '', kit = '', affordances = '', edit = '' } = runtimes;
   const own = spec.scripts.map((text) => script(text)).join('\n');
   const wired = affordances && !spec.scripts.some(wiresAffordances) ? script(affordances) : '';
   const body = `${START}${PART}${END}`;
@@ -239,7 +244,7 @@ export function partInner(spec, runtimes = {}) {
     // carrier could file.
     const saves = Boolean(wired) || usesRecords(spec.html);
     const source = [
-      `<style data-sheet>${NOT_HERE} ${NOT_ASKED}</style>`, script(SCHEME), saves ? script(SHORE) : '', body, saves ? wired : '', own,
+      `<style data-sheet>${NOT_HERE} ${NOT_ASKED}</style>`, script(edit), script(SCHEME), saves ? script(SHORE) : '', body, saves ? wired : '', own,
       saves ? script(carrier, ' data-marble-app="part"') : '', saves ? script(KEEP) : '',
     ].join('\n');
     return spec.kind === 'answer'
@@ -259,7 +264,7 @@ export function partInner(spec, runtimes = {}) {
   .marble-fit img, .marble-fit video { max-width: 100%; }
   ${NOT_HERE}${spec.chat ? ` ${NOT_ASKED}` : ''}
 </style>
-${script(SHORE)}
+${script(edit)}${script(SHORE)}
 </head>
 <body><div class="marble-fit" data-marble-id="part-holder">${body}</div>
 ${wired}
@@ -324,6 +329,7 @@ const PLAYER = `
         tell(height);
       }
       if (said.what === 'began' && framed) parent.postMessage({ marblePart: true, id: part.id, broke: said.broke === true, words: Number(said.words) || 0 }, '*');
+      if (said.what === 'edit' && framed && part.edit) parent.postMessage({ marblePart: true, id: part.id, edit: said }, '*');
       if (said.what === 'keep' && typeof said.html === 'string' && said.html.length < 8e6) {
         mine = said.html;
         over.hidden = false;
@@ -331,6 +337,9 @@ const PLAYER = `
       }
       if (said.what === 'open' && /^https?:\\/\\//i.test(String(said.href))) window.open(said.href, '_blank', 'noopener,noreferrer');
       if (said.what === 'copy' && typeof said.text === 'string' && said.text.length < 20000) navigator.clipboard?.writeText(said.text).catch(() => {});
+    });
+    if (framed && part.edit) addEventListener('message', (event) => {
+      if (event.source === parent && event.data && event.data.marblePart === true && event.data.tell) frame.contentWindow.postMessage({ marbleHost: true, what: 'edit', ...event.data }, '*');
     });
     over.addEventListener('click', () => { mine = null; shelf.set(null); draw(); });
     document.getElementById('save').addEventListener('click', () => {
@@ -377,7 +386,7 @@ ${card}
 </head>
 <body><main><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}"></iframe></main>
 <footer><p>Your own copy. What you change stays in this browser.</p><button type="button" id="over" hidden>Start over</button><button type="button" id="save">Save a copy</button></footer>
-<script type="application/json" id="part-data">${data({ id, file: fileName(spec.title), html: spec.html, inner, shell: sealed(FRAME) })}</script>
+<script type="application/json" id="part-data">${data({ id, file: fileName(spec.title), html: spec.html, inner, shell: sealed(FRAME), ...(runtimes.edit ? { edit: true } : {}) })}</script>
 <script>${PLAYER}</script>
 </body></html>`;
 }
