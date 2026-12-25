@@ -182,6 +182,8 @@ const RUNTIME = {
   'part-take.js': () => path.join(REPO, 'runtime', 'part-take.js'),
   'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
   'marble-records.js': () => enginePath('lib/records/marble-records.js'),
+  // Only its easing: what a chat card and a shared piece fit their room with.
+  'marble-ease.js': () => enginePath('lib/records/marble-ease.js'),
   // What a page answer in the chat can do with no script of the agent's:
   // timers, live clocks, values sized to what they hold, margin notes level
   // with their line (runtime/page-kit.js, loaded by runtime/chat-visual.js).
@@ -479,6 +481,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     runtimes: {
       carrier: readRuntime('marble.js'),
       records: readRuntime('marble-records.js'),
+      ease: readRuntime('marble-ease.js'),
       kit: readRuntime('page-kit.js'),
       edit: readRuntime('part-edit.js'),
       affordances: async (names) => (names.length ? composeScript(names) : ''),

@@ -140,7 +140,9 @@
   // the page itself: a page in half a window is as wide as that half.
   const pageOf = (fit) => fit.querySelector(':scope > .kit-page') || fit;
   const wideEnough = (fit) => pageOf(fit).clientWidth >= 57 * (parseFloat(getComputedStyle(doc.documentElement).fontSize) || 16);
-  const WIDE = 'figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as';
+  // The words leave the margin; everything else has the whole width (PAGE_CSS
+  // in chat-visual.js names the same ones).
+  const WIDE = ':not(aside.note, p, h1, h2, h3, h4, ul, ol:not(.line), dl, blockquote, details, figure.beside)';
   const BASE = '.marble-fit[data-kit-notes] { position: relative; } .marble-fit[data-kit-notes] aside.note[data-kit-n] { position: absolute; right: 0; margin: 0; float: none; clear: none; }';
   let lastNotes = '';
   let lastShape = '';
@@ -151,7 +153,8 @@
       // width would say so too, but not before the frame is laid out.
       if (c.matches('div[data-marble-part]:not(.card, .pick)') && c.querySelector(':scope > aside.note')) { if (!c.classList.contains('kit-page')) c.classList.add('kit-page'); out.push(...c.children); } else out.push(c);
     }
-    return out.filter((e) => !e.matches('style, script, template'));
+    // A plain section is only its own contents.
+    return out.flatMap((e) => (e.matches('section:not([class])') ? [...e.children] : [e])).filter((e) => !e.matches('style, script, template'));
   }
   function notes() {
     const fit = doc.querySelector('.marble-fit');

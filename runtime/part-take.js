@@ -229,6 +229,26 @@
     return page && page !== 'Visual' ? page.slice(0, 80) : said(els[0]).slice(0, 60) || 'Part';
   }
 
+  // A bar is as long as a number its part works out, and the number may be said
+  // somewhere else on the page (<output name="pay"> in the headline, --pay in
+  // the bars). It comes along unseen, still working itself out where the copy
+  // is that same part, and as it was where it is not.
+  function keepWorked(root, els) {
+    const part = els[0].closest('[data-marble-part]');
+    if (!part) return;
+    const wants = new Set([...root.outerHTML.matchAll(/var\(\s*--([\w-]+)/g)].map((m) => m[1]));
+    for (const said of part.querySelectorAll('output[name]')) {
+      const name = said.getAttribute('name');
+      if (!wants.has(name) || root.querySelector(`output[name="${CSS.escape(name)}"]`)) continue;
+      wants.delete(name);
+      const out = said.cloneNode(true);
+      out.removeAttribute(ID);
+      out.hidden = true;
+      if (root.getAttribute('data-marble-part') !== part.getAttribute('data-marble-part')) out.removeAttribute('data-marble-calc');
+      root.append(out);
+    }
+  }
+
   // ------------------------------------------------------------ all of it
 
   /**
@@ -280,6 +300,7 @@
     }
     keepValues(sources);
     keepShown(root, sources);
+    if (chat) keepWorked(root, els);
     if (!bring) still(sources);
     if (!bring && own.scripts.length) asShown(sources);
     const unseen = !bring && own.scripts.length ? 0 : hiddenIn(els).filter((el, _i, all) => !all.some((o) => o !== el && o.contains(el)))

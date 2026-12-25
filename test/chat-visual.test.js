@@ -256,3 +256,8 @@ test('what a reply still arriving holds of a visual: its info, its body so far, 
   assert.equal(readArriving('```marble-visual Two layouts\n<div>').page, undefined, 'a card is not a page');
   assert.equal(readArriving('```bash\nnpm test'), null);
 });
+
+test('nothing in a page asks how wide the window is: a pane, a phone and a copy are all just room', () => {
+  assert.deepEqual(PAGE_CSS.match(/@media[^{]*(?:width|height)[^{]*/g), null);
+  assert.match(pageInner({ source: '<p>x</p>', records: '', kit: '', tokens: {} }), /data-marble-fit="each"/);
+});

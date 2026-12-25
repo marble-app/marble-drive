@@ -74,14 +74,14 @@ becomes a column and the arrows turn with it — one rule, not a second diagram.
   <div class="node here"><b>Your page</b><span class="meta">Patched element by element, undoable</span></div>
 </div>
 <style>
-  .flow { display: grid; gap: 8px; justify-items: stretch; align-items: center; }
+  .flow { container-type: inline-size; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 8px; align-items: center; }
   .node { display: grid; gap: 3px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
   .node b { font-weight: 500; }
   .node.here { border-color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
-  .arrow { width: 22px; height: 22px; color: var(--faint); justify-self: center; transform: rotate(90deg); }
-  @media (min-width: 520px) {
-    .flow { grid-auto-flow: column; grid-auto-columns: 1fr auto 1fr auto 1fr; }
-    .arrow { transform: none; }
+  .arrow { width: 22px; height: 22px; color: var(--faint); justify-self: center; }
+  @container (max-width: 32rem) {
+    .flow > * { grid-column: 1 / -1; }
+    .arrow { transform: rotate(90deg); }
   }
 </style>
 ```

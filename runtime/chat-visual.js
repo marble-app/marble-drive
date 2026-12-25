@@ -485,7 +485,7 @@ export function innerDocument({ source = '', tokens = {}, dark = false, flush = 
 <style id="marble-theme">:root { ${declarations(tokens)} }</style>
 <style>${BASE}</style>
 </head>
-<body><div class="marble-fit"${flush ? ' data-flush' : ''}>${source}</div>
+<body><div class="marble-fit" data-marble-fit="each"${flush ? ' data-flush' : ''}>${source}</div>
 <script>${BRIDGE}</script>
 </body></html>`;
 }
@@ -722,6 +722,7 @@ ol.line, .bars, .item { container-type: inline-size; min-width: min(100%, 12rem)
 /* A name goes over its bar, and the bar keeps a length worth comparing. */
 @container (max-width: 24rem) {
   :is(.bars, .bars > div, .bars > li) > span { grid-column: 1 / -1; margin: .3rem 0 -.3rem; }
+  :is(.bars > div, .bars > li) > span { margin: 0 0 .15rem; }
   :is(.bars, .bars > div, .bars > li) > i { grid-column: 1 / span 2; }
 }
 
@@ -993,10 +994,12 @@ figure.shot:has(img.failed) { display: none; }
 :root[data-margin="room"] .marble-fit { --margin: calc(var(--note-room) + 2px); padding-left: 2px !important; padding-right: 0 !important; }
 :is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) aside.note { float: right; clear: right; width: calc(var(--margin) - 1.25rem); margin: .2em 0 .7em; }
 :is(.marble-fit[data-kit-notes], :root[data-margin="room"] .marble-fit) aside.note :is(b, strong) { display: block; margin: 0 0 .1rem; }
-/* On a page, what runs the full width runs under the margin, and the kit moves
-   it down past a note; in a chat's own margin nothing does. */
-.marble-fit[data-kit-notes] > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, figure.beside.left, div.kit-page, style, script),
-.marble-fit[data-kit-notes] > div.kit-page > :not(aside.note, figure.wide, .row, .walk, table, ol.line, .bars, .ask, nav.show-as, figure.beside.left, style, script),
+/* On a page only the words leave the margin, which costs them nothing: a line
+   is no longer than this anyway. A chart, a table or a row of cards has the
+   whole width, and the kit moves it down past a note. In a chat's own margin
+   nothing runs under it. A plain section is only its own contents,
+   and one that has been given less room than the page has no margin to leave. */
+:root:not([data-margin="room"]) .marble-fit[data-kit-notes] :is(p, h1, h2, h3, h4, ul, ol:not(.line), dl, blockquote, details, figure.beside:not(.left)):is(.marble-fit > *, .marble-fit > div.kit-page > *, .marble-fit > section:not([class]) > *, .marble-fit > div.kit-page > section:not([class]) > *) { margin-right: clamp(0px, (100% - 50rem) * 999, var(--margin)) !important; }
 :root[data-margin="room"] .marble-fit > :not(aside.note, figure.beside.left, div.kit-page, style, script),
 :root[data-margin="room"] .marble-fit > div.kit-page > :not(aside.note, figure.beside.left, style, script) { margin-right: var(--margin) !important; }
 /* A table is as wide as it is told, whatever its margins say. */
@@ -1130,6 +1133,13 @@ const recordsRuntime = () => {
 // what they hold, a part's values as --field, margin notes level with their
 // line. Read once, like the records runtime.
 let kitText = null;
+let easeText = null;
+// Marble's easing on its own: what a card needs for each thing in it to fit the
+// room it has. A page has it in the records runtime.
+const easing = () => {
+  easeText ??= fetch('/runtime/marble-ease.js').then((r) => (r.ok ? r.text() : '')).catch(() => '');
+  return easeText;
+};
 const pageKit = () => {
   kitText ??= fetch('/runtime/page-kit.js').then((r) => (r.ok ? r.text() : '')).catch(() => '');
   return kitText;
@@ -1211,7 +1221,7 @@ const PICK = `
     let held = [];
     document.addEventListener('marble:select', (event) => {
       const d = event.detail;
-      held = d && d.level !== 'text' ? d.things.map((t) => t.element) : [];
+      held = d && d.level !== 'text' ? (d.over || d.things.map((t) => t.element)) : [];
       if (d && d.level === 'page') held = [fit];
       if (!held.length) { post({ what: 'picked', rect: null }); return; }
       const all = held.map((el) => el.getBoundingClientRect());
@@ -1695,6 +1705,9 @@ export function mountVisual(card, { info = '', body = '', view = null } = {}) {
   } else {
     const { source: held, pictures } = holdPictures(source);
     bringPictures(frame, pictures);
+    frame.addEventListener('load', () => {
+      easing().then((text) => { if (text) frame.contentWindow?.postMessage({ marbleHost: true, what: 'run', scripts: [text] }, '*'); });
+    }, { once: true });
     frame.srcdoc = visualDocument({ source: held, tokens, dark });
   }
 
