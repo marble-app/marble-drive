@@ -183,8 +183,9 @@
       for (const el of at.children) {
         if (picks.includes(el) || el.matches(SKIP)) continue;
         if (picks.some((p) => el.contains(p))) walk(el);
-        // A row says little without its table's head.
-        else if (!el.matches('thead, colgroup, caption')) gone.push({ ...placeOf(el), says: tidy(el.textContent) });
+        // A row says little without its table's head, and a bar is drawn from a
+        // number that may be kept beside it, out of sight.
+        else if (!el.matches('thead, colgroup, caption, output[name][hidden]')) gone.push({ ...placeOf(el), says: tidy(el.textContent) });
       }
     };
     walk(fit());

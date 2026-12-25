@@ -247,6 +247,20 @@ test('a whole answer from a chat is changed the same way', async () => {
   assert.doesNotMatch(await them.content(), /Garden Street|Dry by/);
 });
 
+test('keeping one thing keeps the unseen number its bars are drawn from', async () => {
+  const { page } = await open('fri');
+  await press(page, 'Close');
+  await page.evaluate(() => window.marbleDriveParts.share({ kind: 'part', chat: true, title: 'Rain', scripts: [], scheme: 'light', html: '<section data-marble-part="rain" data-marble-id="r"><h2 data-marble-id="r1">Rain</h2><div data-marble-id="r2"><b data-marble-id="r3">Friday</b> <i data-marble-id="r4">9 mm</i></div><p data-marble-id="r5">Dry on Sunday.</p><output name="most" hidden data-marble-id="r6">12</output></section>' }));
+  await settled(page);
+  await press(page, 'Edit');
+  await shown(page).getByText('Dry on Sunday.').click();
+  await press(page, 'Keep only this');
+  await panel(page).getByText('Kept only').waitFor();
+  await settled(page);
+  assert.equal(await shown(page).locator('h2').count(), 0);
+  assert.equal(await shown(page).locator('output[name="most"]').count(), 1);
+});
+
 test('on a phone things are picked with a tap, and every control can be pressed', async () => {
   const phone = await host.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   const { page } = phone;
