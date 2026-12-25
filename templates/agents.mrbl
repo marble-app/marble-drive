@@ -116,8 +116,10 @@ __ICON__
     padding: .55rem 1rem; border-bottom: 1px solid var(--line);
     /* Past the drive's button, where a touch screen keeps it in the corner. */
     padding-left: max(1rem, var(--marble-shell-corner-w, 0px));
-    background: rgba(var(--paper-rgb), .78); backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    /* No glass here: at desk width nothing passes behind the bar, and the blur
+       was worked out again for every key typed and word streamed. A phone's
+       bar, which the page does run under, sets its own below. */
+    background: rgba(var(--paper-rgb), .78);
     /* Above the resize seams (6) and row menus (8, 9) that would otherwise
        paint over the filter popover; below the fixed overlays (11 and up). */
     position: relative; z-index: 10;
@@ -2970,7 +2972,7 @@ __ICON__
     const applyFilters = () => {
       idleHidden = idleHiddenNow();
       paintFilterState();
-      for (const [id, el] of nodes) el.hidden = !matches(summaries.get(id));
+      for (const [id, el] of nodes) showRow(el, summaries.get(id));
       paintFolderRail();
       paintFocus();
       paintColumnCounts();
@@ -3033,6 +3035,20 @@ __ICON__
     const railHomeOf = (summary) => (summary.folderId && folderCatalog.some((row) => row.id === summary.folderId)
       ? summary.folderId
       : null);
+
+    /** Every folder's chats in one pass, for a rail drawn whole. */
+    const railGroups = () => {
+      const known = new Set(folderCatalog.map((row) => row.id));
+      const groups = new Map();
+      for (const summary of summaries.values()) {
+        if (!matches(summary)) continue;
+        const home = summary.folderId && known.has(summary.folderId) ? summary.folderId : null;
+        if (!groups.has(home)) groups.set(home, []);
+        groups.get(home).push(summary);
+      }
+      for (const rows of groups.values()) rows.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+      return groups;
+    };
 
     const railConversations = (folderId) => [...summaries.values()]
       .filter((summary) => (folderId ? railHomeOf(summary) === folderId : !railHomeOf(summary)))
@@ -3938,14 +3954,22 @@ __ICON__
       openPaneMenu(event, id, mast);
     });
 
+    let railStale = false;
     const paintFolderRail = () => {
       if (!folderRail) return;
+      // Out of sight it only goes stale; choosing Folders draws it.
+      if (document.body.getAttribute('data-view') !== 'folders') {
+        railStale = true;
+        return;
+      }
       // A repaint replaces every node in the rail. Doing that while a folder
       // name is open for editing destroys the field mid-keystroke and loses
       // what was typed, so a live rename holds the rail still; the blur that
       // commits it repaints.
       if (folderRail.querySelector('.folder-name[contenteditable]')) return;
+      railStale = false;
       const save = folderSaveEl;
+      const groups = railGroups();
       folderRail.replaceChildren();
       const sorted = [...folderCatalog].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       for (const folder of sorted) {
@@ -3974,7 +3998,7 @@ __ICON__
         const count = document.createElement('span');
         count.className = 'folder-count';
         count.setAttribute('data-marble-transient', '');
-        const tabs = railConversations(folder.id);
+        const tabs = groups.get(folder.id) ?? [];
         count.textContent = tabs.length ? String(tabs.length) : '';
         header.append(tick, name, count);
         const activate = async () => {
@@ -4051,7 +4075,7 @@ __ICON__
       const ungroupedTabs = document.createElement('div');
       ungroupedTabs.className = 'folder-tabs';
       ungroupedTabs.setAttribute('data-marble-transient', '');
-      for (const summary of railConversations(null)) ungroupedTabs.append(makeFolderTab(summary, null));
+      for (const summary of groups.get(null) ?? []) ungroupedTabs.append(makeFolderTab(summary, null));
       ungrouped.append(label, ungroupedTabs);
       folderRail.append(ungrouped);
 
@@ -6870,9 +6894,32 @@ __ICON__
       return { text: tailOfTarget(targets.get(summary.id) || summary.target || ''), tone: 'target' };
     };
 
+    /** A row the filters hide is an empty shell: with a thousand chats kept,
+     *  nearly every row is hidden, and drawing them all put forty thousand
+     *  elements on the page for everything else to search through. `bare` holds
+     *  the rows whose words are not drawn, or have moved on since they were. */
+    const bare = new Set();
+    const showRow = (el, summary) => {
+      const show = matches(summary);
+      if (show && bare.has(el)) {
+        bare.delete(el);
+        el.hidden = false;
+        paintRow(el, summary);
+        return;
+      }
+      if (el.hidden === show) el.hidden = !show;
+    };
+
     const paintRow = (el, summary) => {
       el.dataset.status = statusOf(summary);
       el.dataset.state = stateOf(summary);
+      if (el.hidden) {
+        bare.add(el);
+        if (summary.lastOutcome) el.dataset.outcome = summary.lastOutcome;
+        else delete el.dataset.outcome;
+        return;
+      }
+      if (!el.firstElementChild) dressRow(el);
       paintDot(el.querySelector('.dot'), summary);
       // A finer signal than the three-way status bucket, purely for the dot's
       // color — failed/watchdog reads as an alarm, not just "take a look".
@@ -8188,29 +8235,30 @@ __ICON__
       // a shared dock gets tiles, a pane on its own gets the roomier pane.
       const chrome = narrowView.matches ? 'phone' : dock.extras.length ? 'tile' : 'pane';
       const mark = (el, on) => {
-        if (!el) return;
-        if (on) el.setAttribute('data-focused', '');
-        else el.removeAttribute('data-focused');
+        if (el && el.hasAttribute('data-focused') !== on) el.toggleAttribute('data-focused', on);
+      };
+      const wear = (el, name, value) => {
+        if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
       };
       mark(pane, primaryOn);
       mark(primaryFrame, primaryOn);
       mark(pane.querySelector(':scope > .dock-bar'), primaryOn);
-      convo.setAttribute('data-focused', String(primaryOn));
-      convo.setAttribute('data-chrome', chrome);
+      wear(convo, 'data-focused', String(primaryOn));
+      wear(convo, 'data-chrome', chrome);
       // Whether a bar carries a title is the same question as whether the mast
       // shows a heading, so the stage wears the answer and the CSS reads it
       // once. Every bar in a dock is governed together — hiding the title in
       // the frames alone would leave the dock named in the primary's bar and
       // nowhere else.
-      pane.setAttribute('data-titles', chrome);
+      wear(pane, 'data-titles', chrome);
       // `extra.el` is the chat itself; its card and bar are the leaf's.
       dock.extras.forEach((extra, index) => {
         const on = dock.focus === index;
         const leaf = leafEls.get(extra.key);
         mark(leaf?.el, on);
         mark(leaf?.bar, on);
-        extra.el?.setAttribute('data-focused', String(on));
-        extra.el?.setAttribute('data-chrome', chrome);
+        wear(extra.el, 'data-focused', String(on));
+        wear(extra.el, 'data-chrome', chrome);
       });
     };
 
@@ -8239,6 +8287,19 @@ __ICON__
       } catch { /* header still has the title */ }
       if (openId !== id && convo.getAttribute('conversation') !== id && !dock.extras.some((item) => item.id === id)) return;
       paintBars();
+    };
+
+    /** News of the open chat repaints its header. Only a turn starting or
+     *  ending can move the page it works on, so only that asks the host. */
+    let chromeOf = '';
+    const refreshChrome = (summary) => {
+      const now = [summary.id, summary.status, Boolean(summary.running), summary.target, summary.turnStartedAt, summary.lastFinishedAt].join('|');
+      if (now === chromeOf) {
+        paintBars();
+        return;
+      }
+      chromeOf = now;
+      fillChrome(summary.id);
     };
 
     const makeBar = (key) => {
@@ -8276,7 +8337,10 @@ __ICON__
     };
 
     const ensurePrimaryBar = () => {
-      convo.setAttribute('data-chrome', narrowView.matches ? 'phone' : 'pane');
+      if (!dock.extras.length || !convo.hasAttribute('data-chrome')) {
+        const chrome = narrowView.matches ? 'phone' : 'pane';
+        if (convo.getAttribute('data-chrome') !== chrome) convo.setAttribute('data-chrome', chrome);
+      }
       let bar = pane.querySelector(':scope > .dock-bar');
       if (!bar) {
         bar = makeBar(PRIMARY);
@@ -8829,8 +8893,106 @@ __ICON__
       }
     };
 
+    /** A row's insides, made the first time it shows. */
+    const dressRow = (el) => {
+      el.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="body"><span class="title"></span><span class="target"></span><span class="line2"></span><span class="tags"></span><span class="meta"><span class="badge"></span><span class="activity"></span></span></span><span class="age"></span><div class="manage"><button type="button" class="more" aria-label="Manage conversation" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg></button></div>';
+      el.querySelector('.more').addEventListener('click', (event) => {
+        event.stopPropagation();
+        // One menu on a phone: ⋯ and a long press are the same sheet, not a
+        // thirteen-pixel popover and a sheet that disagree about the verbs.
+        if (narrowView.matches) {
+          closeRowMenus();
+          openActions(el.dataset.id);
+          return;
+        }
+        if (el.querySelector('.manage .menu')) closeRowMenus();
+        else fillRowMenu(el);
+      });
+      // Behind a Deck row: the consequential action a left swipe reveals.
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'swipe-undo';
+      undoBtn.textContent = 'Undo turn';
+      undoBtn.setAttribute('data-marble-transient', '');
+      undoBtn.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        el.removeAttribute('data-swipe');
+        el.removeAttribute('data-commit');
+        el.style.removeProperty('--swipe-x');
+        const job = (async () => {
+          try {
+            const { turns } = await agent.conversation(el.dataset.id, { turns: 0 });
+            const last = undoable(turns);
+            if (last) await agent.undo(last.id);
+          } catch (err) { showEmpty(err.message); }
+        })();
+        // The same leaving a right swipe gets: the row closes on the answer
+        // and opens again where the undone turn leaves the conversation.
+        // The request is already in flight; only the box waits.
+        if (narrowView.matches) collapseRow(el, () => job);
+        else await job;
+      });
+      el.append(undoBtn);
+      // Under a Deck row: what a right swipe is about to do. It is drawn
+      // rather than written so the answer arrives with the drag — the word
+      // and its check grow as the threshold comes, and the paper takes the
+      // accent once crossing it would commit.
+      const mark = document.createElement('div');
+      mark.className = 'swipe-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.setAttribute('data-marble-transient', '');
+      const markIn = document.createElement('span');
+      markIn.className = 'swipe-mark-in';
+      const markWord = document.createElement('span');
+      markWord.textContent = 'Reviewed';
+      markIn.append(svgIcon(TICK, 18), markWord);
+      mark.append(markIn);
+      el.append(mark);
+    };
+
+    // News of a chat comes several times a second while agents work, and each
+    // piece repainted the row, the rail, Focus and the bar. It is known at once
+    // and drawn a moment later: the newest word on each chat only, and what
+    // the whole page shares once for all of them. Where drawing is slow (a
+    // long list, a busy machine) the next one waits five times as long as
+    // the last one took, so news never holds much of the page.
+    const news = new Map();
+    let newsTimer = 0;
+    let newsNext = 0;
+    const NEWS_MOST = 200;
+    const takeNews = () => {
+      clearTimeout(newsTimer);
+      newsTimer = 0;
+      if (!news.size) return;
+      const began = performance.now();
+      const batch = [...news.values()];
+      news.clear();
+      gathering = true;
+      try {
+        for (const summary of batch) upsert(summary);
+      } finally {
+        gathering = false;
+      }
+      paintFolderRail();
+      paintFocus();
+      paintGlance();
+      const ended = performance.now();
+      newsNext = ended + Math.min(NEWS_MOST, (ended - began) * 5);
+    };
+    const hear = (summary) => {
+      news.set(summary.id, summary);
+      summaries.set(summary.id, summary);
+      // On the clock, never in a frame callback: a card that moves starts its
+      // slide on the frame after it is laid out, and laid out inside one it
+      // would show at its new place first, and jump back.
+      newsTimer ||= setTimeout(takeNews, Math.max(newsNext - performance.now(), 0));
+    };
+    let gathering = false;
+
     const upsert = (summary) => {
       if (!summary?.id) return;
+      // Said directly, it is newer than whatever was waiting to be drawn.
+      news.delete(summary.id);
       summaries.set(summary.id, summary);
       let el = nodes.get(summary.id);
       if (!el) {
@@ -8839,7 +9001,7 @@ __ICON__
         el.dataset.id = summary.id;
         el.setAttribute('role', 'listitem');
         el.tabIndex = 0;
-        el.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="body"><span class="title"></span><span class="target"></span><span class="line2"></span><span class="tags"></span><span class="meta"><span class="badge"></span><span class="activity"></span></span></span><span class="age"></span><div class="manage"><button type="button" class="more" aria-label="Manage conversation" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg></button></div>';
+        el.hidden = true;
         const openRow = (event) => {
           if (suppressConvClick) return;
           const view = document.body.getAttribute('data-view') || 'library';
@@ -8862,68 +9024,16 @@ __ICON__
           event.preventDefault();
           openRow(event);
         });
-        el.querySelector('.more').addEventListener('click', (event) => {
-          event.stopPropagation();
-          // One menu on a phone: ⋯ and a long press are the same sheet, not a
-          // thirteen-pixel popover and a sheet that disagree about the verbs.
-          if (narrowView.matches) {
-            closeRowMenus();
-            openActions(el.dataset.id);
-            return;
-          }
-          if (el.querySelector('.manage .menu')) closeRowMenus();
-          else fillRowMenu(el);
-        });
         bindConvDrag(el);
-        // Behind a Deck row: the consequential action a left swipe reveals.
-        const undoBtn = document.createElement('button');
-        undoBtn.type = 'button';
-        undoBtn.className = 'swipe-undo';
-        undoBtn.textContent = 'Undo turn';
-        undoBtn.setAttribute('data-marble-transient', '');
-        undoBtn.addEventListener('click', async (event) => {
-          event.stopPropagation();
-          el.removeAttribute('data-swipe');
-          el.removeAttribute('data-commit');
-          el.style.removeProperty('--swipe-x');
-          const job = (async () => {
-            try {
-              const { turns } = await agent.conversation(el.dataset.id, { turns: 0 });
-              const last = undoable(turns);
-              if (last) await agent.undo(last.id);
-            } catch (err) { showEmpty(err.message); }
-          })();
-          // The same leaving a right swipe gets: the row closes on the answer
-          // and opens again where the undone turn leaves the conversation.
-          // The request is already in flight; only the box waits.
-          if (narrowView.matches) collapseRow(el, () => job);
-          else await job;
-        });
-        el.append(undoBtn);
-        // Under a Deck row: what a right swipe is about to do. It is drawn
-        // rather than written so the answer arrives with the drag — the word
-        // and its check grow as the threshold comes, and the paper takes the
-        // accent once crossing it would commit.
-        const mark = document.createElement('div');
-        mark.className = 'swipe-mark';
-        mark.setAttribute('aria-hidden', 'true');
-        mark.setAttribute('data-marble-transient', '');
-        const markIn = document.createElement('span');
-        markIn.className = 'swipe-mark-in';
-        const markWord = document.createElement('span');
-        markWord.textContent = 'Reviewed';
-        markIn.append(svgIcon(TICK, 18), markWord);
-        mark.append(markIn);
-        el.append(mark);
         attachDeckGestures(el);
         nodes.set(summary.id, el);
       }
       paintRow(el, summary);
       if (bulk) {
-        el.hidden = !matches(summary);
+        showRow(el, summary);
         el.classList.toggle('marble-open', summary.id === openId);
         if (summary.id === openId) {
-          fillChrome(summary.id);
+          refreshChrome(summary);
           paintPhoneHeader();
         }
         return;
@@ -8935,12 +9045,13 @@ __ICON__
       const first = onBoard && wasIn && !reduceMotion.matches ? captureRects() : null;
       place(el);
       if (first && el.parentElement !== wasIn) playFlip(first, boardOrder(), { duration: 240, stagger: 0 });
-      el.hidden = !matches(summary);
+      showRow(el, summary);
       el.classList.toggle('marble-open', summary.id === openId);
       if (summary.id === openId) {
-        fillChrome(summary.id);
+        refreshChrome(summary);
         paintPhoneHeader();
       }
+      if (gathering) return;
       paintFolderRail();
       paintFocus();
       paintGlance();
@@ -9023,8 +9134,10 @@ __ICON__
       if (!id) return;
       const slot = slotOf(id);
       if (slot != null) closePaneSlot(slot);
+      news.delete(id);
       summaries.delete(id);
       targets.delete(id);
+      bare.delete(nodes.get(id));
       nodes.get(id)?.remove();
       nodes.delete(id);
       if (focusLookId === id) closeFocusLook();
@@ -9161,6 +9274,7 @@ __ICON__
       }
 
       const applyLayout = () => {
+        takeNews();
         document.body.setAttribute('data-view', next);
         deriveView();
         // The phone's back chevron is named for the view it returns to.
@@ -9170,6 +9284,7 @@ __ICON__
         applyDock();
         if (next === 'library') closeBoardPanel();
         placeAll();
+        if (railStale) paintFolderRail();
         paintFocus();
         paintDeck();
         if (next === 'focus') startFocusDecay();
@@ -11173,7 +11288,19 @@ __ICON__
             upsert({ ...payload, needsReview: false });
             return;
           }
-          upsert(payload);
+          hear(payload);
+        });
+        // Hidden: close the streams. Visible again: reopen them and resync,
+        // because whatever happened while away was never streamed.
+        // Heard from the start: a page can be put away while it is still loading.
+        document.addEventListener('visibilitychange', async () => {
+          if (document.visibilityState === 'hidden') {
+            api.suspend?.();
+            return;
+          }
+          api.resume?.();
+          await load();
+          paintAges();
         });
         await load();
         try {
@@ -11188,17 +11315,6 @@ __ICON__
           paintFocus();
         } catch { /* folders unavailable; rail stays empty */ }
         restoreDock();
-        // Hidden: close the streams. Visible again: reopen them and resync,
-        // because whatever happened while away was never streamed.
-        document.addEventListener('visibilitychange', async () => {
-          if (document.visibilityState === 'hidden') {
-            api.suspend?.();
-            return;
-          }
-          api.resume?.();
-          await load();
-          paintAges();
-        });
         // Arrived from a callout's Open in Agents: that chat wins over the
         // one this tab last had open, and the parameter is spent so a reload
         // does not reopen it.

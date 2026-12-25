@@ -191,7 +191,7 @@ test('the stage keeps what it holds, and a chat that goes quiet goes back to the
     const drawer = await cardsIn(page, '.focus-basin[data-folder-id="ungrouped"]');
     return drawer?.includes(ids.passing);
   }, 'the finished chat to fall back to Ungrouped');
-  assert.deepEqual(await cardsIn(page, WORKING), [ids.held], 'the one still asking is still working');
+  await until(page, async () => String(await cardsIn(page, WORKING)) === String([ids.held]), 'only the one still asking to be working');
   assert.deepEqual(errors, []);
 });
 

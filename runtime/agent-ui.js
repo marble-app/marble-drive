@@ -5198,6 +5198,7 @@
 
     attributeChangedCallback(name, before, after) {
       if (name === 'data-chrome') {
+        if (before === after) return;
         // The sheet is a phone's answer. At any other density the row belongs
         // in the bar, and leaving it in a hidden sheet would take the pickers
         // off the screen with it.
@@ -5615,7 +5616,7 @@
             }
           }
         }
-        this.paintAlso();
+        this.alsoSoon();
       });
       // The stream only carries changes; a turn already running and silent
       // would otherwise go uncounted until it spoke.
@@ -5738,6 +5739,15 @@
       const mine = this.meta?.project ?? 'drive';
       return [...(this.others?.values() ?? [])]
         .filter((s) => s.id !== id && !s.archived && (s.project ?? 'drive') === mine && (s.status === 'running' || s.running));
+    }
+
+    /** News of the other chats comes in bursts: the line is drawn once for
+     *  each. */
+    alsoSoon() {
+      this.alsoTimer ??= setTimeout(() => {
+        this.alsoTimer = null;
+        this.paintAlso();
+      }, 120);
     }
 
     /** One fact, two readings. A desk has the room to name them; a phone mast
@@ -7743,6 +7753,7 @@
 
     /** An empty log, and none of what the last one knew about its turns. */
     resetLog() {
+      this.words = null;
       this.logEl.replaceChildren();
       for (const item of this.queuedEl.querySelectorAll('.queued-item')) item.remove();
       this.queuedEl.hidden = true;
@@ -7932,6 +7943,14 @@
         if (event.seq <= this.seen) return;
         this.seen = event.seq;
       }
+      // Words arrive faster than frames, and each one measured the log twice:
+      // live, they gather and are drawn once a frame. Anything else that
+      // happens is drawn after the words that came before it.
+      if (event.type === 'text.delta' && !this.replaying && !this.backfilling && !this.olderTurns?.has(event.turn)) {
+        this.gatherWords(event.turn, event.text);
+        return;
+      }
+      if (!this.backfilling) this.drawWords();
       // A turn above the part drawn so far comes whole when it is scrolled
       // to; news of it now (an undo) has nowhere to go yet, so it waits for
       // the turn (loadEarlier), in case it missed the fetch that brings it.
@@ -8386,6 +8405,33 @@
       const text = (last ? flatten(last) : '').replace(/\s+/g, ' ').trim();
       this.ticker.textContent = text.slice(0, 240);
       this.ticker.hidden = !text;
+    }
+
+    /** A streamed answer's words, held for the next frame (receive). */
+    gatherWords(turn, text) {
+      if (this.words && this.words.turn !== turn) this.drawWords();
+      this.words ??= { turn, text: '' };
+      this.words.text += text ?? '';
+      if (this.wordsFrame || this.wordsTimer) return;
+      const draw = () => this.drawWords();
+      // A page out of sight draws no frames, so there it is the clock.
+      if (document.visibilityState === 'visible') this.wordsFrame = requestAnimationFrame(draw);
+      else this.wordsTimer = setTimeout(draw, 250);
+    }
+
+    drawWords() {
+      if (this.wordsFrame) cancelAnimationFrame(this.wordsFrame);
+      if (this.wordsTimer) clearTimeout(this.wordsTimer);
+      this.wordsFrame = 0;
+      this.wordsTimer = 0;
+      const words = this.words;
+      if (!words) return;
+      this.words = null;
+      const log = this.logEl;
+      const stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+      this.fresh = true;
+      this.delta(words.turn, words.text);
+      if (stuck) log.scrollTop = log.scrollHeight;
     }
 
     delta(turn, text) {

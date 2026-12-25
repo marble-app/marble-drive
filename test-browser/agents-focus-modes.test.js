@@ -216,7 +216,7 @@ test('Active with nothing active stages nothing and lights every card', async ()
   await touch(page, c, 'touched third');
   await touch(page, a, 'touched second');
   await touch(page, b, 'touched first');
-  await until(page, async () => (await columnOrder(page))[0] === b, 'the last-changed chat to rise');
+  await until(page, async () => String(await columnOrder(page)) === String([b, a, c]), 'the last-changed chat to rise');
   assert.deepEqual(await columnOrder(page), [b, a, c]);
 });
 
@@ -239,13 +239,13 @@ test('Active ranks every column by recency, newest at the top', async () => {
   await touch(page, m3, 'finished third');
   await touch(page, m2, 'finished second');
   await touch(page, m1, 'finished first');
-  await until(page, async () => (await columnOrder(page, seeded.folderId))[0] === m1, 'the newest member to lead');
+  await until(page, async () => String(await columnOrder(page, seeded.folderId)) === String([m1, m2, m3]), 'the newest member to lead');
   assert.deepEqual(await columnOrder(page, seeded.folderId), [m1, m2, m3]);
 
   // The one that changes next rises to the top of its group, without anybody
   // dragging it there.
   await touch(page, m3, 'just finished');
-  await until(page, async () => (await columnOrder(page, seeded.folderId))[0] === m3, 'the newest member to rise');
+  await until(page, async () => String(await columnOrder(page, seeded.folderId)) === String([m3, m1, m2]), 'the newest member to rise');
   assert.deepEqual(await columnOrder(page, seeded.folderId), [m3, m1, m2]);
 });
 
