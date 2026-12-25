@@ -216,7 +216,9 @@ do comes back to the drive, and changing the original does not change the copy.
 held whole on a page of parts, and any piece of a chat answer. In an answer the
 selecting is Marble's own (`lib/records/select.js`): drag across things,
 ⌥-click the thing under the pointer and again for what holds it, ⌥↑ and ⌥↓ to go
-wider and back. A drag that starts on a drawing is left to the drawing. ⌘C in an
+wider and back. Whatever can be seen can be held, down to a link or one bar of a
+chart. A drag that starts on a drawing is left to the drawing when the answer has a
+script that could be listening. ⌘C in an
 answer still copies its words. A whole answer or card has its own Share.
 
 **Taking** (`runtime/part-take.js`). Marble's `copy` brings the look and what a

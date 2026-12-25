@@ -52,6 +52,7 @@ const WEATHER = `\`\`\`marble-visual page
 <h1>Rain in Lisbon until Saturday</h1>
 <p class="say">Highs near ten degrees, and dry by the weekend.</p>
 <div class="grid"><div class="card" id="fri"><h3>Friday</h3><p><span id="deg">9</span> degrees</p><button class="pill" id="unit">Show Fahrenheit</button></div><div class="card"><h3>Saturday</h3><p>12 degrees, clear</p></div></div>
+<div class="items"><div class="item"><h3>Umbrella shop</h3><p>Open until <b>nine</b> tonight.</p><nav class="out" data-q="Umbrella shop"></nav></div><div class="item"><h3>Tram museum</h3><p>Indoors all day.</p><nav class="out" data-q="Tram museum"></nav></div></div>
 <div class="ask"><p>Look at next week too?</p><button data-answer="Yes">Yes</button></div>
 <script>document.getElementById('unit').addEventListener('click', () => { document.getElementById('deg').textContent = '48'; });<\/script>
 \`\`\``;
@@ -234,6 +235,28 @@ test('a piece of a chat answer is selected and shared, and so is the whole answe
   const them = await guest(link);
   await part(them.page).getByText('Show Fahrenheit').click();
   await part(them.page).getByText('48').waitFor();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
+
+  // A drag from the words of one card to the words of the next takes both, with
+  // the links the page draws in them; and one of those links can be taken alone.
+  const one = await answer.locator('.item p').first().boundingBox();
+  const two = await answer.locator('.item p').last().boundingBox();
+  await page.mouse.move(one.x + 40, one.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(two.x + 50, two.y + 8, { steps: 10 });
+  await page.mouse.up();
+  await page.locator('marble-part-bar').getByRole('button', { name: 'Share' }).click();
+  await preview(page).getByText('Tram museum').waitFor();
+  assert.equal(await preview(page).locator('.item').count(), 2);
+  assert.equal(await preview(page).getByRole('link', { name: 'Photos' }).count(), 2);
+  await panel(page).getByRole('button', { name: 'Close' }).click();
+  const chip = await answer.getByRole('link', { name: 'Search' }).first().boundingBox();
+  await page.keyboard.down('Alt');
+  await page.mouse.click(chip.x + chip.width / 2, chip.y + chip.height / 2);
+  await page.keyboard.up('Alt');
+  await page.locator('marble-part-bar').getByRole('button', { name: 'Share' }).click();
+  await preview(page).getByText('Search').waitFor();
+  assert.equal(await preview(page).getByText('Umbrella shop').count(), 0);
   await panel(page).getByRole('button', { name: 'Close' }).click();
 
   // The words are still what ⌘C copies.
