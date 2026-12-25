@@ -34,6 +34,16 @@ function hubMachine() {
   }
 }
 
+// The owner's own trial drive, by its name: t-<the drive the hub settings name>.
+function ownTrial() {
+  try {
+    const drive = loadHubSettings(process.env.MARBLE_HUB_ENV)?.HUB_DRIVE;
+    return drive ? `t-${drive.replace(/^t-/, '')}` : null;
+  } catch {
+    return null;
+  }
+}
+
 const FLEET_EVERY = 20_000;
 const LOOK_AWAKE_EVERY = 5 * 60_000;
 // An awake drive's ledger is read this often while a console tab is open.
@@ -54,6 +64,7 @@ export function consoleAllowed(config) {
 export async function createConsole({ config, store, streams = null, ledger = null, log = console, json, readJson, text }) {
   const dir = path.join(store.marbleDir, 'console');
   const self = config.consoleSelf || os.hostname();
+  const trial = config.consoleTrial || ownTrial();
   const listeners = new Set();
   const send = (event, data) => {
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -83,7 +94,7 @@ export async function createConsole({ config, store, streams = null, ledger = nu
   const usage = createUsage({ dir: path.join(dir, 'usage'), sprites, self, selfLedger: ledger, log });
   const workshop = createWorkshop({ src: config.consoleSrc });
   const backups = createBackups({ dir: path.join(dir, 'backups') });
-  const actions = createActions({ sprites, inspector, jobs, workshop, src: config.consoleSrc, self, stateDir: dir });
+  const actions = createActions({ sprites, inspector, jobs, workshop, src: config.consoleSrc, self, trial, stateDir: dir });
   // Every feature from spec to every drive. Triage is the skill's, run when
   // the owner asks; this only keeps the board and places it (features.js).
   const features = createFeatures({ dir, driveDir: path.dirname(store.marbleDir), src: config.consoleSrc, log });
@@ -169,6 +180,7 @@ export async function createConsole({ config, store, streams = null, ledger = nu
       return {
         ...row,
         self: row.name === self,
+        trial: row.name === trial,
         role: row.labels.includes('marble-owner') ? 'owner' : row.labels.some((l) => l === 'marble-tester' || l === 'marble-user') ? 'user' : 'other',
         seen,
         release,
@@ -377,7 +389,7 @@ export async function createConsole({ config, store, streams = null, ledger = nu
       if (a === 'features') {
         if (!b && method === 'GET') {
           if (!fleetAt) await readFleet();
-          const drives = ringDrives({ fleet: await drivesList(), self, selfRelease, home: homeMachine });
+          const drives = ringDrives({ fleet: await drivesList(), self, trial, selfRelease, home: homeMachine });
           return json(res, 200, { ...(await features.view({ drives })), self, mac: onMac, home: homeMachine });
         }
         if (b && method === 'POST' && c === 'correct') {

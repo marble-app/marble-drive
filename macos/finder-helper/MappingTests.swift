@@ -28,13 +28,13 @@ enum MappingTests {
         )
 
         let apostrophe = openTarget(
-            filePath: "\(root)/Bryan's Days/today.mrbl",
+            filePath: "\(root)/Dora's Days/today.mrbl",
             driveRoot: root,
             host: host
         )
         check(
             "spaces encode and apostrophes stay, matching encodeURIComponent",
-            apostrophe == .host("\(host)/a/Bryan's%20Days%2Ftoday"),
+            apostrophe == .host("\(host)/a/Dora's%20Days%2Ftoday"),
             "got \(apostrophe)"
         )
 

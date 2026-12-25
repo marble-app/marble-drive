@@ -172,7 +172,7 @@ export function createMemoryGuard({
   // is left. Amounts, not shares: the host on a sprite sees a 16 GB machine
   // of which about 8 GB is never its to use (the rest of Fly's autoscaled
   // memory), so MemAvailable is the real room left: about 6 GB idle, and
-  // about 0.3 GB when admin-p2 froze. A hog on t-bryan stalled the machine
+  // about 0.3 GB when admin-p2 froze. A hog on t-dora stalled the machine
   // at 6.75 GB (pressure 46% over a minute). In a cgroup of its own the two
   // follow its limits instead: 10% of MemoryMax left, and with pressure, past
   // 90% of MemoryHigh (1536 MB and 1 GB on the PC: about 150 MB and 610 MB).

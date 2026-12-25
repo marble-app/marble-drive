@@ -114,14 +114,14 @@ test('a saved board is placed from git: stops, drives, and what was skipped', as
   });
   const drives = [
     { key: 'mac', name: 'Mac', ring: 'yours', sha: w.shas.notes2 },
-    { key: 't-bryan', name: 't-bryan', ring: 'tb', sha: w.shas.notes1 },
+    { key: 't-dora', name: 't-dora', ring: 'tb', sha: w.shas.notes1 },
     { key: 't-sid', name: 't-sid', ring: 'all', sha: w.shas.base },
     { key: 't-iris', name: 't-iris', ring: 'all', sha: null },
   ];
   const placed = await features.place({ drives });
   const by = (id) => placed.features.find((f) => f.id === id);
   assert.equal(by('share').at, 'push');
-  assert.deepEqual(by('share').on, ['mac', 't-bryan']);
+  assert.deepEqual(by('share').on, ['mac', 't-dora']);
   assert.deepEqual(by('share').skip, ['spec', 'plan'], 'pushed with no spec or plan written');
   assert.deepEqual(by('notes').on, ['mac'], 'every commit, or not there');
   assert.deepEqual(by('notes').skip, ['plan']);
@@ -155,16 +155,16 @@ test('the owner\'s corrections outlive a triage, and a stage holds until evidenc
   await assert.rejects(features.save({ features: [{ id: 'a', name: 'A' }, { id: 'a', name: 'B' }] }), /two features/);
 });
 
-test('drives go in rings: this Mac and the owner\'s sprite, t-bryan, then everyone; admin-p1 is retired', () => {
+test('drives go in rings: this Mac and the owner\'s sprite, t-dora, then everyone; admin-p1 is retired', () => {
   const fleet = [
     { name: 't-sid', role: 'user', release: '20261001T1Z-9800637' },
     { name: 'admin-p1', role: 'owner', release: null },
     { name: 'admin-p2', role: 'owner', release: '20261001T2Z-abcd123' },
-    { name: 't-bryan', role: 'user', release: '20261001T3Z-local-50a1dc8' },
+    { name: 't-dora', role: 'user', release: '20261001T3Z-local-50a1dc8' },
     { name: 't-erin', role: 'user', release: null },
   ];
-  const rings = ringDrives({ fleet, mac: true, selfRelease: '20261001T175204Z-abcd123' });
-  assert.deepEqual(rings.map((d) => [d.key, d.ring]), [['mac', 'yours'], ['admin-p2', 'yours'], ['t-bryan', 'tb'], ['t-erin', 'all'], ['t-sid', 'all']]);
+  const rings = ringDrives({ fleet, trial: 't-dora', mac: true, selfRelease: '20261001T175204Z-abcd123' });
+  assert.deepEqual(rings.map((d) => [d.key, d.ring]), [['mac', 'yours'], ['admin-p2', 'yours'], ['t-dora', 'tb'], ['t-erin', 'all'], ['t-sid', 'all']]);
   assert.equal(rings[0].sha, 'abcd123');
   assert.equal(rings[2].local, true);
   assert.equal(ownRelease('/Users/x/Library/Application Support/Marble Drive/app/releases/20261001T175204Z-abcd123/marble-drive/server/console/index.js'), '20261001T175204Z-abcd123');
@@ -190,6 +190,7 @@ test('the Console reads the board placed on its drives, and corrects only from i
     MARBLE_DRIVE_CONSOLE_SPRITE: fleet.bin,
     MARBLE_DRIVE_CONSOLE_SRC: w.src,
     MARBLE_DRIVE_CONSOLE_SELF: 'mac',
+    MARBLE_DRIVE_CONSOLE_TRIAL: 't-dora',
   });
   const quiet = { log() {}, error() {}, info() {} };
   const drive = await createDrive(config, { log: quiet, agents: false });
@@ -207,7 +208,7 @@ test('the Console reads the board placed on its drives, and corrects only from i
   assert.equal((await fetch(`${base}/console/api/features`)).status, 401, 'behind the gate');
   const empty = await (await call('/console/api/features')).json();
   assert.deepEqual(empty.features, []);
-  assert.ok(empty.drives.some((d) => d.key === 't-bryan' && d.ring === 'tb'));
+  assert.ok(empty.drives.some((d) => d.key === 't-dora' && d.ring === 'tb'));
   assert.ok(!empty.drives.some((d) => d.key === 'admin-p1'), 'the retired sprite is not on the line');
 
   await drive.console.features.save({ features: [{ id: 'share', name: 'Share links', area: 'Sharing', commits: [w.shas.shareA], chats: [{ id: 'aaaaaaaaaaaa' }] }] });

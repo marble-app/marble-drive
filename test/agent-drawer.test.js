@@ -30,8 +30,8 @@ test('an answer is cut to its markup', () => {
 
 test('a fingernail is taken off a drawing, and a ring, a hairline or a limit line are not', () => {
   // The note the drawer made at the end of a deploy, on 7 October.
-  const note = '<style>.pw-note { padding: 8px; border-radius: 6px; background: var(--paper-2); border-left: 3px solid var(--caution); font-size: 12px; }</style><div class="pw-note">Reload t-bryan to see it.</div>';
-  assert.equal(unfingernail(note), '<style>.pw-note { padding: 8px; border-radius: 6px; background: var(--paper-2);  font-size: 12px; }</style><div class="pw-note">Reload t-bryan to see it.</div>');
+  const note = '<style>.pw-note { padding: 8px; border-radius: 6px; background: var(--paper-2); border-left: 3px solid var(--caution); font-size: 12px; }</style><div class="pw-note">Reload t-dora to see it.</div>';
+  assert.equal(unfingernail(note), '<style>.pw-note { padding: 8px; border-radius: 6px; background: var(--paper-2);  font-size: 12px; }</style><div class="pw-note">Reload t-dora to see it.</div>');
   for (const nail of [
     'border-top: 4px solid var(--accent)',
     'border-inline-start: 0.25rem solid red',
@@ -66,7 +66,7 @@ test('a fingernail is kept only when the work is one, and the skill draws a note
     drawer.note(turn, { type: 'tool.call', name: 'Edit', input: { file_path: 'card.css', new_string: step } });
     await drawer.end(turn, 'completed');
   };
-  await run('Deploy to t-bryan', 'padding: 8px');
+  await run('Deploy to t-dora', 'padding: 8px');
   await run('Give the card a left accent', '.card { border-left: 4px solid #2f6f4f; }');
   assert.doesNotMatch(sent[0], /border-left/);
   assert.match(sent[1], /border-left: 3px/);

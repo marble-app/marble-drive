@@ -229,11 +229,11 @@ test('restoring the copy runs the restore tool on it; restoring a checkpoint che
   w.status('running');
   await w.agent();
   const name = w.report().copy.name;
-  w.ask({ id: 'r-1', kind: 'restore', snapshot: name, target: 't-bryan' });
-  w.ask({ id: 'r-2', kind: 'restore', snapshot: '2020-01-01T000000Z', target: 't-bryan' });
+  w.ask({ id: 'r-1', kind: 'restore', snapshot: name, target: 't-dora' });
+  w.ask({ id: 'r-2', kind: 'restore', snapshot: '2020-01-01T000000Z', target: 't-dora' });
   await w.agent();
   const restores = fs.readFileSync(path.join(w.dir, 'restores'), 'utf8').trim().split('\n');
-  assert.deepEqual(restores, [`${fs.realpathSync(w.link)} t-bryan --org marble-drive --yes`]);
+  assert.deepEqual(restores, [`${fs.realpathSync(w.link)} t-dora --org marble-drive --yes`]);
   let r = w.report();
   assert.equal(r.results.find((x) => x.id === 'r-1').state, 'done');
   assert.match(r.results.find((x) => x.id === 'r-2').note, /not 2020/);

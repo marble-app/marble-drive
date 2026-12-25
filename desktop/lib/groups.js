@@ -2,7 +2,7 @@
 // sits in, what the group is called and the colour it wears.
 //
 // A group is the folder two levels down from the drive's top: Acme/Orchard,
-// Research/Marble, Notes and Sketches/Drive and Sharing, or Bryan's Days for a
+// Research/Marble, Notes and Sketches/Drive and Sharing, or Dora's Days for a
 // page one level down. Replayed against the owner's sessions from 16 November
 // to 14 December, two levels kept the most moves inside one group (48%) with
 // the fewest groups open at once (three, four at the 90th percentile), where a

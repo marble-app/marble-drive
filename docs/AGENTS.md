@@ -244,7 +244,7 @@ element that carries its own brief and the Drive runs it
 
 ```html
 <button data-marble-id="go" data-marble-run="Gather what is new about the Acme
-  project from Bryan's Days and update the notes under Progress."
+  project from Dora's Days and update the notes under Progress."
   data-marble-scope="progress" data-marble-on="daily 07:00">Update now</button>
 ```
 
@@ -728,7 +728,7 @@ on neither a login nor a key. It also opens from Agents › Settings, from
 Start here's first row, and from any page that fires `marble:connect-agent`
 (detail `{ agent: 'claude' | 'codex' | 'key' }`) or `marble:connect-claude` on
 the document. Its first view is "Connect an agent": "Agents on this drive run on
-your own Claude or ChatGPT plan. You sign in on their page, so Bryan never
+your own Claude or ChatGPT plan. You sign in on their page, so Dora never
 sees your password." The name is `MARBLE_HOST_OWNER` (`host` in `GET
 /agent/setup`); unset, it says "so nobody else sees your password". Its
 choices are the sign-ins the drive has (`signIns`), and "Use an API key

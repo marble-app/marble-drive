@@ -635,8 +635,8 @@ test('20-backup.sh writes backup.env once, from the hub settings, and never prin
   fs.mkdirSync(path.join(home, '.config/marble-drive'), { recursive: true });
   fs.symlinkSync(RCLONE, path.join(home, '.local/bin/rclone'));
   const r2 = { R2_ACCOUNT_ID: 'acct0123456789abcdef', R2_ACCESS_KEY_ID: 'AKIDexample42', R2_SECRET_ACCESS_KEY: 'SeCrEt-example-9876543210', R2_BUCKET: 'marble-drives' };
-  fs.writeFileSync(path.join(home, '.config/marble-drive/hub-bryan.env'),
-    `HUB_DRIVE=bryan\nHUB_MACHINE=pc\nHUB_PASSPHRASE=the-hubs-own\nHUB_SALT=the-hubs-salt\nR2_ACCOUNT_ID=${r2.R2_ACCOUNT_ID}\nR2_ACCESS_KEY_ID="${r2.R2_ACCESS_KEY_ID}"\nR2_SECRET_ACCESS_KEY=${r2.R2_SECRET_ACCESS_KEY}\nR2_BUCKET=${r2.R2_BUCKET}\n`);
+  fs.writeFileSync(path.join(home, '.config/marble-drive/hub-dora.env'),
+    `HUB_DRIVE=dora\nHUB_MACHINE=pc\nHUB_PASSPHRASE=the-hubs-own\nHUB_SALT=the-hubs-salt\nR2_ACCOUNT_ID=${r2.R2_ACCOUNT_ID}\nR2_ACCESS_KEY_ID="${r2.R2_ACCESS_KEY_ID}"\nR2_SECRET_ACCESS_KEY=${r2.R2_SECRET_ACCESS_KEY}\nR2_BUCKET=${r2.R2_BUCKET}\n`);
   fs.writeFileSync(path.join(root, 'systemctl'), `#!/usr/bin/env bash\necho "$*" >>"${root}/systemctl.log"\n`, { mode: 0o755 });
   const install = (args = [], env = {}) => {
     const r = spawnSync('bash', [path.join(HOST, 'install.d/20-backup.sh'), ...args], {
@@ -694,7 +694,7 @@ test('20-backup.sh writes backup.env once, from the hub settings, and never prin
   // Hub settings without the R2 keys write nothing.
   fs.rmSync(path.join(home, '.local/bin/rclone'));
   fs.symlinkSync(RCLONE, path.join(home, '.local/bin/rclone'));
-  fs.writeFileSync(path.join(home, '.config/marble-drive/hub-bryan.env'), 'HUB_DRIVE=bryan\nR2_BUCKET=marble-drives\n');
+  fs.writeFileSync(path.join(home, '.config/marble-drive/hub-dora.env'), 'HUB_DRIVE=dora\nR2_BUCKET=marble-drives\n');
   const lacking = install();
   assert.equal(lacking.status, 1);
   assert.match(lacking.out, /lacks R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; backups stay off/);

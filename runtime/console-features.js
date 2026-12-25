@@ -12,7 +12,7 @@
 
 (() => {
   const STOPS = [['spec', 'Spec'], ['plan', 'Plan'], ['build', 'Build'], ['commit', 'Commit'], ['push', 'Push']];
-  const RINGS = [['yours', 'Yours'], ['tb', 't-bryan'], ['all', 'Everyone']];
+  const RINGS = [['yours', 'Yours'], ['tb', 'Trial'], ['all', 'Everyone']];
   const TABS = [['lines', 'Lines'], ['drives', 'Drives'], ['chats', 'Chats']];
   const REPO_URL = 'https://github.com/marble-app/marble-drive';
   const WHERE = { spec: 'a spec', plan: 'a plan', build: 'built, not committed', commit: 'committed, not pushed', push: 'pushed, on no drive' };
@@ -127,7 +127,7 @@
 
     const placedChats = (f) => f.chats.map((c) => ({ ...c, ...(F.data.chats[`${c.source}:${c.id}`] ?? { title: c.id }) }));
     const drivesIn = (ring) => (F.data?.drives ?? []).filter((d) => d.ring === ring);
-    const rings = () => RINGS.filter(([r]) => drivesIn(r).length);
+    const rings = () => RINGS.filter(([r]) => drivesIn(r).length).map(([r, label]) => [r, r === 'tb' ? drivesIn(r)[0].name : label]);
     const allDrives = () => F.data?.drives ?? [];
 
     function whereNow(f) {

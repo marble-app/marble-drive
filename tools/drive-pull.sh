@@ -5,14 +5,14 @@
 #   tools/drive-pull.sh [<sprite>] [--org <org>] [--into <dir>]
 #   tools/drive-pull.sh --hub [<drive>] [--into <dir>]
 #
-# <sprite> defaults to admin-p2, --into to this checkout's drive/ (the drive a
+# <sprite> defaults to yours (tools/owner.sh), --into to this checkout's drive/ (the drive a
 # local host serves). One way only: nothing goes back to the sprite, and
 # anything written to the mirror is lost at the next pull. Real edits happen
 # on the drive's home.
 #
 # --hub copies from the hub instead (R2, encrypted; docs/HOSTING.md, "What the
 # hub holds"): the drive as its home last uploaded it, wherever that home is
-# (the PC, the Mac or Fly), with no machine woken. <drive> defaults to bryan;
+# (the PC, the Mac or Fly), with no machine woken. <drive> defaults to yours;
 # the settings are ~/.config/marble-drive/hub-<drive>.env. Reading the hub
 # never writes to it. Only what changed since the last mirror is fetched.
 #
@@ -33,17 +33,18 @@ MARBLE_DIR="${MARBLE_DIR:-$(cd "$REPO/.." && pwd)/marble}"
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
 
-SPRITE=admin-p2 ORG=marble-drive INTO="$REPO/drive" HUB=""
+SPRITE="" ORG=marble-drive INTO="$REPO/drive" HUB=""
 if [[ $# -gt 0 && "$1" != -* ]]; then SPRITE=$1; shift; fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --hub) HUB=bryan; if [[ $# -gt 1 && "$2" != -* ]]; then HUB=$2; shift; fi; shift ;;
+    --hub) if [[ $# -gt 1 && "$2" != -* ]]; then HUB=$2; shift; else HUB="$("$HERE/owner.sh" drive)"; fi; shift ;;
     --org) ORG=$2; shift 2 ;;
     --into) INTO=$2; shift 2 ;;
     -h|--help) usage ;;
     *) echo "drive-pull: unknown option $1"; usage ;;
   esac
 done
+[[ -n $HUB || -n $SPRITE ]] || SPRITE="$("$HERE/owner.sh" sprite)"
 INTO="$(cd "$(dirname "$INTO")" && pwd)/$(basename "$INTO")"
 STAGE="$INTO.pulling"
 say() { printf '==> %s\n' "$*"; }

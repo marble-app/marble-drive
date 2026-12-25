@@ -14,7 +14,7 @@ const balance = { cap: 5, spent: 3.9 };
 const proxy = http.createServer((req, res) => {
   const ok = req.url === '/_credit/balance' && req.headers['x-api-key'] === TOKEN;
   res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
-  res.end(ok ? JSON.stringify({ ...balance, left: Math.max(0, balance.cap - balance.spent), by: 'Bryan' }) : '{}');
+  res.end(ok ? JSON.stringify({ ...balance, left: Math.max(0, balance.cap - balance.spent), by: 'Dora' }) : '{}');
 });
 const proxyBase = await new Promise((resolve) => proxy.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${proxy.address().port}/_credit`)));
 
@@ -61,7 +61,7 @@ async function openSettings(page) {
   return settings;
 }
 
-test('Claude in settings: on Bryan’s starter credit, how much is used, and the two ways off it', async () => {
+test('Claude in settings: on Dora’s starter credit, how much is used, and the two ways off it', async () => {
   balance.spent = 3.9;
   const { page, errors } = await host.newPage();
   const settings = await openSettings(page);
@@ -69,7 +69,7 @@ test('Claude in settings: on Bryan’s starter credit, how much is used, and the
   const line = settings.locator('.claude-credit');
   const way = (value) => settings.locator(`[data-key="claude-auth"] button[data-value="${value}"]`);
   assert.equal(await way('credit').getAttribute('aria-checked'), 'true');
-  assert.equal(await line.locator('.credit-whose').innerText(), 'On Bryan’s starter credit');
+  assert.equal(await line.locator('.credit-whose').innerText(), 'On Dora’s starter credit');
   assert.equal(await line.locator('.credit-used').innerText(), '$3.90 of $5 used');
   assert.equal(await settings.locator('input[name="key-anthropic"]').count(), 0);
   assert.equal(await settings.locator('marble-agent-setup dialog[open]').count(), 0);
@@ -160,7 +160,7 @@ test('under a dollar left, the chat says so once on this drive', async () => {
     const done = () => view.evaluate((el, c) => el.receive({ type: 'turn.completed', turn: `${c}-t1` }), id);
     await done();
     await view.locator('.credit-note').waitFor();
-    assert.equal(await view.locator('.credit-note-text').innerText(), 'Under a dollar of Bryan’s starter credit left.');
+    assert.equal(await view.locator('.credit-note-text').innerText(), 'Under a dollar of Dora’s starter credit left.');
     await view.locator('.credit-note .credit-leave').click();
 
     await make();

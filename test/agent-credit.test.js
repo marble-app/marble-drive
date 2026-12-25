@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
     return res.end('{}');
   }
   res.writeHead(200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ cap: proxy.cap, spent: proxy.spent, left: Math.max(0, proxy.cap - proxy.spent), by: 'Bryan' }));
+  res.end(JSON.stringify({ cap: proxy.cap, spent: proxy.spent, left: Math.max(0, proxy.cap - proxy.spent), by: 'Dora' }));
 });
 const proxyBase = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}/_credit`)));
 
@@ -123,7 +123,7 @@ test('the reader asks with the token, keeps a reading half a minute, and is fres
   const reader = createCreditReader({ url: `${proxyBase}/`, token: TOKEN, now: () => t });
   assert.equal(reader.available, true);
   const first = await reader.read();
-  assert.deepEqual(first, { cap: 5, spent: 3.9, left: 5 - 3.9, by: 'Bryan' });
+  assert.deepEqual(first, { cap: 5, spent: 3.9, left: 5 - 3.9, by: 'Dora' });
   t = 10_000;
   await reader.read();
   assert.equal(proxy.asked.length, 1);
@@ -144,7 +144,7 @@ test('a drive with credit and no key or login is on credit: the default, no key 
   assert.equal(settings.claudeAuth, 'credit');
   assert.equal(settings.defaultProvider, 'claude-credit');
   assert.equal(settings.credit.active, true);
-  assert.equal(settings.credit.by, 'Bryan');
+  assert.equal(settings.credit.by, 'Dora');
   assert.equal(settings.credit.cap, 5);
   assert.equal(settings.credit.spent, 3.9);
   assert.ok(!JSON.stringify(settings).includes(TOKEN), 'the token never reaches a page');

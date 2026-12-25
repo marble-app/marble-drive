@@ -2,7 +2,7 @@
 # The owner's drive on this Mac, under launchd (docs/HOSTING.md, "The owner's
 # drive on the Mac"). Names match server/hub/home-paths.js.
 #
-#   macos/launchd/home.sh install [<name>]   render and start (name: bryan, or t-bryan for the trial)
+#   macos/launchd/home.sh install [<name>]   render and start (your drive unless named; t-<name> is a trial)
 #   macos/launchd/home.sh start|stop|restart [<name>]
 #   macos/launchd/home.sh status|logs|uninstall [<name>]
 #
@@ -13,14 +13,15 @@
 set -u
 emulate -L zsh
 
-name="${2:-bryan}"
 repo="${0:A:h:h:h}"
+name="${2:-}"
+[[ -n $name ]] || name="$("$repo/tools/owner.sh" drive)" || exit 2
 app="$HOME/Library/Application Support/Marble Drive/app"
 label="com.marble.drive.home.$name"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 template="$repo/macos/launchd/com.marble.drive.home.plist.in"
 domain="gui/$(id -u)"
-if [[ $name == bryan ]]; then root="$HOME/Marble Drive"; port=4401; else root="$HOME/Marble Drive ($name)"; port=4402; fi
+if [[ $name == t-* ]]; then root="$HOME/Marble Drive ($name)"; port=4402; else root="$HOME/Marble Drive"; port=4401; fi # t-: a trial drive
 hub_env="$HOME/.config/marble-drive/hub-$name.env"
 log="$HOME/Library/Logs/marble-drive/home-$name.log"
 

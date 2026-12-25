@@ -19,10 +19,11 @@
 set -u
 
 verb="${1:-status}"
-name="${2:-bryan}"
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+name="${2:-}"
+[[ -n $name ]] || name="$("$repo/tools/owner.sh" drive)" || exit 2
 [[ $name =~ ^[a-z0-9-]+$ ]] || { echo "tunnel: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
 tunnel="marble-$name-pc"
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 unit="marble-drive-tunnel-$name.service"
 unit_file="$HOME/.config/systemd/user/$unit"
 template="$repo/linux/systemd/marble-drive-tunnel.service.in"
@@ -31,7 +32,7 @@ config="$cf_dir/marble-$name.yml"
 settings="$HOME/.config/marble-drive/pc-$name.env"
 state="$HOME/.local/state/marble-drive"
 log="$state/tunnel-$name.log"
-if [[ $name == bryan ]]; then port=4401; else port=4402; fi # as home.sh
+if [[ $name == t-* ]]; then port=4402; else port=4401; fi # as home.sh
 port="${MARBLE_TUNNEL_PORT:-$port}" # only for a test, or a host moved off its port
 
 sc() { systemctl --user "$@"; }
@@ -105,16 +106,15 @@ tunnel_id() {
 
 setup() {
   local host="${1:-}"
-  [[ -n $host ]] || { echo "usage: tunnel.sh setup <name> <hostname>   (e.g. setup bryan pc-bryan.marbledrive.app)" >&2; return 2; }
+  [[ -n $host ]] || { echo "usage: tunnel.sh setup <name> <hostname>   (e.g. setup ana pc-ana.marbledrive.app)" >&2; return 2; }
   # A name the front door Worker routes must keep its DNS: pointing it at this
-  # tunnel would skip the Worker (and every drive behind that name). A route
-  # commented out in wrangler.toml counts too: the front door takes that name
-  # back when it is switched on again. `direct` is the one way to put the
-  # drive's own name on this tunnel.
+  # tunnel would skip the Worker (and every drive behind that name). The
+  # drive's own name counts even with no route of its own: the front door may
+  # take it back. `direct` is the one way to put that name on this tunnel.
   local routed
   routed="$(sed -n 's#.*pattern *= *"\([^"/]*\)/\*".*#\1#p' "$repo/worker/wrangler.toml" 2>/dev/null)"
   [[ -n $routed ]] || { echo "tunnel: cannot read the Worker's routes in $repo/worker/wrangler.toml" >&2; return 1; }
-  if grep -qxF -- "$host" <<<"$routed"; then
+  if [[ $host == "$name.marbledrive.app" ]] || grep -qxF -- "$host" <<<"$routed"; then
     echo "tunnel: refusing: $host is routed through the front door Worker (worker/wrangler.toml); use pc-$name.marbledrive.app" >&2
     return 2
   fi

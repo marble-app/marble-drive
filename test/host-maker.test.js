@@ -73,7 +73,7 @@ test('a new drive: a port, its settings file, its service, its check, and the re
   assert.equal(env.MARBLE_DRIVE_SECRET, `01${'f'.repeat(62)}`);
   assert.equal(env.MARBLE_DOOR_KEYS, 'k1:AAAA k2:BBBB');
   assert.equal(env.MARBLE_DOOR_OWNER, 'acct_1');
-  assert.equal(env.MARBLE_HOST_OWNER, 'Bryan');
+  assert.equal(env.MARBLE_HOST_OWNER, 'Dora');
   assert.deepEqual((await r.registry.events()).map((e) => e.kind), ['made']);
 });
 

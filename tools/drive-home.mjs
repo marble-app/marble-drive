@@ -2,9 +2,9 @@
 // Move a drive's home between this machine (the owner's Mac or PC) and its
 // sprite (docs/HOSTING.md, "A drive at home on the Mac or the PC").
 //
-//   node tools/drive-home.mjs to <here|fly> [--drive bryan] [--sprite admin-p2] [--now]
-//   node tools/drive-home.mjs lease-to <here|fly> [--drive bryan] [--sprite admin-p2]
-//   node tools/drive-home.mjs rescue-to <here|fly> --from <mac|pc> [--drive bryan] [--sprite admin-p2]
+//   node tools/drive-home.mjs to <here|fly> [--drive <name>] [--sprite <name>] [--now]
+//   node tools/drive-home.mjs lease-to <here|fly> [--drive <name>] [--sprite <name>]
+//   node tools/drive-home.mjs rescue-to <here|fly> --from <mac|pc> [--drive <name>] [--sprite <name>]
 //
 // <here> is this machine's name in the hub, its HUB_MACHINE: mac on the Mac,
 // pc on the PC. Runs on that machine; the Mac and the PC never move a drive
@@ -27,7 +27,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { createLeaseClient } from '../server/hub/lease-client.js';
-import { homePaths } from '../server/hub/home-paths.js';
+import { homePaths, isTrial, ownDrive, ownerSprite } from '../server/hub/home-paths.js';
 import { leaseTo, moveHome, rescueTo } from '../server/hub/move.js';
 import { holdPath, loadHubSettings, MACHINES } from '../server/hub/settings.js';
 
@@ -40,13 +40,21 @@ const flag = (name, fallback) => {
 const [command, to] = args;
 const dead = flag('from', null);
 if (!['to', 'lease-to', 'rescue-to'].includes(command) || !MACHINES.includes(to) || (command === 'rescue-to' && !MACHINES.includes(dead))) {
-  console.error('usage: node tools/drive-home.mjs to <mac|pc|fly> [--drive bryan] [--sprite admin-p2] [--now]');
-  console.error('       node tools/drive-home.mjs lease-to <mac|pc|fly> [--drive bryan] [--sprite admin-p2]');
-  console.error('       node tools/drive-home.mjs rescue-to <mac|pc|fly> --from <mac|pc> [--drive bryan] [--sprite admin-p2]');
+  console.error('usage: node tools/drive-home.mjs to <mac|pc|fly> [--drive <name>] [--sprite <name>] [--now]');
+  console.error('       node tools/drive-home.mjs lease-to <mac|pc|fly> [--drive <name>] [--sprite <name>]');
+  console.error('       node tools/drive-home.mjs rescue-to <mac|pc|fly> --from <mac|pc> [--drive <name>] [--sprite <name>]');
   process.exit(2);
 }
-const drive = flag('drive', 'bryan');
-const sprite = flag('sprite', drive === 'bryan' ? 'admin-p2' : drive);
+const drive = flag('drive', ownDrive());
+if (!drive) {
+  console.error('drive-home: say which drive: --drive <name>');
+  process.exit(2);
+}
+const sprite = flag('sprite', isTrial(drive) ? drive : ownerSprite());
+if (!sprite) {
+  console.error('drive-home: say which sprite: --sprite <name>, or put its name in ~/.config/marble-drive/owner-sprite');
+  process.exit(2);
+}
 const local = homePaths(drive);
 let settings;
 try {

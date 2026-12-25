@@ -17,7 +17,7 @@
 # marble-guest-remove@.service; /var/lib/marble-backup; and /etc/marble-backup
 # (root, 700) with, only when it is missing, backup.env (600): R2_ACCOUNT_ID,
 # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET from the owner's hub
-# settings ($OWNER_HOME/.config/marble-drive/hub-bryan.env), and a new
+# settings ($OWNER_HOME/.config/marble-drive/hub-<drive>.env), and a new
 # GUEST_BACKUP_PASSPHRASE and GUEST_BACKUP_SALT, the backups' own. Nothing it
 # prints holds a secret. Last, the hourly timer is enabled and started.
 #
@@ -87,7 +87,10 @@ install -d -m 700 "${OWN[@]}" "$CONF"
 env_file="$CONF/backup.env"
 made=0
 if [[ ! -e $env_file ]]; then
-  hub="$OWNER_FILES/.config/marble-drive/hub-bryan.env"
+  hub="$OWNER_FILES/.config/marble-drive/hub-<drive>.env"
+  for file in "$OWNER_FILES"/.config/marble-drive/hub-*.env; do # the owner's drive, not a trial's
+    [[ ! -e $file || ${file##*/} == hub-t-* ]] || { hub="$file"; break; }
+  done
   [[ -r $hub ]] || die "the R2 settings come from $hub, which cannot be read; backups stay off until it can, then run install.sh again"
   # KEY=value, by server/hub/settings.js's rules, and only the four R2 keys.
   declare -A r2=()

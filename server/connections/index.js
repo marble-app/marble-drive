@@ -459,7 +459,7 @@ export function createConnections({ store, file, fetch: fetchFn = fetch, log = c
     const patch = { account };
     if (connection.autoLabel) {
       const kind = kindOf(connection.kind);
-      // `Acme · bryan` (a Slack workspace and who) names it by the workspace.
+      // `Acme · dora` (a Slack workspace and who) names it by the workspace.
       const short = account.split(' · ')[0];
       patch.label = clean(`${kind?.id === 'custom' ? connection.label : kind?.name ?? connection.kind} · ${short}`, LABEL_MAX);
       patch.name = serverName(patch.label, new Set((await list()).filter((c) => c.id !== connection.id).map((c) => c.name)));

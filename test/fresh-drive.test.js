@@ -28,7 +28,7 @@ test('the seeded Start here, Drive, Agents, Projects, Design System and Design D
   for (const doc of ['start-here', 'drive', 'Agents', 'Projects', 'System/Design System', "System/Design Don'ts"]) {
     const source = await drive.store.read(doc);
     assert.ok(source, `${doc} was seeded`);
-    assert.doesNotMatch(source, /Bryan/, `${doc} names the owner`);
+    assert.doesNotMatch(source, /Dora/, `${doc} names the owner`);
   }
   assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/drive/settings`)).json(), { realms: {}, latest: null });
 });

@@ -56,7 +56,7 @@ export async function consoleWorld({ fleet: fleetState = {}, pc: withPc = false 
   const older = shas[1];
   const probes = {
     'admin-p1': probe('admin-p1', { release: release(head), history: [release(older, '20260923T100000Z'), release(head)], claudeAuth: 'login', claudeLogin: true, keys: [], working: true, health: { ok: true, streams: 3 }, documents: 124, driveBytes: 2_400_000_000 }),
-    't-bryan': probe('t-bryan', { release: `20260924T051651Z-local-${head.slice(0, 7)}`, history: [release(older), `20260924T051651Z-local-${head.slice(0, 7)}`] }),
+    't-dora': probe('t-dora', { release: `20260924T051651Z-local-${head.slice(0, 7)}`, history: [release(older), `20260924T051651Z-local-${head.slice(0, 7)}`] }),
     't-iris': probe('t-iris', { release: release(head), claudeAuth: 'login', claudeLogin: true, keys: [] }),
     't-sid': probe('t-sid', { release: release(older, '20260923T100000Z'), claudeAuth: 'login', claudeLogin: false, keys: [] }),
     't-silas': probe('t-silas', { release: release(head), health: { ok: true, streams: 4 } }),
@@ -81,6 +81,7 @@ export async function consoleWorld({ fleet: fleetState = {}, pc: withPc = false 
       MARBLE_DRIVE_CONSOLE_SPRITE: fleet.bin,
       MARBLE_DRIVE_CONSOLE_SRC: src,
       MARBLE_DRIVE_CONSOLE_SELF: 'admin-p1',
+      MARBLE_DRIVE_CONSOLE_TRIAL: 't-dora',
       ...(pc ? {
         MARBLE_DRIVE_CONSOLE_HOST_ENV: pc.files.hostEnv,
         MARBLE_DRIVE_CONSOLE_DOOR_ENV: pc.files.doorEnv,

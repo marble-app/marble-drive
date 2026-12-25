@@ -90,7 +90,7 @@ final class DriveSession {
 
     // MARK: signing in and out
 
-    /// "pc-bryan.marbledrive.app", "https://…" or "192.168.1.20:4401" all work.
+    /// "pc-dora.marbledrive.app", "https://…" or "192.168.1.20:4401" all work.
     static func origin(from typed: String) -> URL? {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return nil }

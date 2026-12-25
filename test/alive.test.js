@@ -47,7 +47,7 @@ test('daily is due once its hour has passed and nothing ran since; every N hours
 test('the host runs a due trigger on its document and element, once, and holds a paused one', async () => {
   let t = AT_730;
   let source = `<section data-marble-id="s">…</section>
-    <button data-marble-id="go" data-marble-run="Gather the Acme notes from Bryan's Days/today" data-marble-scope="s" data-marble-on="every 6h">Update now</button>`;
+    <button data-marble-id="go" data-marble-run="Gather the Acme notes from Dora's Days/today" data-marble-scope="s" data-marble-on="every 6h">Update now</button>`;
   const store = {
     list: async () => [{ kind: 'doc', path: 'Acme/Notes', modified: source.length }, { kind: 'folder', path: 'Acme' }],
     read: async () => source,
@@ -75,7 +75,7 @@ test('the host runs a due trigger on its document and element, once, and holds a
   assert.deepEqual(started[0].selection, ['s']);
   assert.equal(started[0].title, runTitle('Acme/Notes', 'go'));
   assert.match(started[0].prompt, /scheduled run \(every 6h\)/);
-  assert.match(started[0].prompt, /Gather the Acme notes from Bryan's Days\/today/);
+  assert.match(started[0].prompt, /Gather the Acme notes from Dora's Days\/today/);
   t += HOUR;
   assert.deepEqual(await alive.check(), [], 'ran an hour ago');
   t += 6 * HOUR;

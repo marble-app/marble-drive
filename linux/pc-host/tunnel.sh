@@ -86,7 +86,9 @@ setup() {
   local routed
   routed="$(sed -n 's#.*pattern *= *"\([^"/*]*\)/\*".*#\1#p' "$repo/worker/wrangler.toml" 2>/dev/null)"
   [[ -n $routed ]] || { echo "tunnel: cannot read the Worker's routes in $repo/worker/wrangler.toml" >&2; return 1; }
-  if grep -qxF -- "$host" <<<"$routed"; then
+  # A drive's own name is the front door's too, listed there or not; a machine's
+  # tunnel says pc- first.
+  if [[ $host != pc-* ]] || grep -qxF -- "$host" <<<"$routed"; then
     echo "tunnel: refusing: $host is routed through the front door Worker (worker/wrangler.toml)" >&2
     return 2
   fi

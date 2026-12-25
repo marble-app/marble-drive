@@ -28,7 +28,7 @@ const PROVISION = `#!/usr/bin/env bash
 echo "$(basename "$(dirname "$(dirname "$0")")") provision $*" >> "$FAKE_TOOL_LOG"
 if [[ $1 == --remove ]]; then read -r typed; echo "typed $typed" >> "$FAKE_TOOL_LOG"; exit 0; fi
 for a in "$@"; do [[ -f "$a" ]] && echo "key file holds $(cat "$a")" >> "$FAKE_TOOL_LOG"; done
-echo "  https://t-new-b3fwm.sprites.app"
+echo "  https://t-new-x1y2z.sprites.app"
 echo "  passphrase: Zq8TopSecretPass"
 `;
 
@@ -51,7 +51,7 @@ async function world(fleetState = {}, envExtra = {}) {
   const sha = git(md, 'rev-parse', 'HEAD');
 
   const fleet = await fakeFleet({
-    probe: Object.fromEntries(['admin-p1', 't-bryan', 't-iris', 't-petra', 't-sid', 't-silas'].map((n) => [n, probe(n)])),
+    probe: Object.fromEntries(['admin-p1', 't-dora', 't-iris', 't-petra', 't-sid', 't-silas'].map((n) => [n, probe(n)])),
     ...fleetState,
   });
   const toolLog = path.join(root, 'tools.log');
@@ -91,9 +91,9 @@ test('deploying main runs the deploy script from a checkout of main itself', asy
 
 test('the workshop copy is deployed from the workshop checkout, --local', async () => {
   const w = await world();
-  const done = await settle(w.jobs, await w.actions.deploy('t-bryan', { source: 'workshop' }));
+  const done = await settle(w.jobs, await w.actions.deploy('t-dora', { source: 'workshop' }));
   assert.equal(done.state, 'done');
-  assert.deepEqual(await w.tools(), ['marble-drive t-bryan --local']);
+  assert.deepEqual(await w.tools(), ['marble-drive t-dora --local']);
 });
 
 test('a stuck checkpoint store is retried without one, remembered, and said', async () => {
@@ -110,13 +110,13 @@ test('a stuck checkpoint store is retried without one, remembered, and said', as
   assert.deepEqual(again.stuck(), []);
 });
 
-test('shipping goes to t-bryan first, the other users, then admin-p1, and carries on past a failure', async () => {
+test('shipping goes to t-dora first, the other users, then admin-p1, and carries on past a failure', async () => {
   const w = await world({}, { FAKE_FAIL: 't-sid' });
-  assert.deepEqual(await w.actions.shipTargets(), ['t-bryan', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
+  assert.deepEqual(await w.actions.shipTargets(), ['t-dora', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
   const done = await settle(w.jobs, await w.actions.ship());
   assert.equal(done.state, 'failed');
   assert.match(done.error, /t-sid did not take/);
-  assert.deepEqual((await w.tools()).map((l) => l.split(' ')[1]), ['t-bryan', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
+  assert.deepEqual((await w.tools()).map((l) => l.split(' ')[1]), ['t-dora', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
   await assert.rejects(w.actions.deploy('t-sid').then(() => w.actions.ship()), /busy/);
 });
 
@@ -127,7 +127,7 @@ test('the plan says what a ship would be before it is one', async () => {
   assert.equal(plan.sha, w.sha);
   assert.equal(plan.marble, '@bdhmin/marble@0.2.1');
   assert.equal(plan.claude, '2.1.281');
-  assert.deepEqual(plan.targets, ['t-bryan', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
+  assert.deepEqual(plan.targets, ['t-dora', 't-iris', 't-petra', 't-sid', 't-silas', 'admin-p1']);
 });
 
 const ENV = '# t-sid\nMARBLE_DRIVE_SECRET=hushhush-sid\nMARBLE_DRIVE_AGENT_PROVIDER=claude-api\n';

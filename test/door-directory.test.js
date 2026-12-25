@@ -267,7 +267,7 @@ test('credit: a token is kept only as its hash, with the default cap and nothing
 
 test('credit: an invite can carry its own amount, and the drive it makes is minted with it', async () => {
   const d = dir();
-  const owner = (await d.call('POST', '/identity', { ...bob, name: 'Bryan Min', invite: await invite(d, { owner: true }) })).data.account;
+  const owner = (await d.call('POST', '/identity', { ...bob, name: 'Dora Lane', invite: await invite(d, { owner: true }) })).data.account;
   assert.equal(owner.role, 'owner');
   const code = await invite(d, { credit: 12.5 });
   assert.equal((await d.call('GET', '/invites')).data.invites.find((i) => !i.owner).credit, 12.5);
@@ -275,7 +275,7 @@ test('credit: an invite can carry its own amount, and the drive it makes is mint
   assert.equal((await d.call('POST', '/drive', { account: a.id, name: 'ana' })).status, 200);
   const minted = (await d.call('POST', '/credit/ana/token', {})).data.credit;
   assert.equal(minted.cap, 12.5);
-  assert.equal(minted.by, 'Bryan', 'the owner first name');
+  assert.equal(minted.by, 'Dora', 'the owner first name');
   // An explicit cap wins, and a second mint keeps the cap it had.
   assert.equal((await d.call('POST', '/credit/ana/token', { cap: 3 })).data.credit.cap, 3);
   assert.equal((await d.call('POST', '/credit/ana/token', {})).data.credit.cap, 3);
@@ -300,8 +300,8 @@ test('credit: spends add up exactly, even when they land together, and a reset s
   assert.equal(after.requests, 20);
   const usedUp = (await d.call('GET', '/log')).data.lines.filter((l) => l.kind === 'credit-used-up');
   assert.equal(usedUp.length, 1, 'said once, when it ran out');
-  const reset = (await d.call('POST', '/credit/ana', { reset: true, by: 'Bryan' })).data.credit;
+  const reset = (await d.call('POST', '/credit/ana', { reset: true, by: 'Dora' })).data.credit;
   assert.equal(reset.spent, 0);
-  assert.equal(reset.by, 'Bryan');
+  assert.equal(reset.by, 'Dora');
   assert.equal((await d.call('GET', '/credit')).data.drives.length, 1);
 });

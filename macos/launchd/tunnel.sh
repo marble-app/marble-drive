@@ -19,10 +19,11 @@ emulate -L zsh
 setopt extended_glob
 
 verb="${1:-status}"
-name="${2:-bryan}"
+repo="${0:A:h:h:h}"
+name="${2:-}"
+[[ -n $name ]] || name="$("$repo/tools/owner.sh" drive)" || exit 2
 [[ $name == [a-z0-9-]## ]] || { print -u2 "tunnel: a drive name is lowercase letters, digits and dashes"; exit 2 }
 tunnel="marble-$name-mac"
-repo="${0:A:h:h:h}"
 label="com.marble.drive.tunnel.$name"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 template="$repo/macos/launchd/com.marble.drive.tunnel.plist.in"
@@ -31,7 +32,7 @@ cf_dir="$HOME/.cloudflared"
 config="$cf_dir/marble-$name.yml"
 settings="$HOME/.config/marble-drive/mac-$name.env"
 log="$HOME/Library/Logs/marble-drive/tunnel-$name.log"
-if [[ $name == bryan ]]; then port=4401; else port=4402; fi # as home.sh
+if [[ $name == t-* ]]; then port=4402; else port=4401; fi # as home.sh
 port="${MARBLE_TUNNEL_PORT:-$port}" # only for a test, or a host moved off its port
 
 loaded() { launchctl print "$domain/$label" >/dev/null 2>&1 }
@@ -100,13 +101,13 @@ hostname_of() { awk '/^[[:space:]]*-[[:space:]]*hostname:/{print $NF; exit}' "$c
 
 setup() {
   local host="${1:-}"
-  [[ -n $host ]] || { print -u2 "usage: tunnel.sh setup <name> <hostname>   (e.g. setup bryan mac-bryan.marbledrive.app)"; return 2 }
+  [[ -n $host ]] || { print -u2 "usage: tunnel.sh setup <name> <hostname>   (e.g. setup ana mac-ana.marbledrive.app)"; return 2 }
   # A name the front door Worker routes must keep its DNS: pointing it at this
   # tunnel would skip the Worker (and every drive behind that name).
   local routed
   routed=(${(f)"$(sed -n 's#.*pattern *= *"\([^"/]*\)/\*".*#\1#p' "$repo/worker/wrangler.toml" 2>/dev/null)"})
   (( ${#routed} )) || { print -u2 "tunnel: cannot read the Worker's routes in $repo/worker/wrangler.toml"; return 1 }
-  (( ${routed[(Ie)$host]} )) && { print -u2 "tunnel: refusing: $host is routed through the front door Worker (worker/wrangler.toml); use mac-$name.marbledrive.app"; return 2 }
+  [[ $host == "$name.marbledrive.app" ]] || (( ${routed[(Ie)$host]} )) && { print -u2 "tunnel: refusing: $host is routed through the front door Worker (worker/wrangler.toml); use mac-$name.marbledrive.app"; return 2 }
   [[ $host == [a-z0-9-]##.marbledrive.app ]] || { print -u2 "tunnel: the tunnel's name must be one label under marbledrive.app (e.g. mac-$name.marbledrive.app)"; return 2 }
   need_cloudflared || return 1
   [[ -f $cf_dir/cert.pem ]] || {

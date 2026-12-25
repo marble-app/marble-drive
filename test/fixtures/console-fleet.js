@@ -14,7 +14,7 @@ export const sprite = (name, { status = 'warm', labels = ['marble-tester'], auth
   id: `sprite-${name}`,
   name,
   status,
-  url: `https://${name}-b3fwm.sprites.app`,
+  url: `https://${name}-x1y2z.sprites.app`,
   url_settings: { auth },
   labels,
   organization: 'marble-drive',
@@ -25,7 +25,7 @@ export const sprite = (name, { status = 'warm', labels = ['marble-tester'], auth
 
 export const FLEET = () => [
   sprite('admin-p1', { status: 'running', labels: ['marble-owner'], auth: 'sprite', ranAgo: 5 }),
-  sprite('t-bryan', { sleptAgo: 30 }),
+  sprite('t-dora', { sleptAgo: 30 }),
   sprite('t-iris', { sleptAgo: 180 }),
   sprite('t-petra', { sleptAgo: 60 * 26 }),
   sprite('t-sid', { status: 'running', ranAgo: 2 }),

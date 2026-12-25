@@ -129,23 +129,23 @@ test('counts that do not match after download hand the lease back', async () => 
 
 test('where each drive lives on the Mac', () => {
   const mac = (name) => homePaths(name, { home: '/Users/b', platform: 'darwin' });
-  assert.deepEqual(mac('bryan'), {
+  assert.deepEqual(mac('dora'), {
     root: '/Users/b/Marble Drive',
-    hubEnv: '/Users/b/.config/marble-drive/hub-bryan.env',
+    hubEnv: '/Users/b/.config/marble-drive/hub-dora.env',
     port: 4401,
-    label: 'com.marble.drive.home.bryan',
+    label: 'com.marble.drive.home.dora',
     app: '/Users/b/Library/Application Support/Marble Drive/app',
   });
-  assert.equal(mac('t-bryan').root, '/Users/b/Marble Drive (t-bryan)');
-  assert.equal(mac('t-bryan').port, 4402);
+  assert.equal(mac('t-dora').root, '/Users/b/Marble Drive (t-dora)');
+  assert.equal(mac('t-dora').port, 4402);
 });
 
 test('and on the PC (Linux under WSL2)', () => {
-  assert.deepEqual(homePaths('bryan', { home: '/home/b', platform: 'linux' }), {
+  assert.deepEqual(homePaths('dora', { home: '/home/b', platform: 'linux' }), {
     root: '/home/b/Marble Drive',
-    hubEnv: '/home/b/.config/marble-drive/hub-bryan.env',
+    hubEnv: '/home/b/.config/marble-drive/hub-dora.env',
     port: 4401,
-    label: 'marble-drive-home-bryan',
+    label: 'marble-drive-home-dora',
     app: '/home/b/.local/share/marble-drive/app',
   });
 });
@@ -428,11 +428,11 @@ test('lease-to moves nothing when the other side cannot be held', async () => {
 test('lease-to: a failed hold names the hold file when the side knows it', async () => {
   const log = [];
   const client = lease({ home: 'mac', epoch: 1 });
-  const mac = side('mac', log, { holdFile: '/Users/b/.config/marble-drive/hold-bryan', health: async () => ({ ok: true, standby: true }), hold: async () => boom() });
+  const mac = side('mac', log, { holdFile: '/Users/b/.config/marble-drive/hold-dora', health: async () => ({ ok: true, standby: true }), hold: async () => boom() });
   const result = await leaseTo({ to: 'fly', sides: { mac, fly: side('fly', log) }, client, log: () => {} });
   assert.deepEqual([result.ok, result.step], [false, 'hold']);
   assert.match(result.why, /mac could not be held \(boom\)/);
-  assert.match(result.why, /a hold file may have been left on mac \(\/Users\/b\/\.config\/marble-drive\/hold-bryan\)/);
+  assert.match(result.why, /a hold file may have been left on mac \(\/Users\/b\/\.config\/marble-drive\/hold-dora\)/);
 });
 
 test('lease-to refuses when the side the lease names cannot be read: nothing changes', async () => {

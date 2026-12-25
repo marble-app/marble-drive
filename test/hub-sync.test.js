@@ -31,7 +31,7 @@ async function tree(root) {
 async function fixture() {
   const root = await tmp('drive');
   await put(root, 'notes.mrbl', '<html>notes</html>');
-  await put(root, "Bryan's Days/Café — today.mrbl", '<html>day</html>');
+  await put(root, "Dora's Days/Café — today.mrbl", '<html>day</html>');
   await put(root, "Design Don'ts.mrbl", '<html>donts</html>');
   await put(root, '.marble/notes.history.jsonl', '{"v":1}\n');
   await put(root, '.marble/agents/host.lock', '12345\n');
@@ -41,7 +41,7 @@ async function fixture() {
 }
 async function settings() {
   return {
-    HUB_DRIVE: 'bryan', HUB_MACHINE: 'mac', HUB_PASSPHRASE: 'correct horse', HUB_SALT: 'battery staple',
+    HUB_DRIVE: 'dora', HUB_MACHINE: 'mac', HUB_PASSPHRASE: 'correct horse', HUB_SALT: 'battery staple',
     HUB_BACKEND: 'local', HUB_LOCAL_DIR: await tmp('hub'), LEASE_URL: 'https://l', LEASE_TOKEN: 't',
   };
 }
@@ -92,7 +92,7 @@ test('an upload still arriving is left out, and one in an older file list is nei
 
 test('on R2 a file set aside is copied in parts, so a big one answers within PATIENCE', async () => {
   const run = async () => ({ stdout: 'obscured\n' });
-  const s = { HUB_DRIVE: 'bryan', HUB_BACKEND: 'r2', R2_BUCKET: 'b', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', HUB_PASSPHRASE: 'p', HUB_SALT: 'q' };
+  const s = { HUB_DRIVE: 'dora', HUB_BACKEND: 'r2', R2_BUCKET: 'b', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', HUB_PASSPHRASE: 'p', HUB_SALT: 'q' };
   const env = await rcloneEnv(s, run);
   assert.equal(env.RCLONE_CONFIG_HUBRAW_TYPE, 's3');
   assert.equal(env.RCLONE_CONFIG_HUBRAW_COPY_CUTOFF, '64Mi');
@@ -141,7 +141,7 @@ test('round trip keeps odd names, and leaves the excluded files out', needsRclon
   assert.equal(back.matches, true);
   assert.deepEqual(await tree(other), {
     'notes.mrbl': '<html>notes</html>',
-    "Bryan's Days/Café — today.mrbl": '<html>day</html>',
+    "Dora's Days/Café — today.mrbl": '<html>day</html>',
     "Design Don'ts.mrbl": '<html>donts</html>',
     '.marble/notes.history.jsonl': '{"v":1}\n',
   });
@@ -150,9 +150,9 @@ test('round trip keeps odd names, and leaves the excluded files out', needsRclon
 test('the hub holds no readable names or contents', needsRclone, async () => {
   const s = await settings();
   await up({ root: await fixture(), settings: s, epoch: 0 });
-  const raw = await tree(path.join(s.HUB_LOCAL_DIR, 'bryan', 'data'));
+  const raw = await tree(path.join(s.HUB_LOCAL_DIR, 'dora', 'data'));
   const text = JSON.stringify(raw);
-  for (const secret of ['Bryan', 'notes', 'Café', '<html>']) assert.ok(!text.includes(secret), `hub shows "${secret}"`);
+  for (const secret of ['Dora', 'notes', 'Café', '<html>']) assert.ok(!text.includes(secret), `hub shows "${secret}"`);
 });
 
 test('a download keeps what the other machine left out, and sets aside what it replaces', needsRclone, async () => {
@@ -211,9 +211,9 @@ test('trashPrefix names the encrypted folder the trash lands in', needsRclone, a
   await fsp.rm(path.join(root, "Design Don'ts.mrbl"));
   await up({ root, settings: s, epoch: 0 });
   const prefix = await trashPrefix({ settings: s });
-  assert.match(prefix, /^bryan\/data\/[a-z0-9]+\/$/);
+  assert.match(prefix, /^dora\/data\/[a-z0-9]+\/$/);
   const [, , folder] = prefix.split('/');
-  const inside = await fsp.readdir(path.join(s.HUB_LOCAL_DIR, 'bryan', 'data', folder));
+  const inside = await fsp.readdir(path.join(s.HUB_LOCAL_DIR, 'dora', 'data', folder));
   assert.equal(inside.length, 1); // the one upload stamp
 });
 
@@ -239,7 +239,7 @@ test('a passphrase that starts with a dash round-trips through rclone', needsRcl
 // R2 (rclone's s3 backend) answers `cat` of a missing object with exit 0 and
 // no output, where the local backend errors. Seen on the first real bucket.
 test('an empty answer from the hub means no upload yet, as R2 gives it', async () => {
-  const settings = { HUB_DRIVE: 'bryan', HUB_BACKEND: 'local', HUB_LOCAL_DIR: '/x' };
+  const settings = { HUB_DRIVE: 'dora', HUB_BACKEND: 'local', HUB_LOCAL_DIR: '/x' };
   assert.equal(await readState({ settings, env: {}, run: async () => ({ stdout: '', stderr: '' }) }), null);
   assert.equal(await readState({ settings, env: {}, run: async () => ({ stdout: ' \n', stderr: '' }) }), null);
   assert.deepEqual(await readState({ settings, env: {}, run: async () => ({ stdout: '{"seq":3}', stderr: '' }) }), { seq: 3 });
@@ -269,7 +269,7 @@ test('scan also lists each file with its size and mtime', async () => {
   const root = await fixture();
   await fsp.utimes(path.join(root, 'notes.mrbl'), 1_700_000_000.25, 1_700_000_000.25);
   const { byPath } = await scan(root);
-  assert.deepEqual(Object.keys(byPath).sort(), [".marble/notes.history.jsonl", "Bryan's Days/Café — today.mrbl", "Design Don'ts.mrbl", 'notes.mrbl']);
+  assert.deepEqual(Object.keys(byPath).sort(), [".marble/notes.history.jsonl", "Design Don'ts.mrbl", "Dora's Days/Café — today.mrbl", 'notes.mrbl']);
   assert.deepEqual(byPath['notes.mrbl'], [18, 1_700_000_000_250]);
 });
 

@@ -63,7 +63,7 @@ owner adds passkeys on the drive's **Passkeys** page (`/gate/passkeys`, under
 Settings › Sign-in), and the gate then offers **Sign in with a passkey** above
 the passphrase: Face ID or Touch ID with iCloud Keychain, Google Password
 Manager, Windows Hello or a security key. A passkey belongs to the address it
-was made at (`bryan.marbledrive.app`, or `localhost` at the desk); browsers
+was made at (`dora.marbledrive.app`, or `localhost` at the desk); browsers
 will not make one at an IP address or over plain http elsewhere. Under the
 edge, one drive answers at three addresses: `<name>.marbledrive.app` through
 the edge, and `pc-<name>` and `mac-<name>` through each machine's own tunnel.

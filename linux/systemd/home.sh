@@ -3,7 +3,7 @@
 # (docs/HOSTING.md, "A drive at home on the Mac or the PC"). The PC's
 # counterpart of macos/launchd/home.sh; names match server/hub/home-paths.js.
 #
-#   linux/systemd/home.sh install [<name>]   render and start (name: bryan, or t-bryan for a trial)
+#   linux/systemd/home.sh install [<name>]   render and start (your drive unless named; t-<name> is a trial)
 #   linux/systemd/home.sh start|stop|restart [<name>]
 #   linux/systemd/home.sh status|logs|uninstall [<name>]
 #
@@ -15,15 +15,16 @@
 
 set -u
 
-name="${2:-bryan}"
-[[ $name =~ ^[a-z0-9-]+$ ]] || { echo "home: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+name="${2:-}"
+[[ -n $name ]] || name="$("$repo/tools/owner.sh" drive)" || exit 2
+[[ $name =~ ^[a-z0-9-]+$ ]] || { echo "home: a drive name is lowercase letters, digits and dashes" >&2; exit 2; }
 app="$HOME/.local/share/marble-drive/app"
 state="$HOME/.local/state/marble-drive"
 unit="marble-drive-home-$name.service"
 unit_file="$HOME/.config/systemd/user/$unit"
 template="$repo/linux/systemd/marble-drive-home.service.in"
-if [[ $name == bryan ]]; then root="$HOME/Marble Drive"; port=4401; else root="$HOME/Marble Drive ($name)"; port=4402; fi
+if [[ $name == t-* ]]; then root="$HOME/Marble Drive ($name)"; port=4402; else root="$HOME/Marble Drive"; port=4401; fi # t-: a trial drive
 hub_env="$HOME/.config/marble-drive/hub-$name.env"
 log="$state/home-$name.log"
 

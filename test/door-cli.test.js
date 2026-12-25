@@ -49,7 +49,7 @@ test('--owner makes the bootstrap invite, and only while there is no owner', asy
   assert.equal(first.code, 0, first.err);
   assert.match(first.out, /The owner’s invite/);
   const code = /join\/([0-9a-f]+)/.exec(first.out)[1];
-  await r.env.DIRECTORY.get('directory').fetch(new Request('https://directory/identity', { method: 'POST', body: JSON.stringify({ provider: 'google', subject: '1', email: 'b@example.com', name: 'Bryan', invite: code }) }));
+  await r.env.DIRECTORY.get('directory').fetch(new Request('https://directory/identity', { method: 'POST', body: JSON.stringify({ provider: 'google', subject: '1', email: 'b@example.com', name: 'Dora', invite: code }) }));
   const second = await r.run('invite', '--owner');
   assert.equal(second.code, 1);
   assert.match(second.err, /already an owner/);
@@ -112,7 +112,7 @@ test('a wrong token is said plainly', async () => {
 
 test('credit mint gives a drive made by hand its two settings, once; credit lists it without the token', async () => {
   const r = await rig({ vars: { CREDIT_ANTHROPIC_KEY: 'sk-ant-owner' } });
-  const minted = await r.run('credit', 'mint', 't-ana', '--cap', '5', '--by', 'Bryan');
+  const minted = await r.run('credit', 'mint', 't-ana', '--cap', '5', '--by', 'Dora');
   assert.equal(minted.code, 0, minted.err);
   assert.match(minted.out, /t-ana has \$5\.00 of starter credit/);
   assert.match(minted.out, /^MARBLE_CREDIT_URL=https:\/\/marbledrive\.app\/_credit$/m);
@@ -121,7 +121,7 @@ test('credit mint gives a drive made by hand its two settings, once; credit list
 
   const listed = await r.run('credit');
   assert.equal(listed.code, 0, listed.err);
-  assert.match(listed.out, /t-ana\s+\$0\.00 of \$5\.00\s+Bryan\s+on/);
+  assert.match(listed.out, /t-ana\s+\$0\.00 of \$5\.00\s+Dora\s+on/);
   assert.ok(!listed.out.includes(token));
 
   assert.match((await r.run('credit', 'cap', 't-ana', '8')).out, /\$0\.00 of \$8\.00 used/);

@@ -279,7 +279,7 @@ export function createAgentRoutes({ store, runner, tools, hub, providers, writeO
     // Kept for the drive, so a new tab or another device does not ask again;
     // the popup still opens when someone asks for it (runtime/agent-ui.js).
     // `host`: whose machine the drive runs on, when that is someone else's
-    // (MARBLE_HOST_OWNER on a drive hosted for a person), for "Bryan never
+    // (MARBLE_HOST_OWNER on a drive hosted for a person), for "Dora never
     // sees your password".
     return { needed: offers.length > 0 && !connected, ready, later: Boolean(settings.setupLater), login, key, claudeAuth: await claudeAuth(settings), offers, signIns, codex, host: hostOwner || null, ...(onCredit ? { credit: onCredit } : {}) };
   };

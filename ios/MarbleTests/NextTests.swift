@@ -8,7 +8,7 @@ final class DriveColourTests: XCTestCase {
         <ul class="folder-tints" id="folder-tints" data-marble-id="foldtints" hidden>
         <li data-path="Acme" data-tint="#D067BD" data-marble-id="a"></li>
         <li data-marble-id="b" data-tint="#2f6f5b" data-path="Research"></li>
-        <li data-path="Bryan&#39;s Days" data-tint="#d2991e"></li>
+        <li data-path="Dora&#39;s Days" data-tint="#d2991e"></li>
         <li data-path="Admin" data-tint="#12273b"></li>
         <li data-path="Admin" data-tint="#06223c"></li>
         <li data-path="Broken" data-tint="red"></li>
@@ -17,7 +17,7 @@ final class DriveColourTests: XCTestCase {
         let tints = DriveTints.parse(page) ?? [:]
         XCTAssertEqual(tints["Acme"], "#d067bd")
         XCTAssertEqual(tints["Research"], "#2f6f5b")
-        XCTAssertEqual(tints["Bryan's Days"], "#d2991e")
+        XCTAssertEqual(tints["Dora's Days"], "#d2991e")
         XCTAssertEqual(tints["Admin"], "#12273b", "the first row for a path is the one the page uses")
         XCTAssertNil(tints["Broken"])
         XCTAssertNil(tints["Elsewhere"], "only the folder-tints list is read")

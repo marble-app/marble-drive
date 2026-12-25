@@ -1370,7 +1370,7 @@
     const v = Math.max(0, Number(n) || 0);
     return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
   };
-  /** "On Bryan's starter credit", or without a name when the drive has none. */
+  /** "On Dora's starter credit", or without a name when the drive has none. */
   const creditWhose = (credit) => (credit?.by ? `On ${credit.by}\u2019s starter credit` : 'On starter credit');
   const creditUsed = (credit) => (credit?.known ? `${dollars(credit.spent)} of ${dollars(credit.cap)} used` : 'How much is used can\u2019t be read right now.');
   // Said once on this drive, the first time less than a dollar is left.

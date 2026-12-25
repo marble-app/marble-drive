@@ -382,7 +382,7 @@ test('Slack, as the owner, over its Web API', async () => {
     const params = init.method === 'POST' ? new URLSearchParams(init.body) : u.searchParams;
     asked.push({ method, params: Object.fromEntries(params), auth: init.headers.Authorization });
     const answers = {
-      'auth.test': { ok: true, team: 'Acme', user: 'bryan' },
+      'auth.test': { ok: true, team: 'Acme', user: 'dora' },
       'users.conversations': { ok: true, channels: [{ id: 'C111111', name: 'general' }] },
       'conversations.history': { ok: true, messages: [{ ts: '1764800000.000200', user: 'U222222', text: 'hi <@U222222>' }, { ts: '1764800000.000100', user: 'U222222', text: 'first' }] },
       'users.info': { ok: true, user: { real_name: 'Ana Lee', profile: { display_name: 'ana' } } },
@@ -393,7 +393,7 @@ test('Slack, as the owner, over its Web API', async () => {
     return new Response(JSON.stringify(answers[method] ?? { ok: false, error: 'unknown_method' }), { headers: { 'Content-Type': 'application/json' } });
   };
   const slack = createSlackServer({ token: async () => 'xoxp-test', fetch: slackFetch });
-  assert.equal(await slack.whoami(), 'Acme · bryan');
+  assert.equal(await slack.whoami(), 'Acme · dora');
   const tools = await slack.listTools();
   assert.ok(tools.every((t) => typeof t.annotations.readOnlyHint === 'boolean'));
   assert.deepEqual(tools.filter((t) => readsOnly(t)).map((t) => t.name), ['slack_search', 'slack_list_channels', 'slack_read_channel', 'slack_read_thread', 'slack_find_person']);

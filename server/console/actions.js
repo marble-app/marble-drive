@@ -56,7 +56,7 @@ const quick = (cmd, args, options = {}) =>
       resolve({ code: err ? (err.code ?? 1) : 0, out: stdout, err: stderr }));
   });
 
-export function createActions({ sprites, inspector, jobs, workshop, src, self, stateDir, env = process.env }) {
+export function createActions({ sprites, inspector, jobs, workshop, src, self, trial = null, stateDir, env = process.env }) {
   const md = path.join(src, 'marble-drive');
   const marbleDir = path.join(src, 'marble');
   const shipDir = path.join(src, 'marble-drive-ship');
@@ -145,7 +145,7 @@ export function createActions({ sprites, inspector, jobs, workshop, src, self, s
   async function shipTargets() {
     const all = await sprites.list();
     const users = all.filter(isUser).map((r) => r.name)
-      .sort((a, b) => (a === 't-bryan' ? -1 : b === 't-bryan' ? 1 : a.localeCompare(b)));
+      .sort((a, b) => (a === trial ? -1 : b === trial ? 1 : a.localeCompare(b)));
     const own = all.find((r) => r.name === self && !isUser(r));
     return [...users, ...(own ? [own.name] : [])];
   }

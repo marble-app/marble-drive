@@ -28,9 +28,9 @@ test.after(() => world.host.close());
 await world.fleet.set({ ledger: {
   't-sid': ledger([[50, 47, 'cold'], [26, 25, 'warm'], [3, 0, 'warm']], { mem: 1.5, turns: 3 }),
   't-iris': ledger([[30, 28, 'cold'], [6, 5, 'warm']], { looking: 0 }),
-  't-bryan': ledger([[100, 99, 'cold']]),
+  't-dora': ledger([[100, 99, 'cold']]),
 } });
-for (const name of ['t-sid', 't-iris', 't-bryan']) await world.host.drive.console.usage.pull(name);
+for (const name of ['t-sid', 't-iris', 't-dora']) await world.host.drive.console.usage.pull(name);
 
 test('the Console opens on the dashboard: numbers, every drive\'s state, cost, and no drive woken', async () => {
   const execs = async () => (await world.fleet.calls()).filter((c) => c[0] === 'exec').map((c) => c[c.indexOf('-s') + 1]);
@@ -50,7 +50,7 @@ test('the Console opens on the dashboard: numbers, every drive\'s state, cost, a
   const costLabels = await page.$$eval('[data-card="cost"] .chart .label', (els) => els.map((e) => e.textContent));
   assert.equal(costLabels[0], 't-sid', 'the costliest first');
   for (const id of ['why', 'spend', 'daily', 'heat', 'mem', 'cpu', 'activity']) assert.ok(await page.$(`[data-card="${id}"] .chart, [data-card="${id}"] .chart-empty, [data-card="${id}"] .act-grid`), id);
-  const woken = (await execs()).slice(before).filter((n) => ['t-bryan', 't-iris', 't-petra', 't-silas'].includes(n));
+  const woken = (await execs()).slice(before).filter((n) => ['t-dora', 't-iris', 't-petra', 't-silas'].includes(n));
   assert.deepEqual(woken, [], 'drawing the dashboard woke nobody');
   assert.deepEqual(errors, []);
   await page.close();

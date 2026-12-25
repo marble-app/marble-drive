@@ -23,7 +23,7 @@ async function withDrives(pc, drives) {
     for (const [name, state, port] of drives) r.drives[name] = { name, port, owner: 'acct_1', state, release: RELEASE, channel: 'everyone', restarts: 0, cohort: null };
   });
   for (const [name, state, port] of drives) {
-    if (state !== 'removed') await envs.write(name, guestEntries({ name, release: RELEASE, port, secret: 'f'.repeat(64), doorKeys: pc.settings.doorKeys, owner: 'acct_1', ownerName: 'Bryan' }));
+    if (state !== 'removed') await envs.write(name, guestEntries({ name, release: RELEASE, port, secret: 'f'.repeat(64), doorKeys: pc.settings.doorKeys, owner: 'acct_1', ownerName: 'Dora' }));
   }
   return { registry, envs };
 }

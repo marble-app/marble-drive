@@ -1,13 +1,13 @@
 ---
 name: triage
-description: Use when the owner asks to triage their features, run triage, see what they are building and how far along it is, or refresh the Console's Features view; also when the Console's Run triage button sends you here. Reads every chat, checkout, spec and commit in the workshop, groups them into features, saves the board the Console's Features view draws (spec, plan, build, commit, push, then the owner’s drives, t-bryan and everyone), and answers with a link that opens it. Only on the owner's drive, where the workshop's checkouts are.
+description: Use when the owner asks to triage their features, run triage, see what they are building and how far along it is, or refresh the Console's Features view; also when the Console's Run triage button sends you here. Reads every chat, checkout, spec and commit in the workshop, groups them into features, saves the board the Console's Features view draws (spec, plan, build, commit, push, then the owner’s drives, the trial drive and everyone), and answers with a link that opens it. Only on the owner's drive, where the workshop's checkouts are.
 ---
 
 # Triage the features
 
 The Console's **Features** view draws every change the owner is making to
 Marble as a line: Spec → Plan → Build → Commit → Push, then out to the drives
-(their own first, then t-bryan, then everyone). The view places each feature on
+(their own first, then the trial drive, then everyone). The view places each feature on
 its stops and drives **from git, by itself**. Your job is the part that needs
 judgement: which chats, commits, worktrees and specs are one feature, what it
 is called, and what happens next. The spec is the drive page
@@ -55,10 +55,10 @@ was found, this is not the owner's workshop drive: say so in one line and stop.
    - `area`: a short group, the same few across the board ("Agents and chat",
      "Notes", "Sharing and the drive", "Hosting", "Console", "Design
      system", "Apps and skills in your drive").
-   - `next`: the one next step, as a verb ("Ship to t-bryan and everyone",
+   - `next`: the one next step, as a verb ("Ship to the trial drive and everyone",
      "Commit from the variations-ui worktree", "On every drive"). The owner
-     tries changes on their own drive (admin-p2 and the Mac) first, not on
-     t-bryan.
+     tries changes on their own drive (their sprite and the Mac) first, not on
+     the trial drive.
    - `wait: true` only when it waits on something outside their hands (a Google
      client, a reply).
    - No made-up facts. If you do not know, leave `next` null.
@@ -86,7 +86,7 @@ was found, this is not the owner's workshop drive: say so in one line and stop.
     "chats": [{ "id": "0a1b2c3d4e5f", "source": "drive" }],
     "lives": null,
     "at": null,
-    "next": "Ship to t-bryan and everyone",
+    "next": "Ship to the trial drive and everyone",
     "wait": false
   }],
   "loose": [{ "id": "1b2c3d4e5f60", "source": "drive" }],

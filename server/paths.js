@@ -14,7 +14,7 @@ export const DOC_EXT = '.mrbl';
 
 // Per segment, and the same shape Marble accepts for a whole flat name — so a
 // document that was addressable there is addressable here, at the root, with
-// one addition: the apostrophe. It is in "Bryan's Days" and in half the folder
+// one addition: the apostrophe. It is in "Dora's Days" and in half the folder
 // names a person would write for themselves, it is an ordinary character on
 // every filesystem this runs on, and refusing it made a folder that exists on
 // disk hold nothing the Drive could see. The straight quote only — a curly one
@@ -159,8 +159,8 @@ export function safeSegment(input) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     // The apostrophe a word processor types is not the one the grammar takes.
-    // Folded rather than dropped, so "Bryan\u2019s Days" arrives as "Bryan's Days"
-    // instead of "Bryan s Days".
+    // Folded rather than dropped, so "Dora\u2019s Days" arrives as "Dora's Days"
+    // instead of "Dora s Days".
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[^a-z0-9._' -]+/gi, ' ')
     .replace(/\s+/g, ' ')

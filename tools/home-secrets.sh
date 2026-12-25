@@ -6,7 +6,7 @@
 # never through an agent: it asks for a passphrase, and the files hold keys.
 #
 #   tools/home-secrets.sh pack [<name>]               on the Mac: writes ~/Desktop/marble-<name>-settings.enc
-#   tools/home-secrets.sh unpack <file> [<name>]      on the PC: writes hub-<name>.env and pc-<name>.env
+#   tools/home-secrets.sh unpack <file> <name>        on the PC: writes hub-<name>.env and pc-<name>.env
 #
 # The file is encrypted (AES-256, a key stretched from your passphrase by
 # PBKDF2), so it can travel any way: a USB stick, email to yourself, a cloud
@@ -36,7 +36,7 @@ crypt() { openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -salt "$@" -p
 
 case "$verb" in
   pack)
-    name="${2:-bryan}"
+    name="${2:-$("$REPO/tools/owner.sh" drive)}"
     [[ $name =~ ^[a-z0-9-]+$ ]] || die "a drive name is lowercase letters, digits and dashes"
     for f in "hub-$name.env" "mac-$name.env"; do [[ -f "$CONF/$f" ]] || die "no $CONF/$f"; done
     out="$HOME/Desktop/marble-$name-settings.enc"
@@ -46,9 +46,9 @@ case "$verb" in
     echo "wrote $out: bring it to the PC, then there: tools/home-secrets.sh unpack <file> $name"
     ;;
   unpack)
-    file="${2:-}"; name="${3:-bryan}"
-    [[ -f $file ]] || die "usage: tools/home-secrets.sh unpack <file> [<name>]"
-    [[ $name =~ ^[a-z0-9-]+$ ]] || die "a drive name is lowercase letters, digits and dashes"
+    file="${2:-}"; name="${3:-}"
+    [[ -f $file ]] || die "usage: tools/home-secrets.sh unpack <file> <name>"
+    [[ $name =~ ^[a-z0-9-]+$ ]] || die "say the drive's name too: lowercase letters, digits and dashes"
     [[ "$(uname -s)" == Linux ]] || die "unpack on the PC (its Ubuntu)"
     ask_pass
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -90,5 +90,5 @@ JS
     done
     echo "delete $file now that it is unpacked; then: linux/systemd/home.sh restart $name"
     ;;
-  *) echo "usage: tools/home-secrets.sh pack [<name>] | unpack <file> [<name>]" >&2; exit 2 ;;
+  *) echo "usage: tools/home-secrets.sh pack [<name>] | unpack <file> <name>" >&2; exit 2 ;;
 esac

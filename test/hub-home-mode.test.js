@@ -17,7 +17,7 @@ const homeMode = async (hubEnv) => {
   const { stdout, stderr } = await run(process.execPath, ['tools/home-mode.mjs'], { env });
   return { mode: stdout.trim(), why: stderr };
 };
-const SETTINGS = 'HUB_DRIVE=bryan\nHUB_MACHINE=mac\nHUB_PASSPHRASE=p\nHUB_SALT=s\nLEASE_URL=http://127.0.0.1:1\nLEASE_TOKEN=t\nHUB_BACKEND=local\nHUB_LOCAL_DIR=/nowhere\n';
+const SETTINGS = 'HUB_DRIVE=dora\nHUB_MACHINE=mac\nHUB_PASSPHRASE=p\nHUB_SALT=s\nLEASE_URL=http://127.0.0.1:1\nLEASE_TOKEN=t\nHUB_BACKEND=local\nHUB_LOCAL_DIR=/nowhere\n';
 
 test('no MARBLE_HUB_ENV, or an empty one: serve', async () => {
   assert.equal((await homeMode(undefined)).mode, 'serve');
@@ -26,7 +26,7 @@ test('no MARBLE_HUB_ENV, or an empty one: serve', async () => {
 
 test('MARBLE_HUB_ENV naming a file that is not there: standby, and the reason names it', async () => {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'home-mode-'));
-  const missing = path.join(dir, 'hub-bryan.env');
+  const missing = path.join(dir, 'hub-dora.env');
   const { mode, why } = await homeMode(missing);
   assert.equal(mode, 'standby');
   assert.ok(why.includes(missing), why);
@@ -34,12 +34,12 @@ test('MARBLE_HUB_ENV naming a file that is not there: standby, and the reason na
 
 test('a hold file beside the settings: standby, whatever the lease says', async () => {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'home-mode-'));
-  const file = path.join(dir, 'hub-bryan.env');
+  const file = path.join(dir, 'hub-dora.env');
   await fsp.writeFile(file, SETTINGS);
   // A remembered lease naming this machine: without the hold it would serve.
-  await fsp.writeFile(path.join(dir, 'lease-bryan.json'), JSON.stringify({ home: 'mac', epoch: 4 }));
+  await fsp.writeFile(path.join(dir, 'lease-dora.json'), JSON.stringify({ home: 'mac', epoch: 4 }));
   assert.equal((await homeMode(file)).mode, 'serve');
-  await fsp.writeFile(path.join(dir, 'hold-bryan'), '');
+  await fsp.writeFile(path.join(dir, 'hold-dora'), '');
   const { mode, why } = await homeMode(file);
   assert.equal(mode, 'standby');
   assert.match(why, /held by drive-home/);

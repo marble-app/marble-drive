@@ -4,7 +4,7 @@
 // (MARBLE_CREDIT_URL) and its own token for it (MARBLE_CREDIT_TOKEN). Claude
 // runs on them as claude-credit (providers/claude.js). This reads, with the
 // same token, how much of the drive's credit is spent, for Agents settings'
-// "On Bryan's starter credit · $3.90 of $5 used" and the chat's note when
+// "On Dora's starter credit · $3.90 of $5 used" and the chat's note when
 // less than a dollar is left. The token never goes to a page.
 
 /** Below this many dollars left, the chat says so once. */

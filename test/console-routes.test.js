@@ -23,6 +23,7 @@ async function host(env = {}) {
     MARBLE_DRIVE_CONSOLE_SPRITE: fleet.bin,
     MARBLE_DRIVE_CONSOLE_SRC: path.join(root, '..', `${path.basename(root)}-src`),
     MARBLE_DRIVE_CONSOLE_SELF: 'admin-p1',
+    MARBLE_DRIVE_CONSOLE_TRIAL: 't-dora',
     ...env,
   });
   const drive = await createDrive(config, { log: quiet, agents: false });
@@ -55,7 +56,7 @@ test('the console answers the signed-in page, and only its own origin may change
   const h = await host({ MARBLE_DRIVE_CONSOLE: '1', MARBLE_DRIVE_SECRET: 'pw-1234' });
   t.after(() => h.close());
   const state = await (await h.call('/console/api/state')).json();
-  assert.deepEqual(state.fleet.map((d) => d.name), ['admin-p1', 't-bryan', 't-iris', 't-petra', 't-sid', 't-silas']);
+  assert.deepEqual(state.fleet.map((d) => d.name), ['admin-p1', 't-dora', 't-iris', 't-petra', 't-sid', 't-silas']);
   assert.equal(state.self, 'admin-p1');
   assert.equal(state.fleet[0].role, 'owner');
   assert.equal(state.fleet[0].self, true);
@@ -79,9 +80,9 @@ test('the console answers the signed-in page, and only its own origin may change
 test('behind the front door, the public name is the console\'s own origin', async (t) => {
   const h = await host({ MARBLE_DRIVE_CONSOLE: '1', MARBLE_DRIVE_SECRET: 'pw-1234' });
   t.after(() => h.close());
-  const front = { 'X-Forwarded-Host': 'bryan.marbledrive.app' };
+  const front = { 'X-Forwarded-Host': 'dora.marbledrive.app' };
   const look = (origin, headers) => h.call('/console/api/drives/t-sid/look', { method: 'POST', origin, headers });
-  assert.equal((await look('https://bryan.marbledrive.app', front)).status, 200);
+  assert.equal((await look('https://dora.marbledrive.app', front)).status, 200);
   assert.equal((await look('https://evil.example', front)).status, 403);
   assert.equal((await look(null, front)).status, 403, 'still needs an Origin');
   assert.equal((await look(h.base, front)).status, 403, 'the forwarded name wins over the socket\'s host');

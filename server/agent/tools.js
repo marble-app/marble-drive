@@ -227,7 +227,7 @@ export const TOOL_SCHEMAS = [
             required: ['title'],
             properties: {
               title: { type: 'string', maxLength: 80, description: 'The part, in a few words: "Invitations list".' },
-              detail: { type: 'string', maxLength: 120, description: 'Optional: how, in a few words: "one row per invitation", "reads Bryan\'s Days".' },
+              detail: { type: 'string', maxLength: 120, description: 'Optional: how, in a few words: "one row per invitation", "reads Dora\'s Days".' },
               state: { type: 'string', enum: ['ahead', 'now', 'done'], description: 'ahead: still to come. now: being made. done: landed.' },
               ids: { type: 'array', items: { type: 'string' }, description: 'Optional: the data-marble-ids of the part on the page, once it is there.' },
             },

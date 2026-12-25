@@ -32,7 +32,7 @@ caller with no proxy headers, and only the token of a turn that is running.
 On the way out it signs the request with the connection's own token. It
 renews that token when it is about to run out or the service refuses it, and
 keeps the tool list to what the owner allows. Each tool's description starts with
-the account it acts as, for example `[Slack · Acme (Acme · bryan)]`. A
+the account it acts as, for example `[Slack · Acme (Acme · dora)]`. A
 connection that can no longer sign in tells the agent to ask the owner to sign
 in again, and shows "Needs sign-in" in Settings.
 

@@ -5,7 +5,7 @@
 #
 #   tools/drive-backup.sh [<sprite>] [--org <org>] [--to <dir>] [--link <path>] [--why <text>] [--no-checkpoint] [--no-workshop]
 #
-# <sprite> defaults to admin-p2, --to to ~/Marble Backups, --link to
+# <sprite> defaults to yours (tools/owner.sh), --to to ~/Marble Backups, --link to
 # ~/Marble Drive. The copy is <to>/<utc>/, the whole drive as it was at <utc>;
 # <link> points at it. Each run makes a Fly checkpoint first (the history lives
 # on Fly), copies the drive into <to>/<new utc>/ with every unchanged file a
@@ -32,7 +32,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SPRITE=admin-p2 ORG=marble-drive TO="$HOME/Marble Backups" LINK="$HOME/Marble Drive" WHY=asked CHECKPOINT=1
+SPRITE="" ORG=marble-drive TO="$HOME/Marble Backups" LINK="$HOME/Marble Drive" WHY=asked CHECKPOINT=1
 WORKSHOP=1 WLINK="$HOME/Marble Workshop"
 # Where things are on the sprite, and how rsync gets there; only tests change them.
 REMOTE_DRIVE="${BACKUP_REMOTE_DRIVE:-/drive}" REMOTE_SRC="${BACKUP_REMOTE_SRC:-/home/sprite/src}"
@@ -52,6 +52,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "drive-backup: unknown option $1"; usage ;;
   esac
 done
+[[ -n $SPRITE ]] || SPRITE="$("$HERE/owner.sh" sprite)"
 SNAP='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$'
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 say() { printf '%s %s\n' "$(stamp)" "$*"; }

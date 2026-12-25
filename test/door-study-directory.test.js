@@ -1,7 +1,7 @@
 // test/door-study-directory.test.js
 // The Directory's side of the probe study and of drives that end
 // (worker/src/door/directory.js): study invites, the consent answer and what
-// it makes, leaving and asking for deletion, Bryan removing a drive and its
+// it makes, leaving and asking for deletion, Dora removing a drive and its
 // owner deleting one, marble-host's `removed` and its events, revoking an
 // account, and the people list built from all of it.
 import assert from 'node:assert/strict';
@@ -189,7 +189,7 @@ test('leaving the study: only while in it, once, and deleting what was collected
   assert.equal((await d.call('POST', '/study/delete', { account: 'f'.repeat(16) })).status, 404);
 });
 
-test('withdraw: Bryan takes someone out of the study as their own Leave does, logged as his; only someone in it, once', async () => {
+test('withdraw: Dora takes someone out of the study as their own Leave does, logged as his; only someone in it, once', async () => {
   const d = dir();
   const ana = (await invited(d, 'ana', { study: true })).account;
   await d.call('POST', '/consent', { account: ana.id, version: 'v1', choice: 'given' });
@@ -280,7 +280,7 @@ test('delete: only its owner, the name typed, a drive on the PC host; then delet
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.drive.state, 'deleting');
   assert.equal((await d.call('POST', '/drives/ana/delete', { account: account.id, confirm: 'ana' })).data.already, true);
-  assert.equal((await d.call('POST', '/drives/ana/remove', { confirm: 'ana' })).data.drive.state, 'deleting', 'Bryan removing it too changes nothing');
+  assert.equal((await d.call('POST', '/drives/ana/remove', { confirm: 'ana' })).data.drive.state, 'deleting', 'Dora removing it too changes nothing');
   const lines = (await d.call('GET', '/log')).data.lines.filter((l) => l.kind === 'drive-delete-asked');
   assert.equal(lines.length, 1);
   assert.equal(lines[0].account, account.id);
@@ -403,7 +403,7 @@ test('people: one row per person, from an open invite to a first document, with 
   const d = dir();
   // The owner, who is not a row.
   const ownerCode = (await d.call('POST', '/invite', { owner: true })).data.code;
-  await d.call('POST', '/identity', { provider: 'github', subject: 'owner-sub', email: 'bryan@example.com', name: 'Bryan Min', invite: ownerCode });
+  await d.call('POST', '/identity', { provider: 'github', subject: 'owner-sub', email: 'dora@example.com', name: 'Dora Lane', invite: ownerCode });
 
   // Dee: invited to the study, link not opened.
   const deeInvite = (await d.call('POST', '/invite', { study: true, note: 'Dee' })).data;
@@ -453,7 +453,7 @@ test('people: one row per person, from an open invite to a first document, with 
   assert.equal(r.status, 200);
   const people = r.data.people;
   const row = (who) => people.find((p) => (p.account?.name ?? p.invite?.note) === who);
-  assert.deepEqual(people.map((p) => p.account?.name ?? p.invite?.note), ['Dee', 'cho', 'ana', 'bob', 'eve', 'flo'], 'oldest first, Bryan not among them');
+  assert.deepEqual(people.map((p) => p.account?.name ?? p.invite?.note), ['Dee', 'cho', 'ana', 'bob', 'eve', 'flo'], 'oldest first, Dora not among them');
   assert.ok(!people.some((p) => p.invite?.note === 'late'), 'an expired invite is not open');
 
   assert.deepEqual(row('Dee'), {
@@ -502,7 +502,7 @@ test('people: one row per person, from an open invite to a first document, with 
   const all = JSON.stringify(r.data);
   for (const secret of [deeInvite.code, cho.code, ana.code, expired.code, 'sub-ana', 'owner-sub', eve.session.sid, eve.session.hash]) assert.ok(!all.includes(secret), secret);
   for (const [key] of d.storage.map) if (key.startsWith('invite:')) assert.ok(!all.includes(key.slice('invite:'.length)), 'an invite hash');
-  assert.ok(!all.includes('Bryan Min') && !all.includes('bryan@example.com'), 'the owner’s own account is not listed');
+  assert.ok(!all.includes('Dora Lane') && !all.includes('dora@example.com'), 'the owner’s own account is not listed');
 });
 
 test('people: a removed drive keeps its row, as removed; an older account finds its invite in the log', async () => {

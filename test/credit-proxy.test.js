@@ -82,7 +82,7 @@ test('without CREDIT_ANTHROPIC_KEY every /_credit path is a 404, and Anthropic i
 
 test('credit works with the door off: a drive made by hand can use it', async () => {
   const w = world({ DOOR_SIGNING_KEY: '' });
-  const minted = await w.admin('POST', '/drives/t-ana/token', { cap: 5, by: 'Bryan' });
+  const minted = await w.admin('POST', '/drives/t-ana/token', { cap: 5, by: 'Dora' });
   assert.equal(minted.status, 200);
   const res = await w.ask(minted.data.token);
   assert.equal(res.status, 200);
@@ -220,7 +220,7 @@ test('raising the cap lets a drive go on; an error from Anthropic costs nothing'
 
 test('a drive reads its own cap and spend with its token, and nothing else', async () => {
   const w = world();
-  const { token } = (await w.admin('POST', '/drives/ana/token', { cap: 5, by: 'Bryan' })).data;
+  const { token } = (await w.admin('POST', '/drives/ana/token', { cap: 5, by: 'Dora' })).data;
   await (await w.ask(token)).text();
   await w.settle();
   const res = await w.call('/_credit/balance', { headers: { 'x-api-key': token } });
@@ -228,7 +228,7 @@ test('a drive reads its own cap and spend with its token, and nothing else', asy
   const b = await res.json();
   assert.deepEqual(Object.keys(b).sort(), ['by', 'cap', 'left', 'spent']);
   assert.equal(b.cap, 5);
-  assert.equal(b.by, 'Bryan');
+  assert.equal(b.by, 'Dora');
   assert.ok(b.spent > 0 && b.left < 5);
   assert.equal((await w.call('/_credit/balance', { headers: { 'x-api-key': `mdc_${'c'.repeat(48)}` } })).status, 401);
 });

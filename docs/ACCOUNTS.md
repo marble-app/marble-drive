@@ -88,12 +88,12 @@ A provider with no client set is not offered on the sign-in page.
 
 1. The Workers Paid plan ($5 a month): the free plan's 100,000 requests a day
    would be shared by every drive's live updates once they come through the edge.
-2. DNS: a proxied wildcard record, `*` `AAAA` `100::`. The apex and `bryan`
+2. DNS: a proxied wildcard record, `*` `AAAA` `100::`. The apex and `dora`
    records already exist.
 3. Routes with **no Worker** for the tunnels, in the dashboard (Workers Routes,
-   Add route, Worker: None): `pc-bryan.marbledrive.app/*` and
-   `mac-bryan.marbledrive.app/*`. Prove it before the next step: request
-   `https://pc-bryan.marbledrive.app/health` while `npx wrangler@latest tail`
+   Add route, Worker: None): `pc-dora.marbledrive.app/*` and
+   `mac-dora.marbledrive.app/*`. Prove it before the next step: request
+   `https://pc-dora.marbledrive.app/health` while `npx wrangler@latest tail`
    runs, and see the PC answer and the tail stay empty. (The router also sends
    any `pc-` or `mac-` name straight on to its tunnel, as a second guard.)
 4. In `worker/wrangler.toml`, uncomment the `*.marbledrive.app/*` route.
@@ -147,25 +147,25 @@ Open the link it prints and sign in: that makes the one account with role
 
 ### 7. Each drive moves over, one at a time
 
-In the spec's order: `t-bryan` first, then `bryan`, then the testers.
+In the spec's order: `t-dora` first, then `dora`, then the testers.
 
-1. **A claim invite.** `node tools/door.mjs invite --drive tbryan --sprite t-bryan --note "t-bryan"`.
+1. **A claim invite.** `node tools/door.mjs invite --drive tdora --sprite t-dora --note "t-dora"`.
    Signing in with it makes that account the drive's owner; from then on the
    edge wants a pass for `<name>.marbledrive.app`. For a tester, send them the
    link. For your own, open it while signed in. A name not in `DRIVES` is reached
    through the wildcard route (step 4).
-2. **The drive's own settings**, in its `sprite.env` (for `bryan`, in
-   `pc-bryan.env` and admin-p2's `sprite.env` too, so every home takes the same
+2. **The drive's own settings**, in its `sprite.env` (for `dora`, in
+   `pc-dora.env` and admin-p2's `sprite.env` too, so every home takes the same
    pass):
 
    ```
    MARBLE_DOOR_KEYS=<the line in door-keys>
-   MARBLE_DOOR_NAME=tbryan
+   MARBLE_DOOR_NAME=tdora
    MARBLE_DOOR_OWNER=<its owner's account id, from node tools/door.mjs drives>
-   MARBLE_DRIVE_PUBLIC_URL=https://tbryan.marbledrive.app
+   MARBLE_DRIVE_PUBLIC_URL=https://tdora.marbledrive.app
    ```
 
-   then `tools/sprite-deploy.sh t-bryan` (or restart the PC's home service).
+   then `tools/sprite-deploy.sh t-dora` (or restart the PC's home service).
    The drive's gate page now offers **Sign in with Marble Drive** above the
    passphrase, and a browser reaching it through a tunnel or the edge without a
    pass is sent to sign in.
@@ -243,7 +243,7 @@ made by hand can use it.
 - **A drive that already exists**, such as `t-iris`:
 
   ```sh
-  node tools/door.mjs credit mint t-iris --by Bryan --write /tmp/t-iris-credit.env
+  node tools/door.mjs credit mint t-iris --by Dora --write /tmp/t-iris-credit.env
   sprite exec -o marble-drive -s t-iris --file /tmp/t-iris-credit.env:/tmp/credit.env -- \
     sh -c 'cat /tmp/credit.env >> ~/.config/marble-drive/sprite.env && rm /tmp/credit.env'
   rm /tmp/t-iris-credit.env
@@ -254,7 +254,7 @@ made by hand can use it.
   restarts. One already on a key or a login stays on it, and has Starter
   credit to choose in Agents settings.
 
-`--by` is the name in "On Bryan's starter credit". Unset, it is the owner
+`--by` is the name in "On Dora's starter credit". Unset, it is the owner
 account's first name; with neither, the line says "On starter credit".
 
 ### Day to day
@@ -368,7 +368,7 @@ installed and answering on the PC. From any machine, `curl -s -o /dev/null -w
 
 1. In the Cloudflare dashboard, add a route with no Worker for
    `pc-host.marbledrive.app/*` (Workers Routes, Add route, Worker: None), as
-   step 4 does for `pc-bryan` and `mac-bryan`.
+   step 4 does for `pc-dora` and `mac-dora`.
 2. Give the Worker the key it adds to every request it sends the PC: `HOST_KEY`
    in the PC's `host.env`. On the PC, in a checkout of marble-drive:
 
@@ -551,7 +551,7 @@ The audit log gains `consent-given`, `consent-declined`, `consent-withdrawn`,
 | PC `host.env` | `HOST_KEY` | the router's key, the same value as the Worker's `PC_HOST_KEY`; `node tools/pc-host.mjs init` makes it |
 | PC `host.env` | `HOST_ADMIN_TOKEN` | the bearer for marble-host's admin API, for the Console and `tools/pc-host.mjs` |
 | PC `host.env` | `DOOR_URL`, `DOOR_ADMIN_TOKEN`, `MARBLE_DOOR_KEYS` | copied by `init` from `door.env` and `door-keys`: marble-host reads the door's queue, and gives each drive the door's public keys |
-| PC `host.env` | `HOST_ROUTER_PORT`, `HOST_ADMIN_PORT`, `HOST_GUEST_PORTS`, `HOST_PUBLIC_SUFFIX`, `HOST_MODE`, `HOST_OWNER_NAME` | `4460`, `4461`, `4500-4599` (never outside it: each port gives a drive its loopback address), `marbledrive.app`, `system` (or `user` for a trial) and `Bryan` |
+| PC `host.env` | `HOST_ROUTER_PORT`, `HOST_ADMIN_PORT`, `HOST_GUEST_PORTS`, `HOST_PUBLIC_SUFFIX`, `HOST_MODE`, `HOST_OWNER_NAME` | `4460`, `4461`, `4500-4599` (never outside it: each port gives a drive its loopback address), `marbledrive.app`, `system` (or `user` for a trial) and `Dora` |
 | PC `host.env` | `HOST_NTFY_URL` | optional: where marble-host's own alerts go, `https://ntfy.sh/<the topic in ntfy-topic>` |
 | PC `/etc/marble-guests/<name>.env` | `MARBLE_GUEST_NAME`, `MARBLE_GUEST_RELEASE`, `PORT`, `HOST` (the drive's own loopback address, 127.0.0.<10 + port − 4500>), `MARBLE_DRIVE_SECRET`, `MARBLE_DOOR_KEYS`, `MARBLE_DOOR_NAME`, `MARBLE_DOOR_OWNER`, `MARBLE_DRIVE_GATE=tools`, `MARBLE_DRIVE_PUBLIC_URL`, `GIT_*`, `MARBLE_HOST_OWNER`, and `MARBLE_STUDY=1` with `MARBLE_CONSENT` while its person is in the study | one drive on the PC, written by marble-host, mode 600, hidden from every drive ([HOSTING.md](HOSTING.md), "marble-host and the sandbox") |
 | drive `sprite.env` | `MARBLE_DOOR_KEYS` | `<kid>:<base64 SPKI>` entries separated by spaces |
@@ -560,7 +560,7 @@ The audit log gains `consent-given`, `consent-declined`, `consent-withdrawn`,
 | drive `sprite.env` | `MARBLE_CREDIT_URL`, `MARBLE_CREDIT_TOKEN` | the credit proxy (`https://marbledrive.app/_credit`) and the drive's own token for it |
 | door sprite `sprite.env` | `MARBLE_SERVE_COMMAND=provisioner`, `DOOR_URL`, `DOOR_ADMIN_TOKEN`, `MARBLE_DOOR_KEYS`, `MARBLE_PROVISION_SCRIPT` | above |
 | door sprite `sprite.env` | `MARBLE_SPARE_DRIVES` | `1` keeps one drive made ahead ("The spare drive"); unset, none |
-| PC drive `/etc/marble-guests/<name>.env` | `MARBLE_HOST_OWNER` | who hosts the drive, for the connect sheet's "so Bryan never sees your password". Unset, it says "nobody else" |
+| PC drive `/etc/marble-guests/<name>.env` | `MARBLE_HOST_OWNER` | who hosts the drive, for the connect sheet's "so Dora never sees your password". Unset, it says "nobody else" |
 | PC drive `/etc/marble-guests/<name>.env` | `MARBLE_STUDY`, `MARBLE_CONSENT` | `1` and `<version>@<at>` while its person is in the study, written and taken away by marble-host: the drive seeds its Study page and answers `GET /health/study`, and `export-guest` copies its logs only with both ([HOSTING.md](HOSTING.md), "The study on each drive") |
 | PC drive, set by run-guest | `MARBLE_GUEST` | `1`: the usage meter asks Claude Code's `/usage` and never opens the login, agents take keys only from the drive's own key file, and starter credit is off (HOSTING.md, "People sign in to their own Claude or ChatGPT") |
 | any drive | `MARBLE_DRIVE_CLAUDE_SIGNIN_SECONDS`, `MARBLE_DRIVE_CODEX_SIGNIN_SECONDS` | how long a Claude sign-in waits for its code (600) and a ChatGPT one for the person on OpenAI's page (900, the life of its code) |

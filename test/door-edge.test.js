@@ -27,7 +27,7 @@ async function world(vars = {}) {
   let clock = Date.now();
   const fetchImpl = async (input, init = {}) => {
     const href = String(input);
-    if (href.includes('.sprites.app') || href.includes('-bryan.marbledrive.app')) {
+    if (href.includes('.sprites.app') || href.includes('-dora.marbledrive.app')) {
       upstream.push({ href, headers: new Headers(init.headers), method: init.method });
       return new Response('from the drive', { status: 200, headers: { 'content-type': 'text/html' } });
     }
@@ -259,25 +259,25 @@ test('a held drive is refused at the edge; one still being made says so', async 
   assert.equal(w.upstream.length, 0);
 });
 
-test('bryan with no owner yet is routed by its lease exactly as before; once claimed, it wants the pass', async () => {
+test('dora with no owner yet is routed by its lease exactly as before; once claimed, it wants the pass', async () => {
   const w = await world();
-  const before = await route(new Request('https://bryan.marbledrive.app/a/x', { headers: { accept: 'text/html' } }), w.env, { fetchImpl: w.fetchImpl });
+  const before = await route(new Request('https://dora.marbledrive.app/a/x', { headers: { accept: 'text/html' } }), w.env, { fetchImpl: w.fetchImpl });
   assert.equal(before.status, 200);
-  assert.equal(w.upstream.at(-1).href, 'https://pc-bryan.marbledrive.app/a/x');
+  assert.equal(w.upstream.at(-1).href, 'https://pc-dora.marbledrive.app/a/x');
 
-  const claim = (await w.admin('POST', '/invite', { drive: 'bryan', sprite: 'admin-p2' })).link.split('/join/')[1];
+  const claim = (await w.admin('POST', '/invite', { drive: 'dora', sprite: 'admin-p2' })).link.split('/join/')[1];
   const owner = w.b({ ip: '203.0.113.77' });
   await signInWith(owner, 'github', { invite: claim });
   forgetLeases();
   const n = w.upstream.length;
-  const stranger = await route(new Request('https://bryan.marbledrive.app/a/x', { headers: { accept: 'text/html' } }), w.env, { fetchImpl: w.fetchImpl });
+  const stranger = await route(new Request('https://dora.marbledrive.app/a/x', { headers: { accept: 'text/html' } }), w.env, { fetchImpl: w.fetchImpl });
   assert.equal(stranger.status, 302);
   assert.equal(w.upstream.length, n);
 
-  await owner.go((await owner.go('/enter?drive=bryan&to=/a/x')).headers.get('location'));
-  const res = await owner.go('https://bryan.marbledrive.app/a/x');
+  await owner.go((await owner.go('/enter?drive=dora&to=/a/x')).headers.get('location'));
+  const res = await owner.go('https://dora.marbledrive.app/a/x');
   assert.equal(res.status, 200);
-  assert.equal(w.upstream.at(-1).href, 'https://pc-bryan.marbledrive.app/a/x', 'still through the lease, to the PC');
+  assert.equal(w.upstream.at(-1).href, 'https://pc-dora.marbledrive.app/a/x', 'still through the lease, to the PC');
 });
 
 test('unknown names are still nobody, and the Directory is not asked twice in a row for one', async () => {
@@ -290,7 +290,7 @@ test('unknown names are still nobody, and the Directory is not asked twice in a 
 test('a tunnel name caught by the wildcard goes on to the tunnel as it came', async () => {
   const w = await world();
   const seen = [];
-  const res = await route(new Request('https://pc-bryan.marbledrive.app/health', { headers: { cookie: 'marble_drive=x' } }), w.env, {
+  const res = await route(new Request('https://pc-dora.marbledrive.app/health', { headers: { cookie: 'marble_drive=x' } }), w.env, {
     fetchImpl: async (req) => {
       seen.push(req);
       return new Response('tunnel');
@@ -298,7 +298,7 @@ test('a tunnel name caught by the wildcard goes on to the tunnel as it came', as
   });
   assert.equal(await res.text(), 'tunnel');
   assert.equal(seen.length, 1);
-  assert.equal(seen[0].url, 'https://pc-bryan.marbledrive.app/health');
+  assert.equal(seen[0].url, 'https://pc-dora.marbledrive.app/health');
   assert.equal(seen[0].headers.get('cookie'), 'marble_drive=x');
 });
 
@@ -328,12 +328,12 @@ test('DOOR_PUBLIC_KEYS: a pass signed by a key named there is accepted, and one 
   assert.equal((await ask()).status, 200);
 });
 
-test('with the Directory down, bryan is still routed by its lease, and a drive known only to the Directory says it cannot be found', async () => {
+test('with the Directory down, dora is still routed by its lease, and a drive known only to the Directory says it cannot be found', async () => {
   const w = await world();
   w.env.DIRECTORY = { idFromName: (n) => n, get: () => ({ fetch: async () => new Response('down', { status: 500 }) }) };
   forgetLeases();
-  const bryan = await route(new Request('https://bryan.marbledrive.app/a/x'), w.env, { fetchImpl: w.fetchImpl });
-  assert.equal(bryan.status, 200);
+  const dora = await route(new Request('https://dora.marbledrive.app/a/x'), w.env, { fetchImpl: w.fetchImpl });
+  assert.equal(dora.status, 200);
   const ana = await route(new Request('https://ana.marbledrive.app/a/x'), w.env, { fetchImpl: w.fetchImpl });
   assert.equal(ana.status, 503);
 });
