@@ -89,10 +89,21 @@ An answer is not a card: it is a page.
   that is a whole card) `.pill` (a small toggle) `.send` (the one filled
   button) `.label` `.meta` `.quiet`. Your own `<style>` comes after it and
   wins.
-- **Its own width.** The frame is a viewport: a `@media (max-width: 420px)`
-  inside it fires off the card's width, not the window's. The same visual has
-  to read in a 380px drawer and a 900px pane. Test both in your head; prefer
-  `.grid` and `flex-wrap` to fixed columns.
+- **Every piece fits its own room.** The same card is read in a 380px drawer
+  and a 900px pane, dragged between them while it is open, and any piece of it
+  may be copied into a note or half of a row. So nothing asks how wide the
+  window is: no width `@media`, no fixed pixel width on a box, no empty margin
+  kept for something else. Use `.grid`, `flex-wrap: wrap` and
+  `repeat(auto-fit, minmax(min(100%, 12rem), 1fr))`, which fold by themselves.
+  Where a layout has to change shape, put `container-type: inline-size` on what
+  holds it and write `@container (max-width: 24rem)` for what is in it. What
+  you miss, the frame eases: a row wraps, a grid has fewer columns, a table's
+  rows become blocks. It is a net under the layout, not the layout.
+- **Every piece can be held and taken.** A person selects by dragging and
+  copies what is held, so whatever they could point at is one element: a row of
+  a grid holds its cells, a heading and what is under it share a `<section>`, a
+  mark in a drawing is a `<g>` with a `<title>`. A control and everything it
+  changes sit in one part, so the copy still works.
 - **Its own height.** The frame measures its content and grows. Do not set a
   height on `body`, do not use `position: fixed`, and keep it under ~500px or
   the card is capped and the person has to press Expand.

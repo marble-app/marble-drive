@@ -46,10 +46,10 @@ export function createPartShares({ dir, seal, runtimes, picture = null, log = co
 
   /** What a spec needs to run, read from the runtimes this host serves. */
   async function needs(spec) {
-    const [carrier, records, kit, affordances] = await Promise.all([
-      runtimes.carrier(), runtimes.records(), runtimes.kit(), runtimes.affordances(affordancesIn(spec.html)),
+    const [carrier, records, ease, kit, affordances] = await Promise.all([
+      runtimes.carrier(), runtimes.records(), Promise.resolve(runtimes.ease?.()).catch(() => ''), runtimes.kit(), runtimes.affordances(affordancesIn(spec.html)),
     ]);
-    return { carrier, records, kit, affordances };
+    return { carrier, records, ease: ease || '', kit, affordances };
   }
 
   /** The page for something not shared yet: the preview, and a saved file.

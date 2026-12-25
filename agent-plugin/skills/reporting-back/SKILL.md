@@ -130,7 +130,7 @@ the frame, already styled:
 
   Draw the same things in the same places from one stage to the next, so what
   moves is what changed.
-- `<div class="bars" style="--max: 60"><span>Before</span><i style="--v: 50"></i><b>50 s</b><span>Now</span><i class="on" style="--v: 8"></i><b>8 s</b></div>`
+- `<div class="bars" style="--max: 60"><div><span>Before</span><i style="--v: 50"></i><b>50 s</b></div><div><span>Now</span><i class="on" style="--v: 8"></i><b>8 s</b></div></div>`
   amounts on one scale, three children a row.
 - `<del>old words</del> <ins>new words</ins>` for text that changed. `<table>`
   of up to four short columns. `<aside class="note"><b>Label</b> words</aside>`
@@ -185,7 +185,7 @@ up":
 Replies now show up in under a second instead of about eight. The list was reading every old chat before it drew the first one.
 
 ```marble-visual page
-<div class="bars" style="--max: 8"><span>Before</span><i style="--v: 7.9"></i><b>7.9 s</b><span>Now</span><i class="on" style="--v: 0.6"></i><b>0.6 s</b></div>
+<div class="bars" style="--max: 8"><div><span>Before</span><i style="--v: 7.9"></i><b>7.9 s</b></div><div><span>Now</span><i class="on" style="--v: 0.6"></i><b>0.6 s</b></div></div>
 <p>Older chats now load when you scroll to them.</p>
 <ul class="checked"><li class="not">I have not measured it on your phone.</li><li class="ok">Timed on this computer with 500 chats, five times each.</li></ul>
 <div class="ask"><p>It is on a branch. Put it on your drive?</p><button class="primary" data-answer="Yes, merge it and release it to my drive.">Merge and release</button><button data-answer="Leave it on the branch for now.">Not yet</button></div>

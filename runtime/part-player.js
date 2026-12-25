@@ -101,6 +101,39 @@ const SHORE = `
   })();
 `;
 
+// A button that answers the chat has no chat here. Pressed, it gives its
+// sentence to the clipboard, to be sent to whoever it is for, and says so.
+const ANSWERS = `
+  (() => {
+    const back = new WeakMap();
+    addEventListener('click', async (event) => {
+      const el = event.target.closest && event.target.closest('[data-answer], [data-draft]');
+      if (!el || back.has(el)) return;
+      const words = el.getAttribute('data-answer') || el.getAttribute('data-draft') || el.textContent.trim();
+      const field = document.createElement('textarea');
+      field.value = words;
+      field.setAttribute('data-marble-transient', '');
+      field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.append(field);
+      field.select();
+      let got = false;
+      try { got = document.execCommand('copy'); } catch {}
+      field.remove();
+      el.focus({ preventScroll: true });
+      if (!got) { try { await navigator.clipboard.writeText(words); got = true; } catch {} }
+      const said = document.createElement('span');
+      said.setAttribute('data-marble-transient', '');
+      said.setAttribute('role', 'status');
+      said.className = 'part-said';
+      said.textContent = got ? 'Copied' : 'Could not copy';
+      back.set(el, true);
+      el.append(said);
+      setTimeout(() => { said.remove(); back.delete(el); }, 1600);
+    });
+  })();
+`;
+const SAID = '.part-said { margin-left: .5em; font-size: .85em; opacity: .75; }';
+
 // Hands the changed part out, as a file would hold it.
 const KEEP = `
   (() => {
@@ -127,6 +160,12 @@ const BEGIN = (loose) => `
     const failed = (event) => { broke = true; };
     addEventListener('error', failed);
     const undo = [];
+    // A script that draws a list anew empties the element first, and the look
+    // the copy wears is in there. It goes back before anything is painted.
+    for (const look of document.querySelectorAll('.marble-fit style[data-marble-look]')) {
+      const wearer = look.parentElement;
+      new MutationObserver(() => { if (look.parentElement !== wearer) wearer.prepend(look); }).observe(wearer, { childList: true });
+    }
     ${loose ? `
     const stands = new Map();
     const made = new Set();
@@ -234,7 +273,7 @@ export function readSpec(raw = {}) {
 
 /** The document the part itself runs in. */
 export function partInner(spec, runtimes = {}) {
-  const { carrier = '', records = '', kit = '', affordances = '', edit = '' } = runtimes;
+  const { carrier = '', records = '', ease = '', kit = '', affordances = '', edit = '' } = runtimes;
   const own = spec.scripts.map((text) => script(text)).join('\n');
   const wired = affordances && !spec.scripts.some(wiresAffordances) ? script(affordances) : '';
   const body = `${START}${PART}${END}`;
@@ -244,12 +283,12 @@ export function partInner(spec, runtimes = {}) {
     // carrier could file.
     const saves = Boolean(wired) || usesRecords(spec.html);
     const source = [
-      `<style data-sheet>${NOT_HERE} ${NOT_ASKED}</style>`, script(edit), script(SCHEME), saves ? script(SHORE) : '', body, saves ? wired : '', own,
+      `<style data-sheet>${NOT_HERE} ${NOT_ASKED} ${SAID}</style>`, script(ANSWERS), script(edit), script(SCHEME), saves ? script(SHORE) : '', body, saves ? wired : '', own,
       saves ? script(carrier, ' data-marble-app="part"') : '', saves ? script(KEEP) : '',
     ].join('\n');
     return spec.kind === 'answer'
       ? pageInner({ source, records, kit, tokens: PALETTE })
-      : innerDocument({ source: `${source}${usesRecords(spec.html) ? script(records) : ''}`, tokens: PALETTE });
+      : innerDocument({ source: `${source}${script(usesRecords(spec.html) ? records : ease)}`, tokens: PALETTE });
   }
   const scheme = spec.scheme === 'both' ? 'light dark' : spec.scheme;
   const paper = spec.scheme === 'both' ? `light-dark(${spec.paper.light}, ${spec.paper.dark})` : spec.paper[spec.scheme];
@@ -262,14 +301,14 @@ export function partInner(spec, runtimes = {}) {
   body { margin: 0; }
   .marble-fit { box-sizing: border-box; padding: 16px; margin: 0 auto; max-width: ${spec.width ? `${spec.width + 32}px` : 'none'}; overflow-x: auto; }
   .marble-fit img, .marble-fit video { max-width: 100%; }
-  ${NOT_HERE}${spec.chat ? ` ${NOT_ASKED}` : ''}
+  ${NOT_HERE}${spec.chat ? ` ${NOT_ASKED} ${SAID}` : ''}
 </style>
-${script(edit)}${script(SHORE)}
+${script(edit)}${script(SHORE)}${spec.chat ? script(ANSWERS) : ''}
 </head>
-<body><div class="marble-fit" data-marble-id="part-holder">${body}</div>
+<body><div class="marble-fit" data-marble-fit="each" data-marble-id="part-holder">${body}</div>
 ${wired}
 ${script(carrier, ' data-marble-app="part"')}
-${usesRecords(spec.html) ? script(records) : ''}
+${script(usesRecords(spec.html) ? records : ease)}
 ${spec.chat ? script(kit) : ''}
 ${own ? `${script(BEGIN(spec.loose))}\n${own}\n${script(BEGUN)}` : ''}
 ${script(MEASURE)}

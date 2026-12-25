@@ -43,12 +43,19 @@
     return at;
   }
 
+  // The items of one list, which copy as a list of those.
+  const sameList = (els) => {
+    const list = els[0].parentElement;
+    return list?.matches('[data-marble-records], [data-marble-field]') && els.every((el) => el.parentElement === list && el.matches('[data-marble-record], [data-marble-part*="{"]'));
+  };
+
   // Leave out of a copy everything around what was asked for. What only held
   // it stays, so a card keeps its place in the grid; words of its holders that
   // nobody picked do not go along.
   function prune(out, els) {
     for (const [copy, source] of out.sources) {
-      if (copy === out.root || source.closest('thead')) continue;
+      // What holds the part's values goes with whatever is taken from it.
+      if (copy === out.root || source.closest('thead') || source.matches('script[data-marble-schema], template')) continue;
       if (!els.some((el) => el.contains(source) || source.contains(el))) copy.remove();
     }
     for (const [copy, source] of out.sources) {
@@ -66,6 +73,19 @@
         else if (source.value !== source.defaultValue) copy.setAttribute('value', source.value);
       } else if (source.localName === 'textarea' && !source.hasAttribute('data-marble-bind')) copy.textContent = source.value;
       else if (source.localName === 'option') copy.toggleAttribute('selected', source.selected);
+    }
+  }
+  // Words shown by a value of the part around them (data-when) bring the value,
+  // or the copy would be waiting for one that is not coming.
+  function keepShown(root, sources) {
+    for (const [copy, source] of sources) {
+      if (!source.hasAttribute('data-when') || !root.contains(copy)) continue;
+      const held = source.closest('[data-marble-part], [data-marble-record]');
+      if (!held || [...sources.values()].includes(held)) continue;
+      const at = copy.closest('[data-marble-part], [data-marble-record]') ?? root;
+      for (const [, name] of source.getAttribute('data-when').matchAll(/([\w-]+)\s*!?=/g)) {
+        if (held.hasAttribute(`data-${name}`) && !at.hasAttribute(`data-${name}`)) at.setAttribute(`data-${name}`, held.getAttribute(`data-${name}`));
+      }
     }
   }
   // What a page's script drew, and draws again, is marked as the page's alone
@@ -209,6 +229,26 @@
     return page && page !== 'Visual' ? page.slice(0, 80) : said(els[0]).slice(0, 60) || 'Part';
   }
 
+  // A bar is as long as a number its part works out, and the number may be said
+  // somewhere else on the page (<output name="pay"> in the headline, --pay in
+  // the bars). It comes along unseen, still working itself out where the copy
+  // is that same part, and as it was where it is not.
+  function keepWorked(root, els) {
+    const part = els[0].closest('[data-marble-part]');
+    if (!part) return;
+    const wants = new Set([...root.outerHTML.matchAll(/var\(\s*--([\w-]+)/g)].map((m) => m[1]));
+    for (const said of part.querySelectorAll('output[name]')) {
+      const name = said.getAttribute('name');
+      if (!wants.has(name) || root.querySelector(`output[name="${CSS.escape(name)}"]`)) continue;
+      wants.delete(name);
+      const out = said.cloneNode(true);
+      out.removeAttribute(ID);
+      out.hidden = true;
+      if (root.getAttribute('data-marble-part') !== part.getAttribute('data-marble-part')) out.removeAttribute('data-marble-calc');
+      root.append(out);
+    }
+  }
+
   // ------------------------------------------------------------ all of it
 
   /**
@@ -223,11 +263,12 @@
 
   function takePart(picked, { code = true, chat = false, from = null } = {}) {
     const T = window.marbleParts;
-    const els = topmost(picked.filter((el) => el?.isConnected));
+    // The line that opens something is nothing without what it opens.
+    const els = topmost(picked.filter((el) => el?.isConnected).map((el) => (el.localName === 'summary' && el.parentElement?.localName === 'details' ? el.parentElement : el)));
     if (!T || !els.length) return null;
     const own = scriptOf(els, chat);
     const bring = code && own.scripts.length > 0;
-    let root;
+    let root = null;
     const sources = new Map();
     const note = (out) => { for (const [c, s] of out.sources) sources.set(c, s); return out; };
     const one = (el) => {
@@ -238,11 +279,16 @@
       return out.root;
     };
     if (els.length === 1) root = one(els[0]);
-    else if (els.every(declared)) {
-      root = note(T.copy(els, { from })).root;
-    } else {
+    // The items of a list go as a list of those; two lists shown in one place
+    // are not one, and go the way anything else does.
+    else if (els.every(declared) && sameList(els)) {
+      try { root = note(T.copy(els, { from })).root; } catch { root = null; }
+    }
+    if (!root) {
+      // Several things of one part go as that part with the rest left out, so
+      // a number and the sentence that reads it still answer to each other.
       const top = around(els);
-      if (top && top !== document.body && top !== document.documentElement && !declared(top)) {
+      if (top && top !== document.body && top !== document.documentElement) {
         const out = note(T.copy(standing(top), { from }));
         prune(out, els);
         root = out.root;
@@ -253,6 +299,8 @@
       }
     }
     keepValues(sources);
+    keepShown(root, sources);
+    if (chat) keepWorked(root, els);
     if (!bring) still(sources);
     if (!bring && own.scripts.length) asShown(sources);
     const unseen = !bring && own.scripts.length ? 0 : hiddenIn(els).filter((el, _i, all) => !all.some((o) => o !== el && o.contains(el)))

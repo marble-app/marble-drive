@@ -527,10 +527,13 @@ green, and a page that changes colour repaints the frames rather than reloading
 them. It is also handed the size the transcript is being read at, because a
 phone reads at seventeen. It measures its content and the card grows to it,
 capped at 70vh with **Expand** offered only when there is more to see, and
-**Code** shows the markup behind it. Because it is a frame, a
-`@media (max-width: 420px)` inside it fires off the card's own width: one
-visual is legible in a 380px drawer and a wide Focus pane without the author
-knowing which it is in.
+**Code** shows the markup behind it. Each part of the page sheet answers to
+its own width, with container queries and columns that fold, and what an author
+missed is eased by Marble (`data-marble-fit="each"`): one visual is legible in a
+380px drawer and a wide Focus pane, and so is any piece copied out of it,
+without the author knowing which it is in. A note goes in a margin only where
+the host has room for one beside the column, or the page is wide enough for a
+full measure of words and the note.
 
 A visual answers: `data-answer="…"` on a button sends that text as the person's
 next message, `data-draft="…"` puts it in the composer, and `marble.answer()` /
