@@ -1197,8 +1197,12 @@
       return !this.hovers(side);
     }
 
+    /** Asked at every key and press, and on a page with no drawer (Agents) a
+     *  query reads the whole page to say so: a live list keeps its answer
+     *  until the page changes. */
     get drawer() {
-      return document.querySelector('marble-agent-drawer');
+      this.drawers ??= document.getElementsByTagName('marble-agent-drawer');
+      return this.drawers[0] ?? null;
     }
 
     /** Pieces, Marks and History are Build mode's, so they are on the bar
