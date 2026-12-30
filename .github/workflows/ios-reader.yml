@@ -11,6 +11,10 @@ on:
         description: 'Only these screens (space-separated), instead of all of them'
         required: false
         default: ''
+      runner:
+        description: 'The Mac image to build on'
+        required: false
+        default: 'macos-26'
 
 concurrency:
   group: ios-reader-${{ github.ref }}
@@ -18,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
