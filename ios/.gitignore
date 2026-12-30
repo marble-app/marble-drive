@@ -7,9 +7,13 @@ Marble/Marble.entitlements
 MarbleWidgets/MarbleWidgets.entitlements
 MarbleWidgets/Info.plist
 Marble/Info.plist
+Reader/Reader.entitlements
+Reader/Info.plist
 build-release/
 release.log
 build-tf/
 fastlane/report.xml
 fastlane/README.md
 fastlane/test_output/
+# What tools/mac-build.sh brings back.
+build-results*/

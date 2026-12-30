@@ -29,7 +29,7 @@ shoot() { # device, name, args...
   xcrun simctl io "$dev" screenshot "$OUT/$name.png" >/dev/null 2>&1 && echo "shot $name"
 }
 SCREENS=${SCREENS:-"signin library book chrome type contents paper paper-chrome paper-page"}
-PHONE=$(pick iPhone)
+PHONE=${READER_PHONE:-$(pick iPhone)}
 echo "phone $PHONE"
 xcrun simctl boot "$PHONE" 2>/dev/null || true
 xcrun simctl bootstatus "$PHONE" -b
@@ -54,16 +54,14 @@ shoot "$PHONE" "light-library-after" -ReaderDemo YES
 shoot "$PHONE" "light-book-paper-theme" -ReaderDemo YES -ReaderScreen book -reader.forceTheme paper -reader.forceFace garamond
 xcrun simctl shutdown "$PHONE" || true
 
-# An iPad on its side shows two pages at once.
-PAD=$(pick iPad)
+# The iPad stands upright here: simctl cannot turn it on its side.
+PAD=${READER_PAD:-$(pick iPad)}
 if [ -n "$PAD" ]; then
   echo "pad $PAD"
   xcrun simctl boot "$PAD" 2>/dev/null || true
   xcrun simctl bootstatus "$PAD" -b
   xcrun simctl install "$PAD" "$APP"
   xcrun simctl ui "$PAD" appearance light
-  # Turn it to landscape through the Simulator's own menu is not scriptable;
-  # the app is told to lay out as if wide.
   shoot "$PAD" "ipad-book" -ReaderDemo YES -ReaderScreen book
   shoot "$PAD" "ipad-library" -ReaderDemo YES
   shoot "$PAD" "ipad-paper" -ReaderDemo YES -ReaderScreen paper -reader.paper.mode reflow

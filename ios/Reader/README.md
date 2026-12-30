@@ -60,10 +60,19 @@ Every book and paper on the shelves is kept on the phone after the first look.
 Changes made away from the drive wait in an outbox and go in order, once each,
 when the drive can be reached; the library says how many are waiting.
 
-## Tests and CI
+## Checking a change
 
 `ReaderTests` read the sample book, put a highlight on and take it off again
 byte for byte, typeset every chapter, read the shelves, and cut the sample
-paper. `.github/workflows/ios-reader.yml` builds the Reader scheme, runs the
-tests, photographs the sample shelf on an iPhone and an iPad in both schemes
-(`Reader/tools/shots.sh`) and builds Release for a phone.
+paper. `ios/tools/reader-check.sh` builds the app, runs those tests,
+photographs the sample shelf in the Simulator and builds Release for a phone.
+GitHub runs it on every push (`.github/workflows/ios-reader.yml`).
+
+A Mac of your own can run it too, for a computer that has no Xcode. On that
+computer, `ios/tools/mac-build.sh line` prints a line to paste in the Mac's
+Terminal once. After that, `ios/tools/mac-build.sh` sends the checkout as it
+stands and brings the logs and pictures back to `ios/build-results/`. The Mac
+needs Xcode 26 and Remote Login, and has to be awake. The key it adds starts
+only the build, and only from that one computer. What it builds still runs as
+you, so a public repository's Mac is better not made a GitHub runner, where
+anyone's pull request could reach it.
