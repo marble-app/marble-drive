@@ -28,19 +28,37 @@ KEY="${1:-}"; FROM="${2:-}"
 mkdir -p "$D/bin" "$D/work"; chmod 700 "$D"
 
 # ---- Xcode
-xcode() { # the newest released Xcode, whatever it is called
-  local a v best="" bv=0
-  for a in /Applications/Xcode*.app "$HOME"/Applications/Xcode*.app; do
+# An Intel Mac runs Xcode 26 and no later: Xcode 27 is for Apple silicon only.
+# Before macOS 26.2 the last one is Xcode 26.3, which wants macOS 15.6.
+ARCH=$(uname -m); OS=$(sw_vers -productVersion); last=99
+[ "$ARCH" != x86_64 ] || last=26
+free() { df -g "$HOME" | awk 'NR==2{print $4}'; }
+older() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n | head -1)" = "$1" ] && [ "$1" != "$2" ]; }
+xcode() { # the newest Xcode here that this Mac can run, whatever it is called
+  local a v best="" bv=0 apps="${MAC_BUILD_APPS:-/Applications}"
+  for a in "$apps"/Xcode*.app "$HOME"/Applications/Xcode*.app; do
     [ -d "$a/Contents/Developer" ] || continue
-    v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null | cut -d. -f1)
-    if [ "${v:-0}" -gt "$bv" ]; then bv=$v; best=$a; fi
+    v=$(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null | cut -d. -f1) || v=0
+    if [ "${v:-0}" -gt "$bv" ] && [ "$v" -le "$last" ]; then bv=$v; best=$a; fi
   done
   [ "$bv" -ge 26 ] && echo "$best/Contents/Developer"
 }
-[ -z "${MAC_BUILD_TEST:-}" ] || xcode() { echo "$HOME/Xcode.app/Contents/Developer"; }
 if ! DEV=$(xcode); then
-  echo "Still needed: Xcode 26 or later, from the App Store (about 12 GB). This Mac has macOS $(sw_vers -productVersion)."
-  echo "Install it, open it once, then paste the same line again."
+  if older "$OS" 15.6; then
+    echo "This Mac has macOS $OS. Xcode 26 needs 15.6 or later: update in System Settings > General > Software Update, then paste the same line again."
+    exit 1
+  fi
+  if [ "$ARCH" = x86_64 ] || older "$OS" 26.2; then
+    want="Xcode 26.3"; older "$OS" 26.2 || want="Xcode 26.6"
+    echo "Still needed: $want. The App Store's Xcode is too new for this Mac, so get it from Apple's own page (sign in with your Apple Account):"
+    echo "  https://developer.apple.com/download/all/?q=${want/ /%20}"
+    [ "$ARCH" != x86_64 ] || echo "Choose the Universal download, not the Apple silicon one."
+    echo "Double-click the download to unpack it, move Xcode to Applications, and delete the download."
+  else
+    echo "Still needed: Xcode, from the App Store."
+  fi
+  echo "This Mac has $(free) GB free. Xcode, the iOS simulator and the builds want about 30 GB between them."
+  echo "Then paste the same line again."
   exit 1
 fi
 export DEVELOPER_DIR="$DEV"
@@ -50,8 +68,14 @@ if ! xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
   sudo DEVELOPER_DIR="$DEV" xcodebuild -runFirstLaunch < /dev/tty
 fi
 if ! xcrun simctl list runtimes available | grep -q '^iOS 2[6-9]'; then
+  if [ "$(free)" -lt 18 ]; then
+    echo "Next is the iOS simulator, about 8 GB, and room to unpack and build. This Mac has $(free) GB free: make it 18 or more, then paste the same line again."
+    exit 1
+  fi
   echo "Getting the iOS simulator from Apple, about 8 GB. This is the long part."
-  xcodebuild -downloadPlatform iOS
+  # Apple's smaller download has no Intel half.
+  if [ "$ARCH" = x86_64 ]; then xcodebuild -downloadPlatform iOS -architectureVariant universal || xcodebuild -downloadPlatform iOS
+  else xcodebuild -downloadPlatform iOS; fi
 fi
 
 # ---- XcodeGen, the release itself, checked

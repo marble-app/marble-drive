@@ -72,7 +72,8 @@ A Mac of your own can run it too, for a computer that has no Xcode. On that
 computer, `ios/tools/mac-build.sh line` prints a line to paste in the Mac's
 Terminal once. After that, `ios/tools/mac-build.sh` sends the checkout as it
 stands and brings the logs and pictures back to `ios/build-results/`. The Mac
-needs Xcode 26 and Remote Login, and has to be awake. The key it adds starts
+needs Xcode 26 or later and Remote Login, and has to be awake. An Intel Mac
+stops at Xcode 26 (26.3 on macOS 15), which is enough to build and test. The key it adds starts
 only the build, and only from that one computer. What it builds still runs as
 you, so a public repository's Mac is better not made a GitHub runner, where
 anyone's pull request could reach it.
