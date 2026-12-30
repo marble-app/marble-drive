@@ -152,6 +152,81 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.MarbleUITests
         TEST_TARGET_NAME: Marble
+  # Reader: the drive's Reading folder as a native reading app (Reader/).
+  Reader:
+    type: application
+    platform: iOS
+    sources:
+      - path: Reader
+        excludes:
+          - "Resources/Sample/**"
+          - "PrivacyInfo.xcprivacy"
+          - "tools/**"
+          - "README.md"
+          - "Resources/Fonts/OFL.txt"
+      # A book, a paper and their shelves, for looking around before signing
+      # in and for the screenshots CI takes.
+      - path: Reader/Resources/Sample
+        type: folder
+        buildPhase: resources
+      - path: Reader/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Reader/Resources/Fonts/OFL.txt
+        buildPhase: resources
+    info:
+      path: Reader/Info.plist
+      properties:
+        CFBundleDisplayName: Reader
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchPaper
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Reader connects to your drive on this network when you sign in with a local address.
+        # The team's prefix, for reading the Marble app's sign-in.
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+    # Its own sign-in first (the default group), then the one the Marble app
+    # shares, so a phone signed in to Marble opens Reader signed in.
+    entitlements:
+      path: Reader/Reader.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)app.marbledrive.Reader
+          - $(AppIdentifierPrefix)app.marbledrive.Marble.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.Reader
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+      configs:
+        # Cutting a paper's pages is pixel work; a Debug build from Xcode's
+        # Run button should still be quick on a phone.
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+  ReaderTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ReaderTests
+    dependencies:
+      - target: Reader
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.marbledrive.ReaderTests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Reader.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Reader
 schemes:
   Marble:
     build:
@@ -171,3 +246,12 @@ schemes:
     test:
       targets:
         - MarbleUITests
+  # The reading app on its own: Product > Run with this scheme on your phone.
+  Reader:
+    build:
+      targets:
+        Reader: all
+        ReaderTests: [test]
+    test:
+      targets:
+        - ReaderTests

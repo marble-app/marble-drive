@@ -1,0 +1,148 @@
+import UIKit
+import XCTest
+@testable import Reader
+
+/// The sample shelf is in the app's bundle (Reader/Resources/Sample).
+private func sample(_ name: String, _ ext: String) throws -> URL {
+    try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "Sample") ?? Bundle.main.url(forResource: name, withExtension: ext), "\(name).\(ext) is not in the app")
+}
+
+private func walden() throws -> (String, Book) {
+    let text = try String(contentsOf: sample("Walden", "mrbl"), encoding: .utf8)
+    return (text, try XCTUnwrap(Book(source: text)))
+}
+
+final class BookTests: XCTestCase {
+    func testReadsTheSampleBook() throws {
+        let (_, book) = try walden()
+        XCTAssertEqual(book.title, "Walden")
+        XCTAssertGreaterThanOrEqual(book.chapters.count, 4, "the cover and three chapters")
+        XCTAssertEqual(book.chapters[1].kicker, "Chapter 1")
+        XCTAssertEqual(book.chapters[1].title, "Where I Lived, and What I Lived For")
+        XCTAssertEqual(book.at, "c02-3")
+        let at = try XCTUnwrap(book.locate("c02-3"))
+        XCTAssertEqual(book.chapters[at.chapter].id, "c02")
+        XCTAssertGreaterThan(book.totalWords, 3000)
+        XCTAssertEqual(book.highlights.count, 1)
+        XCTAssertEqual(book.highlights.first?.text, "A written word is the choicest of relics.")
+        // Verse keeps its own kind.
+        XCTAssertTrue(book.chapters[1].blocks.contains { $0.quoteClass == "lines" })
+    }
+
+    func testBodyAttributesChangeAndKeepTheRest() throws {
+        let (_, book) = try walden()
+        let text = book.replacing(body: ["data-at": "c01-2", "data-face": "garamond"])
+        let next = try XCTUnwrap(Book(source: text))
+        XCTAssertEqual(next.at, "c01-2")
+        XCTAssertEqual(next.setting("face"), "garamond")
+        XCTAssertEqual(next.bodyId, "rd")
+        XCTAssertEqual(next.setting("library"), "Reading/Library")
+        XCTAssertEqual(next.chapters.count, book.chapters.count)
+        let prefs = ReadingPrefs(book: next)
+        XCTAssertEqual(prefs.face, "garamond")
+    }
+
+    func testTypesetsEveryChapter() throws {
+        let (_, book) = try walden()
+        let setter = Typesetter(book: book, prefs: ReadingPrefs(), theme: .white, page: CGSize(width: 340, height: 700), paged: true, wide: false)
+        for c in book.chapters.indices {
+            let set = setter.set(c)
+            XCTAssertEqual(set.blocks.count, book.chapters[c].blocks.count, "chapter \(c)")
+            if c > 0 { XCTAssertGreaterThan(set.text.length, 1000, "chapter \(c)") }
+        }
+        // The highlight is drawn as a mark.
+        let at = try XCTUnwrap(book.locate("c02-6"))
+        let set = setter.set(at.chapter)
+        var marked = ""
+        set.text.enumerateAttribute(.readerMark, in: NSRange(location: 0, length: set.text.length)) { v, r, _ in
+            if (v as? String) == "hwalden1" { marked += (set.text.string as NSString).substring(with: r) }
+        }
+        XCTAssertEqual(marked, "A written word is the choicest of relics.")
+    }
+
+    func testAHighlightGoesOnAndComesOffCleanly() throws {
+        let (_, book) = try walden()
+        let place = try XCTUnwrap(book.locate("c01-2"))
+        let chapter = book.chapters[place.chapter]
+        let setter = Typesetter(book: book, prefs: ReadingPrefs(), theme: .white, page: CGSize(width: 340, height: 700), paged: true, wide: false)
+        let set = setter.set(place.chapter)
+        let block = set.blocks[place.block]
+        let words = (set.text.string as NSString).substring(with: block)
+        let target = (words as NSString).range(of: "I never got my fingers burned")
+        XCTAssertNotEqual(target.location, NSNotFound)
+        let range = NSRange(location: block.location + target.location, length: target.length)
+
+        let changes = Marker.highlight(range, in: set, chapter: chapter, book: book, group: "htest001")
+        XCTAssertEqual(changes.count, 1)
+        XCTAssertTrue(changes[0].html.contains("<mark class=\"hl\" data-marble-id=\"htest001\" data-g=\"htest001\">I never got my fingers burned</mark>"), changes[0].html)
+        let marked = try XCTUnwrap(Book(source: book.replacing(inners: changes.map { ($0.block.node, $0.html) })))
+        XCTAssertEqual(marked.highlights.count, 2)
+        XCTAssertEqual(marked.highlights.first { $0.id == "htest001" }?.text, "I never got my fingers burned")
+
+        let off = Marker.remove("htest001", chapter: marked.chapters[place.chapter], book: marked)
+        XCTAssertEqual(off.count, 1)
+        XCTAssertEqual(off[0].html, changes[0].before, "taking a highlight off gives back the paragraph as it was")
+    }
+
+    func testAHighlightAcrossTwoParagraphs() throws {
+        let (_, book) = try walden()
+        let place = try XCTUnwrap(book.locate("c01-6"))
+        let set = Typesetter(book: book, prefs: ReadingPrefs(), theme: .white, page: CGSize(width: 340, height: 700), paged: true, wide: false).set(place.chapter)
+        let a = set.blocks[place.block], b = set.blocks[place.block + 1]
+        let range = NSRange(location: a.location + a.length - 30, length: b.location - (a.location + a.length - 30) + 20)
+        let changes = Marker.highlight(range, in: set, chapter: book.chapters[place.chapter], book: book, group: "htest002")
+        XCTAssertEqual(changes.count, 2)
+        let marked = try XCTUnwrap(Book(source: book.replacing(inners: changes.map { ($0.block.node, $0.html) })))
+        XCTAssertEqual(marked.highlights.filter { $0.id == "htest002" }.count, 1, "one highlight, two marks")
+    }
+}
+
+final class ShelfTests: XCTestCase {
+    func testReadsTheShelves() throws {
+        let library = try String(contentsOf: sample("Library", "mrbl"), encoding: .utf8)
+        let books = Shelves.books(in: library)
+        XCTAssertEqual(books.map(\.path), ["Reading/Books/Walden"])
+        XCTAssertNotNil(books.first?.coverURI)
+
+        let reader = try String(contentsOf: sample("Paper Reader", "mrbl"), encoding: .utf8)
+        let papers = Shelves.papers(in: reader, doc: "Reading/Papers/Paper Reader")
+        XCTAssertEqual(papers.count, 1)
+        XCTAssertEqual(papers.first?.path, "Reading/Papers/Darwin.pdf")
+        XCTAssertEqual(papers.first?.title, "On the Origin of Species: Introduction")
+        XCTAssertEqual(papers.first?.rowId, "pp-darwin")
+        XCTAssertEqual(papers.first?.page, 1)
+    }
+
+    func testDriveAddresses() {
+        XCTAssertEqual(Session.origin(from: "pc.marbledrive.app/a/Reading")?.absoluteString, "https://pc.marbledrive.app")
+        XCTAssertEqual(Session.origin(from: "localhost:4401")?.absoluteString, "http://localhost:4401")
+        XCTAssertNil(Session.origin(from: "  "))
+    }
+}
+
+final class ReflowTests: XCTestCase {
+    func testCutsTheSamplePaper() throws {
+        let paper = try XCTUnwrap(ReflowedPaper(url: sample("Darwin", "pdf")))
+        paper.study()
+        XCTAssertNotNil(paper.hint, "the sample is set in two columns")
+        let h = Double(paper.h) / Double(Reflow.S)
+        XCTAssertGreaterThan(h, 7)
+        XCTAssertLessThan(h, 16)
+        var words = 0, figures = 0
+        for i in 0..<paper.pageCount {
+            for piece in paper.pieces(i) {
+                switch piece {
+                case .word: words += 1
+                case .figure: figures += 1
+                case .breakLine: break
+                }
+            }
+        }
+        print("reflow: pages \(paper.pageCount) h \(h) words \(words) figures \(figures)")
+        XCTAssertGreaterThan(words, 1500)
+        XCTAssertGreaterThanOrEqual(figures, 1)
+        let laid = Reflow.layout(paper.pieces(1), h: paper.h, width: 353, zoom: paper.zoom(for: 17))
+        XCTAssertGreaterThan(laid.height, 800)
+        XCTAssertTrue(laid.placed.allSatisfy { $0.frame.maxX <= 353.5 }, "nothing runs past the column")
+    }
+}

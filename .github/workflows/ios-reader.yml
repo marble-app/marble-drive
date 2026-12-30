@@ -1,0 +1,84 @@
+name: iOS Reader
+
+on:
+  push:
+    paths: ['ios/Reader/**', 'ios/ReaderTests/**', 'ios/project.yml', '.github/workflows/ios-reader.yml']
+  pull_request:
+    paths: ['ios/Reader/**', 'ios/ReaderTests/**', 'ios/project.yml', '.github/workflows/ios-reader.yml']
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: 'Only these screens (space-separated), instead of all of them'
+        required: false
+        default: ''
+
+concurrency:
+  group: ios-reader-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - name: Generate the project
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen; cd ios && xcodegen generate
+      - name: Build
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project Marble.xcodeproj -scheme Reader -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build.log | grep -E 'error|BUILD (SUCCEEDED|FAILED)' || true
+          grep -q 'BUILD SUCCEEDED\|TEST BUILD SUCCEEDED' build.log || { grep -E 'error:' build.log | sort -u | head -150; exit 1; }
+          grep -E 'warning:' build.log | grep '/Reader/' | sort -u | head -60 || true
+      - name: Unit tests
+        run: |
+          cd ios
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9] Pro \(|iPhone 2[0-9] Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          set -o pipefail
+          xcodebuild -project Marble.xcodeproj -scheme Reader -derivedDataPath build -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee test.log | grep -E "Test Case|error|reflow:|XCTAssert|TEST (SUCCEEDED|FAILED)" | tail -60
+      - name: Screenshots
+        if: ${{ !cancelled() }}
+        env:
+          SCREENS_WANTED: ${{ github.event.inputs.screens }}
+        run: |
+          [ -n "$SCREENS_WANTED" ] && export SCREENS="$SCREENS_WANTED"
+          ios/Reader/tools/shots.sh ios/build/Build/Products/Debug-iphonesimulator/Reader.app shots
+      # What Product > Archive compiles: Release, for a phone. Signing is the
+      # owner's, so it is off here.
+      - name: Release build for a phone
+        if: ${{ !cancelled() }}
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project Marble.xcodeproj -scheme Reader -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build-release \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee release.log | grep -E 'error:|BUILD (SUCCEEDED|FAILED)' || true
+          grep -q 'BUILD SUCCEEDED' release.log || { grep -E 'error:' release.log | sort -u | head -150; exit 1; }
+          APP=build-release/Build/Products/Release-iphoneos/Reader.app
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
+          ls "$APP/Sample" "$APP" | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reader-shots
+          path: shots/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reader-build-log
+          path: |
+            ios/build.log
+            ios/test.log
+            ios/release.log
+          if-no-files-found: ignore
