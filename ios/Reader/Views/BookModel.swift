@@ -22,7 +22,6 @@ final class BookModel {
     @ObservationIgnored private var bodyChanges: [String: String] = [:]
     @ObservationIgnored private var lastAt: String?
     @ObservationIgnored private var atTimer: Task<Void, Never>?
-    @ObservationIgnored private var holdChrome = false
 
     init(item: ShelfItem, session: Session) {
         self.item = item
@@ -41,6 +40,7 @@ final class BookModel {
             // For the screenshots CI takes.
             if let t = UserDefaults.standard.string(forKey: "reader.forceTheme") { prefs.theme = t }
             if let f = UserDefaults.standard.string(forKey: "reader.forceFace") { prefs.face = f }
+            if let f = UserDefaults.standard.string(forKey: "reader.forceFlow") { prefs.flow = f }
             lastAt = b.at
             book = b
             session.remember(b, path: item.path)
@@ -51,12 +51,18 @@ final class BookModel {
 
     // MARK: where you are
 
+    /// The exact words this phone was left at, while the book's own place is
+    /// still the one this phone wrote; read further elsewhere, that place wins.
+    var startOffset: Int? {
+        guard let at = book?.at, let mark = session.marks[item.path], mark.at == at else { return nil }
+        return mark.offset
+    }
+
     func moved(_ p: BookPlace) {
         place = p
         guard let book, p.chapter < book.chapters.count else { return }
-        if chrome, !holdChrome { chrome = false }
         let words = Double(book.wordsBefore(p.chapter)) + Double(book.chapters[p.chapter].words) * p.inChapter
-        session.remember(book, path: item.path, fraction: min(1, words / Double(book.totalWords)), chapter: book.chapters[p.chapter].name)
+        session.remember(book, path: item.path, fraction: min(1, words / Double(book.totalWords)), chapter: book.chapters[p.chapter].name, at: p.blockId, offset: p.offset)
         atTimer?.cancel()
         guard let id = p.blockId, id != lastAt else { return }
         // Written once you have stopped on a page, not for every page flicked past.
@@ -133,12 +139,7 @@ final class BookModel {
     }
 
     func go(chapter c: Int, block b: Int = 0) {
-        holdChrome = true
         engine?.go(chapter: c, block: b)
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            self?.holdChrome = false
-        }
     }
 
     // MARK: type and colour
@@ -207,7 +208,7 @@ final class BookModel {
                 let text = block.node.plainText
                 var from = text.startIndex
                 while let r = text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
-                    let lead = text[text.index(r.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex..<r.lowerBound]
+                    let lead = text[(text.index(r.lowerBound, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex)..<r.lowerBound]
                     let tail = text[r.upperBound..<(text.index(r.upperBound, offsetBy: 60, limitedBy: text.endIndex) ?? text.endIndex)]
                     hits.append(Hit(id: "\(c)-\(b)-\(hits.count)", chapter: c, block: b, before: (lead.startIndex > text.startIndex ? "…" : "") + String(lead), match: String(text[r]), after: String(tail) + (tail.endIndex < text.endIndex ? "…" : "")))
                     if hits.count >= 200 { return hits }

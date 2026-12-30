@@ -179,7 +179,7 @@ final class DemoDrive: ReaderDrive {
     func changed(_ doc: String, since: Int) async throws -> Bool { false }
 
     func post(_ doc: String, ops: [[String: Any]], base: Int?, batch: String) async throws -> Int? {
-        let v = (versions[doc] ?? 0) + 1
+        let v = (base ?? versions[doc] ?? 0) + 1
         versions[doc] = v
         return v
     }

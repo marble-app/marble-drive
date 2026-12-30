@@ -4,7 +4,7 @@ import UIKit
 /// drawn in tiles as it scrolls by, words in the page's ink colour.
 final class ReflowView: UIScrollView, UIScrollViewDelegate {
     var onTap: (_ zone: Int) -> Void = { _ in }   // -1 back, 0 middle, 1 forward
-    var onPage: (Int) -> Void = { _ in }
+    var onPage: (_ page: Int, _ into: Double) -> Void = { _, _ in }
     var onScrollStart: () -> Void = {}
 
     private(set) var paper: ReflowedPaper?
@@ -17,7 +17,12 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
     private var page = UIColor.white
     private var dimFigures = false
     private var laidWidth: CGFloat = 0
+    /// The place asked for: a page, and how far down it.
     private var target = 0
+    private var into: Double = 0
+    /// Still on the way there: the pages it needs may not be cut yet.
+    private var settling = false
+    private var cut = 0
     private var work: Task<Void, Never>?
     private(set) var ready = false
     private let spinner = UIActivityIndicatorView(style: .medium)
@@ -35,8 +40,11 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func load(_ paper: ReflowedPaper, at page: Int) {
+    func load(_ paper: ReflowedPaper, at page: Int, into: Double = 0) {
         self.paper = paper
+        self.into = into
+        settling = true
+        cut = 0
         target = max(0, min(page, paper.pageCount - 1))
         spinner.startAnimating()
         work?.cancel()
@@ -79,13 +87,12 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
 
     private func cutDone(_ i: Int) {
         guard let paper else { return }
+        cut = i + 1
+        if i >= target, !ready { ready = true; spinner.stopAnimating() }
+        guard laidWidth > 0 else { return }
         lay(i, paper)
-        if i == min(target, paper.pageCount - 1) || (!ready && i >= target) {
-            ready = true
-            spinner.stopAnimating()
-            go(to: target, animated: false)
-        }
         stack()
+        settle()
     }
 
     private func lay(_ i: Int, _ paper: ReflowedPaper) {
@@ -97,12 +104,13 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
 
     private func relayoutAll() {
         guard let paper, laidWidth > 0 else { return }
-        let keep = currentPage()
-        for i in placed.keys.sorted() { lay(i, paper) }
+        if !settling { (target, into) = currentPlace() }
+        for i in 0..<cut { lay(i, paper) }
         views.forEach { $0.removeFromSuperview() }
         views = []
         stack()
-        if ready { go(to: keep, animated: false) }
+        settling = true
+        settle()
     }
 
     /// Put the cut pages one under the other.
@@ -131,20 +139,40 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
         return views.last(where: { $0.frame.minY <= probe })?.index ?? target
     }
 
-    func go(to page: Int, animated: Bool) {
+    func currentPlace() -> (page: Int, into: Double) {
+        let p = currentPage()
+        guard p < views.count else { return (target, into) }
+        let f = views[p].frame
+        return (p, Double(max(0, min(1, (contentOffset.y + top - f.minY) / f.height))))
+    }
+
+    func go(to page: Int) {
         target = page
-        guard page < views.count else { return }
-        let y = page == 0 ? 0 : views[page].frame.minY - top
-        setContentOffset(CGPoint(x: 0, y: max(0, min(y, contentSize.height - bounds.height))), animated: animated)
+        into = 0
+        settling = true
+        settle()
+    }
+
+    /// Scroll to the place asked for. Until enough is cut below it to fill the
+    /// screen it can't stand at the top, so each new page tries again.
+    private func settle() {
+        guard settling, let paper, target < views.count else { return }
+        let f = views[target].frame
+        let want = max(0, f.minY - top + CGFloat(into) * f.height)
+        let most = max(0, contentSize.height - bounds.height)
+        setContentOffset(CGPoint(x: 0, y: min(want, most)), animated: false)
+        guard want <= most || cut == paper.pageCount else { return }
+        settling = false
         report()
     }
 
     private func report() {
-        guard ready else { return }
-        onPage(currentPage())
+        guard ready, !settling else { return }
+        let now = currentPlace()
+        onPage(now.page, now.into)
     }
 
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { onScrollStart() }
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { settling = false; onScrollStart() }
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { report() }
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { report() } }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { report() }
@@ -156,6 +184,7 @@ final class ReflowView: UIScrollView, UIScrollViewDelegate {
 
     /// A screen on or back, keeping two lines from the last screen.
     func screenful(_ dir: CGFloat) {
+        settling = false
         let step = bounds.height - (window?.safeAreaInsets.top ?? 0) - (window?.safeAreaInsets.bottom ?? 0) - size * 3
         let y = max(0, min(contentOffset.y + dir * step, contentSize.height - bounds.height))
         setContentOffset(CGPoint(x: 0, y: y), animated: !UIAccessibility.isReduceMotionEnabled)

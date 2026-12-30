@@ -113,6 +113,17 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(papers.first?.page, 1)
     }
 
+    func testAPapersPageGoesInItsRowOnly() throws {
+        let text = try String(contentsOf: sample("Paper Reader", "mrbl"), encoding: .utf8)
+        let row = try XCTUnwrap(Shelves.papers(in: text, doc: "d").first?.rowId)
+        let once = Shelves.setting("data-at", to: "3", on: row, in: text)
+        XCTAssertEqual(Shelves.papers(in: once, doc: "d").first?.page, 3)
+        let twice = Shelves.setting("data-at", to: "12", on: row, in: once)
+        XCTAssertEqual(Shelves.papers(in: twice, doc: "d").first?.page, 12)
+        XCTAssertEqual(Shelves.setting("data-at", to: "3", on: row, in: twice), once)
+        XCTAssertEqual(Shelves.setting("data-at", to: "3", on: "nobody", in: text), text)
+    }
+
     func testDriveAddresses() {
         XCTAssertEqual(Session.origin(from: "pc.marbledrive.app/a/Reading")?.absoluteString, "https://pc.marbledrive.app")
         XCTAssertEqual(Session.origin(from: "localhost:4401")?.absoluteString, "http://localhost:4401")
@@ -144,5 +155,105 @@ final class ReflowTests: XCTestCase {
         let laid = Reflow.layout(paper.pieces(1), h: paper.h, width: 353, zoom: paper.zoom(for: 17))
         XCTAssertGreaterThan(laid.height, 800)
         XCTAssertTrue(laid.placed.allSatisfy { $0.frame.maxX <= 353.5 }, "nothing runs past the column")
+    }
+}
+
+/// Closing and opening again, or setting the pages again, must not lose the place.
+@MainActor
+final class PlaceTests: XCTestCase {
+    func testEveryScreenOpensAgainWhereItWas() throws {
+        let (_, book) = try walden()
+        let size = CGSize(width: 340, height: 700)
+        let setter = Typesetter(book: book, prefs: ReadingPrefs(), theme: .white, page: size, paged: true, wide: false)
+        var checked = 0, inside = 0
+        for c in book.chapters.indices {
+            let pages = ChapterPages(set: setter.set(c), column: size, columns: 1)
+            for s in 0..<pages.screens {
+                let shown = pages.characters(onScreen: s)
+                XCTAssertEqual(pages.screen(for: shown.location), s, "chapter \(c) screen \(s), by its first character")
+                let start = pages.set.blocks[pages.block(onScreen: s)].location
+                if NSLocationInRange(start, shown) { XCTAssertEqual(pages.screen(for: start), s); checked += 1 } else { inside += 1 }
+            }
+        }
+        print("places: \(checked) screens named by a block, \(inside) inside one paragraph")
+        XCTAssertGreaterThan(checked, 10)
+    }
+
+    private func engine(_ book: Book, block id: String, offset: Int? = nil) -> (BookEngine, UIWindow) {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let engine = BookEngine(book: book, prefs: ReadingPrefs(), theme: .white, start: book.locate(id), offset: offset)
+        window.rootViewController = engine
+        window.isHidden = false
+        window.layoutIfNeeded()
+        return (engine, window)
+    }
+
+    func testOpeningAgainAndAgainStaysOnThePage() throws {
+        let (_, book) = try walden()
+        var id = "c02-3", offset: Int?
+        var first: BookPlace?
+        for _ in 0..<4 {
+            let (e, w) = engine(book, block: id, offset: offset)
+            let p = e.place
+            XCTAssertEqual(p.chapter, 2)
+            if let first { XCTAssertEqual(p.page, first.page) } else { first = p }
+            // Without the phone's own exact place, as after reading on another device.
+            let (other, w2) = engine(book, block: try XCTUnwrap(p.blockId))
+            XCTAssertEqual(other.place.page, p.page)
+            id = try XCTUnwrap(p.blockId)
+            offset = p.offset
+            w.isHidden = true
+            w2.isHidden = true
+        }
+    }
+
+    func testAnotherSizeAndBackKeepsThePage() throws {
+        let (_, book) = try walden()
+        let (e, w) = engine(book, block: "c02-3")
+        let before = e.place
+        var big = ReadingPrefs()
+        big.size = 4
+        e.update(prefs: big, theme: .white)
+        XCTAssertGreaterThan(e.place.pages, before.pages)
+        e.update(prefs: ReadingPrefs(), theme: .white)
+        XCTAssertEqual(e.place.page, before.page)
+        w.frame = CGRect(x: 0, y: 0, width: 402, height: 700)
+        w.layoutIfNeeded()
+        w.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        w.layoutIfNeeded()
+        XCTAssertEqual(e.place.page, before.page)
+        w.isHidden = true
+    }
+
+    func testAPaperOpensAtItsPage() async throws {
+        let paper = try XCTUnwrap(ReflowedPaper(url: sample("Darwin", "pdf")))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let host = UIViewController()
+        window.rootViewController = host
+        window.isHidden = false
+        let view = ReflowView(frame: window.bounds)
+        host.view.addSubview(view)
+        let arrived = expectation(description: "at the page")
+        arrived.assertForOverFulfill = false
+        var got: (Int, Double)?
+        view.onPage = { got = ($0, $1); arrived.fulfill() }
+        window.layoutIfNeeded()
+        view.layoutIfNeeded()
+        view.load(paper, at: 2, into: 0.4)
+        await fulfillment(of: [arrived], timeout: 60)
+        XCTAssertEqual(got?.0, 2)
+        XCTAssertEqual(got?.1 ?? 0, 0.4, accuracy: 0.02)
+        // Bigger words, the same place.
+        view.style(size: 22, ink: .black, page: .white, dark: false)
+        XCTAssertEqual(view.currentPlace().page, 2)
+        XCTAssertEqual(view.currentPlace().into, 0.4, accuracy: 0.03)
+        // On to a page that may still be waiting to be cut.
+        let next = expectation(description: "at the next page")
+        next.assertForOverFulfill = false
+        view.onPage = { p, _ in if p == 3 { next.fulfill() } }
+        view.go(to: 3)
+        await fulfillment(of: [next], timeout: 60)
+        XCTAssertEqual(view.currentPlace().page, 3)
+        window.isHidden = true
     }
 }

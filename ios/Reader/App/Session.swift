@@ -29,6 +29,12 @@ struct ReadingMark: Codable {
     var fraction: Double
     var chapter: String
     var opened: Date
+    /// A book: the block written to its file, and the exact character shown.
+    var at: String?
+    var offset: Int?
+    /// A paper: its page, and how far down that page, 0…1.
+    var page: Int?
+    var into: Double?
 }
 
 @MainActor
@@ -77,7 +83,7 @@ final class Session {
 
     // MARK: signing in
 
-    static func origin(from typed: String) -> URL? {
+    nonisolated static func origin(from typed: String) -> URL? {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return nil }
         if !text.contains("://") {
@@ -183,7 +189,7 @@ final class Session {
             var paperItems: [ShelfItem] = []
             var sources = Set<String>()
             for doc in all where doc.kind == "doc" && (doc.name ?? "").lowercased().contains("library") {
-                guard let text = try? await document(doc.path).text else { continue }
+                guard let text = try? await document(doc.path, fresh: true).text else { continue }
                 for item in Shelves.books(in: text) where !bookItems.contains(where: { $0.path == item.path }) {
                     bookItems.append(item)
                     if let s = item.detail.isEmpty ? nil : item.detail { sources.insert(s) }
@@ -192,7 +198,7 @@ final class Session {
             let pdfs = all.filter { $0.kind == "file" && ($0.ext ?? "").lowercased() == "pdf" }
             let pdfFolders = Set(pdfs.map { ($0.path as NSString).deletingLastPathComponent })
             for doc in all where doc.kind == "doc" && pdfFolders.contains((doc.path as NSString).deletingLastPathComponent) && !(doc.name ?? "").lowercased().contains("library") {
-                guard let text = try? await document(doc.path).text, text.contains("class=\"paper\"") else { continue }
+                guard let text = try? await document(doc.path, fresh: true).text, text.contains("class=\"paper\"") else { continue }
                 paperItems += Shelves.papers(in: text, doc: doc.path)
             }
             for pdf in pdfs where !sources.contains(pdf.path) && !paperItems.contains(where: { $0.path == pdf.path }) {
@@ -214,7 +220,9 @@ final class Session {
         for item in books where covers[item.path] == nil {
             if let uri = item.coverURI, let image = Images.image(dataURI: uri) { covers[item.path] = image; continue }
             if let sha = item.coverBlob {
-                if let data = store?.file("blob-" + sha) ?? (try? await drive?.blob(sha)), let image = UIImage(data: data) {
+                var data = store?.file("blob-" + sha)
+                if data == nil { data = try? await drive?.blob(sha) }
+                if let data, let image = UIImage(data: data) {
                     store?.save(file: "blob-" + sha, data: data)
                     covers[item.path] = image
                 }
@@ -273,10 +281,11 @@ final class Session {
         store.save(path, text: text, copy: copy)
     }
 
-    func remember(_ book: Book, path: String, fraction: Double? = nil, chapter: String? = nil) {
+    func remember(_ book: Book, path: String, fraction: Double? = nil, chapter: String? = nil, at: String? = nil, offset: Int? = nil) {
         var mark = marks[path] ?? ReadingMark(fraction: 0, chapter: "", opened: .distantPast)
         if let fraction { mark.fraction = fraction; mark.opened = Date() }
         if let chapter { mark.chapter = chapter }
+        if let at { mark.at = at; mark.offset = offset }
         if fraction == nil, let at = book.locate(book.at) {
             mark.fraction = Double(book.wordsBefore(at.chapter)) / Double(book.totalWords)
             mark.chapter = book.chapters[at.chapter].name
@@ -285,8 +294,8 @@ final class Session {
         if let data = try? JSONEncoder().encode(marks) { UserDefaults.standard.set(data, forKey: "reader.marks") }
     }
 
-    func remember(paper path: String, page: Int, pages: Int) {
-        marks[path] = ReadingMark(fraction: pages > 1 ? Double(page) / Double(pages - 1) : 1, chapter: "Page \(page + 1) of \(pages)", opened: Date())
+    func remember(paper path: String, page: Int, pages: Int, into: Double = 0) {
+        marks[path] = ReadingMark(fraction: pages > 1 ? Double(page) / Double(pages - 1) : 1, chapter: "Page \(page + 1) of \(pages)", opened: Date(), page: page, into: into)
         if let i = papers.firstIndex(where: { $0.path == path }) { papers[i].page = page + 1; papers[i].pages = pages }
         if let data = try? JSONEncoder().encode(marks) { UserDefaults.standard.set(data, forKey: "reader.marks") }
     }
@@ -297,6 +306,13 @@ final class Session {
         let all = books + papers
         if let recent = all.filter({ (marks[$0.path]?.opened ?? .distantPast) > .distantPast }).max(by: { marks[$0.path]!.opened < marks[$1.path]!.opened }) { return recent }
         return books.first { (marks[$0.path]?.fraction ?? 0) > 0.001 && (marks[$0.path]?.fraction ?? 0) < 0.99 }
+    }
+
+    /// A paper's page goes to its row on the paper reader's page: in the
+    /// phone's copy at once, and to the drive.
+    func file(page: Int, row: String, on doc: String) {
+        if let kept = store?.source(doc)?.text { keep(doc, text: Shelves.setting("data-at", to: String(page), on: row, in: kept)) }
+        file(ops: [["type": "setAttr", "id": row, "name": "data-at", "value": String(page), "look": true]], on: doc)
     }
 
     // MARK: filing ops
@@ -388,6 +404,23 @@ enum Shelves {
             item.rowId = li.id
             return item
         }
+    }
+
+    /// The page's text with one attribute set on the element with this id;
+    /// everything else stays as it is, to the byte.
+    static func setting(_ name: String, to value: String, on id: String, in text: String) -> String {
+        guard let mark = text.range(of: " data-marble-id=\"\(id)\""),
+              let open = text.range(of: "<", options: .backwards, range: text.startIndex..<mark.lowerBound) else { return text }
+        var end = mark.upperBound, quoted = false
+        while end < text.endIndex, quoted || text[end] != ">" {
+            if text[end] == "\"" { quoted.toggle() }
+            end = text.index(after: end)
+        }
+        let tag = open.lowerBound..<end
+        if let had = text.range(of: " \(name)=\"[^\"]*\"", options: .regularExpression, range: tag) {
+            return text.replacingCharacters(in: had, with: " \(name)=\"\(value)\"")
+        }
+        return text.replacingCharacters(in: mark, with: "\(text[mark]) \(name)=\"\(value)\"")
     }
 
     static func title(fromFile name: String) -> String {

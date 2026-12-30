@@ -33,7 +33,9 @@ print(subprocess.check_output(["xcrun", "simctl", "create", name, max(types, key
 }
 
 xcodebuild -version | tee "$OUT/xcode.txt"
-xcodegen generate --quiet || { echo "xcodegen could not make the project."; exit 1; }
+# By its real path: started through a link, it can't find its own presets.
+XCODEGEN="$(python3 -c 'import os,shutil;print(os.path.realpath(shutil.which("xcodegen") or "xcodegen"))')"
+"$XCODEGEN" generate --quiet || { echo "xcodegen could not make the project."; exit 1; }
 # Compiling both processors for the simulator would double the work.
 ARCH="$(uname -m)"
 

@@ -4,6 +4,7 @@ import UIKit
 /// The shelves: what you were reading, the books, the papers.
 struct LibraryView: View {
     @Environment(Session.self) private var session
+    @Environment(\.horizontalSizeClass) private var width
     @State private var open: ShelfItem?
     @State private var openSheet: BookScreen.Sheet?
     @State private var openChrome = false
@@ -51,10 +52,12 @@ struct LibraryView: View {
                         .padding(.top, 40)
                     }
                 }
-                .padding(.horizontal, 20)
+                // In line with the title at every width.
+                .scenePadding(.horizontal)
+                .padding(.horizontal, width == .regular ? 4 : 0)
+                .padding(.top, 8)
                 .padding(.bottom, 40)
-                .frame(maxWidth: 820)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Palette.paper)
             .navigationTitle("Reading")
@@ -184,10 +187,9 @@ struct BookTile: View {
             Cover(title: item.title, author: item.author, image: cover)
                 .aspectRatio(2 / 3, contentMode: .fit)
             Text(item.title).font(.footnote.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(2)
-            HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(item.author).lineLimit(1)
                 if let f = fraction, f > 0.001 {
-                    Text("·")
                     Text(f > 0.985 ? "Read" : "\(Int((f * 100).rounded()))%").monospacedDigit()
                 }
             }

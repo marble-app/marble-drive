@@ -7,6 +7,8 @@ struct BookPlace: Equatable {
     var pages: Int
     /// The block at the top of the page, for the file's `data-at`.
     var blockId: String?
+    /// The first character on the page, counted in the chapter: exact on this phone.
+    var offset = 0
     /// How far through the chapter, 0…1.
     var inChapter: Double
 }
@@ -62,6 +64,14 @@ final class ChapterPages {
         let a = manager.characterRange(forGlyphRange: manager.glyphRange(for: first), actualGlyphRange: nil)
         let b = manager.characterRange(forGlyphRange: manager.glyphRange(for: last), actualGlyphRange: nil)
         return NSRange(location: a.location, length: NSMaxRange(b) - a.location)
+    }
+
+    /// The block that names a screen: the first one that starts on it, so that
+    /// opening the book at that block comes back to this screen. A screen inside
+    /// one long paragraph has none, and is named by the paragraph.
+    func block(onScreen s: Int) -> Int {
+        let range = characters(onScreen: s)
+        return set.blocks.firstIndex { NSLocationInRange($0.location, range) } ?? set.block(at: range.location) ?? 0
     }
 
     func screen(for offset: Int) -> Int {
@@ -134,15 +144,18 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
     private var laidFor: CGSize = .zero
     private(set) var place = BookPlace(chapter: 0, page: 0, pages: 1, blockId: nil, inChapter: 0)
     private var pendingStart: (chapter: Int, offset: Int)?
+    /// The words asked for or opened at. Setting the pages again (another size,
+    /// a turned iPad) keeps these on the screen, not whatever began the last page.
+    private var anchor: (chapter: Int, offset: Int)?
     private lazy var menu = UIEditMenuInteraction(delegate: self)
     private var menuGroup: (group: String, chapter: Int, text: String)?
 
-    init(book: Book, prefs: ReadingPrefs, theme: PageTheme, start: (chapter: Int, block: Int)?) {
+    init(book: Book, prefs: ReadingPrefs, theme: PageTheme, start: (chapter: Int, block: Int)?, offset: Int? = nil) {
         self.book = book
         self.prefs = prefs
         self.theme = theme
         super.init(nibName: nil, bundle: nil)
-        if let start { pendingStart = (start.chapter, -start.block - 1) }
+        if let start { pendingStart = (start.chapter, offset ?? (-start.block - 1)) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -245,6 +258,7 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
         scroller?.removeFromSuperview()
         scroller = nil
         guard view.bounds.width > 10 else { pendingStart = start; return }
+        anchor = start
         if paged {
             let curl = prefs.turn == "curl"
             let pv = UIPageViewController(transitionStyle: curl ? .pageCurl : .scroll, navigationOrientation: .horizontal, options: curl ? [.spineLocation: NSNumber(value: UIPageViewController.SpineLocation.min.rawValue)] : [.interPageSpacing: NSNumber(value: 0)])
@@ -348,7 +362,9 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
 
     private func currentOffset() -> (chapter: Int, offset: Int) {
         if let pv = pager, let screen = pv.viewControllers?.first as? PageScreen {
-            return (screen.chapter, screen.pages.characters(onScreen: screen.index).location)
+            let shown = screen.pages.characters(onScreen: screen.index)
+            if let anchor, anchor.chapter == screen.chapter, NSLocationInRange(anchor.offset, shown) { return anchor }
+            return (screen.chapter, shown.location)
         }
         if let tv = scroller, let pos = tv.closestPosition(to: CGPoint(x: tv.bounds.midX, y: tv.contentOffset.y + textRect.minY + 4)) {
             let offset = tv.offset(from: tv.beginningOfDocument, to: pos)
@@ -363,10 +379,12 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
         let set: SetChapter? = paged ? pagesCache[now.chapter]?.set : (now.chapter < scrollSets.count ? scrollSets[now.chapter] : nil)
         guard let set else { return }
         var b = set.block(at: now.offset) ?? 0
+        if let screen = pager?.viewControllers?.first as? PageScreen { b = screen.pages.block(onScreen: screen.index) }
         let blocks = book.chapters[now.chapter].blocks
         while b > 0, blocks[b].id == nil { b -= 1 }
         var p = place
         p.chapter = now.chapter
+        p.offset = now.offset
         p.blockId = blocks.isEmpty ? nil : blocks[min(b, blocks.count - 1)].id ?? book.chapters[now.chapter].id
         if let pv = pager, let screen = pv.viewControllers?.first as? PageScreen {
             p.page = screen.index
@@ -384,6 +402,7 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
     func go(chapter: Int, block: Int = 0) {
         rebuildIfNeeded()
         let start = resolve((chapter, -block - 1))
+        anchor = start
         if paged, let pv = pager {
             let pages = layout(start.chapter)
             let current = pv.viewControllers?.first as? PageScreen

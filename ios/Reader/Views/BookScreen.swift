@@ -22,6 +22,7 @@ struct BookScreen: View {
             if let book = model.book {
                 BookPage(model: model, book: book, prefs: model.prefs, theme: theme)
                     .ignoresSafeArea()
+                if model.prefs.flow == "scroll" { TopStrip(color: theme.page) }
                 if model.prefs.showWhere && !model.chrome { folio }
                 if model.chrome { bars(book).transition(.opacity) }
             } else if let failed = model.failed {
@@ -142,6 +143,20 @@ struct BookScreen: View {
     }
 }
 
+/// The page's own colour behind the camera and clock, so words that scroll
+/// stop below them and don't run round the camera.
+struct TopStrip: View {
+    let color: UIColor
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 0).background(Color(color), ignoresSafeAreaEdges: .top)
+            Spacer(minLength: 0)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The page engine, in SwiftUI.
 struct BookPage: UIViewControllerRepresentable {
     let model: BookModel
@@ -150,7 +165,7 @@ struct BookPage: UIViewControllerRepresentable {
     let theme: PageTheme
 
     func makeUIViewController(context: Context) -> BookEngine {
-        let engine = BookEngine(book: book, prefs: prefs, theme: theme, start: book.locate(book.at))
+        let engine = BookEngine(book: book, prefs: prefs, theme: theme, start: book.locate(book.at), offset: model.startOffset)
         let model = self.model
         engine.onChrome = { [weak model] in model?.chrome.toggle() }
         engine.onHideChrome = { [weak model] in if model?.chrome == true { model?.chrome = false } }

@@ -15,6 +15,8 @@ final class PaperModel {
     var chrome = false
     var page = 0
     var pages = 1
+    /// How far down the page, 0…1, when the words are set to the screen.
+    @ObservationIgnored var into: Double = 0
     /// "reflow" sets the words to the screen; "page" shows the printed page.
     var mode = UserDefaults.standard.string(forKey: "reader.paper.mode") ?? "reflow" {
         didSet { UserDefaults.standard.set(mode, forKey: "reader.paper.mode") }
@@ -36,6 +38,10 @@ final class PaperModel {
         self.session = session
         page = max(0, (item.page ?? 1) - 1)
         written = item.page
+        if let mark = session.marks[item.path], mark.page == page { into = mark.into ?? 0 }
+        // For the screenshots CI takes.
+        let shot = UserDefaults.standard.integer(forKey: "reader.paper.startPage")
+        if shot > 0 { page = shot - 1; into = 0 }
     }
 
     func load() async {
@@ -60,10 +66,10 @@ final class PaperModel {
         return 17 * (steps[size] ?? 1)
     }
 
-    func moved(_ p: Int) {
+    func moved(_ p: Int, into: Double = 0) {
         page = p
-        if chrome { chrome = false }
-        session.remember(paper: item.path, page: p, pages: pages)
+        self.into = into
+        session.remember(paper: item.path, page: p, pages: pages, into: into)
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -76,16 +82,16 @@ final class PaperModel {
     func writePage() {
         timer?.cancel()
         let at = page + 1
-        guard at != written, let doc = item.readerDoc, let row = item.rowId else { return }
+        guard at != (written ?? 1), let doc = item.readerDoc, let row = item.rowId else { return }
         written = at
-        session.file(ops: [["type": "setAttr", "id": row, "name": "data-at", "value": String(at), "look": true]], on: doc)
+        session.file(page: at, row: row, on: doc)
     }
 
     func go(_ p: Int) {
         let p = max(0, min(p, pages - 1))
+        moved(p)
         if mode == "page", let view = pdfView, let target = pdf?.page(at: p) { view.go(to: target) }
-        else { reflow?.go(to: p, animated: false) }
-        page = p
+        else { reflow?.go(to: p) }
     }
 }
 
@@ -110,6 +116,7 @@ struct PaperScreen: View {
                     }
                 }
                 .ignoresSafeArea()
+                TopStrip(color: theme.page)
                 if model.chrome { bars.transition(.opacity) }
             } else if let failed = model.failed {
                 VStack(spacing: 14) {
@@ -219,9 +226,9 @@ struct ReflowPage: UIViewRepresentable {
             if zone == 0 { model.chrome.toggle() } else if model.chrome { model.chrome = false }
         }
         view.onScrollStart = { [weak model] in if model?.chrome == true { model?.chrome = false } }
-        view.onPage = { [weak model] p in if model?.page != p || model?.chrome == true { model?.moved(p) } }
+        view.onPage = { [weak model] p, into in model?.moved(p, into: into) }
         view.style(size: model.pointSize, ink: theme.ink, page: theme.page, dark: theme.dark)
-        view.load(paper, at: model.page)
+        view.load(paper, at: model.page, into: model.into)
         model.reflow = view
         return view
     }
@@ -240,14 +247,14 @@ struct PrintedPage: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
 
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = PrintedView()
         view.document = pdf
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.autoScales = true
         view.pageShadowsEnabled = false
         view.backgroundColor = theme.page
-        if let target = pdf.page(at: model.page) { view.go(to: target) }
+        view.start = pdf.page(at: model.page)
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.changed(_:)), name: .PDFViewPageChanged, object: view)
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         tap.cancelsTouchesInView = false
@@ -265,15 +272,32 @@ struct PrintedPage: UIViewRepresentable {
         init(model: PaperModel) { self.model = model }
 
         @MainActor @objc func changed(_ note: Notification) {
-            guard let view = note.object as? PDFView, let page = view.currentPage, let doc = view.document else { return }
+            guard let view = note.object as? PrintedView, view.start == nil, let page = view.currentPage, let doc = view.document else { return }
             let i = doc.index(for: page)
-            if model?.page != i { model?.moved(i) }
+            guard model?.page != i else { return }
+            model?.chrome = false
+            model?.moved(i)
         }
 
         @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let view = g.view else { return }
             let x = g.location(in: view).x
             if x > view.bounds.width * 0.28 && x < view.bounds.width * 0.72 { model?.chrome.toggle() }
+        }
+    }
+}
+
+/// A PDF view that opens at a page: it can only go there once it has a size.
+final class PrintedView: PDFView {
+    var start: PDFPage?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard start != nil, bounds.width > 10 else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let page = self.start else { return }
+            if let doc = self.document, doc.index(for: page) > 0 { self.go(to: page) }
+            self.start = nil
         }
     }
 }

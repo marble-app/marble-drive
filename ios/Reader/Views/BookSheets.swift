@@ -46,7 +46,7 @@ struct TypeSheet: View {
                 .tint(Palette.accentInk)
             }
             .padding(.horizontal, 22)
-            .padding(.top, 24)
+            .padding(.top, 34)
             .padding(.bottom, 16)
         }
         .presentationDetents([.medium, .large])
@@ -173,6 +173,7 @@ struct ContentsSheet: View {
             }
         }
         .presentationDetents([.large])
+        .presentationBackground(Palette.paper)
     }
 
     private var contents: some View {
@@ -202,9 +203,11 @@ struct ContentsSheet: View {
                         .padding(.vertical, 4)
                     }
                     .id(c)
+                    .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .onAppear { proxy.scrollTo(model.place.chapter, anchor: .center) }
         }
     }
@@ -227,12 +230,14 @@ struct ContentsSheet: View {
                             }
                             .padding(.vertical, 4)
                         }
+                        .listRowBackground(Color.clear)
                         .swipeActions {
                             Button("Remove", role: .destructive) { model.removeHighlight(h.id, chapter: h.chapter) }
                         }
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
     }
@@ -262,15 +267,17 @@ struct ContentsSheet: View {
                         close()
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            (Text(hit.before) + Text(hit.match).bold().foregroundColor(Palette.ink) + Text(hit.after))
+                            Text("\(hit.before)\(Text(hit.match).bold().foregroundStyle(Palette.ink))\(hit.after)")
                                 .font(.subheadline)
                                 .foregroundStyle(Palette.muted)
                                 .lineLimit(3)
                             Text(model.book?.chapters[hit.chapter].name ?? "").font(.caption).foregroundStyle(Palette.faint)
                         }
                     }
+                    .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
     }
