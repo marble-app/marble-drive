@@ -14,6 +14,8 @@ struct DocumentScreen: View {
 
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var system
     @State private var engine: PageEngine?
     @State private var mode: Mode = .native
     @State private var composing = false
@@ -26,7 +28,27 @@ struct DocumentScreen: View {
     /// once that heading has scrolled under it, so it is never said twice.
     @State private var headingGone = false
 
-    private var theme: DocTheme { DocTheme(engine?.tree?.tokens) }
+    /// A Library or a page of papers, which the app draws from the document
+    /// itself; its web page runs only when it is asked for.
+    private var shelf: ReadingStore.Kind? {
+        guard let kind = session.reading.kind(of: path), kind != .book else { return nil }
+        return kind
+    }
+    /// What the page says it is, once it has been read.
+    private var found: ReadingStore.Kind? {
+        guard let node = engine?.tree?.nodes.first, node.k == "reading" else { return nil }
+        return node.type.flatMap(ReadingStore.Kind.init)
+    }
+
+    private var theme: DocTheme {
+        // The app's own shelves follow the phone, having no page to match.
+        if shelf != nil, mode == .native {
+            var own = DocTheme.drive
+            own.dark = system == .dark
+            return own
+        }
+        return DocTheme(engine?.tree?.tokens)
+    }
     /// The drive's name for the page first, so the title does not change
     /// under the reader when the page finishes drawing.
     private var title: String {
@@ -37,7 +59,7 @@ struct DocumentScreen: View {
     private var longTitle: Bool { title.count > 20 }
     /// The title the bar shows: none while the page's own heading says it.
     private var barTitle: String {
-        let headed = longTitle && mode == .native && engine?.tree != nil && engine?.tree?.nodes.first?.k != "notes"
+        let headed = longTitle && mode == .native && engine?.tree != nil && !["notes", "reading"].contains(engine?.tree?.nodes.first?.k)
         return headed && !headingGone ? "" : title
     }
     private var agents: [Conversation] { session.conversations(on: path) }
@@ -46,7 +68,9 @@ struct DocumentScreen: View {
     var body: some View {
         ZStack {
             theme.paper.ignoresSafeArea()
-            if let engine {
+            if let shelf, mode == .native {
+                ReadingShelf(kind: shelf, path: path)
+            } else if let engine {
                 WebLayer(webView: engine.webView)
                     .ignoresSafeArea(edges: .bottom)
                     .opacity(mode == .page || engine.tree == nil && isFailed ? 1 : 0.02)
@@ -111,6 +135,11 @@ struct DocumentScreen: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .onAppear { attach() }
+        .onChange(of: found, initial: true) { _, kind in if let kind { recognised(kind) } }
+        .onChange(of: busy?.id) { was, now in
+            // An agent has finished with these shelves: read them again.
+            if shelf != nil, was != nil, now == nil { Task { await session.reading.refresh(documents: session.documents) } }
+        }
     }
 
     private var isFailed: Bool {
@@ -120,7 +149,9 @@ struct DocumentScreen: View {
 
     @ViewBuilder
     private func nativeLayer(_ engine: PageEngine) -> some View {
-        if let tree = engine.tree, let notes = tree.nodes.first, notes.k == "notes" {
+        if found != nil {
+            Loading().background(theme.paper.ignoresSafeArea())
+        } else if let tree = engine.tree, let notes = tree.nodes.first, notes.k == "notes" {
             NotesApp(node: notes, engine: engine, openInPage: showInPage)
         } else if let tree = engine.tree {
             NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, openInPage: showInPage)
@@ -144,23 +175,27 @@ struct DocumentScreen: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
-                mode = mode == .native ? .page : .native
+                mode == .native ? showInPage(nil) : showNative()
             } label: {
                 Image(systemName: mode == .native ? "safari" : "square.text.square")
             }
             .accessibilityLabel(mode == .native ? "Show the web page" : "Show the app")
 
             Menu {
-                if let engine {
+                if let engine, shelf == nil || mode == .page {
                     Section {
                         Button("Undo", systemImage: "arrow.uturn.backward") { engine.undo() }
                             .disabled(engine.tree?.canUndo != true)
                         Button("Redo", systemImage: "arrow.uturn.forward") { engine.redo() }
                             .disabled(engine.tree?.canRedo != true)
                     }
+                }
+                if engine != nil || shelf != nil {
                     Section {
                         Button("Ask an agent", systemImage: "bubble.left.and.text.bubble.right") { composing = true }
-                        Button("Reload", systemImage: "arrow.clockwise") { engine.reload() }
+                        Button("Reload", systemImage: "arrow.clockwise") {
+                            if shelf != nil, mode == .native { Task { await session.reading.refresh(documents: session.documents) } } else { engine?.reload() }
+                        }
                     }
                     if let client = session.client, !client.isDemo {
                         Section {
@@ -177,7 +212,48 @@ struct DocumentScreen: View {
         }
     }
 
-    private func attach() {
+    /// The page turned out to be something to read. A book opens over the
+    /// list it was opened from; its web page, when asked for, stays a page.
+    private func recognised(_ kind: ReadingStore.Kind) {
+        session.reading.learn(path, kind)
+        guard mode == .native, session.reading.kind(of: path) == kind else {
+            if mode == .native { mode = .page }
+            return
+        }
+        stopPage()
+        if kind == .book {
+            let title = title
+            dismiss()
+            session.reading.open(path, title: title)
+        }
+    }
+
+    private func stopPage() {
+        engine = nil
+        session.engines.drop(path)
+    }
+
+    private func showNative() {
+        guard let kind = session.reading.kind(of: path) else {
+            // A book that can't be set stays the page it is.
+            if found == nil { mode = .native }
+            return
+        }
+        mode = .native
+        stopPage()
+        if kind == .book {
+            let title = title
+            dismiss()
+            session.reading.open(path, title: title)
+        } else {
+            Task { await session.reading.refresh(documents: session.documents) }
+        }
+    }
+
+    private func attach(page: Bool = false) {
+        // Shelves need no page behind them until it is asked for.
+        let web = UserDefaults.standard.string(forKey: "MarbleScreen")?.hasPrefix("web:") == true
+        if shelf != nil, !page, reveal == nil, !web { return }
         guard engine == nil, let client = session.client else { return }
         let engine = session.engines.engine(for: path, client: client)
         engine.onOpenDocument = { target in openRoute(.document(target)) }
@@ -252,6 +328,7 @@ struct DocumentScreen: View {
 
     private func showInPage(_ key: String?) {
         mode = .page
+        attach(page: true)
         if let key, let engine {
             Task {
                 try? await Task.sleep(for: .milliseconds(260))

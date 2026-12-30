@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds Reader, runs its tests, photographs it and builds Release for a phone.
-# The same check on GitHub (.github/workflows/ios-reader.yml) and on a Mac of
-# your own (mac-build.sh).
-#   ios/tools/reader-check.sh <out dir> [build|test|shots|release ...]
-# Needs xcodegen on the path. SCREENS limits the screenshots.
+# Builds Marble, runs its tests, photographs it and builds Release for a phone:
+# what GitHub does (.github/workflows/ios.yml), on a Mac of your own
+# (mac-build.sh). The file keeps its name because a Mac set up with
+# mac-setup.sh lets the other computer run this one file and nothing else.
+#   ios/tools/reader-check.sh <out dir> [build|test|flow|shots|release ...]
+# `flow` drives the app by touch. Needs xcodegen on the path.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?where the results go}"; shift
@@ -41,42 +42,52 @@ ARCH="$(uname -m)"
 
 if wants build; then
   echo "== build"
-  xcodebuild -project Marble.xcodeproj -scheme Reader -sdk iphonesimulator -configuration Debug \
+  xcodebuild -project Marble.xcodeproj -scheme Marble -sdk iphonesimulator -configuration Debug \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$ARCH" \
-    CODE_SIGNING_ALLOWED=NO build-for-testing > "$OUT/build.log" 2>&1
+    CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES build-for-testing > "$OUT/build.log" 2>&1
   if [ $? -ne 0 ]; then errors "$OUT/build.log"; echo "FAILED build"; exit 1; fi
-  grep -E 'warning:' "$OUT/build.log" | grep '/Reader/' | sort -u | head -40
+  grep -E 'warning:' "$OUT/build.log" | grep '/Reading/' | sort -u | head -40
   echo "ok build"
 fi
 
-if wants test || wants shots; then
+if wants test || wants flow || wants shots; then
   PHONE="$(simulator 'Reader check iPhone' iPhone)" || { echo "FAILED simulator"; exit 1; }
-  export READER_PHONE="$PHONE"
+  export MARBLE_PHONE="$PHONE"
 fi
 
 if wants test; then
   echo "== test"
-  if xcodebuild -project Marble.xcodeproj -scheme Reader -derivedDataPath build -destination "id=$PHONE" ARCHS="$ARCH" \
+  if xcodebuild -project Marble.xcodeproj -scheme Marble -derivedDataPath build -destination "id=$PHONE" ARCHS="$ARCH" \
     CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/test.log" 2>&1; then r="ok"; else r="FAILED"; failed="$failed test"; fi
   grep -E "Test Case.*(passed|failed)|error:|^reflow:" "$OUT/test.log" | tail -60
   echo "$r test"
 fi
 
+if wants flow; then
+  echo "== flow"
+  if xcodebuild -project Marble.xcodeproj -scheme MarbleFlow -derivedDataPath build -destination "id=$PHONE" ARCHS="$ARCH" \
+    CODE_SIGNING_ALLOWED=NO -only-testing:"MarbleUITests/${FLOW:-ReadingFlowUITests}" test > "$OUT/flow.log" 2>&1; then r="ok"; else r="FAILED"; failed="$failed flow"; fi
+  grep -E "Test Case.*(passed|failed)|error:" "$OUT/flow.log" | tail -40
+  echo "$r flow"
+fi
+
 if wants shots; then
   echo "== shots"
-  READER_PAD="$(simulator 'Reader check iPad' iPad)" || READER_PAD=""
-  export READER_PAD
-  if Reader/tools/shots.sh build/Build/Products/Debug-iphonesimulator/Reader.app "$OUT/shots"; then echo "ok shots"; else echo "FAILED shots"; failed="$failed shots"; fi
+  MARBLE_PAD="$(simulator 'Reader check iPad' iPad)" || MARBLE_PAD=""
+  export MARBLE_PAD
+  # The reading screens, and the ones around them; SCREENS asks for others.
+  export SCREENS="${SCREENS:-drive reading:library web:Library reading:book reading:chrome reading:type reading:contents reading:scroll reading:theme reading:paper reading:paper-chrome reading:paper-later reading:paper-page-later today doc:Groceries doc:Notebook ipad:reading:library ipad:reading:book ipad:drive}"
+  if tools/screenshots.sh build/Build/Products/Debug-iphonesimulator/Marble.app "$OUT/shots"; then echo "ok shots"; else echo "FAILED shots"; failed="$failed shots"; fi
 fi
 
 # What Product > Archive compiles: Release, for a phone. Signing is the
 # owner's, so it is off here.
 if wants release; then
   echo "== release"
-  APP=build-release/Build/Products/Release-iphoneos/Reader.app
-  if xcodebuild -project Marble.xcodeproj -scheme Reader -configuration Release \
+  APP=build-release/Build/Products/Release-iphoneos/Marble.app
+  if xcodebuild -project Marble.xcodeproj -scheme Marble -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath build-release \
-    CODE_SIGNING_ALLOWED=NO build > "$OUT/release.log" 2>&1 && plutil -lint "$APP/PrivacyInfo.xcprivacy" && test -f "$APP/Sample/Walden.mrbl"
+    CODE_SIGNING_ALLOWED=NO build > "$OUT/release.log" 2>&1 && plutil -lint "$APP/PrivacyInfo.xcprivacy" && test -d "$APP/PlugIns/MarbleWidgets.appex" && test -f "$APP/Fixtures/Reading/Walden.mrbl"
   then echo "ok release"; else errors "$OUT/release.log"; echo "FAILED release"; failed="$failed release"; fi
 fi
 

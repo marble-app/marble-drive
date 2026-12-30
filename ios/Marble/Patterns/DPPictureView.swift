@@ -30,9 +30,11 @@ struct DPSVGView: View {
     var body: some View {
         let vb = box
         Canvas { ctx, size in
-            let k = min(size.width / vb.w, size.height / vb.h)
+            let k: CGFloat = min(size.width / CGFloat(vb.w), size.height / CGFloat(vb.h))
             var c = ctx
-            c.translateBy(x: (size.width - vb.w * k) / 2 - vb.x * k, y: (size.height - vb.h * k) / 2 - vb.y * k)
+            let dx = (size.width - CGFloat(vb.w) * k) / 2 - CGFloat(vb.x) * k
+            let dy = (size.height - CGFloat(vb.h) * k) / 2 - CGFloat(vb.y) * k
+            c.translateBy(x: dx, y: dy)
             c.scaleBy(x: k, y: k)
             for n in svg.children { DPSVGDraw.node(n, in: c, style: .init()) }
         }

@@ -7,8 +7,6 @@ Marble/Marble.entitlements
 MarbleWidgets/MarbleWidgets.entitlements
 MarbleWidgets/Info.plist
 Marble/Info.plist
-Reader/Reader.entitlements
-Reader/Info.plist
 build-release/
 release.log
 build-tf/

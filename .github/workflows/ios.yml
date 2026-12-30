@@ -2,9 +2,9 @@ name: iOS app
 
 on:
   push:
-    paths: ['ios/**', '!ios/Reader/**', '!ios/ReaderTests/**', '!ios/tools/reader-check.sh', '!ios/tools/mac-*.sh', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', '!ios/Reader/**', '!ios/ReaderTests/**', '!ios/tools/reader-check.sh', '!ios/tools/mac-*.sh', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       screens:

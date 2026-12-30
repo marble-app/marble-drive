@@ -1,10 +1,10 @@
 import UIKit
 import XCTest
-@testable import Reader
+@testable import Marble
 
-/// The sample shelf is in the app's bundle (Reader/Resources/Sample).
+/// The sample shelf is in the app's bundle (Marble/Resources/Fixtures/Reading).
 private func sample(_ name: String, _ ext: String) throws -> URL {
-    try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "Sample") ?? Bundle.main.url(forResource: name, withExtension: ext), "\(name).\(ext) is not in the app")
+    try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "Fixtures/Reading"), "\(name).\(ext) is not in the app")
 }
 
 private func walden() throws -> (String, Book) {
@@ -72,14 +72,14 @@ final class BookTests: XCTestCase {
         XCTAssertNotEqual(target.location, NSNotFound)
         let range = NSRange(location: block.location + target.location, length: target.length)
 
-        let changes = Marker.highlight(range, in: set, chapter: chapter, book: book, group: "htest001")
+        let changes = BookMarker.highlight(range, in: set, chapter: chapter, book: book, group: "htest001")
         XCTAssertEqual(changes.count, 1)
         XCTAssertTrue(changes[0].html.contains("<mark class=\"hl\" data-marble-id=\"htest001\" data-g=\"htest001\">I never got my fingers burned</mark>"), changes[0].html)
         let marked = try XCTUnwrap(Book(source: book.replacing(inners: changes.map { ($0.block.node, $0.html) })))
         XCTAssertEqual(marked.highlights.count, 2)
         XCTAssertEqual(marked.highlights.first { $0.id == "htest001" }?.text, "I never got my fingers burned")
 
-        let off = Marker.remove("htest001", chapter: marked.chapters[place.chapter], book: marked)
+        let off = BookMarker.remove("htest001", chapter: marked.chapters[place.chapter], book: marked)
         XCTAssertEqual(off.count, 1)
         XCTAssertEqual(off[0].html, changes[0].before, "taking a highlight off gives back the paragraph as it was")
     }
@@ -90,7 +90,7 @@ final class BookTests: XCTestCase {
         let set = Typesetter(book: book, prefs: ReadingPrefs(), theme: .white, page: CGSize(width: 340, height: 700), paged: true, wide: false).set(place.chapter)
         let a = set.blocks[place.block], b = set.blocks[place.block + 1]
         let range = NSRange(location: a.location + a.length - 30, length: b.location - (a.location + a.length - 30) + 20)
-        let changes = Marker.highlight(range, in: set, chapter: book.chapters[place.chapter], book: book, group: "htest002")
+        let changes = BookMarker.highlight(range, in: set, chapter: book.chapters[place.chapter], book: book, group: "htest002")
         XCTAssertEqual(changes.count, 2)
         let marked = try XCTUnwrap(Book(source: book.replacing(inners: changes.map { ($0.block.node, $0.html) })))
         XCTAssertEqual(marked.highlights.filter { $0.id == "htest002" }.count, 1, "one highlight, two marks")
@@ -124,10 +124,77 @@ final class ShelfTests: XCTestCase {
         XCTAssertEqual(Shelves.setting("data-at", to: "3", on: "nobody", in: text), text)
     }
 
-    func testDriveAddresses() {
-        XCTAssertEqual(Session.origin(from: "pc.marbledrive.app/a/Reading")?.absoluteString, "https://pc.marbledrive.app")
-        XCTAssertEqual(Session.origin(from: "localhost:4401")?.absoluteString, "http://localhost:4401")
-        XCTAssertNil(Session.origin(from: "  "))
+    func testWantToReadGoesInTheListAndComesOut() throws {
+        let text = try String(contentsOf: sample("Library", "mrbl"), encoding: .utf8)
+        XCTAssertTrue(Shelves.isLibrary(text))
+        let before = Shelves.want(in: text)
+        XCTAssertEqual(before.list, "want")
+        XCTAssertEqual(before.items.map(\.title), ["Middlemarch"])
+        XCTAssertEqual(before.items.first?.author, "George Eliot")
+        let row = Shelves.wantRow(title: "Pride & Prejudice", author: "Jane Austen")
+        let after = Shelves.adding(row.html, to: "want", in: text)
+        XCTAssertEqual(Shelves.want(in: after).items.map(\.title), ["Middlemarch", "Pride & Prejudice"])
+        XCTAssertEqual(Shelves.want(in: after).items.last?.id, row.id)
+        XCTAssertEqual(Shelves.books(in: after), Shelves.books(in: text))
+        XCTAssertEqual(Shelves.removing(row.id, from: after), text)
+    }
+}
+
+/// The shelves as the app finds them in a drive: the sample one.
+@MainActor
+final class ReadingStoreTests: XCTestCase {
+    private func shelves() async throws -> (ReadingStore, DemoDriveClient) {
+        let client = DemoDriveClient(), store = ReadingStore()
+        store.use(client, address: "Demo drive")
+        await store.refresh(documents: try await client.documents())
+        return (store, client)
+    }
+
+    func testFindsTheLibraryAndWhatItLists() async throws {
+        let (store, _) = try await shelves()
+        XCTAssertEqual(store.library, "Reading/Library")
+        XCTAssertEqual(store.books.map(\.path), ["Reading/Books/Walden"])
+        XCTAssertEqual(store.papers.map(\.path), ["Reading/Papers/Darwin.pdf"])
+        XCTAssertEqual(store.want.map(\.title), ["Middlemarch"])
+        XCTAssertEqual(store.kind(of: "Reading/Books/Walden"), .book)
+        XCTAssertEqual(store.kind(of: "Reading/Library"), .library)
+        XCTAssertEqual(store.kind(of: "Reading/Papers/Paper Reader"), .papers)
+        XCTAssertNil(store.kind(of: "Home/Groceries"))
+        XCTAssertNil(store.error)
+        // Never opened here, but left partway elsewhere: offered to pick up.
+        XCTAssertEqual(store.continueItem?.title, "Walden")
+        XCTAssertGreaterThan(store.marks["Reading/Books/Walden"]?.fraction ?? 0, 0.1)
+    }
+
+    func testOnlyABookOpensOverTheApp() async throws {
+        let (store, _) = try await shelves()
+        XCTAssertFalse(store.open("Reading/Library"))
+        XCTAssertNil(store.opened)
+        XCTAssertTrue(store.open("Reading/Books/Walden"))
+        XCTAssertEqual(store.opened?.title, "Walden")
+        store.forget("Reading/Books/Walden")
+        XCTAssertFalse(store.open("Reading/Books/Walden"), "a book that can't be set opens as its page")
+    }
+
+    func testAWantedBookStaysAfterReadingTheShelvesAgain() async throws {
+        let (store, client) = try await shelves()
+        store.addWanted(title: " Emma ", author: "Jane Austen")
+        store.addWanted(title: "  ", author: "Nobody")
+        XCTAssertEqual(store.want.map(\.title), ["Middlemarch", "Emma"])
+        await store.refresh(documents: try await client.documents())
+        XCTAssertEqual(store.want.map(\.title), ["Middlemarch", "Emma"])
+        store.removeWanted(try XCTUnwrap(store.want.first))
+        await store.refresh(documents: try await client.documents())
+        XCTAssertEqual(store.want.map(\.title), ["Emma"])
+        XCTAssertEqual(store.waiting, 0)
+    }
+
+    func testSigningOutEmptiesTheShelves() async throws {
+        let (store, _) = try await shelves()
+        store.use(nil, address: "")
+        XCTAssertTrue(store.books.isEmpty && store.papers.isEmpty && store.want.isEmpty)
+        XCTAssertNil(store.library)
+        XCTAssertNil(store.kind(of: "Reading/Books/Walden"))
     }
 }
 

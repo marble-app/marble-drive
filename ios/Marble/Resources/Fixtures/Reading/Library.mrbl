@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Library</title>
-<style data-marble-id="st">/* the Library page's own styles; left out of the sample */</style>
+<style data-marble-id="st">:root { color-scheme: light dark; --paper: #ffffff; --ink: #111111; --muted: #5a5a5a; --line: #e6e2d8; }
+@media (prefers-color-scheme: dark) { :root { --paper: #16181a; --ink: #e8e6e1; --muted: #a3a7ab; --line: #272c30; } }
+body { margin: 0; padding: 20px 16px 96px; background: var(--paper); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+h1 { font-size: 28px; margin: 0 0 20px; } h2 { font-size: 18px; margin: 28px 0 12px; }
+ol { list-style: none; margin: 0; padding: 0; } p { margin: 0; } .cover img { width: 128px; border-radius: 6px; display: block; margin-bottom: 8px; }
+.by, .wa { color: var(--muted); font-size: 14px; } .want li { padding: 10px 0; border-bottom: 1px solid var(--line); }</style>
 </head>
 <body data-marble-id="lib" data-folders="Reading/Books">
 <header class="top" data-marble-id="top"><h1 data-marble-id="ttl">Library</h1></header>

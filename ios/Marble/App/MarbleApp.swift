@@ -101,15 +101,50 @@ struct RootView: View {
                     RouteView(route: route, zoom: zoomed.contains(route) ? zoom : nil)
                 }
         }
-        .environment(\.openRoute) { path.wrappedValue.append($0) }
+        .environment(\.openRoute) { route in
+            if !readsBook(route) { path.wrappedValue.append(route) }
+        }
         .environment(\.openZoomed) { route in
+            if readsBook(route) { return }
             zoomed.insert(route)
             path.wrappedValue.append(route)
         }
         .environment(\.zoomSpace, zoom)
     }
 
+    /// A book opens over the whole app, wherever it was opened from.
+    private func readsBook(_ route: Route) -> Bool {
+        guard case .document(let path) = route else { return false }
+        return session.reading.open(path, title: session.documents.first { $0.path == path }?.displayName)
+    }
+
+    /// The stack of the tab in front.
+    private var front: Binding<[Route]> {
+        switch tab {
+        case .drive: return $drivePath
+        case .agents: return $agentsPath
+        case .projects: return $projectsPath
+        }
+    }
+
     private var tabs: some View {
+        @Bindable var reading = session.reading
+        return tabViews
+            .fullScreenCover(item: $reading.opened) {
+                // Its web page was asked for from inside the book.
+                guard let web = reading.webNext else { return }
+                reading.webNext = nil
+                front.wrappedValue.append(.place(web, nil))
+            } content: { item in
+                ReadingCover(item: item, reading: session.reading)
+            }
+            .onChange(of: session.reading.opened?.path) { _, path in
+                // One reader at a time: the page behind it stops.
+                if let path { session.engines.drop(path) }
+            }
+    }
+
+    private var tabViews: some View {
         TabView(selection: $tab) {
             Tab("Drive", systemImage: "square.grid.2x2", value: Tabs.drive) {
                 stack($drivePath) { DriveHomeView() }
@@ -152,7 +187,7 @@ struct RootView: View {
             drivePath = [.today]
         } else if let path = route.path {
             tab = .drive
-            drivePath = [.document(path)]
+            drivePath = readsBook(.document(path)) ? [] : [.document(path)]
         } else if let conversation = route.conversation {
             tab = .agents
             agentsPath = [.conversation(conversation)]
@@ -173,6 +208,7 @@ struct RootView: View {
         case "folder": drivePath = [.folder(arg)]
         case "today", "story": drivePath = [.today]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
+        case "reading": Task { await startReading(arg) }
         case "agents":
             tab = .agents
             // `agents:c5` brings that agent into view, for the screenshots.
@@ -191,6 +227,30 @@ struct RootView: View {
             projectsPath = [.project(arg)]
         default: break
         }
+    }
+
+    /// `reading:library`, `reading:book`, `reading:paper` and the rest of what
+    /// screenshots.sh asks for, on the sample drive's shelves.
+    private func startReading(_ what: String) async {
+        let reading = session.reading
+        while !reading.loadedOnce { try? await Task.sleep(for: .milliseconds(100)) }
+        guard let library = reading.library else { return }
+        if what == "library" { drivePath = [.document(library)]; return }
+        var opening = ReadingStore.Opening()
+        switch what {
+        case "chrome", "paper-chrome": opening.chrome = true
+        case "type": opening.sheet = .type
+        case "contents": opening.sheet = .contents
+        case "scroll": opening.flow = "scroll"
+        case "theme": opening.theme = "paper"; opening.face = "garamond"
+        case "paper-page": opening.mode = "page"
+        case "paper-later": opening.page = 3
+        case "paper-page-later": opening.page = 3; opening.mode = "page"
+        default: break
+        }
+        if what.hasPrefix("paper"), opening.mode == nil { opening.mode = "reflow" }
+        reading.opening = opening
+        reading.opened = what.hasPrefix("paper") ? reading.papers.first : reading.books.first
     }
 
     /// A drive link (…/a/Some/Page) opens that page; a widget's link
@@ -214,7 +274,7 @@ struct RootView: View {
         let raw = String(url.path.dropFirst(3))
         let path = raw.removingPercentEncoding ?? raw
         tab = .drive
-        drivePath.append(.document(path))
+        if !readsBook(.document(path)) { drivePath.append(.document(path)) }
     }
 }
 

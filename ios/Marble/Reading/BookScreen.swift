@@ -5,8 +5,6 @@ import UIKit
 /// line. A tap in the middle brings the bars back; the edges turn pages.
 struct BookScreen: View {
     @State var model: BookModel
-    var startSheet: Sheet? = nil
-    var startChrome = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var system
     @State private var sheet: Sheet?
@@ -28,7 +26,8 @@ struct BookScreen: View {
             } else if let failed = model.failed {
                 VStack(spacing: 14) {
                     Text(failed).font(.body).foregroundStyle(Color(theme.muted)).multilineTextAlignment(.center)
-                    Button("Back to the library") { dismiss() }.buttonStyle(.bordered)
+                    Button("Show the web page") { model.reading.forget(model.item.path); showWebPage() }.buttonStyle(.bordered)
+                    Button("Close") { dismiss() }.tint(Color(theme.muted))
                 }
                 .padding(32)
             } else {
@@ -41,8 +40,9 @@ struct BookScreen: View {
         .environment(\.colorScheme, theme.scheme)
         .task {
             await model.load()
-            if startChrome { model.chrome = true }
-            if let startSheet { model.chrome = true; sheet = startSheet }
+            let opening = model.reading.opening
+            if opening.chrome || opening.sheet != nil { model.chrome = true }
+            sheet = opening.sheet
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = model.prefs.keepAwake }
         .onChange(of: model.prefs.keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
@@ -60,7 +60,17 @@ struct BookScreen: View {
             .environment(\.colorScheme, theme.scheme)
         }
         .sheet(item: $model.note) { note in
-            NoteSheet(note: note, prefs: model.prefs, theme: theme)
+            FootnoteSheet(note: note, prefs: model.prefs, theme: theme)
+        }
+    }
+
+    /// The book's own web page, once this place has reached the drive.
+    private func showWebPage() {
+        model.leave()
+        model.reading.webNext = model.item.path
+        Task {
+            await model.reading.settle()
+            dismiss()
         }
     }
 
@@ -82,18 +92,20 @@ struct BookScreen: View {
     private func bars(_ book: Book) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                barButton("chevron.left", "Library") { model.leave(); dismiss() }
-                    .accessibilityIdentifier("reader-library")
+                barButton("xmark", "Close the book") { model.leave(); dismiss() }
+                    .accessibilityIdentifier("reading-close")
                 Spacer(minLength: 8)
                 Text(book.title)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color(theme.ink))
                     .lineLimit(1)
                 Spacer(minLength: 8)
+                barButton("safari", "Show the web page") { showWebPage() }
+                    .accessibilityIdentifier("reading-web")
                 barButton("list.bullet", "Contents") { sheet = .contents }
-                    .accessibilityIdentifier("reader-contents")
+                    .accessibilityIdentifier("reading-contents")
                 barButton("textformat.size", "Type and colour") { sheet = .type }
-                    .accessibilityIdentifier("reader-type")
+                    .accessibilityIdentifier("reading-type")
             }
             .padding(.horizontal, 6)
             .frame(height: 50)
@@ -183,7 +195,7 @@ struct BookPage: UIViewControllerRepresentable {
 }
 
 /// A footnote, read where you are.
-struct NoteSheet: View {
+struct FootnoteSheet: View {
     let note: BookModel.Footnote
     let prefs: ReadingPrefs
     let theme: PageTheme

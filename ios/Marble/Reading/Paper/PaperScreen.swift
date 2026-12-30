@@ -8,7 +8,7 @@ import UIKit
 @Observable
 final class PaperModel {
     let item: ShelfItem
-    let session: Session
+    let reading: ReadingStore
     var paper: ReflowedPaper?
     var pdf: PDFDocument?
     var failed: String?
@@ -33,21 +33,20 @@ final class PaperModel {
     @ObservationIgnored private var written: Int?
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    init(item: ShelfItem, session: Session) {
+    init(item: ShelfItem, reading: ReadingStore) {
         self.item = item
-        self.session = session
+        self.reading = reading
         page = max(0, (item.page ?? 1) - 1)
         written = item.page
-        if let mark = session.marks[item.path], mark.page == page { into = mark.into ?? 0 }
-        // For the screenshots CI takes.
-        let shot = UserDefaults.standard.integer(forKey: "reader.paper.startPage")
-        if shot > 0 { page = shot - 1; into = 0 }
+        if let mark = reading.marks[item.path], mark.page == page { into = mark.into ?? 0 }
+        if let shot = reading.opening.page { page = shot - 1; into = 0 }
+        if let shot = reading.opening.mode { mode = shot }
     }
 
     func load() async {
         guard pdf == nil else { return }
         do {
-            let url = try await session.file(item.path)
+            let url = try await reading.file(item.path)
             guard let doc = PDFDocument(url: url), let cut = ReflowedPaper(url: url) else {
                 failed = "This PDF couldn’t be opened."
                 return
@@ -69,7 +68,7 @@ final class PaperModel {
     func moved(_ p: Int, into: Double = 0) {
         page = p
         self.into = into
-        session.remember(paper: item.path, page: p, pages: pages, into: into)
+        reading.remember(paper: item.path, page: p, pages: pages, into: into)
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
@@ -84,7 +83,7 @@ final class PaperModel {
         let at = page + 1
         guard at != (written ?? 1), let doc = item.readerDoc, let row = item.rowId else { return }
         written = at
-        session.file(page: at, row: row, on: doc)
+        reading.file(page: at, row: row, on: doc)
     }
 
     func go(_ p: Int) {
@@ -121,7 +120,7 @@ struct PaperScreen: View {
             } else if let failed = model.failed {
                 VStack(spacing: 14) {
                     Text(failed).foregroundStyle(Color(theme.muted)).multilineTextAlignment(.center)
-                    Button("Back to the library") { dismiss() }.buttonStyle(.bordered)
+                    Button("Close") { dismiss() }.buttonStyle(.bordered)
                 }
                 .padding(32)
             } else {
@@ -134,7 +133,7 @@ struct PaperScreen: View {
         .environment(\.colorScheme, theme.scheme)
         .task {
             await model.load()
-            if UserDefaults.standard.string(forKey: "ReaderScreen") == "paper-chrome" { model.chrome = true }
+            if model.reading.opening.chrome { model.chrome = true }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear {
@@ -149,7 +148,8 @@ struct PaperScreen: View {
     private var bars: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                button("chevron.left", "Library") { model.writePage(); dismiss() }
+                button("xmark", "Close the paper") { model.writePage(); dismiss() }
+                    .accessibilityIdentifier("reading-close")
                 Spacer(minLength: 8)
                 Text(model.item.title)
                     .font(.subheadline.weight(.medium))

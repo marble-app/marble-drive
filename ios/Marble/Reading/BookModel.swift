@@ -7,7 +7,7 @@ import UIKit
 @Observable
 final class BookModel {
     let item: ShelfItem
-    let session: Session
+    let reading: ReadingStore
     var book: Book?
     var prefs = ReadingPrefs()
     var place = BookPlace(chapter: 0, page: 0, pages: 1, blockId: nil, inChapter: 0)
@@ -23,27 +23,26 @@ final class BookModel {
     @ObservationIgnored private var lastAt: String?
     @ObservationIgnored private var atTimer: Task<Void, Never>?
 
-    init(item: ShelfItem, session: Session) {
+    init(item: ShelfItem, reading: ReadingStore) {
         self.item = item
-        self.session = session
+        self.reading = reading
     }
 
     func load() async {
         guard book == nil else { return }
         do {
-            let got = try await session.document(item.path, fresh: true)
+            let got = try await reading.document(item.path, fresh: true)
             guard let b = Book(source: got.text) else {
-                failed = "This page isn’t a book the reader can set."
+                failed = "This book can’t be set here. Its web page still opens."
                 return
             }
             prefs = ReadingPrefs(book: b)
-            // For the screenshots CI takes.
-            if let t = UserDefaults.standard.string(forKey: "reader.forceTheme") { prefs.theme = t }
-            if let f = UserDefaults.standard.string(forKey: "reader.forceFace") { prefs.face = f }
-            if let f = UserDefaults.standard.string(forKey: "reader.forceFlow") { prefs.flow = f }
+            if let t = reading.opening.theme { prefs.theme = t }
+            if let f = reading.opening.face { prefs.face = f }
+            if let f = reading.opening.flow { prefs.flow = f }
             lastAt = b.at
             book = b
-            session.remember(b, path: item.path)
+            reading.remember(b, path: item.path)
         } catch {
             failed = (error as? LocalizedError)?.errorDescription ?? "The book couldn’t be read."
         }
@@ -54,7 +53,7 @@ final class BookModel {
     /// The exact words this phone was left at, while the book's own place is
     /// still the one this phone wrote; read further elsewhere, that place wins.
     var startOffset: Int? {
-        guard let at = book?.at, let mark = session.marks[item.path], mark.at == at else { return nil }
+        guard let at = book?.at, let mark = reading.marks[item.path], mark.at == at else { return nil }
         return mark.offset
     }
 
@@ -62,7 +61,7 @@ final class BookModel {
         place = p
         guard let book, p.chapter < book.chapters.count else { return }
         let words = Double(book.wordsBefore(p.chapter)) + Double(book.chapters[p.chapter].words) * p.inChapter
-        session.remember(book, path: item.path, fraction: min(1, words / Double(book.totalWords)), chapter: book.chapters[p.chapter].name, at: p.blockId, offset: p.offset)
+        reading.remember(book, path: item.path, fraction: min(1, words / Double(book.totalWords)), chapter: book.chapters[p.chapter].name, at: p.blockId, offset: p.offset)
         atTimer?.cancel()
         guard let id = p.blockId, id != lastAt else { return }
         // Written once you have stopped on a page, not for every page flicked past.
@@ -155,29 +154,29 @@ final class BookModel {
     private func setBody(_ attrs: [String: String]) {
         guard let book, !attrs.isEmpty else { return }
         for (k, v) in attrs { bodyChanges[k] = v }
-        session.keep(item.path, text: book.replacing(body: bodyChanges))
+        reading.keep(item.path, text: book.replacing(body: bodyChanges))
         let ops: [[String: Any]] = attrs.keys.sorted().map { ["type": "setAttr", "id": book.bodyId, "name": $0, "value": attrs[$0]!] }
-        session.file(ops: ops, on: item.path)
+        reading.file(ops: ops, on: item.path)
     }
 
     // MARK: highlights and notes
 
     func highlight(chapter c: Int, range: NSRange, set: SetChapter) {
         guard let book = engine?.book ?? book, c < book.chapters.count else { return }
-        apply(Marker.highlight(range, in: set, chapter: book.chapters[c], book: book), to: book)
+        apply(BookMarker.highlight(range, in: set, chapter: book.chapters[c], book: book), to: book)
     }
 
     func removeHighlight(_ group: String, chapter c: Int) {
         guard let book = engine?.book ?? book, c < book.chapters.count else { return }
-        apply(Marker.remove(group, chapter: book.chapters[c], book: book), to: book)
+        apply(BookMarker.remove(group, chapter: book.chapters[c], book: book), to: book)
     }
 
-    private func apply(_ changes: [Marker.Change], to book: Book) {
+    private func apply(_ changes: [BookMarker.Change], to book: Book) {
         guard !changes.isEmpty, changes.allSatisfy({ $0.block.id != nil }) else { return }
         let text = book.replacing(inners: changes.map { ($0.block.node, $0.html) }, body: bodyChanges)
         guard let next = Book(source: text) else { return }
-        session.keep(item.path, text: text)
-        session.file(ops: changes.map { ["type": "setInner", "id": $0.block.id!, "html": $0.html] }, on: item.path)
+        reading.keep(item.path, text: text)
+        reading.file(ops: changes.map { ["type": "setInner", "id": $0.block.id!, "html": $0.html] }, on: item.path)
         self.book = next
         engine?.update(book: next, keepLayout: true)
         UISelectionFeedbackGenerator().selectionChanged()

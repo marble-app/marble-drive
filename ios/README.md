@@ -3,9 +3,6 @@
 A native SwiftUI app for a Marble drive. Every document opens as an app drawn
 for the phone, and the web page is one tap away.
 
-Reader, a separate app for reading the drive's books and papers with nothing
-else on the screen, lives in `Reader/` and has its own README.
-
 ## How a page becomes native
 
 Each document runs as its own web page in a `WKWebView`, exactly as it does in
@@ -42,6 +39,48 @@ the native list of sections already is the contents. The compass
 button at the top of every document switches to the web page itself, which has
 been running underneath all along.
 
+## Reading
+
+The drive's Library, its books and its papers have their own native views
+(`Marble/Reading`), the way the day and the rating decks do. The Library opens
+in place, as shelves: what you were reading, books, papers, and a list of what
+to read next. A book or a paper opens over the whole app and shows nothing but
+the page: no bars, no clock, no home line. A tap in the middle brings the bars
+back; a tap near either edge, or a swipe, turns the page. The compass button
+is there too, and closes the book on its web page. The front of Drive has the
+book you are in, to pick up in one tap.
+
+`ReadingStore` finds the Library among the drive's documents by what it holds
+(`li.book[data-doc]`), and the papers from the folder the Library stands in. A
+book opened some other way is recognised by native.js, which answers with one
+`reading` node. The page of an open book is stopped, because it would write
+its own place over yours.
+
+**Books** are reader documents (`article.book > section.ch`). The app parses
+the document's HTML itself (`Book/HTML.swift`, `Book/Book.swift`) and sets each
+chapter with TextKit (`Book/Typesetter.swift`), in the same eight faces, sizes,
+spacing and colours as the web reader. What the web reader keeps in the file
+the app keeps in the file too, as ops on the drive's change list: where you are
+(`data-at` on the body), type and colour, and highlights (a
+`<mark class="hl">` for each run of text, filed as `setInner` on its
+paragraph). So the web, the iPad and the phone open a book where any of them
+left it. The page turn, "show page and time left" and "keep the screen on" stay
+on the phone.
+
+**Papers** are PDFs, and open re-wrapped to the screen's width
+(`Paper/Reflow.swift`). Nothing is read as text: each word stays the ink the
+PDF drew. The column cutter drops the running head and foot and cuts the page
+into strips in reading order; the word cutter finds lines, words, figures and
+paragraph breaks; then the words are set again in one column at the reading
+size. "Printed page" shows the PDF as it is. The page you are on goes back to
+the paper's row (`data-at`).
+
+Everything on the shelves is kept on the phone once you have looked at them.
+Changes made away from the drive wait in an outbox and go in order, once each;
+the Library says how many are waiting. The sample drive has a few chapters of
+Walden and a paper set from Darwin, which the tests and the screenshots use
+(`-MarbleScreen reading:book`).
+
 ## Build and run
 
 You need a Mac with Xcode 26 and XcodeGen.
@@ -58,6 +97,25 @@ MarbleWidgets (`xcodegen generate` clears the choice, so choose again after
 each one), pick your iPhone and press Run. With a free Apple ID the app runs
 for seven days before it needs installing again; a paid developer membership
 lifts that and allows TestFlight.
+
+To put Marble on the iPhone plugged into this Mac without opening Xcode's
+project, with Xcode signed in to your Apple Account:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/marble-app/marble-drive/main/ios/tools/marble-phone.sh | bash
+```
+
+It pulls the code, builds it, signs it with your team and installs it over the
+Marble already there. A branch goes at the end: `| bash -s -- my-branch`.
+
+A computer with no Xcode can check a change on a Mac of yours. There,
+`ios/tools/mac-build.sh line` prints a line to paste in the Mac's Terminal
+once. After that `ios/tools/mac-build.sh` sends the checkout as it stands,
+builds it, runs the tests, photographs the app, and brings the logs and
+pictures back to `ios/build-results/`. The Mac needs Xcode 26 or later and
+Remote Login, and has to be awake. The key it adds starts only that build. What
+it builds still runs as you, so a public repository's Mac is better not made a
+GitHub runner, where anyone's pull request could reach it.
 
 You only need Xcode to try something before it merges: every push to main
 that touches `ios/` reaches the phone through TestFlight (below).

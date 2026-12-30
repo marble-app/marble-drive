@@ -85,6 +85,7 @@ struct Face: Identifiable {
     static func named(_ id: String) -> Face? { all.first { $0.id == id } }
 
     func font(_ size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
+        _ = ReadingFonts.ready
         // Source Serif's files keep Adobe's own style names.
         let adobe = family == "SourceSerif4"
         let style = bold ? (italic ? (adobe ? "SemiboldIt" : "SemiBoldItalic") : (adobe ? "Semibold" : "SemiBold")) : (italic ? (adobe ? "It" : "Italic") : "Regular")
@@ -126,31 +127,13 @@ struct PageTheme: Equatable {
     var scheme: ColorScheme { dark ? .dark : .light }
 }
 
-/// The frame's own colours, the drive's Design System's.
-enum Palette {
-    static let paper = Color(light: 0xFFFFFF, dark: 0x16181A)
-    static let paper2 = Color(light: 0xF3F1EA, dark: 0x1E2124)
-    static let card = Color(light: 0xFFFFFF, dark: 0x1C1F22)
-    static let ink = Color(light: 0x111111, dark: 0xE8E6E1)
-    static let muted = Color(light: 0x5A5A5A, dark: 0xA3A7AB)
-    static let faint = Color(light: 0x8A8A8A, dark: 0x71767A)
-    static let line = Color(light: 0xE6E2D8, dark: 0x272C30)
-    static let accentInk = Color(light: 0x738698, dark: 0x9DC0DC)
-    static let danger = Color(light: 0xB4533E, dark: 0xE08A74)
-}
-
-extension Color {
-    init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
-    }
-}
-
-/// The fonts in the app's bundle, made known to the system once.
-enum Fonts {
-    static func register() {
-        let urls = (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [])
-            + (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [])
-        guard !urls.isEmpty else { return }
+/// The faces books are set in, made known to the system once, the first time
+/// something is read.
+enum ReadingFonts {
+    static let ready: Bool = {
+        let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+        guard !urls.isEmpty else { return false }
         CTFontManagerRegisterFontURLs(urls as CFArray, .process, true, nil)
-    }
+        return true
+    }()
 }

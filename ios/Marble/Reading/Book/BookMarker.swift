@@ -5,7 +5,7 @@ import UIKit
 /// paragraph wrapped in `<mark class="hl" data-marble-id data-g>`, one mark per
 /// run of text, sharing a group id, and the paragraph's new inner HTML filed
 /// as a `setInner` op with the old one as the way back.
-enum Marker {
+enum BookMarker {
     struct Change {
         let block: Book.Block
         let html: String

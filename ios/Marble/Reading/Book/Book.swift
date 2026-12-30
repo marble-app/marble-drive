@@ -77,6 +77,12 @@ final class Book {
     }
 
     var totalWords: Int { max(1, chapters.reduce(0) { $0 + $1.words }) }
+    /// The place the file itself keeps, as a share of the book and a chapter.
+    var start: (fraction: Double, chapter: String)? {
+        guard let here = locate(at) else { return nil }
+        return (Double(wordsBefore(here.chapter)) / Double(max(1, totalWords)), chapters[here.chapter].name)
+    }
+
     func wordsBefore(_ chapter: Int) -> Int { chapters.prefix(chapter).reduce(0) { $0 + $1.words } }
 
     /// Where an id (the file's `data-at`, a highlight) sits; the chapter of an
@@ -245,19 +251,5 @@ enum Images {
         guard let data, let image = UIImage(data: data) else { return nil }
         cache.setObject(image, forKey: key)
         return image
-    }
-}
-
-extension UIColor {
-    convenience init?(css: String?) {
-        guard var s = css?.trimmingCharacters(in: .whitespaces), s.hasPrefix("#") else { return nil }
-        s.removeFirst()
-        if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
-        guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
-        self.init(hex: v)
-    }
-
-    convenience init(hex: UInt32, alpha: CGFloat = 1) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }

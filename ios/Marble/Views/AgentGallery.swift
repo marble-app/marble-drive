@@ -411,7 +411,7 @@ struct DayStack: View {
                         .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
                         .padding(.horizontal, 10 * step)
                         .offset(y: 6 * step)
-                        .opacity(1 - 0.25 * step)
+                        .opacity(1 - 0.25 * Double(step))
                 }
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .fill(Palette.card)
