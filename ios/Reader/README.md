@@ -7,6 +7,17 @@ brings the bars back; a tap near either edge, or a swipe, turns the page.
 
 ## Install it on your phone
 
+On the Mac your iPhone is plugged into, with Xcode signed in to your Apple
+Account:
+
+    curl -fsSL https://raw.githubusercontent.com/marble-app/marble-drive/main/ios/tools/reader-phone.sh | bash
+
+It pulls the code, builds it, signs it with your team and installs it. Run the
+same line again for a newer version. The tests can run on another Mac (below);
+this one only builds.
+
+By hand:
+
 Generate the project as the main README says (`xcodegen generate` in `ios/`),
 open `Marble.xcodeproj`, choose the **Reader** scheme and your phone, set your
 team under Signing & Capabilities for the Reader target, and press Run. The
