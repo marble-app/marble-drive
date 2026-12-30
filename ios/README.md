@@ -3,6 +3,9 @@
 A native SwiftUI app for a Marble drive. Every document opens as an app drawn
 for the phone, and the web page is one tap away.
 
+Reader, a separate app for reading the drive's books and papers with nothing
+else on the screen, lives in `Reader/` and has its own README.
+
 ## How a page becomes native
 
 Each document runs as its own web page in a `WKWebView`, exactly as it does in

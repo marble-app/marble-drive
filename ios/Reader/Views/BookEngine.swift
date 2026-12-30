@@ -263,7 +263,7 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
             let c = max(0, min(start.chapter, book.chapters.count - 1))
             let pages = layout(c)
             let s = pages.screen(for: start.offset)
-            pv.setViewControllers([PageScreen(chapter: c, index: s, pages: pages, engine: self)], direction: .forward, animated: false)
+            pv.setViewControllers([screen(c, s, pages)], direction: .forward, animated: false)
             report()
         } else {
             buildScroll()
@@ -313,10 +313,26 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
         return pages
     }
 
+    /// The new text is in the shared storage already; the views only redraw.
     private func refreshVisible() {
-        guard let pv = pager, let screen = pv.viewControllers?.first as? PageScreen else { return }
-        let pages = layout(screen.chapter)
-        pv.setViewControllers([PageScreen(chapter: screen.chapter, index: min(screen.index, pages.screens - 1), pages: pages, engine: self)], direction: .forward, animated: false)
+        guard let pv = pager else { return }
+        for case let screen as PageScreen in pv.viewControllers ?? [] {
+            screen.textViews.forEach { $0.setNeedsDisplay() }
+        }
+    }
+
+    private final class Held { weak var screen: PageScreen? ; init(_ s: PageScreen) { screen = s } }
+    private var held: [String: Held] = [:]
+
+    /// One controller per screen of a laid-out chapter: a text container can
+    /// sit in one text view only.
+    private func screen(_ c: Int, _ i: Int, _ pages: ChapterPages) -> PageScreen {
+        let key = "\(ObjectIdentifier(pages).hashValue)-\(i)"
+        if let s = held[key]?.screen { return s }
+        let s = PageScreen(chapter: c, index: i, pages: pages, engine: self)
+        held = held.filter { $0.value.screen != nil }
+        held[key] = Held(s)
+        return s
     }
 
     // MARK: where we are
@@ -372,7 +388,7 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
             let pages = layout(start.chapter)
             let current = pv.viewControllers?.first as? PageScreen
             let forward = (current?.chapter ?? 0, current?.index ?? 0) < (start.chapter, pages.screen(for: start.offset))
-            pv.setViewControllers([PageScreen(chapter: start.chapter, index: pages.screen(for: start.offset), pages: pages, engine: self)], direction: forward ? .forward : .reverse, animated: false)
+            pv.setViewControllers([screen(start.chapter, pages.screen(for: start.offset), pages)], direction: forward ? .forward : .reverse, animated: false)
             report()
         } else {
             scrollTo(start)
@@ -408,17 +424,17 @@ final class BookEngine: UIViewController, UIPageViewControllerDataSource, UIPage
 
     func pageViewController(_ pv: UIPageViewController, viewControllerBefore vc: UIViewController) -> UIViewController? {
         guard let s = vc as? PageScreen else { return nil }
-        if s.index > 0 { return PageScreen(chapter: s.chapter, index: s.index - 1, pages: s.pages, engine: self) }
+        if s.index > 0 { return screen(s.chapter, s.index - 1, s.pages) }
         guard s.chapter > 0 else { return nil }
         let pages = layout(s.chapter - 1)
-        return PageScreen(chapter: s.chapter - 1, index: pages.screens - 1, pages: pages, engine: self)
+        return screen(s.chapter - 1, pages.screens - 1, pages)
     }
 
     func pageViewController(_ pv: UIPageViewController, viewControllerAfter vc: UIViewController) -> UIViewController? {
         guard let s = vc as? PageScreen else { return nil }
-        if s.index + 1 < s.pages.screens { return PageScreen(chapter: s.chapter, index: s.index + 1, pages: s.pages, engine: self) }
+        if s.index + 1 < s.pages.screens { return screen(s.chapter, s.index + 1, s.pages) }
         guard s.chapter + 1 < book.chapters.count else { return nil }
-        return PageScreen(chapter: s.chapter + 1, index: 0, pages: layout(s.chapter + 1), engine: self)
+        return screen(s.chapter + 1, 0, layout(s.chapter + 1))
     }
 
     func pageViewController(_ pv: UIPageViewController, willTransitionTo pending: [UIViewController]) {

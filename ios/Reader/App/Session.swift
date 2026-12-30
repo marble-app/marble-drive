@@ -108,6 +108,33 @@ final class Session {
         }
     }
 
+    /// The drive opens only with a passkey away from its computer: sign-in leads with one.
+    var passkeyFirst = false
+
+    func checkPasskey(_ typed: String) async {
+        guard let origin = Self.origin(from: typed) else { return }
+        if let only = await PasskeySignIn.passkeyOnly(at: origin), !Task.isCancelled { passkeyFirst = only }
+    }
+
+    /// The drive's page in the system's sign-in sheet, then the one-time code
+    /// it hands back traded for this app's key, which then stands where the
+    /// passphrase would.
+    func signInWithPasskey(address typed: String, authenticate: @MainActor (URL) async throws -> URL) async {
+        error = nil
+        guard let origin = Self.origin(from: typed) else { error = "That isn’t a drive address."; return }
+        phase = .signingIn
+        let verifier = PasskeySignIn.makeVerifier()
+        do {
+            let answer = try await authenticate(PasskeySignIn.startURL(origin: origin, challenge: PasskeySignIn.challenge(for: verifier)))
+            let code = try PasskeySignIn.code(from: answer)
+            let key = try await PasskeySignIn.redeem(origin: origin, code: code, verifier: verifier)
+            await signIn(address: origin.absoluteString, secret: key)
+        } catch {
+            if !PasskeySignIn.isCancel(error) { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+            phase = .signedOut
+        }
+    }
+
     func openDemo() { use(DemoDrive()); Task { await refresh() } }
 
     func signOut() {
