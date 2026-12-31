@@ -135,6 +135,9 @@ export function loadConfig(env = process.env) {
     // A shared part's link has a picture of it, for the app it is pasted in
     // (server/part-picture.js). Drawn by the Chromium the agents use.
     partPictures: bool('MARBLE_PART_PICTURES', true),
+    // Pictures of documents for the Drive's map (server/doc-picture.js), drawn
+    // by the same Chromium.
+    docPictures: bool('MARBLE_DOC_PICTURES', true),
     // Slack, as a place shared parts open (server/hosts/slack.js). Both, from
     // the owner's own Slack app, or the drive answers Slack nothing.
     slackSigningSecret: str('MARBLE_SLACK_SIGNING_SECRET', null),
