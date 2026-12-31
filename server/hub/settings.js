@@ -26,6 +26,13 @@ export const MACHINES = ['mac', 'pc', 'fly'];
 const REQUIRED = ['HUB_DRIVE', 'HUB_MACHINE', 'HUB_PASSPHRASE', 'HUB_SALT', 'LEASE_URL', 'LEASE_TOKEN'];
 const R2 = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'];
 
+/** Whether this machine keeps the hub current. Anything but `off` is yes: a
+ *  typo must not quietly stop the backups. */
+export const uploadsOn = (settings) => settings.HUB_UPLOADS !== 'off';
+
+/** Said by the tools that read or write the hub, which is stale or gone. */
+export const UPLOADS_OFF = 'HUB_UPLOADS=off in the hub settings: this drive keeps no copy in the hub';
+
 export function loadHubSettings(file) {
   if (!file) return null;
   let text;
@@ -35,7 +42,9 @@ export function loadHubSettings(file) {
     throw new Error(`the hub settings file ${file} could not be read (${err.code ?? err.message})`);
   }
   const s = parseEnvFile(text);
-  const needs = [...REQUIRED, ...(s.HUB_BACKEND === 'local' ? ['HUB_LOCAL_DIR'] : R2)];
+  // HUB_UPLOADS=off keeps this machine's name and the lease, and no cloud copy:
+  // the drive is backed up some other way, and the R2 keys can be gone.
+  const needs = [...REQUIRED, ...(!uploadsOn(s) ? [] : s.HUB_BACKEND === 'local' ? ['HUB_LOCAL_DIR'] : R2)];
   const missing = needs.filter((key) => !s[key]);
   if (missing.length) throw new Error(`${file} is missing ${missing.join(', ')}`);
   if (!MACHINES.includes(s.HUB_MACHINE)) throw new Error(`${file}: HUB_MACHINE must be one of ${MACHINES.join(', ')}`);

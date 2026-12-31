@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { holdPath, loadHubSettings, parseEnvFile } from '../server/hub/settings.js';
+import { holdPath, loadHubSettings, parseEnvFile, uploadsOn } from '../server/hub/settings.js';
 
 const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'hub-settings-'));
 const write = async (name, text) => {
@@ -54,4 +54,14 @@ test('the machine is mac, pc or fly, and the drive a plain name', async () => {
   assert.throws(() => loadHubSettings(bad), /one of mac, pc, fly/);
   const odd = await write('odd.env', BASE.replace('HUB_DRIVE=dora', 'HUB_DRIVE=../x') + 'HUB_BACKEND=local\nHUB_LOCAL_DIR=/x\n');
   assert.throws(() => loadHubSettings(odd), /HUB_DRIVE/);
+});
+
+test('HUB_UPLOADS=off needs no storage keys, and only that word turns uploads off', async () => {
+  const off = loadHubSettings(await write('off.env', `${BASE}HUB_UPLOADS=off\n`));
+  assert.equal(uploadsOn(off), false);
+  assert.equal(off.HUB_MACHINE, 'mac');
+  const typo = `${BASE}HUB_UPLOADS=of\n`;
+  const file = await write('typo.env', typo);
+  assert.throws(() => loadHubSettings(file), /R2_ACCOUNT_ID/);
+  assert.equal(uploadsOn({}), true);
 });

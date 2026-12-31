@@ -29,7 +29,7 @@ import { promisify } from 'node:util';
 import { createLeaseClient } from '../server/hub/lease-client.js';
 import { homePaths, isTrial, ownDrive, ownerSprite } from '../server/hub/home-paths.js';
 import { leaseTo, moveHome, rescueTo } from '../server/hub/move.js';
-import { holdPath, loadHubSettings, MACHINES } from '../server/hub/settings.js';
+import { holdPath, loadHubSettings, MACHINES, UPLOADS_OFF, uploadsOn } from '../server/hub/settings.js';
 
 const run = promisify(execFile);
 const args = process.argv.slice(2);
@@ -61,6 +61,12 @@ try {
   settings = loadHubSettings(local.hubEnv);
 } catch (err) {
   console.error(`drive-home: ${err.message}`);
+  process.exit(1);
+}
+// A move carries the drive through the hub, so with no copy there it would
+// bring back an old drive, or none.
+if (!uploadsOn(settings)) {
+  console.error(`drive-home: ${UPLOADS_OFF}, so it cannot move`);
   process.exit(1);
 }
 const here = settings.HUB_MACHINE;
