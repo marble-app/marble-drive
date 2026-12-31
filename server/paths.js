@@ -85,6 +85,21 @@ export function parsePath(input, { allowRoot = true } = {}) {
   return segments.join('/');
 }
 
+/**
+ * A document, or somebody's own version of one: `work/notes~3f9ab2c1` is a
+ * version of `work/notes` (server/together.js). `~` is in no document's name,
+ * so the two cannot be taken for each other. Only the routes a page talks to
+ * its own document through accept one; everywhere else it is refused.
+ */
+const OWN = /^([^~]*)~([a-z0-9]{4,16})$/;
+export function parseKey(input) {
+  const m = typeof input === 'string' ? OWN.exec(input.trim().replace(/^\/+|\/+$/g, '')) : null;
+  const doc = parsePath(m ? m[1] : input, { allowRoot: false });
+  return m ? `${doc}~${m[2]}` : doc;
+}
+export const documentOf = (key) => key.split('~')[0];
+export const isOwn = (key) => key.includes('~');
+
 export const isValidPath = (input) => {
   try {
     parsePath(input, { allowRoot: false });

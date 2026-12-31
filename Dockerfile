@@ -10,7 +10,7 @@
 # tarball, or a git ref if you are running ahead of a release.
 
 FROM node:22-alpine AS base
-ARG MARBLE_PACKAGE=@bdhmin/marble@^0.4.0
+ARG MARBLE_PACKAGE=@bdhmin/marble@^0.5.1
 
 WORKDIR /app
 

@@ -182,10 +182,13 @@ export function createOpLog({ dir, maxBytes = null }) {
   // `own` rides with it: the text the batch put in each element and what a
   // fork renamed, which the same sender's next batch needs when it was made
   // before this one was answered (server/versions.js, `ownSince`).
-  async function append(docPath, ops, { client = 'anon', label = null, batch = null, v = null, by = null, fixed = false, reload = false, record = null, own = null } = {}) {
+  //
+  // `about` is whose it is and what they said about it (server/versions.js,
+  // ABOUT), on the first line of the batch.
+  async function append(docPath, ops, { client = 'anon', label = null, batch = null, v = null, by = null, fixed = false, reload = false, record = null, own = null, about = null } = {}) {
     if (!ops?.length) return { written: 0 };
     if (record && Array.isArray(record.changes) && record.changes.length) {
-      let line = { type: 'record', record, ...(own && (Object.keys(own.names ?? {}).length || Object.keys(own.texts ?? {}).length) ? { own } : {}) };
+      let line = { type: 'record', record, ...(own && Object.values(own).some((x) => x && Object.keys(x).length) ? { own } : {}) };
       try {
         if (JSON.stringify(line).length > RECORD_MAX) line = { type: 'record', omitted: true };
       } catch {
@@ -198,7 +201,7 @@ export function createOpLog({ dir, maxBytes = null }) {
 
     const t = Date.now();
     const lines = `${ops
-      .map((op) => JSON.stringify({
+      .map((op, i) => JSON.stringify({
         t,
         doc: clean,
         client,
@@ -209,6 +212,7 @@ export function createOpLog({ dir, maxBytes = null }) {
         ...(fixed ? { fixed: true } : {}),
         ...(reload ? { reload: true } : {}),
         ...(label ? { label } : {}),
+        ...(i === 0 && about && Object.keys(about).length ? { about } : {}),
         ...op,
       }))
       .join('\n')}\n`;
@@ -244,8 +248,8 @@ export function createOpLog({ dir, maxBytes = null }) {
   //
   // `type: "noop"` is a batch that applied nothing but still took a version
   // (its sender's fixes are placed at it): it replays as a batch with no ops.
-  async function mark(docPath, { client = 'anon', v, by = null, batch = null, label = null, type = 'reset', reload = false, record = null, own = null } = {}) {
-    return append(docPath, [{ type }], { client, v, by, batch, label, fixed: type === 'noop', reload, record, own });
+  async function mark(docPath, { client = 'anon', v, by = null, batch = null, label = null, type = 'reset', reload = false, record = null, own = null, about = null } = {}) {
+    return append(docPath, [{ type }], { client, v, by, batch, label, fixed: type === 'noop', reload, record, own, about });
   }
 
   /** The tail of the log, oldest first. Reads the active segment, then sealed
@@ -312,11 +316,11 @@ export function createOpLog({ dir, maxBytes = null }) {
     if (!stopped && after > 0) return null;
     const byV = new Map();
     for (let i = lines.length - 1; i >= 0; i -= 1) {
-      const { t, doc, client, seq, batch, v, by, fixed, reload, label, ...op } = lines[i];
+      const { t, doc, client, seq, batch, v, by, fixed, reload, label, about, ...op } = lines[i];
       if (v > upTo) continue;
       let entry = byV.get(v);
       if (!entry) {
-        entry = { v, client, batch: batch ?? null, by: by ?? null, ops: [] };
+        entry = { v, t, client, batch: batch ?? null, by: by ?? null, ops: [], ...(about ?? {}) };
         byV.set(v, entry);
       }
       if (op.type === 'record') {

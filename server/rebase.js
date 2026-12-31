@@ -16,7 +16,7 @@
 // applying the batch. Every batch also runs the guard (`guardOps`): an op may
 // destroy what it names, and nothing else.
 
-import { guardOps, idsOfOps, mergeOps } from './engine.js';
+import { guardOps, idsOfOps, mergeOps, rebaseBoth } from './engine.js';
 
 let core = null;
 try {
@@ -163,7 +163,22 @@ export function settleFixes(doc, fixIds, forks = []) {
 
 /** One batch onto the document, over what it did not see. `batch` seeds the
  *  ids the rebase mints, so every machine mints the same ones. */
-export function rebase(doc, ops, { client = 'anon', by = 'person', batch = null, concurrent = [], own = null } = {}) {
+//
+// `both`: the sender can show two answers to one thing, so where two writers
+// meant different things by the same fact, both are kept on the element
+// (`data-marble-both`) for a person to choose, in place of the last value
+// winning or a <marble-alt>. `who` is the writer's name, for saying whose the
+// other one is, and `sides` in the answer is where that happened.
+export function rebase(doc, ops, { client = 'anon', by = 'person', batch = null, concurrent = [], own = null, both = false, who = null } = {}) {
+  if (both) {
+    const result = rebaseBoth(doc, ops, { client, by, who, batch: batch ?? undefined, concurrent, own: own ?? undefined });
+    return {
+      ops: result.ops ?? [], forks: result.forks ?? [], dropped: result.dropped ?? [], fixIds: result.fixIds ?? [],
+      record: result.record, source: result.source, own: result.own ?? null,
+      over: [...new Set(result.lww ?? [])], sides: result.sides ?? [],
+      ...(result.reload ? { reload: true } : {}),
+    };
+  }
   if (core) {
     const result = core.rebaseBatch(doc, ops, { client, by, batch: batch ?? undefined, concurrent, own: own ?? undefined });
     return {

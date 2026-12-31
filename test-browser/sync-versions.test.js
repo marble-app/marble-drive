@@ -351,7 +351,7 @@ test("Keep this on a fork from the sync core keeps that version under its own id
   await page.context().close();
 });
 
-test('two tabs replacing the same words fork, and both tabs get the fork bar: one from the batch, one from its fixes', async () => {
+test('two tabs replacing the same words: the first stays, and both tabs offer the other beside it', async () => {
   const a = await tab('clash');
   const b = await tab('clash');
   // Tab b's save is held at the network until tab a's has landed, so it is
@@ -374,11 +374,10 @@ test('two tabs replacing the same words fork, and both tabs get the fork bar: on
   release();
   await settled([a.page, b.page], 'clash');
   const now = await file('clash');
-  assert.match(now, /<marble-alt/, 'the clash forked');
+  assert.doesNotMatch(now, /<marble-alt/);
+  assert.match(now, /<p[^>]*data-marble-both="[^"]*Beta wrote this instead[^"]*"[^>]*>Alpha wrote something else</, 'both are kept');
   for (const page of [a.page, b.page]) {
-    await page.locator('marble-alt > .marble-fork').waitFor();
-    const labels = await page.locator('marble-alt > .marble-fork .marble-fork-seg button').allTextContents();
-    assert.deepEqual(labels.slice().sort(), ['Their edit', 'Your edit']);
+    await until(() => page.evaluate(() => Boolean(window.marblePeople?.shown().labels.some((l) => l.key === 'both p1'))), 'the choice to be offered');
   }
   await converged([a.page, b.page], 'clash');
   await a.page.context().close();
