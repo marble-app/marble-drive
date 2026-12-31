@@ -167,7 +167,7 @@
 
   // One stroke weight for every glyph, drawn on the same 16-box.
   const PATHS = {
-    apps: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.25"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.25"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.25"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.25"/>',
+    apps: '<circle cx="3.75" cy="3.75" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="3.75" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.25" cy="3.75" r="1.15" fill="currentColor" stroke="none"/><circle cx="3.75" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.25" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="3.75" cy="12.25" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="12.25" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.25" cy="12.25" r="1.15" fill="currentColor" stroke="none"/>',
     nav: '<rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M6.25 2.75v10.5"/>',
     chat: '<rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M9.75 2.75v10.5"/>',
     chev: '<path d="M6.75 5.25 9.5 8l-2.75 2.75"/>',
