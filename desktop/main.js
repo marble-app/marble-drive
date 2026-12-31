@@ -32,6 +32,15 @@ const { crossfade } = require('./lib/crossfade');
 if (process.env.MARBLE_DESKTOP_DATA) app.setPath('userData', process.env.MARBLE_DESKTOP_DATA);
 app.setName('Marble');
 
+// The Finder signing test (finder/README.md): do one thing, say what macOS
+// answered, and quit before any window or drive is opened.
+if (process.env.MARBLE_FINDER_TEST) {
+  app.whenReady()
+    .then(() => require('./native/finder.node').finder(process.env.MARBLE_FINDER_TEST))
+    .then((said) => { console.log(`finder: ${said}`); app.exit(0); }, (err) => { console.log(`finder FAILED: ${err.message}`); app.exit(1); });
+  return;
+}
+
 class Controller {
   constructor() {
     this.store = null;
