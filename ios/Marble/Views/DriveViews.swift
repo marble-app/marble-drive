@@ -25,6 +25,10 @@ struct DriveHomeView: View {
                 }
             }
 
+            if let library = session.reading.library {
+                ReadingSection(library: library)
+            }
+
             if !session.working.isEmpty {
                 Section {
                     ForEach(session.working) { conversation in
@@ -78,7 +82,7 @@ struct DriveHomeView: View {
             if !looseDocs.isEmpty {
                 Section {
                     ForEach(looseDocs) { doc in
-                        NavigationLink(value: Route.document(doc.path)) { DocRow(item: doc, showPlace: false) }
+                        DocLink(item: doc)
                             .contextMenu { DocMenu(item: doc) }
                     }
                 } header: {
@@ -125,7 +129,8 @@ struct DriveHomeView: View {
         await lists
         // The page opened last is the one most likely opened next: start it
         // now, so it is drawn by the time its card has finished opening.
-        if let next = session.documents.first, let client = session.client {
+        // Books and shelves are drawn without their page.
+        if let next = session.documents.first, session.reading.kind(of: next.path) == nil, let client = session.client {
             _ = session.engines.engine(for: next.path, client: client)
         }
     }
@@ -211,6 +216,21 @@ struct WorkingRow: View {
     }
 }
 
+/// A document in a list. A book opens over the list; a page is pushed on it.
+struct DocLink: View {
+    let item: DriveItem
+    @Environment(DriveSession.self) private var session
+
+    var body: some View {
+        if session.reading.kind(of: item.path) == .book {
+            Button { session.reading.open(item.path, title: item.displayName) } label: { DocRow(item: item, showPlace: false).contentShape(.rect) }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: Route.document(item.path)) { DocRow(item: item, showPlace: false) }
+        }
+    }
+}
+
 /// What a long press on a document offers.
 struct DocMenu: View {
     let item: DriveItem
@@ -248,7 +268,7 @@ struct FolderView: View {
             if !docs.isEmpty {
                 Section {
                     ForEach(docs) { item in
-                        NavigationLink(value: Route.document(item.path)) { DocRow(item: item, showPlace: false) }
+                        DocLink(item: item)
                             .contextMenu { DocMenu(item: item) }
                     }
                 }

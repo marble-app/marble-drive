@@ -98,6 +98,11 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         GENERATE_INFOPLIST_FILE: NO
+      configs:
+        # Cutting a paper's pages (Reading/Paper) is pixel work; a Debug
+        # build from Xcode's Run button should still be quick on a phone.
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
   MarbleWidgets:
     type: app-extension
     platform: iOS

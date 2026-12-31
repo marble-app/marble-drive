@@ -351,7 +351,8 @@ struct ConversationScreen: View {
     static func step(_ event: TranscriptEvent) -> String {
         let name = event.body["name"]?.string ?? "a tool"
         let input = event.body["input"]
-        let detail = input?["note"]?.string ?? input?["path"]?.string ?? input?["file_path"]?.string ?? input?["command"]?.string ?? input?["query"]?.string ?? input?["pattern"]?.string
+        let said: [String] = ["note", "path", "file_path", "command", "query", "pattern"]
+        let detail: String? = said.lazy.compactMap { input?[$0]?.string }.first
         let verb: String
         switch name.lowercased() {
         case let n where n.contains("read"): verb = "Read"

@@ -389,6 +389,13 @@ final class EngineCache {
         }
     }
 
+    /// Stop a page: a book open in the app must not also run as a web page,
+    /// which would write its own place over the one being read.
+    func drop(_ path: String) {
+        engines[path]?.webView.removeFromSuperview()
+        engines[path] = nil
+    }
+
     func clear() {
         for engine in engines.values { engine.webView.removeFromSuperview() }
         engines = [:]

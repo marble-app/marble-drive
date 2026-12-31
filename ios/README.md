@@ -39,6 +39,48 @@ the native list of sections already is the contents. The compass
 button at the top of every document switches to the web page itself, which has
 been running underneath all along.
 
+## Reading
+
+The drive's Library, its books and its papers have their own native views
+(`Marble/Reading`), the way the day and the rating decks do. The Library opens
+in place, as shelves: what you were reading, books, papers, and a list of what
+to read next. A book or a paper opens over the whole app and shows nothing but
+the page: no bars, no clock, no home line. A tap in the middle brings the bars
+back; a tap near either edge, or a swipe, turns the page. The compass button
+is there too, and closes the book on its web page. The front of Drive has the
+book you are in, to pick up in one tap.
+
+`ReadingStore` finds the Library among the drive's documents by what it holds
+(`li.book[data-doc]`), and the papers from the folder the Library stands in. A
+book opened some other way is recognised by native.js, which answers with one
+`reading` node. The page of an open book is stopped, because it would write
+its own place over yours.
+
+**Books** are reader documents (`article.book > section.ch`). The app parses
+the document's HTML itself (`Book/HTML.swift`, `Book/Book.swift`) and sets each
+chapter with TextKit (`Book/Typesetter.swift`), in the same eight faces, sizes,
+spacing and colours as the web reader. What the web reader keeps in the file
+the app keeps in the file too, as ops on the drive's change list: where you are
+(`data-at` on the body), type and colour, and highlights (a
+`<mark class="hl">` for each run of text, filed as `setInner` on its
+paragraph). So the web, the iPad and the phone open a book where any of them
+left it. The page turn, "show page and time left" and "keep the screen on" stay
+on the phone.
+
+**Papers** are PDFs, and open re-wrapped to the screen's width
+(`Paper/Reflow.swift`). Nothing is read as text: each word stays the ink the
+PDF drew. The column cutter drops the running head and foot and cuts the page
+into strips in reading order; the word cutter finds lines, words, figures and
+paragraph breaks; then the words are set again in one column at the reading
+size. "Printed page" shows the PDF as it is. The page you are on goes back to
+the paper's row (`data-at`).
+
+Everything on the shelves is kept on the phone once you have looked at them.
+Changes made away from the drive wait in an outbox and go in order, once each;
+the Library says how many are waiting. The sample drive has a few chapters of
+Walden and a paper set from Darwin, which the tests and the screenshots use
+(`-MarbleScreen reading:book`).
+
 ## Build and run
 
 You need a Mac with Xcode 26 and XcodeGen.
@@ -55,6 +97,49 @@ MarbleWidgets (`xcodegen generate` clears the choice, so choose again after
 each one), pick your iPhone and press Run. With a free Apple ID the app runs
 for seven days before it needs installing again; a paid developer membership
 lifts that and allows TestFlight.
+
+To put Marble on the iPhone plugged into this Mac without opening Xcode's
+project, with Xcode signed in to your Apple Account:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/marble-app/marble-drive/main/ios/tools/marble-phone.sh | bash
+```
+
+It pulls the code, builds it, signs it with your team and installs it over the
+Marble already there. A branch goes at the end: `| bash -s -- my-branch`. With
+a free Apple Account it leaves out push and, when Apple refuses it, the group
+the app shares with its widgets, which then ask the drive themselves.
+
+### By itself
+
+With two computers, one to write on and a Mac for the phone, nothing needs
+pasting after the first time:
+
+1. `ios/tools/phone-release.sh setup`, where the code is written, looks at main
+   every five minutes. When `ios/` changed there it runs every check on the Mac
+   that tests (`mac-build.sh`, below) and, if they pass, releases that commit
+   as `refs/phone/<n>`. Run with no argument, it does the same for the checkout
+   it is in, before anything is merged.
+2. `ios/tools/phone-release.sh line` prints a line to paste, once, on the Mac
+   the phone has been plugged into. From then on that Mac looks for a newer
+   release every five minutes while you are logged in, and installs it when the
+   phone is on a cable or the same network. It also signs the app again before
+   a free account's seven days run out.
+
+`ios/tools/phone-release.sh status` says what the phone has and how the last
+install went, and `log` shows why a build failed. The key it uses can ask that
+Mac for those two things and for a look now, and nothing else. To stop:
+`phone-release.sh off` on one side, `bash ~/.marble-phone/marble-phone.sh off`
+on the other.
+
+A computer with no Xcode can check a change on a Mac of yours. There,
+`ios/tools/mac-build.sh line` prints a line to paste in the Mac's Terminal
+once. After that `ios/tools/mac-build.sh` sends the checkout as it stands,
+builds it, runs the tests, photographs the app, and brings the logs and
+pictures back to `ios/build-results/`. The Mac needs Xcode 26 or later and
+Remote Login, and has to be awake. The key it adds starts only that build. What
+it builds still runs as you, so a public repository's Mac is better not made a
+GitHub runner, where anyone's pull request could reach it.
 
 You only need Xcode to try something before it merges: every push to main
 that touches `ios/` reaches the phone through TestFlight (below).

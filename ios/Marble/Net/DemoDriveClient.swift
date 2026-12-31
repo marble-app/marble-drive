@@ -47,6 +47,9 @@ final class DemoDriveClient: DriveClient {
             DriveItem(kind: .doc, path: "Plans/Launch Plan", title: "Spring launch", modified: now.addingTimeInterval(-60 * 60 * 4)),
             DriveItem(kind: .doc, path: "Plans/Studio Week", title: "Studio week", modified: now.addingTimeInterval(-60 * 60 * 28)),
             DriveItem(kind: .doc, path: "Home/Garden Log", title: "Garden log", modified: now.addingTimeInterval(-60 * 60 * 52)),
+            DriveItem(kind: .doc, path: "Reading/Library", title: "Library", modified: now.addingTimeInterval(-60 * 60 * 31)),
+            DriveItem(kind: .doc, path: "Reading/Books/Walden", title: "Walden", modified: now.addingTimeInterval(-60 * 60 * 32)),
+            DriveItem(kind: .doc, path: "Reading/Papers/Paper Reader", title: "Paper Reader", modified: now.addingTimeInterval(-60 * 60 * 33)),
             DriveItem(kind: .doc, path: "Work/Rating Deck", title: "Method check", modified: now.addingTimeInterval(-60 * 60 * 6)),
         ]
     }
@@ -565,7 +568,7 @@ final class DemoPages: NSObject, WKURLSchemeHandler {
         let path = url.path.removingPercentEncoding ?? url.path
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         let file = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Fixtures")
-        let data = file.flatMap { try? Data(contentsOf: $0) } ?? Data("<!doctype html><title>Missing</title><p>No such page.</p>".utf8)
+        let data = file.flatMap { try? Data(contentsOf: $0) } ?? DemoDriveClient.readingFixture(String(path.dropFirst(3))) ?? Data("<!doctype html><title>Missing</title><p>No such page.</p>".utf8)
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/html; charset=utf-8"])!
         task.didReceive(response)
         task.didReceive(data)

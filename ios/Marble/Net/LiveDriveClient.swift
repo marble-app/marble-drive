@@ -12,7 +12,7 @@ import UIKit
 /// accepts its cookie; the live page in the web view needs the cookie itself,
 /// so signing in also asks the gate for one and hands it to WebKit.
 @MainActor
-final class LiveDriveClient: DriveClient {
+final class LiveDriveClient: DriveClient, ReadingDrive {
     let origin: URL
     private let secret: String
     private let session: URLSession
@@ -51,15 +51,19 @@ final class LiveDriveClient: DriveClient {
     }
 
     private func data(_ request: URLRequest) async throws -> Data {
+        try await answer(request).0
+    }
+
+    private func answer(_ request: URLRequest) async throws -> (Data, HTTPURLResponse?) {
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)
         } catch {
             throw DriveError.unreachable(error.localizedDescription)
         }
-        guard let http = response as? HTTPURLResponse else { return data }
+        guard let http = response as? HTTPURLResponse else { return (data, nil) }
         switch http.statusCode {
-        case 200..<300: return data
+        case 200..<300: return (data, http)
         case 401:
             let refusal = Self.refusal(String(data: data, encoding: .utf8) ?? "")
             onRefused?(refusal)
@@ -118,6 +122,35 @@ final class LiveDriveClient: DriveClient {
     func documents() async throws -> [DriveItem] {
         try await get("/docs", as: [DriveItem].self)
     }
+
+    // MARK: reading
+
+    private func version(_ http: HTTPURLResponse?) -> Int? { http?.value(forHTTPHeaderField: "X-Marble-Version").flatMap(Int.init) }
+
+    func readingFiles(in folder: String) async throws -> ReadingFile {
+        try await get("/docs?tree=1&files=1&folder=\(folder.driveQueryEncoded)", as: ReadingFile.self)
+    }
+
+    func source(of doc: String) async throws -> (text: String, version: Int) {
+        let (data, http) = try await answer(request("/source?app=\(doc.driveQueryEncoded)"))
+        return (String(decoding: data, as: UTF8.self), version(http) ?? 0)
+    }
+
+    func changed(_ doc: String, since: Int) async throws -> Bool {
+        let said = try JSONSerialization.jsonObject(with: try await data(request("/ops?app=\(doc.driveQueryEncoded)&since=\(since)"))) as? [String: Any] ?? [:]
+        if said["reset"] as? Bool == true { return true }
+        return !((said["batches"] as? [Any]) ?? []).isEmpty
+    }
+
+    func file(ops: [[String: Any]], on doc: String, base: Int?, batch: String) async throws -> Int? {
+        var path = "/ops?app=\(doc.driveQueryEncoded)&client=phone-\(tab)&batch=\(batch)"
+        if let base { path += "&base=\(base)" }
+        let (data, http) = try await answer(request(path, method: "POST", json: ops))
+        return version(http) ?? (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["v"] as? Int
+    }
+
+    func fileData(_ path: String) async throws -> Data { try await data(request("/drive/file?path=\(path.driveQueryEncoded)")) }
+    func blob(_ sha: String) async throws -> Data { try await data(request("/blob/\(sha)")) }
 
     // MARK: agents
 

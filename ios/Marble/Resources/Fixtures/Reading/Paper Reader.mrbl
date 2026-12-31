@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Reader</title>
+</head>
+<body data-marble-id="pr">
+<main data-marble-id="pm">
+<h1 data-marble-id="ph">Papers</h1>
+<ul class="papers" data-marble-id="pl">
+<li class="paper" data-marble-id="pp-darwin" data-at="1" data-by="Charles Darwin" data-year="1859" data-venue="John Murray, London" data-file="Reading/Papers/Darwin.pdf" data-pages="5" data-added="2026-12-01" data-status="to-read">
+<h2 data-marble-field="title" data-marble-id="pt-darwin">On the Origin of Species: Introduction</h2>
+<ul class="notes" data-marble-id="pn-darwin"></ul>
+</li>
+</ul>
+</main>
+</body>
+</html>

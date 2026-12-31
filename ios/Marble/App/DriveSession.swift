@@ -64,6 +64,9 @@ final class DriveSession {
     @ObservationIgnored let engines = EngineCache()
     @ObservationIgnored private var watcher: Task<Void, Never>?
 
+    /// The drive's books and papers (Marble/Reading).
+    let reading = ReadingStore()
+
     var isDemo: Bool { client?.isDemo ?? false }
 
     init() {
@@ -74,6 +77,7 @@ final class DriveSession {
             address = Self.demoAddress
             projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: address)
+            reading.use(client, address: address)
             return
         }
         if let saved = Keychain.read(), let origin = URL(string: saved.address) {
@@ -81,6 +85,7 @@ final class DriveSession {
             projects = Self.compiler(for: address)
             DriveTints.shared.use(drive: saved.address)
             client = adopt(LiveDriveClient(origin: origin, secret: saved.secret))
+            reading.use(client, address: address)
             // The widgets read their own copy, so they can ask the drive too.
             SharedDrive.save(address: saved.address, secret: saved.secret)
             phase = .ready
@@ -120,6 +125,7 @@ final class DriveSession {
             address = origin.absoluteString
             DriveTints.shared.use(drive: address)
             self.client = adopt(client)
+            reading.use(self.client, address: address)
             phase = .ready
             await refresh()
             await Notifier.shared.registerWithDrive()
@@ -196,6 +202,7 @@ final class DriveSession {
         client = DemoDriveClient()
         address = Self.demoAddress
         DriveTints.shared.use(drive: address)
+        reading.use(client, address: address)
         phase = .ready
         Task { await refresh() }
     }
@@ -209,6 +216,7 @@ final class DriveSession {
         Keychain.clear()
         engines.clear()
         client = nil
+        reading.use(nil, address: "")
         documents = []
         conversations = []
         projectsConversation = nil
@@ -237,6 +245,7 @@ final class DriveSession {
         if let list = try? await talk { take(list) }
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
         loadedOnce = true
+        Task { await reading.refresh(documents: documents) }
         LiveAgents.shared.changed(self)
         GameWatch.shared.wake(self)
         watch()

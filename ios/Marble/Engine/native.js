@@ -2753,6 +2753,20 @@
     return true;
   };
 
+  // ------------------------------------------------------------------ reading
+  //
+  // A book the drive made readable, the Library that lists them, and a page
+  // of papers. The app reads these from the document itself and draws them
+  // with its own reading views (Marble/Reading), so all it needs from here
+  // is which one this is.
+
+  const readingKind = () => {
+    if (document.querySelector('article.book > section.ch')) return 'book';
+    if (document.querySelector('.shelf li.book[data-doc]')) return 'library';
+    if (document.querySelector('li.paper[data-file]')) return 'papers';
+    return null;
+  };
+
   // ------------------------------------------------------------------ a notes app
   //
   // The drive's notes app (starters/note.mrbl, and every note made from it):
@@ -3080,6 +3094,18 @@
       dpRegions = window.__dpmlRead ? new Set(window.__dpmlRead.regions(body)) : null;
     } catch {
       dpRegions = null;
+    }
+    const reads = readingKind();
+    if (reads) {
+      return {
+        v: 1,
+        title: document.title || '',
+        path: decodeURIComponent(location.pathname.replace(/^\/a\//, '')),
+        tokens: tokens(),
+        canUndo: Boolean(window.marble?.canUndo),
+        canRedo: Boolean(window.marble?.canRedo),
+        nodes: [{ k: 'reading', key: 'reading', type: reads }],
+      };
     }
     const notesAt = notesHost();
     if (notesAt) {
