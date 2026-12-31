@@ -52,6 +52,24 @@ export async function writeManifest(marbleDir, manifest) {
   await fsp.rename(`${file}.tmp`, file);
 }
 
+/** The record after a move: where each seeded page is now, and which copy a
+ *  document is, both under its new address. `at(path)` is where a path went,
+ *  or null. Without this a page moved into a folder stops being brought
+ *  forward, because the record still looks for it where it was. */
+export async function followManifest(marbleDir, at) {
+  const manifest = await readManifest(marbleDir);
+  let changed = false;
+  const to = (p) => {
+    const next = typeof p === 'string' ? at(p) : null;
+    if (next) changed = true;
+    return next ?? p;
+  };
+  const seeded = Object.fromEntries(Object.entries(manifest.seeded).map(([app, where]) => [app, to(where)]));
+  const docs = Object.fromEntries(Object.entries(manifest.docs).map(([where, doc]) => [to(where), doc]));
+  if (changed) await writeManifest(marbleDir, { seeded, docs });
+  return changed;
+}
+
 // ------------------------------------------------------------------ likeness
 
 const titleOf = (source) => /<title>([^<]*)<\/title>/.exec(source)?.[1] ?? '';

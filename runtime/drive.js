@@ -17,6 +17,17 @@
 // answer is "nothing" rather than a broken fetch.
 
 (() => {
+  // The Drive page, opened with no folder named, opens on the person's work
+  // once that has a folder of its own (server/drive-settings.js `workspace`).
+  // Here because the page reads its fragment as it starts, before anything
+  // could ask the host.
+  const work = globalThis.document?.currentScript?.dataset?.workspace;
+  if (work && !location.hash) history.replaceState(history.state, '', `${location.pathname}${location.search}#/${encodeURIComponent(work)}`);
+
+  // `~` is the home screen's place in the Drive's address (runtime/apps.js),
+  // not a folder: what is made or dropped there goes where the work is.
+  const real = (p) => (typeof p === 'string' && /^~(?=\/|$)/.test(p) ? `${work ?? ''}${p.slice(1)}`.replace(/^\//, '') : p);
+
   // ------------------------------------------------------- the tree, kept
   //
   // A Drive asks for the whole tree each time it draws: every folder opened,
@@ -163,13 +174,26 @@
 
     const starters = () => ask('/drive/starters').catch(() => []);
 
-    // The drive's own choices (`.marble/drive.json`): which top-level folders
-    // wear a realm's colour, which document /today opens. A host that predates
-    // them, or a drive with none, is simply no choices.
+    // The drive's own choices (`.marble/drive.json`): which folders wear a
+    // realm's colour, which document /today opens, which pages are its apps
+    // (`apps`), what the whole drive is called (`root`) and which folder the
+    // person's work is in (`workspace`); and from the host, `seeded`: where the
+    // pages it put here are now, by app. A host that predates them, or a drive
+    // with none, is simply no choices.
     const settings = () =>
       ask('/drive/settings')
-        .then((s) => ({ realms: s?.realms ?? {}, latest: s?.latest ?? null }))
+        .then((s) => ({
+          realms: s?.realms ?? {},
+          latest: s?.latest ?? null,
+          root: s?.root ?? null,
+          workspace: s?.workspace ?? null,
+          apps: s?.apps ?? [],
+          seeded: s?.seeded ?? {},
+        }))
         .catch(() => ({ realms: {}, latest: null }));
+
+    // A page put among the drive's apps, or taken out (runtime/apps.js).
+    const setApp = (path, on = true) => ask('/drive/apps', { method: 'POST', body: { path, on } });
 
     // What a starter looks like, for a gallery that shows the document rather
     // than describing it. A href rather than the bytes, because it is mounted in
@@ -183,16 +207,16 @@
     const storage = ({ fresh = false } = {}) => ask(fresh ? '/drive/storage?fresh=1' : '/drive/storage');
 
     const create = ({ path, from = null, copy = null }) =>
-      ask('/drive/new', { method: 'POST', body: { path, from, copy } });
+      ask('/drive/new', { method: 'POST', body: { path: real(path), from, copy } });
 
-    const mkdir = (path) => ask('/drive/mkdir', { method: 'POST', body: { path } });
+    const mkdir = (path) => ask('/drive/mkdir', { method: 'POST', body: { path: real(path) } });
 
     // A document from somewhere else, into a folder here. `name` is the name it
     // had where it came from — the host is the one that knows what names this
     // drive accepts, so it sanitises rather than making every caller guess.
     const upload = ({ folder = '', name, source }) =>
       ask(
-        `/drive/upload?folder=${encodeURIComponent(folder)}` +
+        `/drive/upload?folder=${encodeURIComponent(real(folder))}` +
           `&name=${encodeURIComponent(name)}&client=${CLIENT}`,
         { method: 'POST', raw: source },
       );
@@ -213,7 +237,8 @@
     // keeps (server/uploads.js), so a dropped connection costs one chunk and a
     // reload does not cost the file.
     const SESSION_ABOVE = 32 * 1024 * 1024;
-    const uploadFile = (opts) => (opts.file.size > SESSION_ABOVE ? uploadInChunks(opts) : uploadWhole(opts));
+    const uploadFile = ({ folder = '', ...rest }) => sendFile({ ...rest, folder: real(folder) });
+    const sendFile = (opts) => (opts.file.size > SESSION_ABOVE ? uploadInChunks(opts) : uploadWhole(opts));
 
     const uploadWhole = ({ folder = '', name, file, onProgress = null, signal = null }) =>
       new Promise((resolve, reject) => {
@@ -382,7 +407,7 @@
       return answer;
     }
 
-    const move = (from, to) => ask('/drive/move', { method: 'POST', body: { from, to } });
+    const move = (from, to) => ask('/drive/move', { method: 'POST', body: { from, to: real(to) } });
     const remove = (path) => ask('/drive/trash', { method: 'POST', body: { path } });
     const restore = (id, to = null) => ask('/drive/untrash', { method: 'POST', body: { id, to } });
     const weigh = (path) => ask(`/drive/weigh?path=${encodeURIComponent(path)}`);
@@ -591,7 +616,7 @@
     function listen() {
       if (stream || typeof EventSource === 'undefined') return;
       stream = liveStream(`/events?drive=1&client=${CLIENT}`);
-      for (const name of ['created', 'changed', 'moved', 'trashed', 'restored', 'removed']) {
+      for (const name of ['created', 'changed', 'moved', 'trashed', 'restored', 'removed', 'settings']) {
         stream.addEventListener(name, (event) => {
           let data = {};
           try {
@@ -650,6 +675,7 @@
       tree,
       starters,
       settings,
+      setApp,
       drawThumb,
       starterPreviewHref,
       trash,

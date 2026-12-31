@@ -96,8 +96,9 @@ What it does not carry, on purpose:
   the history. There is nothing to commit after editing a document.
 - **Your skills and settings.** A skill you make, or have an agent make, lives
   in your drive at `drive/.claude/skills/`, and the drive's own choices (which
-  folders wear a colour, which document `/today` opens) in
-  `drive/.marble/drive.json`. The app's own agent skills ship in
+  folders wear a colour, which document `/today` opens, which pages the Apps
+  button has, and which folder your work is in) in
+  `drive/.marble/drive.json` (`server/drive-settings.js`). The app's own agent skills ship in
   `agent-plugin/` and reach every agent turn wherever the drive is.
 - **This machine.** `.env`, `.claude/settings.local.json`, `.codex/`, `.sprite`,
   `test-results/`, worktrees.

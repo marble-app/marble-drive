@@ -58,7 +58,7 @@ test('right-click a page in the tree and Pin it: the pin is filed into the Drive
   const menu = shell.locator('.menu');
   await menu.waitFor();
   assert.deepEqual(await menu.locator('button span').allInnerTexts(),
-    ['Show in Drive', 'Open in new tab', 'Pin', 'Rename or move…', 'Make a copy', 'Copy link', 'Copy path', 'Download', 'Move to trash']);
+    ['Show in Drive', 'Open in new tab', 'Pin', 'Rename or move…', 'Make a copy', 'Show in Apps', 'Copy link', 'Copy path', 'Download', 'Move to trash']);
   await menu.locator('[data-pick="pin"]').click();
   await waitPins(page, ['Travel/plans', 'Travel', 'garden']);
   assert.deepEqual(await pinsInFile(), ['Travel/plans:doc', 'Travel:folder', 'garden:doc']);

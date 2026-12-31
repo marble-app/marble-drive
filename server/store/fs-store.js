@@ -630,7 +630,11 @@ export function createFsStore({ root, historyMinInterval = null }) {
     const isFolder = !isDoc && (await hasFolder(from));
     const isFile = !isDoc && !isFolder && (await hasFile(from));
     if (!isDoc && !isFolder && !isFile) throw new PathError(`nothing at "${from}"`);
-    if ((await has(to)) || (await hasFolder(to)) || (await hasFile(to))) {
+    // A document's file is `name.mrbl`, so it and a folder called `name` sit side
+    // by side: a folder may join a document of its name, and the other way
+    // about, as they do in a drive where an app keeps its files beside it.
+    const taken = isDoc ? await has(to) : isFolder ? (await hasFolder(to)) || (await hasFile(to)) : (await has(to)) || (await hasFolder(to)) || (await hasFile(to));
+    if (taken) {
       throw new PathError(`"${to}" already exists`);
     }
 
