@@ -38,7 +38,7 @@ import { seedAgents, seedBoard, seedChat, seedConsole, seedDesignDonts, seedDesi
 import { createStore } from '../server/store/index.js';
 import { createStandby, whereIsHome } from '../server/standby.js';
 import { createLeaseClient } from '../server/hub/lease-client.js';
-import { holdPath, loadHubSettings } from '../server/hub/settings.js';
+import { holdPath, loadHubSettings, uploadsOn } from '../server/hub/settings.js';
 import { scheduleUploads, touchOnWrites } from '../server/hub/schedule.js';
 import { createKeepAwake } from '../server/keep-awake.js';
 import { createProvisioner, scriptRunner, sparesWanted } from '../server/provisioner.js';
@@ -262,7 +262,9 @@ async function serve() {
     // the moment the lease names the other machine. Exit 75 so the keeper
     // (tools/sprite/serve.sh) starts again, asks home-mode.mjs, and comes back
     // as standby.
-    if (hubSettings) {
+    if (hubSettings && !uploadsOn(hubSettings)) {
+      console.log(`[drive] hub: uploads are off (HUB_UPLOADS=off); ${hubSettings.HUB_DRIVE} keeps no copy in the cloud`);
+    } else if (hubSettings) {
       const uploads = scheduleUploads({
         root: config.root,
         settings: hubSettings,

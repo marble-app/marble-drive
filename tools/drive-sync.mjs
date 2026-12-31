@@ -11,7 +11,7 @@
 // MARBLE_DRIVE_ROOT. Prints one JSON object; exits 0 whenever it printed one
 // (a refusal is {"ok":false,"why":…}), 1 only when something broke.
 
-import { loadHubSettings } from '../server/hub/settings.js';
+import { loadHubSettings, UPLOADS_OFF, uploadsOn } from '../server/hub/settings.js';
 import { createLeaseClient } from '../server/hub/lease-client.js';
 import { down, rcloneEnv, readState, scan, trashPrefix, up } from '../server/hub/sync.js';
 
@@ -30,6 +30,7 @@ try {
   } else {
     const settings = loadHubSettings(process.env.MARBLE_HUB_ENV);
     if (!settings) throw new Error('no hub: set MARBLE_HUB_ENV to the hub settings file');
+    if (!uploadsOn(settings)) throw new Error(UPLOADS_OFF);
     if (command === 'up') {
       const epoch = flag('epoch') !== null ? Number(flag('epoch')) : (await createLeaseClient({ settings }).get()).epoch;
       print(await up({ root, settings, epoch, force: flag('force') === true }));
