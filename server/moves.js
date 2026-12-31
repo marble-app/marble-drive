@@ -3,15 +3,13 @@
 // left open, a pin. This remembers the old addresses so they still land.
 //
 // `.marble/moves.json` holds `{ from, to, kind }` in the order they happened.
-// A folder's move covers everything under it. Resolving follows the chain to
-// its end, so a document moved twice is found from its first address, and a
+// A folder's move covers everything under it. Resolving follows the moves to
+// their end, so a document moved twice is found from its first address, and a
 // name taken again by a new document is that document's again: the host only
 // asks here when nothing lives at the address.
 
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-
-const HOPS = 16;
 
 export function createMoves({ dir }) {
   const file = path.join(dir, 'moves.json');
@@ -35,14 +33,28 @@ export function createMoves({ dir }) {
     await fsp.rename(tmp, file);
   }
 
-  /** One step: where this address went, if anywhere. The latest move wins. */
-  const step = (moves, at) => {
-    for (let i = moves.length - 1; i >= 0; i -= 1) {
-      const { from, to, kind } = moves[i];
-      if (at === from) return to;
-      if (kind === 'folder' && at.startsWith(`${from}/`)) return to + at.slice(from.length);
-    }
+  /** Where one move takes this address, or null when it is not about it. */
+  const step = ({ from, to, kind }, at) => {
+    if (at === from) return to;
+    if (kind === 'folder' && at.startsWith(`${from}/`)) return to + at.slice(from.length);
     return null;
+  };
+
+  /** Every place an address may lead to now, likeliest first. An address does
+   *  not say when it was written down, and that matters: a page moved out of a
+   *  folder that was itself moved later went its own way, not the folder's. So
+   *  it is taken as written just before each move that was about it, the latest
+   *  first, and the moves after that one are followed in the order they
+   *  happened. */
+  const trails = (moves, at) => {
+    const ends = [];
+    for (let i = moves.length - 1; i >= 0; i -= 1) {
+      let here = step(moves[i], at);
+      if (!here) continue;
+      for (let j = i + 1; j < moves.length; j += 1) here = step(moves[j], here) ?? here;
+      if (here !== at && !ends.includes(here)) ends.push(here);
+    }
+    return ends;
   };
 
   return {
@@ -56,16 +68,14 @@ export function createMoves({ dir }) {
       await save();
     },
 
-    /** Where an address that holds nothing now points, or null. */
-    async resolve(at) {
-      const moves = await load();
-      let here = at;
-      for (let hop = 0; hop < HOPS; hop += 1) {
-        const next = step(moves, here);
-        if (!next || next === at) break;
-        here = next;
-      }
-      return here === at ? null : here;
+    /** Where an address that holds nothing now points, or null. `there(path)`
+     *  says whether something is at a place, and the first of the places that
+     *  has something is the answer; without it, the likeliest place is. */
+    async resolve(at, there = null) {
+      const ends = trails(await load(), at);
+      if (!there) return ends[0] ?? null;
+      for (const end of ends) if (await there(end)) return end;
+      return null;
     },
   };
 }

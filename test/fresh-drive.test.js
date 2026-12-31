@@ -30,7 +30,8 @@ test('the seeded Start here, Drive, Agents, Projects, Design System and Design D
     assert.ok(source, `${doc} was seeded`);
     assert.doesNotMatch(source, /Dora/, `${doc} names the owner`);
   }
-  assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/drive/settings`)).json(), { realms: {}, latest: null });
+  const { seeded, home, ...choices } = await (await fetch(`http://127.0.0.1:${port}/drive/settings`)).json();
+  assert.deepEqual(choices, { realms: {}, latest: null, root: null, workspace: null, apps: [] }, 'nobody has chosen anything');
 });
 
 test('the only skills a fresh drive is offered are the app\'s own', async () => {

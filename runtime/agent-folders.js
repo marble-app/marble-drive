@@ -24,7 +24,12 @@
   const FULL_CAP = 4;
   const GAP = 5;
 
-  const realmOf = (path, realms = REALMS) => (path ? realms[path.split('/')[0]] || '' : '');
+  // The nearest folder above that wears a realm: a realm's folder may be inside
+  // the one the person's work is in.
+  const realmOf = (path, realms = REALMS) => {
+    for (let at = path; at; at = at.includes('/') ? at.slice(0, at.lastIndexOf('/')) : '') if (realms[at]) return realms[at];
+    return '';
+  };
 
   const suggestName = (targets) => {
     if (!targets.length) return 'Group';

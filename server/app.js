@@ -42,6 +42,7 @@ import { addressOf, createPasskeys, relatedOrigins } from './passkeys.js';
 import { escapeHtml, html, json, readBody, readJson, send, sendKept, text } from './http.js';
 import { createIntents } from './intent-routes.js';
 import { createOpLog } from './oplog.js';
+import { followManifest, readManifest } from './app-updates.js';
 import { createMoves } from './moves.js';
 import { insideShared, sharedFolders } from './share-files.js';
 import { shareRefusal } from './share-policy.js';
@@ -57,7 +58,7 @@ import { build as buildStarter, composeScript, list as listStarters, preview as 
 import { RESET_FRAME, batchFrame, createChannels, forVisitor, lookFrame, togetherFrame } from './sse.js';
 import { OWNER, createTogether, saidIn, unseenIn, whoIs } from './together.js';
 import { createStore } from './store/index.js';
-import { readDriveSettings } from './drive-settings.js';
+import { followSettings, readDriveSettings, updateDriveSettings } from './drive-settings.js';
 import { startHereFor } from './start-here.js';
 import { createAwakeClock, createProgress } from './awake.js';
 import { createHold } from './hold.js';
@@ -304,6 +305,8 @@ const RUNTIME = {
   // anyone, and opened on the live conversation for the owner.
   'chat-file.css': () => path.join(REPO, 'runtime', 'chat-file.css'),
   'chat-file.js': () => path.join(REPO, 'runtime', 'chat-file.js'),
+  // The Apps button's panel, and the home screen above the Drive.
+  'apps.js': () => path.join(REPO, 'runtime', 'apps.js'),
   // The shell: ⌘J's tree, bar and chat around whatever document is open.
   'shell.js': () => path.join(REPO, 'runtime', 'shell.js'),
 };
@@ -785,7 +788,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     let tags =
       `<script src="${runtimeUrl('tab-rest.js')}" data-hidden-ms="${config.tabHiddenSeconds * 1000}" data-idle-ms="${config.tabIdleMinutes * 60_000}" data-release="${escapeHtml(releaseOf())}" data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('marble.js')}" data-marble-app="${escapeHtml(docPath)}" data-marble-transient></script>\n` +
-      `<script src="${runtimeUrl('drive.js')}" data-marble-transient></script>\n` +
+      `<script src="${runtimeUrl('drive.js')}"${!visit && docPath === home.now && settingsNow.workspace ? ` data-workspace="${escapeHtml(settingsNow.workspace)}"` : ''} data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('affords.js')}" data-marble-transient></script>\n` +
       `<script src="${runtimeUrl('looks.js')}" data-marble-transient></script>`;
     // Someone who came by a share link gets the page and nothing of the
@@ -899,12 +902,16 @@ export async function createDrive(config, { log = console, agentProviders = null
       // writing areas take typing.
       tags += `\n<script src="${runtimeUrl('writing.js')}" data-mode="build" data-marble-transient></script>`;
     }
+    // The Apps button's panel and the home screen (runtime/apps.js), before the
+    // shell, whose bar has the button.
+    const around = `${settingsNow.root ? ` data-root="${escapeHtml(settingsNow.root)}"` : ''}${settingsNow.workspace ? ` data-workspace="${escapeHtml(settingsNow.workspace)}"` : ''}`;
+    tags += `\n<script src="${runtimeUrl('apps.js')}" data-app="${escapeHtml(docPath)}" data-home="${escapeHtml(home.now)}"${around} data-marble-transient></script>`;
     // Last: the shell seats the drawer, so it comes after everything that
     // mounts one, and reads the drawer's tokens off window.marbleAgentUI.
     // It is told which document is the Drive, so on the Drive itself the bar
     // says Drive rather than naming its file.
     // And whether a folder can be published from its menu (server/git.js).
-    tags += `\n<script src="${runtimeUrl('shell.js')}" data-home="${escapeHtml(config.home)}"${git ? ' data-git="1"' : ''} data-marble-transient></script>`;
+    tags += `\n<script src="${runtimeUrl('shell.js')}" data-home="${escapeHtml(home.now)}"${git ? ' data-git="1"' : ''}${around} data-marble-transient></script>`;
     return source.includes('</body>')
       ? source.replace(/<\/body>/i, () => `${tags}\n</body>`)
       : source + tags;
@@ -938,6 +945,34 @@ export async function createDrive(config, { log = console, agentProviders = null
   const listDocs = async () => (await store.list({ recursive: true })).filter((e) => e.kind === 'doc');
 
   // ------------------------------------------------------------------ moving
+
+  /** The Drive page, wherever it is kept: the name the host was told, or where
+   *  that page was moved to. `now` is the last answer, for what is written
+   *  into a page while it is being served. */
+  const home = {
+    now: config.home,
+    async find() {
+      if (await store.has(config.home)) return (home.now = config.home);
+      const went = await moves.resolve(config.home, (p) => store.has(p));
+      home.now = went ?? config.home;
+      return went;
+    },
+  };
+
+  /** The drive's settings, and the last answer for what is written into a page
+   *  while it is being served. */
+  let settingsNow = { root: null, workspace: null };
+  const readSettings = async () => (settingsNow = await readDriveSettings(store.marbleDir));
+
+  /** A file by its address, or by the address it had before it moved: a
+   *  picture a page names keeps showing after its folder is put in another. */
+  const fileAt = async (asked) => {
+    const file = await store.readRaw(asked);
+    if (file) return file;
+    let found = null;
+    await moves.resolve(String(asked).replace(/^\/+|\/+$/g, ''), async (p) => (found = await store.readRaw(p).catch(() => null)));
+    return found;
+  };
 
   /** The name is the address, so a move is a change of identity, and what
    *  pointed at the old one has to follow: the old address forwards
@@ -987,12 +1022,14 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (next !== null && next !== source) await putDocument(moved.to, next, { label: 'renamed', event: 'changed' });
     }
     channels.toDrive('moved', moved);
-    await followMove(moved.from, moved.to);
+    await followMove(moved.from, moved.to, moved.kind);
     return moved;
   }
 
-  async function followMove(from, to) {
-    const folder = (await store.has(to)) ? 'doc' : 'folder';
+  async function followMove(from, to, kind = null) {
+    // A document and a folder may share a name, so the store's word for what
+    // moved is taken over a look at what is there now.
+    const folder = (kind ?? ((await store.has(to)) ? 'doc' : 'folder')) === 'folder' ? 'folder' : 'doc';
     const at = (p) => (p === from ? to : folder === 'folder' && p?.startsWith(`${from}/`) ? to + p.slice(from.length) : null);
     try {
       await moves.note(from, to, folder);
@@ -1015,17 +1052,30 @@ export async function createDrive(config, { log = console, agentProviders = null
       log.error(`[move] shared parts did not follow ${from} → ${to}: ${err.message}`);
     }
     try {
-      const home = config.home;
-      const source = home && home !== from ? await store.read(home) : null;
+      await updateDriveSettings(store.marbleDir, (raw) => followSettings(raw, at));
+      await readSettings();
+    } catch (err) {
+      log.error(`[move] the drive's settings did not follow ${from} → ${to}: ${err.message}`);
+    }
+    try {
+      await followManifest(store.marbleDir, at);
+    } catch (err) {
+      log.error(`[move] the record of app pages did not follow ${from} → ${to}: ${err.message}`);
+    }
+    try {
+      const drivePage = await home.find();
+      const source = drivePage ? await store.read(drivePage) : null;
       if (!source) return;
+      // Everything the Drive page keeps under a path: its pins, a folder's
+      // colour, a folder put in a section. Only elements it can address.
       const ops = [];
-      for (const [tag] of source.matchAll(/<li\b[^>]*\bclass="pin"[^>]*>/g)) {
+      for (const [tag] of source.matchAll(/<[a-z][\w-]*\b[^>]*\bdata-path="[^>]*>/g)) {
         const id = /\bdata-marble-id="([^"]+)"/.exec(tag)?.[1];
         const pinned = /\bdata-path="([^"]*)"/.exec(tag)?.[1];
         const next = pinned ? at(unescapeAttr(pinned)) : null;
         if (id && next) ops.push({ type: 'setAttr', id, name: 'data-path', value: next });
       }
-      if (ops.length) await applyOps(home, ops, { client: 'drive:move' });
+      if (ops.length) await applyOps(drivePage, ops, { client: 'drive:move' });
     } catch (err) {
       log.error(`[move] pins did not follow ${from} → ${to}: ${err.message}`);
     }
@@ -1915,9 +1965,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         if (first) return send(res, 302, '', { Location: `/a/${encodeURIComponent(first)}` });
         // Land on the Drive if it is there. It is an ordinary document with no
         // standing, so deleting it falls back to whatever exists.
-        const landing = (await store.has(config.home))
-          ? config.home
-          : (await listDocs())[0]?.path;
+        const landing = (await home.find()) ?? (await listDocs())[0]?.path;
         if (landing) return send(res, 302, '', { Location: `/a/${encodeURIComponent(landing)}` });
         return text(res, 404, `no documents in ${config.root}\n\nmake one:  marble-drive new <name>\n`);
       }
@@ -1972,11 +2020,14 @@ export async function createDrive(config, { log = console, agentProviders = null
         if (source === null && isOwn(docPath)) return send(res, 302, '', { Location: `/a/${encodeURIComponent(documentOf(docPath))}` });
         if (source === null) {
           // An address a document left: send the visit on to where it went.
-          // The fragment rides the redirect, so a chat or a place in it survives.
-          const went = await moves.resolve(docPath);
-          if (went && (await store.has(went))) return send(res, 302, '', { Location: `/a/${encodeURIComponent(went)}` });
+          // The fragment rides the redirect and the query is put back on it, so a
+          // chat (`?open=`) or a place in the page survives.
+          const went = await moves.resolve(docPath, (p) => store.has(p));
+          if (went) return send(res, 302, '', { Location: `/a/${encodeURIComponent(went)}${url.search}` });
           return text(res, 404, `no document "${docPath}"`);
         }
+        // What the drive is called and where the work is go into the page.
+        if (!visit) await readSettings();
         // A visit, not a preview: the Drive draws live pages in iframes.
         const dest = req.headers['sec-fetch-dest'];
         if (!dest || dest === 'document') ledger.count('opens');
@@ -2551,7 +2602,40 @@ export async function createDrive(config, { log = console, agentProviders = null
       }
 
       if (route === '/drive/settings' && req.method === 'GET') {
-        return json(res, 200, await readDriveSettings(store.marbleDir));
+        const [settings, { seeded }] = await Promise.all([readSettings(), readManifest(store.marbleDir), home.find()]);
+        // `seeded`: the pages the host itself put here, where they are now, so
+        // a page can tell them from the person's own wherever they are kept.
+        // An app whose page is gone is left out; its mark comes with it.
+        const apps = (await Promise.all(settings.apps.map(async (app) => {
+          const info = await store.stat(app.path).catch(() => null);
+          return info && { ...app, icon: info.icon ?? null };
+        }))).filter(Boolean);
+        return json(res, 200, { ...settings, apps, home: home.now, seeded });
+      }
+
+      // Which pages the Apps button opens. `on` false takes one out; `before`
+      // puts it ahead of another. The page has to be there to be put in.
+      if (route === '/drive/apps' && req.method === 'POST') {
+        const body = await readJson(req, config.maxBodyBytes);
+        const at = parsePath(body.path ?? '', { allowRoot: false });
+        const on = body.on !== false;
+        const info = on ? await store.stat(at) : null;
+        if (on && !info) return json(res, 404, { error: `no document "${at}"` });
+        await updateDriveSettings(store.marbleDir, (raw) => {
+          const was = Array.isArray(raw.apps) ? raw.apps : [];
+          const same = (entry, p) => (typeof entry === 'string' ? entry : entry?.path) === p;
+          const mine = was.find((entry) => same(entry, at)) ?? { path: at, name: splitPath(at).name };
+          const apps = was.filter((entry) => !same(entry, at));
+          if (on) {
+            const before = typeof body.before === 'string' ? apps.findIndex((entry) => same(entry, body.before)) : -1;
+            const place = before >= 0 ? before : was.findIndex((entry) => same(entry, at));
+            apps.splice(place >= 0 ? place : apps.length, 0, mine);
+          }
+          return { ...raw, apps };
+        });
+        const settings = await readSettings();
+        channels.toDrive('settings', {});
+        return json(res, 200, { ok: true, apps: settings.apps });
       }
 
       if (route === '/drive/tree' && req.method === 'GET') {
@@ -2743,7 +2827,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // these quietly rather than hiding them, and a thing you can see and
       // cannot open is worse than one you cannot see.
       if (route === '/drive/file' && req.method === 'GET') {
-        const file = await store.readRaw(url.searchParams.get('path') ?? '');
+        const file = await fileAt(url.searchParams.get('path') ?? '');
         if (!file) return text(res, 404, `no file "${url.searchParams.get('path')}"`);
         // The owner opening a file gets it drawn as what it is, on the viewer;
         // a page reading it still gets the bytes.
@@ -2763,7 +2847,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         } catch {
           return text(res, 400, 'that address is not a path');
         }
-        const file = await store.readRaw(asked);
+        const file = await fileAt(asked);
         if (!file) return text(res, 404, `no file "${asked}"`);
         const view = await viewOf(file);
         const nonce = crypto.randomBytes(16).toString('base64');
@@ -2771,7 +2855,7 @@ export async function createDrive(config, { log = console, agentProviders = null
           file,
           view,
           runtimeUrl,
-          home: config.home,
+          home: home.now,
           nonce,
           editable: isText(view) && file.bytes <= EDIT_MAX,
           site: view === 'html' || view === 'md' ? await siteLinks.link(file.path) : null,
@@ -2785,7 +2869,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // for the Drive's own previews.
       if (route === '/drive/site-href' && req.method === 'GET') {
         if (visit) return json(res, 404, { error: 'not found' });
-        const file = await store.readRaw(url.searchParams.get('path') ?? '');
+        const file = await fileAt(url.searchParams.get('path') ?? '');
         if (!file || !['html', 'md'].includes(await viewOf(file))) return json(res, 404, { error: 'no HTML or Markdown file there' });
         return json(res, 200, { href: await siteLinks.href(file.path), ...(await siteLinks.link(file.path)) });
       }
@@ -2821,13 +2905,14 @@ export async function createDrive(config, { log = console, agentProviders = null
         // `DOC_PICTURE_WAIT` this one is let go, and is there the next time.
         const asked = url.searchParams.get('path') ?? '';
         if (asked.endsWith('.mrbl')) {
-          const info = docPictures ? await store.stat(asked.slice(0, -'.mrbl'.length)) : null;
+          const doc = asked.slice(0, -'.mrbl'.length);
+          const info = docPictures ? (await store.stat(doc)) ?? (await store.stat((await moves.resolve(doc, (p) => store.has(p))) ?? doc)) : null;
           const drawn = info && (await Promise.race([docPictures.get(info.path, info), new Promise((ok) => setTimeout(ok, DOC_PICTURE_WAIT, null).unref())]));
           const page = drawn && (await fsp.readFile(drawn).catch(() => null));
           if (!page) return text(res, 404, 'no picture of that document yet');
           return send(res, 200, page, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' });
         }
-        const file = await store.readRaw(url.searchParams.get('path') ?? '');
+        const file = await fileAt(url.searchParams.get('path') ?? '');
         if (!file) return text(res, 404, `no file "${url.searchParams.get('path')}"`);
         const made = await thumbs.get(file, url.searchParams.get('w'));
         if (!made) return text(res, 404, `no picture of "${file.name}"`);
@@ -3231,8 +3316,8 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (grant?.role === 'drop') return { addOnly: true, error: 'This link can only add to the page' };
       if (grant) return { ok: true, grant };
       // A page that moved after the link was opened: the link moved with it.
-      const went = docPath && (await moves.resolve(docPath));
-      if (went && grants.has(went)) return { redirect: `/a/${encodeURIComponent(went)}` };
+      const went = docPath && (await moves.resolve(docPath, (p) => grants.has(p)));
+      if (went) return { redirect: `/a/${encodeURIComponent(went)}${url.search}` };
       return null;
     }
 
@@ -3262,8 +3347,13 @@ export async function createDrive(config, { log = console, agentProviders = null
 
     // A file in a folder the page names as going with it (server/share-files.js).
     if (route === '/drive/file' && method === 'GET') {
-      const file = named(url.searchParams.get('path') ?? '');
-      if (!file) return null;
+      const asked = named(url.searchParams.get('path') ?? '');
+      if (!asked) return null;
+      // Judged by where the file is now (`fileAt` answers the same way), so a
+      // page that moved keeps its pictures, and a file moved out of the shared
+      // folder is out of the link's reach.
+      const there = await store.readRaw(asked).catch(() => null);
+      const file = there ? asked : (await moves.resolve(asked, (p) => store.readRaw(p).catch(() => null))) ?? asked;
       for (const [path, { role }] of grants) {
         if (role === 'drop') continue;
         if (insideShared(file, sharedFolders(path, (await store.read(path)) ?? ''))) return { ok: true, grant: grantFor(path) };
@@ -3824,6 +3914,7 @@ export async function createDrive(config, { log = console, agentProviders = null
    *  true of the first write as well — including a write by an agent that
    *  reaches a document no browser has opened. */
   async function seed() {
+    await Promise.all([home.find(), readSettings()]);
     for (const doc of await listDocs()) {
       if (lastKnown.has(doc.path)) continue;
       const source = await store.read(doc.path);

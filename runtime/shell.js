@@ -122,6 +122,11 @@
   // The Drive's own path, from the host (server/app.js), which is the one
   // that knows what this drive calls it.
   const HOME_DOC = document.currentScript?.dataset.home ?? null;
+  // What the whole drive is called, once it holds more than the person's work,
+  // and the folder that work is in, once it has one of its own
+  // (server/drive-settings.js). Neither, and the drive is the work.
+  const ROOT = document.currentScript?.dataset.root || null;
+  const WORK = document.currentScript?.dataset.workspace ?? '';
   // Whether this drive publishes folders that are git repositories
   // (server/git.js). The host says so only where MARBLE_DRIVE_GIT is on.
   const GIT = document.currentScript?.dataset.git === '1';
@@ -162,6 +167,7 @@
 
   // One stroke weight for every glyph, drawn on the same 16-box.
   const PATHS = {
+    apps: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.25"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.25"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.25"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.25"/>',
     nav: '<rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M6.25 2.75v10.5"/>',
     chat: '<rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M9.75 2.75v10.5"/>',
     chev: '<path d="M6.75 5.25 9.5 8l-2.75 2.75"/>',
@@ -354,6 +360,7 @@
        the bar is this page's alone. With the sidebar put away the window's
        buttons sit at the bar's start (--marble-frame-inset, desktop/lib/window.js),
        and the bar is what the window is dragged by. */
+    :host(:not([data-apps])) .to-apps { display: none; }
     :host([data-framed]) :is([data-act="nav"], .home, .bar .new, .hint[data-side="nav"]) { display: none; }
     :host([data-framed]) .bar { padding-left: calc(8px + var(--marble-frame-inset, 0px)); -webkit-app-region: drag; }
     :host([data-framed]) .bar :is(button, a, input, .offer) { -webkit-app-region: no-drag; }
@@ -934,6 +941,9 @@
   const splitPath = (p) => String(p ?? '').split('/').filter(Boolean);
   const nameOf = (p) => splitPath(p).at(-1) ?? '';
   const folderOf = (p) => splitPath(p).slice(0, -1).join('/');
+  // Where a built-in app goes in a list of them: the Drive first, then by name,
+  // whichever folder it is kept in.
+  const seat = (order, doc) => (doc.path === HOME_DOC ? 0 : order.indexOf(nameOf(doc.path)) + 1 || 99);
   // Which version of a document a tree saw: it changes whenever the file does.
   const stampOf = (tree, docPath) => {
     if (!docPath) return null;
@@ -980,6 +990,7 @@
         <header class="bar" aria-label="Drive">
           <button type="button" class="ib" data-act="nav" aria-pressed="true" aria-label="Pin the tree" title="Pin the tree (⌘⇧\\)">${icon('nav')}</button>
           <a class="home" aria-label="Drive" title="Drive">${LOGO}</a>
+          <button type="button" class="ib to-apps" data-act="apps" aria-haspopup="dialog" aria-expanded="false" aria-label="Apps" title="Apps">${icon('apps')}</button>
           <button type="button" class="new" aria-haspopup="dialog" aria-expanded="false">${icon('plus')}New</button>
           <nav class="crumbs" aria-label="Where you are"></nav>
           <span class="offer" role="group" hidden></span>
@@ -1285,7 +1296,8 @@
       if (UI?.watchPageTheme) this.unwatchTheme = UI.watchPageTheme(this);
       this.fillCrumbs();
       this.$('.pill b').textContent = nameOf(this.here) || document.title;
-      this.$('.home').href = this.home ? '#/' : HOME;
+      this.$('.home').href = this.home ? this.folderHref(WORK) : HOME;
+      this.toggleAttribute('data-apps', Boolean(window.marbleApps?.any));
 
       this.$('.pill').addEventListener('click', () => this.setOpen(true));
       const zone = this.$('.zone');
@@ -1309,6 +1321,7 @@
         // Pieces and History: its button shows it there, or puts it away.
         else if (act === 'chat' && this.chatInBar && this.drawer?.toggleView) this.drawer.toggleView('chat');
         else if (act === 'chat') this.pin('chat', !this.state.pinChat);
+        else if (act === 'apps') { this.hidePops(); window.marbleApps?.toggle(event.target.closest('[data-act]')); }
         else if (act === 'share') this.toggleSharing();
         else if (act === 'settings') this.toggleSettings();
         else if (act === 'me') this.toggleMe();
@@ -2248,6 +2261,16 @@
       try { return decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch { return ''; }
     }
 
+    /** Where New makes things: the folder you are in, unless that is the home
+     *  screen or, on a page, somewhere outside the person's own work. An app's
+     *  folder is where the app is kept, not where the next note belongs. */
+    folderForNew() {
+      const here = this.folderHere();
+      if (here === '~' || (WORK && !here)) return WORK;
+      if (!WORK || this.home || here === WORK || here.startsWith(`${WORK}/`)) return here;
+      return WORK;
+    }
+
     /** Let go of the folders furthest from the page until the rest fits. */
     fitCrumbs() {
       const crumbs = this.$('.crumbs');
@@ -2274,9 +2297,22 @@
       const top = h('a', '', 'Drive');
       top.href = this.folderHref('');
       crumbs.append(top);
+      if (ROOT) {
+        // The drive's own name leads, and goes to the home screen; then Drive,
+        // for the work, over anything that is in it.
+        const at = this.home ? this.folderHere() : this.here;
+        const work = !WORK ? at !== '~' : at === WORK || at.startsWith(`${WORK}/`);
+        top.textContent = ROOT;
+        top.href = this.folderHref('~');
+        if (!WORK && work) {
+          const drive = h('a', '', 'Drive');
+          drive.href = this.home ? '#/' : HOME;
+          crumbs.append(sep(), drive);
+        }
+      }
       if (this.home) {
         // The Drive's crumbs are the folder it is showing.
-        const parts = splitPath(this.folderHere());
+        const parts = splitPath(this.folderHere()).filter((part) => !ROOT || part !== '~');
         parts.forEach((part, i) => {
           const a = h('a', '', part);
           a.href = this.folderHref(parts.slice(0, i + 1).join('/'));
@@ -2439,6 +2475,17 @@
       while (this.menu.lastChild?.localName === 'hr') this.menu.lastChild.remove();
     }
 
+    /** A page into the Apps panel, or out of it (runtime/apps.js). */
+    appEntry(path) {
+      const apps = window.marbleApps;
+      if (!apps || !window.marble?.drive?.setApp) return null;
+      const on = apps.has(path);
+      return ['apps', on ? 'Take out of Apps' : 'Show in Apps', async () => {
+        await apps.set(path, !on);
+        this.say(on ? 'Taken out of Apps' : 'Added to Apps');
+      }];
+    }
+
     toggleMenu(anchor) {
       const opening = this.menu.hidden;
       this.hidePops();
@@ -2449,6 +2496,7 @@
         drive?.move && ['move', 'Move or rename…', () => this.openMove()],
         ['open', 'Show in Drive', () => { location.href = this.folderHref(folderOf(this.here)); }, { pick: 'drive' }],
         drive?.downloadHref && ['download', 'Download', () => { location.href = drive.downloadHref(this.here); }],
+        this.appEntry(this.here),
         '-',
         // Other people in this page, and taking a change back (people.js).
         window.marbleDrivePeople?.available && ['me', 'Who is here', () => window.marbleDrivePeople.show('people'), { pick: 'people', key: '⌥P' }],
@@ -2738,7 +2786,7 @@
       note.textContent = '';
       let made;
       try {
-        made = await m.drive.create({ path: [this.folderHere(), name].filter(Boolean).join('/'), from: starter.id });
+        made = await m.drive.create({ path: [this.folderForNew(), name].filter(Boolean).join('/'), from: starter.id });
       } catch (err) {
         ok.disabled = false;
         ok.textContent = 'Create';
@@ -2790,7 +2838,7 @@
     }
 
     isSystem(entry) {
-      return entry?.kind === 'doc' && (entry.system ?? (SYSTEM.has(entry.path) || entry.path === HOME_DOC));
+      return entry?.kind === 'doc' && (entry.system ?? (SYSTEM.has(entry.path) || entry.path === HOME_DOC || Boolean(this.seeded?.has(entry.path))));
     }
 
     /** Whether the tree's Drive and Recent leave this out: every choice but
@@ -2803,9 +2851,9 @@
       const pop = this.settingsPop;
       const chips = pop.querySelector('.chips');
       chips.replaceChildren();
-      const order = [HOME_DOC, 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"];
+      const order = ['Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"];
       const apps = this.docs().filter((d) => this.isSystem(d))
-        .sort((a, b) => (order.indexOf(a.path) + 1 || 99) - (order.indexOf(b.path) + 1 || 99));
+        .sort((a, b) => seat(order, a) - seat(order, b));
       for (const d of apps) {
         const a = h('a', '', d.path === HOME_DOC ? 'Drive' : nameOf(d.path));
         a.href = window.marble?.href?.(d.path) ?? '#';
@@ -2860,9 +2908,9 @@
           if (this.builtin !== next) throw new Error('That did not change. Try again.');
         },
         apps: () => {
-          const order = [HOME_DOC, 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"];
+          const order = ['Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"];
           return this.docs().filter((d) => this.isSystem(d))
-            .sort((a, b) => (order.indexOf(a.path) + 1 || 99) - (order.indexOf(b.path) + 1 || 99))
+            .sort((a, b) => seat(order, a) - seat(order, b))
             .map((d) => ({ name: d.path === HOME_DOC ? 'Drive' : nameOf(d.path), href: window.marble?.href?.(d.path) ?? '#', current: d.path === this.here }));
         },
         ready: () => (this.tree ? Promise.resolve() : this.load()),
@@ -3531,7 +3579,12 @@
       const [tree] = await Promise.all([
         drive.tree('', { files: false }),
         this.realmsRead ? null : (drive.settings?.() ?? Promise.resolve(null)).then(
-          (settings) => { this.realms = settings?.realms ?? {}; this.realmsRead = true; },
+          (settings) => {
+            this.realms = settings?.realms ?? {};
+            // The pages the host put here, wherever they have been moved to.
+            this.seeded = new Set(Object.values(settings?.seeded ?? {}).filter(Boolean));
+            this.realmsRead = true;
+          },
           () => { this.realms ??= {}; },
         ),
       ]);
@@ -3734,7 +3787,11 @@
         el.style.setProperty('--tint', tint.hex);
         return;
       }
-      const realm = this.realms?.[splitPath(folder)[0]];
+      // The nearest folder above that has one: a realm's folder may be inside
+      // the one the person's work is in.
+      let at = folder;
+      while (at && !this.realms?.[at]) at = folderOf(at);
+      const realm = this.realms?.[at];
       if (REALMS[realm]) el.dataset.realm = realm;
     }
 
@@ -4225,7 +4282,10 @@
         for (const d of apps) ul.append(this.item(this.docRow(d)));
         return this.section(name, ul);
       }
-      return this.section(name, this.branch(this.tree));
+      // The person's own work, once it has a folder: the apps and what the
+      // system keeps are the Apps button's and the home screen's.
+      const work = WORK && splitPath(WORK).reduce((at, part) => at?.children?.find((c) => c.kind === 'folder' && c.name === part), this.tree);
+      return this.section(name, this.branch(work || this.tree));
     }
 
     /** Only the one section that changed: an agent reporting in every few
@@ -4429,6 +4489,7 @@
           pinnable && ['pin', pinnedNow ? 'Unpin' : 'Pin', () => this.togglePin(subject)],
           drive?.move && ['edit', 'Rename or move…', () => this.openMove(subject), { pick: 'move' }],
           !folder && drive?.create && ['copy', 'Make a copy', () => this.copyDoc(path)],
+          !folder && this.appEntry(path),
           '-',
           ['link', 'Copy link', () => this.copyText(new URL(this.hrefOf(subject), location.href).href, 'Link copied')],
           ['path', 'Copy path', () => this.copyText(path, 'Path copied')],
