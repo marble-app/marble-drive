@@ -43,6 +43,7 @@ function buildMenu(c) {
         { type: 'separator' },
         { id: 'keep-page', label: 'Keep Page Offline', type: 'checkbox', enabled: false, click: (item) => c.keepCurrent(item.checked) },
         { label: 'Offline…', accelerator: 'Alt+CmdOrCtrl+O', click: () => c.openOffline() },
+        { id: 'finder', label: 'Show Drive in Finder', type: 'checkbox', checked: Boolean(c.finder?.wanted), visible: Boolean(c.finder?.available), click: (item) => c.showInFinder(item.checked) },
         { type: 'separator' },
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => {
           const w = c.current();

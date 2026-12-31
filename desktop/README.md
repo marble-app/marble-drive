@@ -90,6 +90,13 @@ The app adds the frame around them:
 - **A page that says so** when the PC doesn't answer, which opens the page as
   soon as it does.
 
+## In Finder
+
+File › Show Drive in Finder puts the drive in Finder's sidebar, with every file's
+name and none of its contents: a file comes from your PC when you open it. A
+Marble page double-clicked there opens in a tab here. It only reads for now.
+How it is made is in [finder/README.md](finder/README.md).
+
 ## Offline
 
 Pages come through the app on the drive's own address (`lib/offline.js`,
@@ -132,7 +139,7 @@ around newer edits, and one sent twice lands once.
 ```sh
 cd desktop
 npm install
-npm run native                                   # the sign-in sheet, once
+npm run native                                   # the sign-in sheet and Finder, once
 npm start                                        # asks for your drive
 MARBLE_DESKTOP_DRIVE=http://127.0.0.1:4401 npm start   # straight to one
 ```
