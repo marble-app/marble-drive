@@ -48,6 +48,7 @@ import { shareRefusal } from './share-policy.js';
 import { RANK, createShares } from './shares.js';
 import { askForPart } from './part-ask.js';
 import { createPartShares } from './part-shares.js';
+import { createDocPictures } from './doc-picture.js';
 import { createPartPicture } from './part-picture.js';
 import { createSlackHost, slackManifest } from './hosts/slack.js';
 import { createPendingWrites } from './pending-writes.js';
@@ -392,6 +393,8 @@ export const rootRemoved = (priorSource, ops) => {
 const BATCH_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 // Saves waiting on one document before /ops answers 503 rather than queue more.
 const OPS_QUEUE_MAX = 64;
+// How long a request for a document's picture is held while it is drawn.
+const DOC_PICTURE_WAIT = 600;
 // The status a failed /ops answers with. A refusal carries its own (409, 422,
 // 404, 413); anything else is the host's fault, and a page retries a 5xx with
 // the same batch id. Out of descriptors, out of disk, a busy file: 503.
@@ -433,6 +436,24 @@ export async function createDrive(config, { log = console, agentProviders = null
   });
   const moves = createMoves({ dir: store.marbleDir });
   const thumbs = createThumbs({ dir: path.join(store.marbleDir, 'thumbs'), ...(config.quicklook === false ? { platform: 'none' } : {}) });
+  // Whether to leave a browser unstarted: `pressure` is the share of the last
+  // ten seconds that something waited on memory, and a little of that is an
+  // ordinary day.
+  const shortOfMemory = () => {
+    const now = memoryGuard?.reading();
+    return Boolean(now) && (now.pressure > 20 || now.availableMB < 1536);
+  };
+  // And of a document (server/doc-picture.js), so a map of the drive need not
+  // open every page it draws.
+  const docPictures = config.docPictures
+    ? createDocPictures({
+        dir: path.join(store.marbleDir, 'thumbs', 'pages'),
+        read: (doc) => store.read(doc),
+        blob: (hash) => store.blobs.get(hash),
+        busy: shortOfMemory,
+        log,
+      })
+    : null;
   const gate = createGate({
     secret: config.secret,
     cookieName: config.cookieName,
@@ -491,7 +512,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       edit: readRuntime('part-edit.js'),
       affordances: async (names) => (names.length ? composeScript(names) : ''),
     },
-    picture: config.partPictures ? createPartPicture({ busy: () => Boolean(memoryGuard?.reading()?.pressure) }) : null,
+    picture: config.partPictures ? createPartPicture({ busy: shortOfMemory }) : null,
     log,
   });
   // Where other people reach this drive: what it was told, or else the last
@@ -2795,6 +2816,17 @@ export async function createDrive(config, { log = console, agentProviders = null
       // thumbnailer and kept; a 404 means "draw it yourself", which is always
       // allowed. Cacheable, because the address names the file's version.
       if (route === '/drive/thumb' && req.method === 'GET') {
+        // A document's is drawn from its page. The first one takes a moment,
+        // and a browser has six connections to spend on all of them: past
+        // `DOC_PICTURE_WAIT` this one is let go, and is there the next time.
+        const asked = url.searchParams.get('path') ?? '';
+        if (asked.endsWith('.mrbl')) {
+          const info = docPictures ? await store.stat(asked.slice(0, -'.mrbl'.length)) : null;
+          const drawn = info && (await Promise.race([docPictures.get(info.path, info), new Promise((ok) => setTimeout(ok, DOC_PICTURE_WAIT, null).unref())]));
+          const page = drawn && (await fsp.readFile(drawn).catch(() => null));
+          if (!page) return text(res, 404, 'no picture of that document yet');
+          return send(res, 200, page, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' });
+        }
         const file = await store.readRaw(url.searchParams.get('path') ?? '');
         if (!file) return text(res, 404, `no file "${url.searchParams.get('path')}"`);
         const made = await thumbs.get(file, url.searchParams.get('w'));
@@ -3853,6 +3885,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     },
     async close() {
       await agents?.close();
+      await docPictures?.close();
       converter.close();
       stems.close();
       clearInterval(uploadSweep);
