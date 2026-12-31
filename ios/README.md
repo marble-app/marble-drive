@@ -106,7 +106,31 @@ curl -fsSL https://raw.githubusercontent.com/marble-app/marble-drive/main/ios/to
 ```
 
 It pulls the code, builds it, signs it with your team and installs it over the
-Marble already there. A branch goes at the end: `| bash -s -- my-branch`.
+Marble already there. A branch goes at the end: `| bash -s -- my-branch`. With
+a free Apple Account it leaves out push and, when Apple refuses it, the group
+the app shares with its widgets, which then ask the drive themselves.
+
+### By itself
+
+With two computers, one to write on and a Mac for the phone, nothing needs
+pasting after the first time:
+
+1. `ios/tools/phone-release.sh setup`, where the code is written, looks at main
+   every five minutes. When `ios/` changed there it runs every check on the Mac
+   that tests (`mac-build.sh`, below) and, if they pass, releases that commit
+   as `refs/phone/<n>`. Run with no argument, it does the same for the checkout
+   it is in, before anything is merged.
+2. `ios/tools/phone-release.sh line` prints a line to paste, once, on the Mac
+   the phone has been plugged into. From then on that Mac looks for a newer
+   release every five minutes while you are logged in, and installs it when the
+   phone is on a cable or the same network. It also signs the app again before
+   a free account's seven days run out.
+
+`ios/tools/phone-release.sh status` says what the phone has and how the last
+install went, and `log` shows why a build failed. The key it uses can ask that
+Mac for those two things and for a look now, and nothing else. To stop:
+`phone-release.sh off` on one side, `bash ~/.marble-phone/marble-phone.sh off`
+on the other.
 
 A computer with no Xcode can check a change on a Mac of yours. There,
 `ios/tools/mac-build.sh line` prints a line to paste in the Mac's Terminal
