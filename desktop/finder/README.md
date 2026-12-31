@@ -10,13 +10,22 @@ folder shows in Finder? It reaches no drive and no network.
   `MARBLE_FINDER_TEST=add|list|remove` makes the app do that one thing and quit.
   Send its output to a file: `app.exit` loses what is still in a pipe.
 
-Found on 31 December 2026, macOS 15.8.5 on an Intel Mac, built there:
+Found on 31 December 2026 on an Intel Mac with macOS 15.8.5, signed there.
+**An ad hoc signature is enough. No Apple account is needed for this.**
 
-| Signature | Registered | Folder made | Files listed and opened |
-| --- | --- | --- | --- |
-| Ad hoc, in the stand-in | yes | yes | waits for the person to enable it (`NSFileProviderErrorDomain` -2011) |
-| Ad hoc, in the Electron app | yes | yes | not tried: also reads as not enabled |
-| A free Apple team | not tried: Xcode there was signed out | | |
+- macOS accepts the extension inside the Electron app, and Electron's own
+  process can add the folder.
+- The person enables the folder once, in Finder. Until then every listing fails
+  with `NSFileProviderErrorDomain` -2011.
+- After an update with new code and a new ad hoc signature the folder was still
+  enabled, and the new files showed up.
+- Files not opened show their full size and use 0 blocks. Reading the 12 MB
+  picture fetched it, and it alone. Reading 100 bytes of the 20 MB file fetched
+  all of it. `free` (evictItem) put all four back to 0 blocks.
+- Opening the folder in Finder fetched nothing, but the screen was locked at the
+  time, so Finder may not have drawn previews. Check this with someone watching.
 
-An ad hoc signature changes with every build, so macOS may treat each update as
-a new app. Whether it asks to enable the folder again is still to be seen.
+Not tried: a free Apple team, an Apple silicon Mac, a copy that was downloaded
+(quarantined) instead of copied over, and the app handing the drive's key to the
+extension. The two share a group folder, and with an ad hoc signature macOS may
+ask before the app can use it.

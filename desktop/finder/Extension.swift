@@ -13,7 +13,22 @@ struct Made {
   let id: String
   let parent: NSFileProviderItemIdentifier
   let name: String
-  let text: String?   // nil for a folder
+  let text: String?   // nil for a folder, or for a file made of `bytes`
+  var bytes = 0
+
+  var isFolder: Bool { text == nil && bytes == 0 }
+  var size: Int { text?.utf8.count ?? bytes }
+  /// What a drive would send. A .bmp is a real picture, so Finder can draw it.
+  var contents: Data {
+    if let text { return Data(text.utf8) }
+    guard name.hasSuffix(".bmp") else { return Data(count: bytes) }
+    var data = Data("BM".utf8)
+    func put(_ value: Int, _ width: Int) { for i in 0..<width { data.append(UInt8((value >> (8 * i)) & 255)) } }
+    put(bytes, 4); put(0, 4); put(54, 4); put(40, 4); put(2000, 4); put(2000, 4); put(1, 2); put(24, 2)
+    put(0, 4); put(bytes - 54, 4); put(2835, 4); put(2835, 4); put(0, 4); put(0, 4)
+    data.append(Data(repeating: 150, count: bytes - 54))
+    return data
+  }
 }
 
 private let made: [Made] = [
@@ -22,7 +37,11 @@ private let made: [Made] = [
        text: "This file was not on this Mac until you opened it.\n"),
   Made(id: "inside", parent: NSFileProviderItemIdentifier("folder"), name: "Inside.txt",
        text: "A file inside the folder.\n"),
+  Made(id: "picture", parent: .rootContainer, name: "Picture, 12 MB.bmp", text: nil, bytes: 12_000_054),
+  Made(id: "big", parent: .rootContainer, name: "Data, 20 MB.dat", text: nil, bytes: 20_000_000),
 ]
+// Goes up when `made` changes, so a folder already on a Mac hears of it.
+private let edition = "2"
 
 final class Item: NSObject, NSFileProviderItem {
   let itemIdentifier: NSFileProviderItemIdentifier
@@ -32,14 +51,14 @@ final class Item: NSObject, NSFileProviderItem {
   let documentSize: NSNumber?
   let itemVersion = NSFileProviderItemVersion(contentVersion: Data("1".utf8), metadataVersion: Data("1".utf8))
   // Read only: Finder offers no rename, delete or drop here.
-  let capabilities: NSFileProviderItemCapabilities = [.allowsReading, .allowsContentEnumerating, .allowsEvicting]
+  let capabilities: NSFileProviderItemCapabilities = [.allowsReading, .allowsContentEnumerating]
 
   init(_ file: Made) {
     itemIdentifier = NSFileProviderItemIdentifier(file.id)
     parentItemIdentifier = file.parent
     filename = file.name
-    contentType = file.text == nil ? .folder : .plainText
-    documentSize = file.text.map { NSNumber(value: $0.utf8.count) }
+    contentType = file.isFolder ? .folder : UTType(filenameExtension: (file.name as NSString).pathExtension) ?? .data
+    documentSize = file.isFolder ? nil : NSNumber(value: file.size)
   }
 
   private init(root: Void) {
@@ -69,11 +88,13 @@ final class Listing: NSObject, NSFileProviderEnumerator {
   }
 
   func enumerateChanges(for observer: NSFileProviderChangeObserver, from anchor: NSFileProviderSyncAnchor) {
-    observer.finishEnumeratingChanges(upTo: anchor, moreComing: false)
+    let now = NSFileProviderSyncAnchor(Data(edition.utf8))
+    if anchor != now { observer.didUpdate((container == .workingSet ? made : made.filter { $0.parent == container }).map(Item.init)) }
+    observer.finishEnumeratingChanges(upTo: now, moreComing: false)
   }
 
   func currentSyncAnchor(completionHandler: @escaping (NSFileProviderSyncAnchor?) -> Void) {
-    completionHandler(NSFileProviderSyncAnchor(Data("1".utf8)))
+    completionHandler(NSFileProviderSyncAnchor(Data(edition.utf8)))
   }
 }
 
@@ -101,15 +122,15 @@ final class MarbleFinderExtension: NSObject, NSFileProviderReplicatedExtension {
   func fetchContents(for id: NSFileProviderItemIdentifier, version: NSFileProviderItemVersion?,
                      request: NSFileProviderRequest,
                      completionHandler: @escaping (URL?, NSFileProviderItem?, Error?) -> Void) -> Progress {
-    guard let file = made.first(where: { $0.id == id.rawValue }), let text = file.text else {
+    guard let file = made.first(where: { $0.id == id.rawValue }), !file.isFolder else {
       completionHandler(nil, nil, missing)
       return done()
     }
     do {
       guard let manager = NSFileProviderManager(for: domain) else { throw missing }
       let url = try manager.temporaryDirectoryURL().appendingPathComponent(UUID().uuidString)
-      try Data(text.utf8).write(to: url)
-      log.notice("fetched \(id.rawValue, privacy: .public)")
+      try file.contents.write(to: url)
+      log.notice("fetched \(id.rawValue, privacy: .public) for \(request.requestingExecutable?.lastPathComponent ?? "the system", privacy: .public)")
       completionHandler(url, Item(file), nil)
     } catch {
       log.error("fetch failed: \(error.localizedDescription, privacy: .public)")

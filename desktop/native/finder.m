@@ -3,7 +3,8 @@
 // macOS lets only the app an extension is inside add its folders, so this runs
 // in Electron's own process.
 //
-//   finder(action) → Promise<string>   "add", "remove" or "list"
+//   finder(action) → Promise<string>   "add", "remove", "list", "check" (look
+//   for changes) or "free" (take downloaded files off this Mac)
 
 #import <FileProvider/FileProvider.h>
 #include <stdlib.h>
@@ -36,8 +37,9 @@ static napi_value finder(napi_env env, napi_callback_info info) {
   char action[16] = "";
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
   if (argc < 1 || napi_get_value_string_utf8(env, argv[0], action, sizeof action, &length) != napi_ok ||
-      (strcmp(action, "add") && strcmp(action, "remove") && strcmp(action, "list"))) {
-    napi_throw_type_error(env, NULL, "finder(\"add\" | \"remove\" | \"list\")");
+      (strcmp(action, "add") && strcmp(action, "remove") && strcmp(action, "list") &&
+       strcmp(action, "check") && strcmp(action, "free"))) {
+    napi_throw_type_error(env, NULL, "finder(\"add\" | \"remove\" | \"list\" | \"check\" | \"free\")");
     return NULL;
   }
   napi_deferred deferred;
@@ -60,6 +62,21 @@ static napi_value finder(napi_env env, napi_callback_info info) {
     [NSFileProviderManager addDomain:domain completionHandler:^(NSError *error) { say(@"added", error); }];
   } else if (!strcmp(action, "remove")) {
     [NSFileProviderManager removeDomain:domain completionHandler:^(NSError *error) { say(@"removed", error); }];
+  } else if (!strcmp(action, "check")) {
+    [[NSFileProviderManager managerForDomain:domain] signalEnumeratorForContainerItemIdentifier:NSFileProviderWorkingSetContainerItemIdentifier
+                                                                              completionHandler:^(NSError *error) { say(@"checking", error); }];
+  } else if (!strcmp(action, "free")) {
+    NSArray<NSString *> *files = @[ @"hello", @"inside", @"picture", @"big" ];
+    NSMutableArray *lines = [NSMutableArray array];
+    dispatch_group_t group = dispatch_group_create();
+    for (NSString *file in files) {
+      dispatch_group_enter(group);
+      [[NSFileProviderManager managerForDomain:domain] evictItemWithIdentifier:file completionHandler:^(NSError *error) {
+        @synchronized(lines) { [lines addObject:[NSString stringWithFormat:@"%@ %@", file, error ? error.localizedDescription : @"freed"]]; }
+        dispatch_group_leave(group);
+      }];
+    }
+    dispatch_group_notify(group, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{ say([lines componentsJoinedByString:@", "], nil); });
   } else {
     [NSFileProviderManager getDomainsWithCompletionHandler:^(NSArray<NSFileProviderDomain *> *domains, NSError *error) {
       NSMutableArray *lines = [NSMutableArray array];
