@@ -19,6 +19,13 @@ final class MarbleTests: XCTestCase {
         XCTAssertEqual(tree.nodes[2].items?.first?.value, "$139")
         XCTAssertEqual(tree.nodes[3].num, 3)
         XCTAssertEqual(DocTheme(tree.tokens).dark, false)
+        XCTAssertNil(tree.opens)
+    }
+
+    /// A page made to be played asks to open as itself.
+    func testPageOpensAsItself() throws {
+        let json = #"{"v":1,"title":"Lamp Puzzle","tokens":{},"opens":"page","nodes":[]}"#
+        XCTAssertEqual(try JSONDecoder().decode(PageTree.self, from: Data(json.utf8)).opens, "page")
     }
 
     func testAddresses() {

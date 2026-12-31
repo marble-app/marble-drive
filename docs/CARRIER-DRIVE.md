@@ -133,3 +133,5 @@ that zone's own label).
 | `marble.agent.openSettings()` | default agent, model, and API keys |
 
 A document that draws its own agent interface says `<meta name="marble-agent" content="custom">`: the host still injects `agent-ui.js` so `<marble-conversation>` is available, but the drawer does not mount.
+
+The Marble iPhone app draws a document as native lists and keeps its live page one tap away. A page made to be played or drawn on, where the lists would say less than the page does, says `<meta name="marble-phone" content="page">`, and the app opens the live page first. The button in the bar still switches between the two.
