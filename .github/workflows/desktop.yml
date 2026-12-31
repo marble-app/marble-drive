@@ -39,14 +39,15 @@ jobs:
         run: |
           # The system's sign-in sheet (native/signin.m), for both chips.
           bash native/build.sh
+          # The drive's folder in Finder (finder/), for both chips.
+          bash finder/build.sh
           # The tabs are drawn by the drive's own frame (runtime/frame.*).
           node scripts/copy-frame.js
           CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --x64 --publish never
           ls dist
           for pair in "mac-arm64:arm64" "mac:x64"; do
             dir=${pair%%:*}; arch=${pair##*:}
-            codesign --force --deep --sign - "dist/$dir/Marble.app"
-            codesign --verify --deep --strict "dist/$dir/Marble.app"
+            bash finder/sign.sh "dist/$dir/Marble.app"
             hdiutil create -volname Marble -srcfolder "dist/$dir/Marble.app" -ov -format UDZO "dist/Marble-$arch.dmg" >/dev/null
           done
           du -sh dist/mac-arm64/Marble.app dist/*.dmg

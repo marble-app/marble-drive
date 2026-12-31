@@ -17,7 +17,7 @@
 // offline between them and the PC, on that same address.
 
 const path = require('node:path');
-const { app, clipboard, Menu, ipcMain, nativeTheme, powerMonitor, session, shell } = require('electron');
+const { app, clipboard, dialog, Menu, ipcMain, nativeTheme, powerMonitor, session, shell } = require('electron');
 const { Store } = require('./lib/store');
 const { Offline } = require('./lib/offline');
 const { DriveWindow, PLACES, SIDE_MIN, SIDE_MAX } = require('./lib/window');
@@ -27,19 +27,11 @@ const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
 const { buildMenu } = require('./lib/menu');
 const { crossfade } = require('./lib/crossfade');
+const { FinderFolder } = require('./lib/finder');
 
 // Tests (and a second copy run side by side) keep their state apart.
 if (process.env.MARBLE_DESKTOP_DATA) app.setPath('userData', process.env.MARBLE_DESKTOP_DATA);
 app.setName('Marble');
-
-// The Finder signing test (finder/README.md): do one thing, say what macOS
-// answered, and quit before any window or drive is opened.
-if (process.env.MARBLE_FINDER_TEST) {
-  app.whenReady()
-    .then(() => require('./native/finder.node').finder(process.env.MARBLE_FINDER_TEST))
-    .then((said) => { console.log(`finder: ${said}`); app.exit(0); }, (err) => { console.log(`finder FAILED: ${err.message}`); app.exit(1); });
-  return;
-}
 
 class Controller {
   constructor() {
@@ -112,7 +104,13 @@ class Controller {
     if (this.origin) this.agents.start();
     powerMonitor.on('resume', () => this.agents.alive());
 
+    // The drive's folder in Finder (lib/finder.js).
+    this.finder = new FinderFolder({ store: this.store, origin: () => this.origin, key: () => this.store.key() });
+    this.finder.on('changed', () => this.syncMenu());
+    this.finder.on('kept', (where) => this.finderKept(where));
+
     Menu.setApplicationMenu(buildMenu(this));
+    this.finder.start();
     this.restore();
     this.checkDay();
   }
@@ -298,6 +296,7 @@ class Controller {
     delete this.store.data.dayDoc;
     for (const w of this.windows) w.resetPlaces();
     this.agents?.restart();
+    this.finder?.start();
     this.checkDay();
   }
 
@@ -315,6 +314,58 @@ class Controller {
       return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
     } catch {
       return null;
+    }
+  }
+
+  // ---- Finder
+
+  /** File › Show Drive in Finder. Turning it on opens the folder, where macOS
+   *  asks the person once to turn it on. */
+  async showInFinder(on) {
+    if (!on) return this.finder.hide().catch((error) => this.finderTrouble(error));
+    if (!this.origin || !this.store.key()) {
+      this.syncMenu();
+      return this.say('Sign in to your drive first', 'Then choose Show Drive in Finder again.');
+    }
+    this.finder.show();
+    // The folder is there a moment after it is added.
+    for (let i = 0; i < 20 && this.finder.wanted; i += 1) {
+      await new Promise((go) => setTimeout(go, 500));
+      const where = this.finder.state === 'starting' ? '' : await this.finder.where().catch(() => '');
+      if (where) return shell.openPath(where);
+    }
+  }
+
+  finderTrouble(error) {
+    this.syncMenu();
+    this.say('Finder didn’t change', error.message);
+  }
+
+  /** Files somebody put in the folder, kept by macOS as it went. */
+  finderKept(where) {
+    this.say('Some files were only on this Mac', 'They were put in the drive’s Finder folder and never reached the drive. Marble is showing you where they are now.');
+    shell.showItemInFolder(where);
+  }
+
+  say(message, detail) {
+    const w = this.current();
+    const box = { type: 'info', message, detail, buttons: ['OK'] };
+    return w ? dialog.showMessageBox(w.win, box) : dialog.showMessageBox(box);
+  }
+
+  /** A page double-clicked in Finder opens in a tab. */
+  async openFile(file) {
+    const doc = await this.finder.docAt(file);
+    if (doc) {
+      const url = this.address(doc);
+      const place = this.placeOf(url);
+      const there = [...this.windows].find((w) => w.tabs.some((t) => t.doc === doc));
+      if (place) this.goPlace(place);
+      else if (there) there.select(there.tabs.find((t) => t.doc === doc).id);
+      else this.newTab(url);
+      (there ?? this.current())?.win.focus();
+    } else {
+      this.say('That page isn’t in your drive', 'To open it here, drag it onto the Drive first.');
     }
   }
 
@@ -573,6 +624,8 @@ class Controller {
 
   syncMenu() {
     const menu = Menu.getApplicationMenu();
+    const finder = menu?.getMenuItemById('finder');
+    if (finder) finder.checked = Boolean(this.finder?.wanted);
     const item = menu?.getMenuItemById('keep-page');
     if (!item) return;
     const day = menu.getMenuItemById('go-day');
@@ -694,6 +747,7 @@ class Controller {
 
   signOut() {
     this.store.setKey(null);
+    this.finder?.signedOut().catch((error) => this.finderTrouble(error));
     this.session.clearStorageData({ storages: ['cookies'] }).catch(() => {});
     for (const w of this.windows) for (const t of w.all()) if (!t.local && !t.pending) t.view.webContents.reload();
     this.agents?.restart();
@@ -741,6 +795,11 @@ globalThis.marbleDesktop = controller;
 app.on('open-url', (event, url) => {
   event.preventDefault();
   if (url.startsWith('marble-drive://')) app.whenReady().then(() => controller.signedIn(url));
+});
+// A page opened from Finder. It can come before the app is ready.
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  app.whenReady().then(() => controller.openFile(file));
 });
 // Only the installed app claims the link: a copy run from source, or by the
 // tests, would otherwise take the sign-in's answer from it.

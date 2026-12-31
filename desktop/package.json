@@ -8,9 +8,9 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/windows.test.js test/offline.test.js test/frame.test.js test/groups.test.js test/motion.test.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit test/app.test.js test/windows.test.js test/offline.test.js test/frame.test.js test/groups.test.js test/finder.test.js test/motion.test.js",
     "native": "bash native/build.sh",
-    "dist": "node scripts/copy-frame.js && bash native/build.sh && electron-builder --mac --publish never",
+    "dist": "node scripts/copy-frame.js && bash native/build.sh && bash finder/build.sh && electron-builder --mac --publish never",
     "frame": "node scripts/copy-frame.js",
     "prestart": "node scripts/copy-frame.js",
     "pretest": "node scripts/copy-frame.js"
@@ -38,6 +38,12 @@
     ],
     "asarUnpack": [
       "native/*.node"
+    ],
+    "extraFiles": [
+      {
+        "from": "finder/build/MarbleFinder.appex",
+        "to": "PlugIns/MarbleFinder.appex"
+      }
     ],
     "protocols": [
       {
@@ -71,7 +77,32 @@
       "darkModeSupport": true,
       "minimumSystemVersion": "13.0",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "A page you open may take dictation, and asks for the microphone first."
+        "NSMicrophoneUsageDescription": "A page you open may take dictation, and asks for the microphone first.",
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "app.marbledrive.page",
+            "UTTypeDescription": "Marble page",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.content"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "mrbl"
+              ]
+            }
+          }
+        ],
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Marble page",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Owner",
+            "LSItemContentTypes": [
+              "app.marbledrive.page"
+            ]
+          }
+        ]
       }
     },
     "dmg": {

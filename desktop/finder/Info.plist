@@ -9,13 +9,16 @@
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>MarbleFinder</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
   <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <!-- A drive on this Mac or the home network has no certificate; one across
+       the internet must be https (Drive.swift, Connection.allowed). -->
+  <key>NSAppTransportSecurity</key>
+  <dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSExtension</key>
   <dict>
-    <key>NSExtensionFileProviderDocumentGroup</key><string>@GROUP@</string>
     <key>NSExtensionFileProviderSupportsEnumeration</key><true/>
     <key>NSExtensionPointIdentifier</key><string>com.apple.fileprovider-nonui</string>
     <key>NSExtensionPrincipalClass</key><string>MarbleFinderExtension</string>
