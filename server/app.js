@@ -1752,6 +1752,76 @@ export async function createDrive(config, { log = console, agentProviders = null
     return null;
   }
 
+  // One batch of edits, and what `/ops` answers it: `{ status, body, headers }`.
+  // `url` is the address it was sent to, which names it and says who made it.
+  async function takeOps(docPath, url, ops, { visit = null, header = null } = {}) {
+    const answer = (status, body, headers = {}) => ({ status, body, headers });
+    const client = url.searchParams.get('client');
+    // The page's own name for this POST, the same on every retry of it. A
+    // beacon cannot set headers, so the query carries it; the header is for
+    // anything that would rather not.
+    const batch = url.searchParams.get('batch') ?? header ?? null;
+    if (batch !== null && !BATCH_ID.test(batch)) {
+      return answer(422, { error: 'a batch id is 1 to 128 letters, digits, -, _, . or :', reason: 'bad-batch' });
+    }
+    // The version the page's copy reflected when it made the batch. A page
+    // from before versions sends none: made on the current version.
+    const baseParam = url.searchParams.get('base');
+    if (baseParam !== null && !/^\d+$/.test(baseParam)) {
+      return answer(422, { error: 'base is a version: a whole number', reason: 'bad-base' });
+    }
+    const base = baseParam === null ? null : Number(baseParam);
+    if ((depth.get(documentOf(docPath)) ?? 0) >= OPS_QUEUE_MAX) {
+      return answer(503, { error: 'this document has too many saves waiting; try again', reason: 'busy' }, { 'Retry-After': '1' });
+    }
+    if (!Array.isArray(ops)) return answer(422, { error: 'expected an array of ops', reason: 'not-a-list' });
+
+    // A share link's batch is judged against the document as it is inside
+    // the queue, by what its level may change (server/share-policy.js),
+    // and refused whole. A refusal is a 403 so the page puts itself back.
+    const prepare = visit
+      ? (source) => {
+        const why = shareRefusal(source, ops, visit.role);
+        return why ? { refused: why } : { ops };
+      }
+      : null;
+    // The echo is for the other tabs, the other devices, the other people,
+    // and the agent — never for whoever filed it.
+    let result;
+    try {
+      // A tool on this machine that says which agent it writes for
+      // (`marble parts … --as`) is taken at its word; a page is a person's,
+      // and somebody with a share link cannot say otherwise.
+      const author = visit ? null : authorOf(url.searchParams.get('by'), client);
+      const said = author?.startsWith('agent') ? author : null;
+      const from = {
+        ...whoIs(url, { visit, client, agent: said }),
+        ...saidIn(url),
+        // The page can show two answers to one thing, so neither is thrown away.
+        both: url.searchParams.get('both') === '1',
+        unseen: unseenIn(url.searchParams.get('unseen')),
+      };
+      if (isOwn(docPath)) {
+        const why = visit ? (source) => shareRefusal(source, ops, visit.role) : null;
+        result = await enqueue(docPath, () => together.edit(docPath, ops, { client: client ?? 'anon', by: said ? 'agent' : 'person', batch, base, ...from }, why));
+      } else {
+        result = await writeOps(docPath, ops, { client, prepare, batch, base, said, ...from, typing: url.searchParams.get('typing') === '1' });
+      }
+    } catch (err) {
+      const status = opsStatusOf(err);
+      if (status >= 500) log.error(`[drive] POST /ops on ${docPath} failed: ${err.stack ?? err.message}`);
+      return answer(status, { error: err.message, reason: err.reason ?? (status >= 500 ? 'internal' : 'refused') });
+    }
+    if (result.refused) return answer(403, { error: result.refused, reason: 'share-policy' });
+    const replay = result.replay ? { replay: true } : {};
+    const named = { 'X-Marble-Version': String(result.v ?? '') };
+    // An add-only link hears that it landed, and nothing about the page.
+    if (visit?.role === 'drop') {
+      return answer(200, { ok: true, applied: result.applied, ...replay });
+    }
+    return answer(200, { ok: true, ...result, ...replay }, named);
+  }
+
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
     const route = url.pathname;
@@ -2150,77 +2220,33 @@ export async function createDrive(config, { log = console, agentProviders = null
         //   4xx  refused, and sending it again would be refused again; drop it
         //   5xx  the host could not take it now; send it again, same batch id
         const docPath = parseKey(url.searchParams.get('app'));
-        const client = url.searchParams.get('client');
-        // The page's own name for this POST, the same on every retry of it. A
-        // beacon cannot set headers, so the query carries it; the header is for
-        // anything that would rather not.
-        const batch = url.searchParams.get('batch') ?? req.headers['x-marble-batch'] ?? null;
-        if (batch !== null && !BATCH_ID.test(batch)) {
-          return json(res, 422, { error: 'a batch id is 1 to 128 letters, digits, -, _, . or :', reason: 'bad-batch' });
-        }
-        // The version the page's copy reflected when it made the batch. A page
-        // from before versions sends none: made on the current version.
-        const baseParam = url.searchParams.get('base');
-        if (baseParam !== null && !/^\d+$/.test(baseParam)) {
-          return json(res, 422, { error: 'base is a version: a whole number', reason: 'bad-base' });
-        }
-        const base = baseParam === null ? null : Number(baseParam);
-        if ((depth.get(documentOf(docPath)) ?? 0) >= OPS_QUEUE_MAX) {
-          return json(res, 503, { error: 'this document has too many saves waiting; try again', reason: 'busy' }, { 'Retry-After': '1' });
-        }
-        let ops;
+        let sent;
         try {
-          ops = JSON.parse((await readBody(req, config.maxBodyBytes)).toString('utf8'));
+          sent = JSON.parse((await readBody(req, config.maxBodyBytes)).toString('utf8'));
         } catch (err) {
           if (err.status) throw err;
           return json(res, 422, { error: 'the body is not JSON', reason: 'bad-json' });
         }
-        if (!Array.isArray(ops)) return json(res, 422, { error: 'expected an array of ops', reason: 'not-a-list' });
-
-        // A share link's batch is judged against the document as it is inside
-        // the queue, by what its level may change (server/share-policy.js),
-        // and refused whole. A refusal is a 403 so the page puts itself back.
-        const prepare = visit
-          ? (source) => {
-            const why = shareRefusal(source, ops, visit.role);
-            return why ? { refused: why } : { ops };
+        // What a page still had waiting as it closed (docs/OPLOG.md): batches in the
+        // order they were made, `as` being the query each would have come with. One
+        // the host refuses does not hold up the rest, as it would not on the page;
+        // one it could not take now does, so none lands ahead of one it was made on.
+        if (url.searchParams.get('several') === '1') {
+          if (!Array.isArray(sent)) return json(res, 422, { error: 'expected an array of batches', reason: 'not-a-list' });
+          const results = [];
+          for (const item of sent) {
+            const each = new URL(`/ops?${item?.as ?? ''}`, url);
+            // Only the document the request itself was let in for.
+            const took = each.searchParams.get('app') === url.searchParams.get('app')
+              ? await takeOps(docPath, each, item?.ops, { visit })
+              : { status: 422, body: { error: 'a batch for another document', reason: 'refused' } };
+            results.push({ status: took.status, ...took.body });
+            if (took.status >= 500) break;
           }
-          : null;
-        // The echo is for the other tabs, the other devices, the other people,
-        // and the agent — never for whoever filed it.
-        let result;
-        try {
-          // A tool on this machine that says which agent it writes for
-          // (`marble parts … --as`) is taken at its word; a page is a person's,
-          // and somebody with a share link cannot say otherwise.
-          const author = visit ? null : authorOf(url.searchParams.get('by'), client);
-          const said = author?.startsWith('agent') ? author : null;
-          const from = {
-            ...whoIs(url, { visit, client, agent: said }),
-            ...saidIn(url),
-            // The page can show two answers to one thing, so neither is thrown away.
-            both: url.searchParams.get('both') === '1',
-            unseen: unseenIn(url.searchParams.get('unseen')),
-          };
-          if (isOwn(docPath)) {
-            const why = visit ? (source) => shareRefusal(source, ops, visit.role) : null;
-            result = await enqueue(docPath, () => together.edit(docPath, ops, { client: client ?? 'anon', by: said ? 'agent' : 'person', batch, base, ...from }, why));
-          } else {
-            result = await writeOps(docPath, ops, { client, prepare, batch, base, said, ...from, typing: url.searchParams.get('typing') === '1' });
-          }
-        } catch (err) {
-          const status = opsStatusOf(err);
-          if (status >= 500) log.error(`[drive] POST /ops on ${docPath} failed: ${err.stack ?? err.message}`);
-          return json(res, status, { error: err.message, reason: err.reason ?? (status >= 500 ? 'internal' : 'refused') });
+          return json(res, 200, { ok: results.length === sent.length && results.every((r) => r.ok), results });
         }
-        if (result.refused) return json(res, 403, { error: result.refused, reason: 'share-policy' });
-        const replay = result.replay ? { replay: true } : {};
-        const named = { 'X-Marble-Version': String(result.v ?? '') };
-        // An add-only link hears that it landed, and nothing about the page.
-        if (visit?.role === 'drop') {
-          return json(res, 200, { ok: true, applied: result.applied, ...replay });
-        }
-        return json(res, 200, { ok: true, ...result, ...replay }, named);
+        const { status, body, headers } = await takeOps(docPath, url, sent, { visit, header: req.headers['x-marble-batch'] ?? null });
+        return json(res, status, body, headers);
       }
 
       // The file's own bytes, with nothing of the host's added, and the version
