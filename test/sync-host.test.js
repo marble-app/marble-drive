@@ -44,8 +44,8 @@ ${items(30)}
 `;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const post = (doc, body, { client = 'tab', batch = null, raw = false } = {}) =>
-  fetch(`${base}/ops?app=${encodeURIComponent(doc)}&client=${client}${batch ? `&batch=${batch}` : ''}`, {
+const post = (doc, body, { client = 'tab', batch = null, raw = false, several = false } = {}) =>
+  fetch(`${base}/ops?app=${encodeURIComponent(doc)}&client=${client}${batch ? `&batch=${batch}` : ''}${several ? '&several=1' : ''}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: raw ? body : JSON.stringify(body),
@@ -85,6 +85,32 @@ test('without a batch id a repeat applies again, as it always has', async () => 
   assert.equal((await post('plain', insert('Twice'))).status, 200);
   assert.equal((await post('plain', insert('Twice'))).status, 200);
   assert.equal(count(await file('plain'), 'Twice'), 2);
+});
+
+test('what a closing page hands over lands in order and once, and a refusal does not hold up the rest', async () => {
+  await drive.createDocument('closing', SOURCE, { label: 'test' });
+  const as = (batch, app = 'closing') => `app=${app}&client=tab&batch=${batch}`;
+  const hand = (items) => post('closing', items, { batch: null, several: true }).then((r) => r.json());
+  // The first was on its way when the page went, and arrived by itself too.
+  await post('closing', insert('First'), { batch: 'c-1' });
+  const items = [
+    { as: as('c-1'), ops: insert('First') },
+    { as: as('c-2'), ops: [{ type: 'setText', id: 'gone', text: 'x' }] },
+    { as: as('c-3', 'idem'), ops: insert('Elsewhere') },
+    { as: as('c-4'), ops: [{ type: 'setText', id: 'p1', text: 'Last words' }] },
+    { as: as('c-5') },
+  ];
+  const answer = await hand(items);
+  assert.equal(answer.ok, false);
+  assert.deepEqual(answer.results.map((r) => r.ok ?? false), [true, false, false, true, false]);
+  assert.equal(answer.results[0].replay, true);
+  const text = await file('closing');
+  assert.equal(count(text, 'First'), 1);
+  assert.match(text, />Last words</);
+  assert.equal(count(await file('idem'), 'Elsewhere'), 0);
+  // The page's next visit sends the last of them again.
+  assert.equal((await (await post('closing', items[3].ops, { batch: 'c-4' })).json()).replay, true);
+  assert.equal((await post('closing', { as: 'x' }, { several: true })).status, 422);
 });
 
 test('a batch id is per client: another tab with the same id is its own batch', async () => {

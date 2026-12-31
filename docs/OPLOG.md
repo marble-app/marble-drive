@@ -42,6 +42,14 @@ What `/ops` answers:
 | 422 | not JSON, not a list, a malformed op or one the guard refuses, a bad batch id (`reason`: `bad-json`, `not-a-list`, `refused`, `bad-batch`) | drops it |
 | 500 / 503 | the host could not take it now (`reason: "internal"` or `"busy"`) | retries with the same batch id |
 
+A page that closes with batches still waiting hands them over in one request,
+`POST /ops?app=&client=&several=1`, as `[{ as, ops }]`: oldest first, `as` being the
+query each would have been sent with. It holds the ones already on their way too,
+which their ids make harmless. Each is judged and answered as if it had come by
+itself, `{ ok, results }`; a refusal does not hold up the ones after it, and a 5xx
+does. Nobody is there to read the answer: the page's next visit sends what it had
+waiting again, one at a time, under the same ids.
+
 A 2xx body is `{ok, path, v, sha, bytes, applied, ops, forks, dropped, fixes, checkpointed, replay?, stale?}`
 (see Versions, below). An add-only share link hears only `{ok, applied, replay?}`.
 
