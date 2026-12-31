@@ -20,6 +20,9 @@ struct DocumentScreen: View {
     @State private var mode: Mode = .native
     @State private var composing = false
     @State private var watching: Conversation?
+    /// The page has had its say about how it opens. After that the choice is
+    /// the person's: "Show the app" stays the app when the page redraws.
+    @State private var opened = false
     /// The keyboard is up: the page has the bottom of the screen to itself.
     @State private var typing = false
     /// The person is reading down the page: the ask bar folds to a button.
@@ -135,6 +138,11 @@ struct DocumentScreen: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .onAppear { attach() }
+        .onChange(of: engine?.tree?.opens, initial: true) { _, opens in
+            guard !opened, engine?.tree != nil else { return }
+            opened = true
+            if opens == "page", mode == .native { mode = .page }
+        }
         .onChange(of: found, initial: true) { _, kind in if let kind { recognised(kind) } }
         .onChange(of: busy?.id) { was, now in
             // An agent has finished with these shelves: read them again.

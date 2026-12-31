@@ -9,6 +9,8 @@ struct PageTree: Decodable {
     let title: String
     let path: String?
     let tokens: PageTokens
+    /// "page" when the document asks to open as its live page, not as lists.
+    let opens: String?
     let canUndo: Bool?
     let canRedo: Bool?
     let nodes: [PageNode]

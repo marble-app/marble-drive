@@ -3136,6 +3136,9 @@
       title: title.trim(),
       path: decodeURIComponent(location.pathname.replace(/^\/a\//, '')),
       tokens: tokens(),
+      // A page made to be played or drawn on asks to open as itself:
+      // `<meta name="marble-phone" content="page">`.
+      ...(metaNamed('marble-phone') === 'page' ? { opens: 'page' } : {}),
       canUndo: Boolean(window.marble?.canUndo),
       canRedo: Boolean(window.marble?.canRedo),
       nodes: shaped,

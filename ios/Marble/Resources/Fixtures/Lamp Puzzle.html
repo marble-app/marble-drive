@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="marble-phone" content="page">
+<title>Lamp Puzzle</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 28px 22px; font: 17px/1.5 system-ui, sans-serif; background: light-dark(#fafaf7, #161616); color: light-dark(#1c1b19, #ececec); }
+  h1 { font-size: 1.3rem; font-weight: 500; margin: 0 0 4px; }
+  p { margin: 0 0 20px; color: light-dark(#6b6862, #a3a3a3); }
+  .lamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 360px; }
+  .lamps button { aspect-ratio: 1; border: 1px solid light-dark(#e2dfd8, #333); border-radius: 12px; background: light-dark(#fff, #202020); }
+  .lamps button[aria-pressed="true"] { background: light-dark(#738698, #9fb2c4); }
+</style>
+</head>
+<body>
+<h1 data-marble-id="lp1">Put every lamp out</h1>
+<p data-marble-id="lp2">A press turns a lamp and its neighbours.</p>
+<div class="lamps" data-marble-id="lp3"></div>
+<script data-marble-id="lp4">
+  const board = document.querySelector('.lamps');
+  const lit = new Set([1, 4, 5, 6, 9, 11, 14]);
+  const draw = () => [...board.children].forEach((b, i) => b.setAttribute('aria-pressed', lit.has(i)));
+  for (let i = 0; i < 16; i++) {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', `Lamp ${i + 1}`);
+    b.onclick = () => {
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = (i % 4) + dx, y = Math.floor(i / 4) + dy, n = y * 4 + x;
+        if (x >= 0 && x < 4 && y >= 0 && y < 4) lit.has(n) ? lit.delete(n) : lit.add(n);
+      }
+      draw();
+    };
+    board.append(b);
+  }
+  draw();
+</script>
+</body>
+</html>
