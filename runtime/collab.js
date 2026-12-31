@@ -1,8 +1,7 @@
 // Drive's collaboration chrome. Transient, injected like the agent drawer.
 //
 // The package decides what landed: ops, a fork, a presence set. This file is
-// the look — a quiet mark while an agent works, a wash on a person
-// sitting in an id, and Keep / Merge on a conflict <marble-alt>. Authoring
+// the look — a quiet mark while an agent works, and Keep / Merge on a conflict <marble-alt>. Authoring
 // alts (natures, drafts, titles) keep the document's own switcher. Another
 // host using @bdhmin/marble draws something else against the same events.
 
@@ -54,18 +53,6 @@
       }
       html.marble-collab-host marble-alt.marble-forked > .marble-fork {
         grid-area: 2 / 1;
-      }
-
-      .marble-presence,
-      .marble-presence-out {
-        border-radius: 4px;
-        transition: background-color 220ms ${EASE};
-      }
-      .marble-presence {
-        background-color: color-mix(in srgb, var(--accent, #9bb6cf) 22%, transparent);
-      }
-      .marble-presence-out {
-        background-color: transparent;
       }
 
       .marble-flash {
@@ -421,8 +408,6 @@
         .marble-act-ring { opacity: 1; }
         .marble-act-out { opacity: 0; }
         html.marble-collab-host [data-marble-acting] { transform: none; transition: none; }
-        .marble-presence,
-        .marble-presence-out,
         .marble-zone,
         html.marble-collab-host marble-alt.marble-forked > [data-marble-alt],
         .marble-fork-seg button,
@@ -431,7 +416,6 @@
       @media (prefers-reduced-transparency: reduce) {
         .marble-fork-seg { background: var(--paper-2, #f3f1ea); }
         /* The ring is a line, and lines are what survive both reductions. */
-        .marble-presence { background-color: color-mix(in srgb, var(--accent, #9bb6cf) 28%, transparent); }
         /* The wash goes; the box stays. Where the agent is must still be said. */
         .marble-zone { background-color: transparent; }
         .marble-zones-show { text-shadow: none; }
@@ -897,32 +881,6 @@
     }
 
     const presence = new Map();
-    const presenceOut = new WeakMap();
-    function paintPresence() {
-      const wanted = new Set();
-      for (const detail of presence.values()) {
-        if (isAgent(detail.client)) continue;
-        for (const id of detail.ids ?? []) if (id) wanted.add(id);
-      }
-
-      for (const el of document.querySelectorAll('.marble-presence, .marble-presence-out')) {
-        const id = marble.id(el);
-        if (wanted.has(id)) continue;
-        el.classList.remove('marble-presence');
-        el.classList.add('marble-presence-out');
-        clearTimeout(presenceOut.get(el));
-        presenceOut.set(el, setTimeout(() => el.classList.remove('marble-presence-out'), 240));
-      }
-
-      for (const id of wanted) {
-        const el = byId(id);
-        if (!el) continue;
-        clearTimeout(presenceOut.get(el));
-        el.classList.remove('marble-presence-out');
-        el.classList.add('marble-presence');
-      }
-    }
-
 
     // ------------------------------------------------------------ acting
     //
@@ -1151,9 +1109,10 @@
       else if (!acting && current) endAct(detail.client, detail);
       // Ids are the whole of it now: an agent that names none has no zone to
       // draw, and keeping it here would only be state nothing reads.
-      if (ids.length) presence.set(detail.client, { ...detail, ids });
+      // Only an agent's: where a person is looking is nobody else's to be told,
+      // and what they change is marked where it lands (runtime/people.js).
+      if (ids.length && isAgent(detail.client)) presence.set(detail.client, { ...detail, ids });
       else presence.delete(detail.client);
-      paintPresence();
       paintZones();
     });
 
@@ -1227,6 +1186,7 @@
       // A part already tinted as it lands (change-marks.js) needs no ring
       // flashed round it as well. A press's effect still waits for its ring.
       const tinted = marked(detail?.client);
+      const byPerson = detail?.by === 'person';
       for (const op of ops) {
         if (op.type === 'insert' && /<marble-alt[\s>]/.test(op.html ?? '')) {
           const id = op.html.match(/data-marble-id="([^"]+)"/)?.[1];
@@ -1240,12 +1200,11 @@
         // a ring round the whole block would be the box that replaced.
         if (op.id && !inText(detail?.client)) {
           if (act?.frame && !act.ending) act.held.push(op.id);
-          else if (!tinted) flash(op.id);
+          else if (!tinted && !byPerson) flash(op.id);
         }
       }
       deriveAlts();
       for (const id of forked) wireFork(byId(id));
-      paintPresence();
     });
 
     function play(ops) {

@@ -121,6 +121,7 @@ drive, and is run by hand — the suite in `test/` runs on temporary drives only
 | [docs/CARRIER-DRIVE.md](docs/CARRIER-DRIVE.md) | `marble.drive`, proposed for the carrier surface |
 | [docs/DRIVE-DOC.md](docs/DRIVE-DOC.md) | how a Drive can be a document without lying |
 | [docs/GALLERY.md](docs/GALLERY.md) | starters, and why there are no upgrades |
+| [docs/TOGETHER.md](docs/TOGETHER.md) | several people, devices and agents in one document |
 | [docs/OPLOG.md](docs/OPLOG.md) | the two fields that are free now and a migration later |
 | [docs/BLOBS.md](docs/BLOBS.md) | where "one file, one app" strains, and the way back |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | the container, the gate, the backups |

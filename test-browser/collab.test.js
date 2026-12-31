@@ -202,7 +202,7 @@ test('a remote op flashes the component it changed', async () => {
   assert.equal(await page.locator('[data-marble-id="p"]').evaluate((el) => el.classList.contains('marble-flash')), true);
 });
 
-test('person presence washes the id they are on, then fades out', async () => {
+test('somebody reading is not drawn', async () => {
   await host.reset();
   const { page } = await host.newPage({ attending: FOLLOWED });
   await page.goto(`${host.base}/a/forked`);
@@ -212,16 +212,8 @@ test('person presence washes the id they are on, then fades out', async () => {
       detail: { client: 'person:c1', ids: ['p'] },
     }));
   });
-  assert.equal(await page.locator('[data-marble-id="p"]').evaluate((el) => el.classList.contains('marble-presence')), true);
-  assert.equal(await page.locator('.marble-zone').count(), 0, 'people get a wash, not a construction zone');
-
-  await page.evaluate(() => {
-    document.dispatchEvent(new CustomEvent('marble:presence', {
-      detail: { client: 'person:c1', ids: [] },
-    }));
-  });
-  assert.equal(await page.locator('[data-marble-id="p"]').evaluate((el) => el.classList.contains('marble-presence-out')), true);
-  assert.equal(await page.locator('[data-marble-id="p"]').evaluate((el) => el.classList.contains('marble-presence')), false);
+  assert.equal(await page.locator('[class*="marble-presence"]').count(), 0);
+  assert.equal(await page.locator('.marble-zone').count(), 0);
 });
 
 test('agent presence tapes off the region it is working on', async () => {

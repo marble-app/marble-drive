@@ -376,7 +376,7 @@ test('a batch is a frame with id v to every versioned listener but its sender; l
   await sleep(100);
   const frame = other.events.find((e) => e.event === 'batch');
   assert.equal(frame.id, '2');
-  assert.deepEqual(JSON.parse(frame.data), { v: 2, client: 's', batch: 'f1', ops: [text('p1', 'framed')], by: 'person' });
+  assert.deepEqual(JSON.parse(frame.data), { v: 2, client: 's', batch: 'f1', ops: [text('p1', 'framed')], by: 'person', mine: true });
   assert.ok(!sender.events.some((e) => e.event === 'batch'), 'the sender learns from its answer');
   assert.ok(!other.events.some((e) => e.event === 'ops' || e.data === 'changed'), 'no legacy frames to a versioned listener');
   assert.ok(legacy.events.some((e) => e.event === 'ops'));
@@ -393,8 +393,8 @@ test('catch-up: GET /ops?since says every batch after it, oldest first; a reset 
   assert.deepEqual(await res.json(), {
     v: 3,
     batches: [
-      { v: 2, client: 'a', batch: 'k1', by: 'person', ops: [text('p1', 'one')] },
-      { v: 3, client: 'b', batch: 'k2', by: 'person', ops: [text('p2', 'two')] },
+      { v: 2, client: 'a', batch: 'k1', by: 'person', mine: true, ops: [text('p1', 'one')] },
+      { v: 3, client: 'b', batch: 'k2', by: 'person', mine: true, ops: [text('p2', 'two')] },
     ],
   });
   assert.deepEqual(await (await fetch(`${base}/ops?app=v-catch&since=3`)).json(), { v: 3, batches: [] });
@@ -622,7 +622,7 @@ test('a batch that applies nothing but has fixes takes a version; one that chang
     assert.ok(await until(() => other.events.some((e) => e.event === 'batch')));
     assert.deepEqual(JSON.parse(other.events.find((e) => e.event === 'batch').data).ops, []);
     other.close();
-    assert.deepEqual(await (await fetch(`${base}/ops?app=v-noop&since=1`)).json(), { v: 2, batches: [{ v: 2, client: 'late', batch: 'n1', by: 'person', ops: [] }] });
+    assert.deepEqual(await (await fetch(`${base}/ops?app=v-noop&since=1`)).json(), { v: 2, batches: [{ v: 2, client: 'late', batch: 'n1', by: 'person', mine: true, ops: [] }] });
     const replay = await post('v-noop', [text('i1', 'x')], { client: 'late', batch: 'n1', base: 1 });
     assert.equal(replay.body.replay, true);
     assert.equal(replay.body.v, 2);

@@ -24,10 +24,10 @@ import { fileURLToPath } from 'node:url';
 
 import { agentsAllowed, createAgents } from './agent/index.js';
 import { backupNow, scheduleBackups } from './backup.js';
-import { applyOps as applyToSource, authorOf, bytesOf, chooseProvider, diffSources, enginePath, examine, idsOfOps, openDocument, shaOf } from './engine.js';
+import { applyOps as applyToSource, authorOf, bytesOf, chooseProvider, diffSources, enginePath, examine, idsOfOps, missedIn, openDocument, ownIn, shaOf } from './engine.js';
 import { rebase, settleFixes } from './rebase.js';
 import { ownStrings } from './own-strings.js';
-import { byOf, createVersions } from './versions.js';
+import { aboutOf, byOf, createVersions } from './versions.js';
 import { createElementPast } from './element-past.js';
 import { dataUri as iconUri, markFor, refreshed, svg as iconSvg } from './favicon.js';
 import { blobsIn, extract, flatten, PLACEHOLDER } from './flatten.js';
@@ -51,9 +51,10 @@ import { createPartShares } from './part-shares.js';
 import { createPartPicture } from './part-picture.js';
 import { createSlackHost, slackManifest } from './hosts/slack.js';
 import { createPendingWrites } from './pending-writes.js';
-import { PathError, isInside, joinPath, parsePath, safePath, safeSegment, splitPath, withoutDocExt } from './paths.js';
+import { PathError, documentOf, isInside, isOwn, joinPath, parseKey, parsePath, safePath, safeSegment, splitPath, withoutDocExt } from './paths.js';
 import { build as buildStarter, composeScript, list as listStarters, preview as starterPreview } from './gallery.js';
-import { RESET_FRAME, batchFrame, createChannels, forVisitor, lookFrame } from './sse.js';
+import { RESET_FRAME, batchFrame, createChannels, forVisitor, lookFrame, togetherFrame } from './sse.js';
+import { OWNER, createTogether, saidIn, unseenIn, whoIs } from './together.js';
 import { createStore } from './store/index.js';
 import { readDriveSettings } from './drive-settings.js';
 import { startHereFor } from './start-here.js';
@@ -181,6 +182,10 @@ const RUNTIME = {
   // Takes a part off its page: also sent into a chat answer's sealed frame.
   'part-take.js': () => path.join(REPO, 'runtime', 'part-take.js'),
   'marble-parts.js': () => enginePath('lib/records/marble-parts.js'),
+  // Other people's work on a page with no parts runtime of its own, brought in
+  // by runtime/people.js once somebody else is there.
+  'people.js': () => path.join(REPO, 'runtime', 'people.js'),
+  'marble-people.js': () => enginePath('lib/records/marble-people.js'),
   'marble-records.js': () => enginePath('lib/records/marble-records.js'),
   // Only its easing: what a chat card and a shared piece fit their room with.
   'marble-ease.js': () => enginePath('lib/records/marble-ease.js'),
@@ -645,7 +650,10 @@ export async function createDrive(config, { log = console, agentProviders = null
   // How many tasks each document's queue holds, so /ops can say "busy" (503,
   // retry) rather than pile up behind a write that is taking minutes.
   const depth = new Map();
-  const enqueue = (docPath, task) => {
+  // A document and everybody's own versions of it take turns together: a change
+  // to one is a change to the others.
+  const enqueue = (key, task) => {
+    const docPath = documentOf(key);
     depth.set(docPath, (depth.get(docPath) ?? 0) + 1);
     const next = (queues.get(docPath) ?? Promise.resolve()).then(task, task);
     const done = () => {
@@ -772,6 +780,8 @@ export async function createDrive(config, { log = console, agentProviders = null
     // anyone who opens it, a share link's visitor included.
     const chatFile = /<meta\s+name="marble-conversation"/i.test(source);
     if (chatFile) tags += `\n<link rel="stylesheet" href="${runtimeUrl('chat-file.css')}" data-marble-transient>`;
+    // Other people in the page: their marks, two answers, versions of your own.
+    tags += `\n<script src="${runtimeUrl('people.js')}" data-layer="${runtimeUrl('marble-people.js')}" data-marble-transient></script>`;
     if (visit) {
       tags += `\n<script src="${runtimeUrl('sight.js')}" data-marble-transient></script>`;
       tags += `\n<script src="${runtimeUrl('collab.js')}" data-marble-transient></script>`;
@@ -947,6 +957,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     }
     oplog.move(moved.from, moved.to);
     versions.move(moved.from, moved.to);
+    await together.moved(moved.from, moved.to).catch((err) => log.error(`[together] versions of ${moved.from} did not follow it: ${err.message}`));
     // A rename is the person naming the document, so the tab says the
     // new name too. A move that kept the name leaves the title alone.
     if (moved.kind === 'doc' && splitPath(moved.from).name !== splitPath(moved.to).name) {
@@ -1010,7 +1021,11 @@ export async function createDrive(config, { log = console, agentProviders = null
     const state = await versions.stateOf(docPath);
     const fp = await store.version?.(docPath);
     if (fp && state.fp === fp && state.source !== null) return { source: state.source, v: state.v };
-    return enqueue(docPath, async () => {
+    return enqueue(docPath, () => takeNow(docPath, state));
+  }
+
+  /** The same from inside the document's queue. */
+  async function takeNow(docPath, state) {
       const read = await store.read(docPath);
       if (read === null) return null;
       let source = read;
@@ -1026,12 +1041,89 @@ export async function createDrive(config, { log = console, agentProviders = null
       }
       state.fp = (await store.version?.(docPath)) ?? null;
       return { source, v: state.v };
-    });
   }
 
+  // Versions people keep to themselves and parts they hold (server/together.js),
+  // over this host's own reading, writing and numbering of a document.
+  const together = createTogether({
+    marbleDir: store.marbleDir,
+    versions,
+    enqueue,
+    log,
+    here: (docPath) => channels.everyone(docPath),
+    tell: (docPath, seen) => channels.toTogether(docPath, seen),
+    doc: {
+      async take(docPath) {
+        const state = await versions.stateOf(docPath);
+        const fp = await store.version?.(docPath);
+        if (fp && state.fp === fp && state.source !== null) return { source: state.source, v: state.v };
+        return (await takeNow(docPath, state)) ?? { source: null, v: 0 };
+      },
+      async write(docPath, source) {
+        const state = await versions.stateOf(docPath);
+        pendingWrites.mark(docPath, shaOf(source));
+        await store.write(docPath, source, { label: 'ops', paced: true });
+        state.source = source;
+        if (state.doc && state.doc.source !== source) state.doc = null;
+        state.fp = (await store.version?.(docPath)) ?? null;
+        lastKnown.set(docPath, { source, client: null });
+        lastWriter.delete(docPath);
+      },
+      async landed(docPath, { client, batch = null, by, ops, record, own, ...said }) {
+        const state = await versions.stateOf(docPath);
+        const who = client ?? 'host';
+        const about = aboutOf(said);
+        const v = versions.landed(state, { client: who, batch, by, ops, record, own, ...about });
+        const line = { client: who, v, by, batch, record, own, about };
+        await (ops?.length ? oplog.append(docPath, ops, line) : oplog.mark(docPath, { ...line, type: 'noop' })).catch((err) => log.error(`[drive] op log for ${docPath} failed: ${err.message}`));
+        return state.ring.at(-1);
+      },
+      mark: (docPath, source, label) => store.mark(docPath, source, label),
+    },
+    heard(key, entry) {
+      channels.toBatch(key, entry, { except: entry.client });
+      if (isOwn(key) || !entry.ops?.length) return;
+      channels.toDocument(key, 'changed', { ops: entry.ops, client: entry.client, except: entry.client });
+      driveHears(key, { path: key });
+    },
+  });
+
+  // The Drive hears that a document changed. Typing changes one many times a
+  // second, and a listing has no use for each of them.
+  const TYPED_MS = 2000;
+  const typedNews = new Map();
+  function driveHears(docPath, body, { except = null, typing = false } = {}) {
+    clearTimeout(typedNews.get(docPath)?.timer);
+    const last = typedNews.get(docPath)?.t ?? 0;
+    const say = () => {
+      typedNews.set(docPath, { t: Date.now() });
+      if (typedNews.size > 500) typedNews.delete(typedNews.keys().next().value);
+      channels.toDrive('changed', body, { except });
+    };
+    if (!typing || Date.now() - last >= TYPED_MS) return say();
+    const timer = setTimeout(say, TYPED_MS - (Date.now() - last));
+    timer.unref?.();
+    typedNews.set(docPath, { t: last, timer });
+  }
+
+  /** `snapshot`, of a document or of somebody's own version of one. */
+  const shotOf = async (key) => {
+    if (!isOwn(key)) return snapshot(key);
+    const at = await enqueue(key, async () => { await together.of(documentOf(key)); return together.take(key); });
+    return at.source === null ? null : at;
+  };
+
   /** `<meta name="marble-version">` in the head of the page as served. */
-  const withVersion = (source, v) => {
-    const tag = `<meta name="marble-version" content="${Number(v) || 0}" data-marble-transient>`;
+  //
+  // It says what this host does for people in one document as well: how often
+  // (ms) typing may be sent, that both sides of a clash, versions of your own and
+  // held parts are kept, and that the agents' work is drawn by the drive itself
+  // (runtime/change-marks.js). Every save writes the whole file, so a long
+  // document is sent typing less often. `marble-me` is whose the page is.
+  const LIVE = [[1_000_000, 140], [4_000_000, 300]];
+  const withVersion = (source, v, visit = null) => {
+    const live = LIVE.find(([size]) => source.length <= size)?.[1];
+    const tag = `<meta name="marble-version" content="${Number(v) || 0}"${live ? ` data-marble-live="${live}"` : ''} data-marble-together data-marble-draws="agents" data-marble-transient>${visit ? '' : `<meta name="marble-me" content="${OWNER}" data-marble-transient>`}`;
     if (/<head\b[^>]*>/i.test(source)) return source.replace(/<head\b[^>]*>/i, (open) => `${open}\n${tag}`);
     return `${tag}\n${source}`;
   };
@@ -1072,7 +1164,7 @@ export async function createDrive(config, { log = console, agentProviders = null
    *  an agent's checks, and the undo record it keeps. Nothing can land
    *  between them and the write. A gesture passes neither. `said` is a tool
    *  on this machine naming the agent it writes for (`agent:<name>`). */
-  async function applyOps(docPath, ops, { client = null, prepare = null, after = null, batch = null, base = null, said = null } = {}) {
+  async function applyOps(docPath, ops, { client = null, prepare = null, after = null, batch = null, base = null, said = null, both = false, unseen = null, typing = false, ...signed } = {}) {
     return enqueue(docPath, async () => {
       // A batch this host already applied is answered, not applied again.
       const seen = batch ? await batchesOf(docPath) : null;
@@ -1157,6 +1249,19 @@ export async function createDrive(config, { log = console, agentProviders = null
       // on top of it, never written over. Three tries; a file rewritten that
       // often is somebody's loop.
       const original = ops;
+      const about = aboutOf(signed);
+      // An agent's side of a clash is kept beside the person's as well.
+      const keepsBoth = !isUndo && (both || by === 'agent');
+      // What the sender had not seen and what its own batches since did, for a
+      // batch that can keep both sides of a clash. What it has heard of and is
+      // not showing yet (`unseen`) counts as not seen.
+      const missing = async () => {
+        if (base === null) return { concurrent: [], own: null };
+        const from = Math.min(base, ...Object.keys(unseen ?? {}).map((v) => Number(v) - 1));
+        const past = await versions.entriesFrom(docPath, state, from);
+        const mine = (e) => e.client === who;
+        return { concurrent: missedIn({ ...past }, base, (e) => !mine(e), unseen), own: ownIn(past, base, mine, unseen) };
+      };
       let source;
       let next;
       let doc;
@@ -1190,12 +1295,25 @@ export async function createDrive(config, { log = console, agentProviders = null
           ops = planned.ops;
         }
 
+        // To a part somebody else is holding: it becomes a version of the
+        // sender's own, offered to whoever holds it (server/together.js).
+        if (!isUndo) {
+          const to = await together.divert(docPath, ops, { client: who, batch, base, unseen, note: null, change: null, back: null, who: null, ...about, by, me: about.me ?? `by:${who}`, kind: by }, () => missing());
+          if (to) {
+            settle(source, source);
+            const kept = { path: docPath, ...to };
+            if (seen) rememberBatch(seen, key, kept);
+            return kept;
+          }
+        }
+
         // What the sender had not seen: every batch after its base from
         // anybody else. An undo, and a batch with no base, saw everything.
-        gap = isUndo ? { concurrent: [], own: null, stale: false } : await versions.gapFor(docPath, state, base ?? state.v, who);
+        if (keepsBoth) gap = { ...(await missing()), stale: false };
+        else gap = isUndo ? { concurrent: [], own: null, stale: false } : await versions.gapFor(docPath, state, base ?? state.v, who);
         doc = engineFor(state, source);
         try {
-          next = rebase(doc, ops, { client: who, by, batch, concurrent: gap.concurrent, own: client ? gap.own : null });
+          next = rebase(doc, ops, { client: who, by, batch, concurrent: gap.concurrent, own: client ? gap.own : null, both: keepsBoth, who: about.who ?? null });
         } catch (err) {
           // Whatever the engine was part-way through is not to be trusted.
           state.doc = null;
@@ -1221,8 +1339,8 @@ export async function createDrive(config, { log = console, agentProviders = null
         const bumped = fixes.length > 0 || reload;
         let v = state.v;
         if (bumped) {
-          v = versions.landed(state, { client: who, batch, by, ops: [], record: next.record, own: next.own, reload });
-          await oplog.mark(docPath, { client: who, v, by, batch, type: 'noop', reload, record: next.record, own: next.own }).catch((err) => log.error(`[drive] op log marker for ${docPath} failed: ${err.message}`));
+          v = versions.landed(state, { client: who, batch, by, ops: [], record: next.record, own: next.own, reload, ...about });
+          await oplog.mark(docPath, { client: who, v, by, batch, type: 'noop', reload, record: next.record, own: next.own, about }).catch((err) => log.error(`[drive] op log marker for ${docPath} failed: ${err.message}`));
         }
         const result = {
           path: docPath,
@@ -1235,6 +1353,7 @@ export async function createDrive(config, { log = console, agentProviders = null
           dropped,
           fixes,
           ...(next.over?.length ? { over: next.over } : {}),
+          ...(next.sides?.length ? { sides: next.sides } : {}),
           ...(bumped ? { bumped: true } : {}),
           ...(reload ? { reset: true } : {}),
           ...(gap.stale ? { stale: true } : {}),
@@ -1257,7 +1376,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       }
       // The version, the bytes it names and the engine move together, before
       // anything else can look.
-      const v = versions.landed(state, { client: who, batch, by, ops: next.ops, record: next.record, own: next.own, reload });
+      const v = versions.landed(state, { client: who, batch, by, ops: next.ops, record: next.record, own: next.own, reload, ...about });
       state.source = next.source;
       state.fp = null;
       lastKnown.set(docPath, { source: next.source, client });
@@ -1269,6 +1388,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         dropped,
         fixes,
         ...(next.over?.length ? { over: next.over } : {}),
+        ...(next.sides?.length ? { sides: next.sides } : {}),
         ...written,
         v,
         ...(reload ? { reset: true } : {}),
@@ -1279,7 +1399,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       if (seen) rememberBatch(seen, key, result);
       state.fp = (await store.version?.(docPath)) ?? null;
       try {
-        await oplog.append(docPath, next.ops, { client: who, batch, v, by, fixed: fixes.length > 0 || reload, reload, record: next.record, own: next.own, label: said });
+        await oplog.append(docPath, next.ops, { client: who, batch, v, by, fixed: fixes.length > 0 || reload, reload, record: next.record, own: next.own, label: said, about });
       } catch (err) {
         // The edit landed; losing its log line must not make it look as if it did not.
         log.error(`[drive] op log append for ${docPath} failed: ${err.message}`);
@@ -1289,6 +1409,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // agent's edit inside it.
       if (!isUndo) sessionTouched.note(docPath, client, idsOfOps(ops.filter((op) => !op?.look)));
       settle(source, next.source);
+      await together.catchUp(docPath).catch((err) => log.error(`[together] ${docPath}: ${err.stack ?? err.message}`));
       return result;
     });
   }
@@ -1298,13 +1419,14 @@ export async function createDrive(config, { log = console, agentProviders = null
   async function writeOps(docPath, ops, options = {}) {
     const result = await applyOps(docPath, ops, options);
     // A replay changed nothing now; everybody heard about it the first time.
-    if (result.replay) return result;
+    if (result.replay || result.drafted) return result;
+    const about = aboutOf(options);
     // A batch that applied nothing but took a version (its sender's fixes
     // are placed at it) is heard too, with no ops, so every copy's version
     // keeps step.
     if (result.bumped && !result.applied) {
       const client = options.client ?? null;
-      channels.toBatch(docPath, { v: result.v, client: client ?? 'anon', batch: options.batch ?? null, ops: [], by: options.said ? 'agent' : byOf(client ?? 'anon'), reset: Boolean(result.reset) }, { except: client });
+      channels.toBatch(docPath, { v: result.v, client: client ?? 'anon', batch: options.batch ?? null, ops: [], by: options.said ? 'agent' : byOf(client ?? 'anon'), ...about, reset: Boolean(result.reset) }, { except: client });
     }
     if (result.applied) {
       const client = options.client ?? null;
@@ -1312,7 +1434,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       // learns it from its answer (its `fixes` put right whatever differs).
       // One the rebase could only settle by a reload is heard as `changed`
       // by everyone: they catch up, are told `reset`, and reload too.
-      channels.toBatch(docPath, { v: result.v, client: client ?? 'anon', batch: options.batch ?? null, ops: result.ops, by: options.said ? 'agent' : byOf(client ?? 'anon'), reset: Boolean(result.reset) }, { except: client });
+      channels.toBatch(docPath, { v: result.v, client: client ?? 'anon', batch: options.batch ?? null, ops: result.ops, by: options.said ? 'agent' : byOf(client ?? 'anon'), ...about, reset: Boolean(result.reset) }, { except: client });
       // Pages from before versions (an open tab's old carrier, until it
       // reloads) hear the legacy frames; one whose own copy needs correcting
       // hears them too, and reloads.
@@ -1322,7 +1444,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         ops: result.ops,
         client,
       });
-      channels.toDrive('changed', { path: docPath, bytes: result.bytes }, { except: client });
+      driveHears(docPath, { path: docPath, bytes: result.bytes }, { except: client, typing: Boolean(options.typing) });
       const ids = idsOfOps(result.ops ?? []);
       if (ids.length) {
         const who = client ?? 'anon';
@@ -1375,6 +1497,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       lastKnown.set(docPath, { source, client: null });
       lastWriter.delete(docPath);
       await oplog.mark(docPath, { client: who, v, by, label }).catch((err) => log.error(`[drive] op log marker for ${docPath} failed: ${err.message}`));
+      await together.catchUp(docPath).catch((err) => log.error(`[together] ${docPath}: ${err.message}`));
       return { ...written, v };
     });
     channels.toBatch(docPath, { v, client: who, batch: null, ops: [], by, reset: true }, { except: client });
@@ -1819,10 +1942,13 @@ export async function createDrive(config, { log = console, agentProviders = null
       }
 
       if (route.startsWith('/a/')) {
-        const docPath = parsePath(decodeURIComponent(route.slice(3)), { allowRoot: false });
+        const docPath = parseKey(decodeURIComponent(route.slice(3)));
         // The bytes and the version they are, read together (`snapshot`).
-        const shot = await snapshot(docPath);
+        const shot = await shotOf(docPath);
         const source = shot?.source ?? null;
+        // A version somebody kept to themselves that is over: the document has
+        // what was shared.
+        if (source === null && isOwn(docPath)) return send(res, 302, '', { Location: `/a/${encodeURIComponent(documentOf(docPath))}` });
         if (source === null) {
           // An address a document left: send the visit on to where it went.
           // The fragment rides the redirect, so a chat or a place in it survives.
@@ -1835,7 +1961,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         if (!dest || dest === 'document') ledger.count('opens');
         // The version rides in the page (never in the file) and in a header,
         // so the carrier knows what its copy is and a reconcile what it got.
-        return html(res, 200, injectCarrier(withVersion(refreshed(source), shot.v), docPath, visit), { 'X-Marble-Version': String(shot.v) });
+        return html(res, 200, injectCarrier(withVersion(refreshed(source), shot.v, visit), docPath, visit), { 'X-Marble-Version': String(shot.v) });
       }
 
       // ------------------------------------------------- the carrier's surface
@@ -1902,12 +2028,12 @@ export async function createDrive(config, { log = console, agentProviders = null
         res.write(': connected\n\n');
         // A share link's listener is told where work is, never its words
         // (`forVisitor`, server/sse.js).
-        const client = { id: url.searchParams.get('client'), res, visitor: Boolean(visit) };
+        const client = { id: url.searchParams.get('client'), res, visitor: Boolean(visit), me: whoIs(url, { visit, client: url.searchParams.get('client') }).me };
 
         let off;
         if (url.searchParams.get('drive')) off = channels.subscribeDrive(client);
         else {
-          const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+          const docPath = parseKey(url.searchParams.get('app'));
           // A carrier that keeps versions says which one it has — the id of the
           // last frame it heard (Last-Event-ID), `since`, or `after` when
           // runtime/tab-rest.js reopens it — and is sent `batch` frames, the
@@ -1918,24 +2044,40 @@ export async function createDrive(config, { log = console, agentProviders = null
           const had = [req.headers['last-event-id'], url.searchParams.get('since'), url.searchParams.get('after')].find((x) => typeof x === 'string' && /^\d+$/.test(x));
           client.versioned = url.searchParams.has('since') || had !== undefined;
           if (client.versioned && had !== undefined) {
-            const missed = await versions.since(docPath, Number(had));
+            const missed = isOwn(docPath) ? await together.since(docPath, Number(had), client.me) : await versions.since(docPath, Number(had), client.me);
             if (res.writableEnded || res.destroyed) return;
             // What cannot be replayed is said the way a whole-document batch is
             // (RESET_FRAME): the carrier asks for it, is told `reset`, and reloads.
             if (missed.reset) res.write(RESET_FRAME);
             else for (const entry of missed.batches) res.write(batchFrame(entry));
             // Anything that landed while the log was being read is on the ring.
-            const state = await versions.stateOf(docPath);
-            for (const entry of state.ring) if (entry.v > missed.v) res.write(entry.reset ? RESET_FRAME : batchFrame(entry));
+            if (!isOwn(docPath)) {
+              const state = await versions.stateOf(docPath);
+              for (const entry of state.ring) if (entry.v > missed.v) res.write(entry.reset ? RESET_FRAME : batchFrame(entry, client.me));
+            }
           }
           off = channels.subscribeDoc(docPath, client);
+          if (client.versioned) {
+            const name = documentOf(docPath);
+            // Who holds what, and whose versions there are.
+            enqueue(name, () => together.stateOf(name)).then((state) => res.write(togetherFrame(together.seenBy(state, client)))).catch(() => {});
+            // And who has it open: said once, to each of them, so a page knows it
+            // has company before the first change comes (runtime/people.js).
+            const others = client.id ? channels.everyone(name).filter((l) => l !== client && l.versioned && l.id && l.id !== client.id && l.me !== client.me) : [];
+            if (others.length) {
+              const here = (l) => `event: presence\ndata: ${JSON.stringify({ client: l.id, ids: [], mode: 'look', by: 'person' })}\n\n`;
+              for (const l of others) { res.write(here(l)); l.res.write(here(client)); }
+            }
+          }
         }
         if (visit) shares.track(visit.id, res);
         req.on('close', () => {
           off();
           if (!url.searchParams.get('drive') && client.id) {
             try {
-              sessionTouched.drop(parsePath(url.searchParams.get('app'), { allowRoot: false }), client.id);
+              const key = parseKey(url.searchParams.get('app'));
+              sessionTouched.drop(documentOf(key), client.id);
+              channels.toPresence(key, { client: client.id, gone: true }, { except: client.id, me: client.me });
             } catch {
               // A malformed app on a closing socket is not worth a 500.
             }
@@ -1950,19 +2092,21 @@ export async function createDrive(config, { log = console, agentProviders = null
       // is exactly what a conversation's "take me to the work" does, cannot
       // catch one by listening. It asks instead.
       if (route === '/presence' && req.method === 'GET') {
-        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+        const docPath = documentOf(parseKey(url.searchParams.get('app')));
         const frames = [...(looking.get(docPath)?.values() ?? [])];
         return json(res, 200, { frames: visit ? frames.map(forVisitor) : frames });
       }
 
       if (route === '/presence' && req.method === 'POST') {
-        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+        const docPath = parseKey(url.searchParams.get('app'));
         const client = url.searchParams.get('client');
         const body = JSON.parse((await readBody(req, config.maxBodyBytes)).toString('utf8'));
         const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
         // Where a person is looking is not a claim on it. The frame is for the
         // wash other tabs draw; conflicts come from writes (see applyOps).
-        channels.toPresence(docPath, { client, ids }, { except: client });
+        // Being somewhere and working there are different news: `mode` says which.
+        const said = whoIs(url, { visit, client });
+        channels.toPresence(docPath, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', by: 'person', ...(said.who ? { who: said.who } : {}) }, { except: client, me: said.me });
         return json(res, 200, { ok: true });
       }
 
@@ -1970,11 +2114,12 @@ export async function createDrive(config, { log = console, agentProviders = null
       // missed frames; `{ v, reset: true }` when this host can no longer say
       // them (the page then reloads the document).
       if (route === '/ops' && req.method === 'GET') {
-        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+        const docPath = parseKey(url.searchParams.get('app'));
         const since = url.searchParams.get('since');
         if (!/^\d+$/.test(since ?? '')) return json(res, 400, { error: 'since is a version: a whole number', reason: 'bad-since' });
-        if (!(await store.has(docPath))) return json(res, 404, { error: `no document "${docPath}"` });
-        const answer = await versions.since(docPath, Number(since));
+        const { me } = whoIs(url, { visit, client: url.searchParams.get('client') });
+        if (!(await store.has(documentOf(docPath)))) return json(res, 404, { error: `no document "${documentOf(docPath)}"` });
+        const answer = isOwn(docPath) ? await together.since(docPath, Number(since), me) : await versions.since(docPath, Number(since), me);
         return json(res, 200, answer, { 'X-Marble-Version': String(answer.v) });
       }
 
@@ -1983,7 +2128,7 @@ export async function createDrive(config, { log = console, agentProviders = null
         //   2xx  landed (or had already landed: `replay: true`); keep going
         //   4xx  refused, and sending it again would be refused again; drop it
         //   5xx  the host could not take it now; send it again, same batch id
-        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+        const docPath = parseKey(url.searchParams.get('app'));
         const client = url.searchParams.get('client');
         // The page's own name for this POST, the same on every retry of it. A
         // beacon cannot set headers, so the query carries it; the header is for
@@ -1999,7 +2144,7 @@ export async function createDrive(config, { log = console, agentProviders = null
           return json(res, 422, { error: 'base is a version: a whole number', reason: 'bad-base' });
         }
         const base = baseParam === null ? null : Number(baseParam);
-        if ((depth.get(docPath) ?? 0) >= OPS_QUEUE_MAX) {
+        if ((depth.get(documentOf(docPath)) ?? 0) >= OPS_QUEUE_MAX) {
           return json(res, 503, { error: 'this document has too many saves waiting; try again', reason: 'busy' }, { 'Retry-After': '1' });
         }
         let ops;
@@ -2028,7 +2173,20 @@ export async function createDrive(config, { log = console, agentProviders = null
           // (`marble parts … --as`) is taken at its word; a page is a person's,
           // and somebody with a share link cannot say otherwise.
           const author = visit ? null : authorOf(url.searchParams.get('by'), client);
-          result = await writeOps(docPath, ops, { client, prepare, batch, base, said: author?.startsWith('agent') ? author : null });
+          const said = author?.startsWith('agent') ? author : null;
+          const from = {
+            ...whoIs(url, { visit, client, agent: said }),
+            ...saidIn(url),
+            // The page can show two answers to one thing, so neither is thrown away.
+            both: url.searchParams.get('both') === '1',
+            unseen: unseenIn(url.searchParams.get('unseen')),
+          };
+          if (isOwn(docPath)) {
+            const why = visit ? (source) => shareRefusal(source, ops, visit.role) : null;
+            result = await enqueue(docPath, () => together.edit(docPath, ops, { client: client ?? 'anon', by: said ? 'agent' : 'person', batch, base, ...from }, why));
+          } else {
+            result = await writeOps(docPath, ops, { client, prepare, batch, base, said, ...from, typing: url.searchParams.get('typing') === '1' });
+          }
         } catch (err) {
           const status = opsStatusOf(err);
           if (status >= 500) log.error(`[drive] POST /ops on ${docPath} failed: ${err.stack ?? err.message}`);
@@ -2047,10 +2205,49 @@ export async function createDrive(config, { log = console, agentProviders = null
       // The file's own bytes, with nothing of the host's added, and the version
       // they are: what a tool that plans ops against it reads (`marble parts`).
       if (route === '/source' && req.method === 'GET') {
-        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
-        const shot = await snapshot(docPath);
+        const docPath = parseKey(url.searchParams.get('app'));
+        const shot = await shotOf(docPath);
         if (!shot) return json(res, 404, { error: `no document "${docPath}"` });
         return send(res, 200, shot.source, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Marble-Version': String(shot.v) });
+      }
+
+      // Who holds what, and who has a version of their own; and asking for
+      // either (server/together.js). With `draft`, what is in one of them and
+      // what taking it in would come to.
+      if (route === '/together' && (req.method === 'GET' || req.method === 'POST')) {
+        const docPath = parsePath(url.searchParams.get('app'), { allowRoot: false });
+        const client = url.searchParams.get('client');
+        const who = { ...whoIs(url, { visit, client }), by: 'person', client };
+        const as = { me: who.me, visitor: Boolean(visit) };
+        try {
+          if (req.method === 'POST') {
+            const body = await readJson(req, config.maxBodyBytes);
+            return json(res, 200, { ok: true, ...(await enqueue(docPath, () => together.ask(docPath, body ?? {}, who, as))) });
+          }
+          const id = url.searchParams.get('draft');
+          const only = url.searchParams.get('pieces')?.split(',').filter(Boolean) ?? null;
+          return json(res, 200, await enqueue(docPath, async () => (id === null ? together.seenBy(await together.stateOf(docPath), as) : together.see(docPath, id, only, as))), { 'Cache-Control': 'no-store' });
+        } catch (err) {
+          if (!err.status) log.error(`[together] ${docPath}: ${err.stack ?? err.message}`);
+          return json(res, err.status ?? 500, { error: err.message });
+        }
+      }
+
+      // What has been changed here and by whom, newest first; with `take`, the
+      // ops that take one of those changes back, which the page files itself.
+      if (route === '/changes' && req.method === 'GET') {
+        const docPath = parseKey(url.searchParams.get('app'));
+        const vs = url.searchParams.get('take');
+        const id = url.searchParams.get('id');
+        if (vs !== null && !/^\d+(,\d+)*$/.test(vs)) return json(res, 400, { error: 'bad change' });
+        if (id !== null && !/^[\w-]{1,64}$/.test(id)) return json(res, 400, { error: 'bad element id' });
+        const limit = Math.min(500, Number(url.searchParams.get('limit')) || 100);
+        const said = await enqueue(docPath, async () => {
+          await together.of(documentOf(docPath));
+          return vs === null ? together.changes(docPath, { limit, within: id }) : together.takeBack(docPath, vs.split(',').map(Number));
+        });
+        if (!said) return json(res, 404, { error: `no document "${docPath}"` });
+        return json(res, 200, said, { 'Cache-Control': 'no-store' });
       }
 
       // One element's versions; with `sha`, its markup then; with `plan`, the
@@ -2976,9 +3173,11 @@ export async function createDrive(config, { log = console, agentProviders = null
   async function visitorMay(req, url, route, grants) {
     const { method } = req;
     const grantFor = (docPath) => (grants.has(docPath) ? { ...grants.get(docPath), path: docPath } : null);
+    // A version somebody keeps of a document is asked for as `name~id`, and is
+    // the document's to allow. Its id goes to nobody but them (server/together.js).
     const named = (raw) => {
       try {
-        return parsePath(raw, { allowRoot: false });
+        return documentOf(parseKey(raw));
       } catch {
         return null;
       }
@@ -3016,6 +3215,13 @@ export async function createDrive(config, { log = console, agentProviders = null
     if (route === '/events' && grant && !url.searchParams.get('drive')) return { ok: true, grant };
     // Catch-up for a page that missed frames: what the stream would have said.
     if (route === '/ops' && grant && method === 'GET') return { ok: true, grant };
+    // A version of their own, for somebody who may change the page.
+    if (route === '/together' && grant) {
+      if (method === 'GET') return { ok: true, grant };
+      if (method === 'POST') return RANK[grant.role] < RANK.edit ? { error: 'This link can only read the page' } : { ok: true, grant };
+    }
+    // The document as everybody has it, to see a version of their own against.
+    if (route === '/source' && grant && method === 'GET' && RANK[grant.role] >= RANK.edit) return { ok: true, grant };
     if (route === '/presence' && grant && (method === 'GET' || method === 'POST')) return { ok: true, grant };
     if (route === '/ops' && grant && method === 'POST') {
       if (RANK[grant.role] < RANK.edit) return { error: 'This link can only read the page' };
@@ -3471,6 +3677,18 @@ export async function createDrive(config, { log = console, agentProviders = null
     // an open tab it empties the page, and the tab's write-back then puts a
     // head-only file on disk (seen 2026-09-18). It is a reload.
     if (ops && rootRemoved(prior.source, ops)) ops = null;
+    // To a part somebody is holding, like any other change to one: the file
+    // keeps what that part said, and the change is offered to whoever holds it.
+    if (ops?.length && (await together.touches(docPath, prior.source, ops).catch(() => false))) {
+      await store.mark(docPath, current, 'offered');
+      pendingWrites.mark(docPath, shaOf(prior.source));
+      await store.write(docPath, prior.source, { label: 'ops', paced: true });
+      state.source = prior.source;
+      state.doc = null;
+      state.fp = (await store.version?.(docPath)) ?? null;
+      const to = await together.divert(docPath, ops, { client, by, who: null, me: `by:${client}`, kind: 'agent', batch: null, note: null, change: null, back: null, unseen: null }, async () => ({ concurrent: [], own: null }));
+      if (to) return (await store.read(docPath)) ?? prior.source;
+    }
     // An agent's own write is rebased over what other writers did since the
     // version that conversation last read or wrote this document at (else its
     // turn's start). Nobody else's write says what it was made on, so it is
@@ -3531,6 +3749,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       log.error(`[drive] op log for ${docPath}'s outside edit failed: ${err.message}`);
     }
     await store.thinHistory(docPath).catch(() => {});
+    await together.catchUp(docPath).catch((err) => log.error(`[together] ${docPath}: ${err.message}`));
     channels.toBatch(docPath, { v, client, batch: null, ops: reset ? [] : canonical, by, ...(reset ? { reset: true } : {}) });
     // Pages from before versions: the ops when they say it all, else a reload.
     const legacy = reset ? (ops?.length && !rootRemoved(prior.source, ops) && result === current ? ops : null) : canonical;
@@ -3649,6 +3868,7 @@ export async function createDrive(config, { log = console, agentProviders = null
       daily?.stop();
       alive?.stop();
       watcher.close();
+      together.close();
       channels.close();
       // Event streams are open by design and keep-alive sockets are open by
       // default, so `close()` alone waits for a client that has no reason to go

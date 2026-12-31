@@ -371,7 +371,7 @@ test('an edit you made before the agent read it is the version its rewrite is ma
   assert.match(after, />Backlog</);
 });
 
-test('an edit you made after the agent read it forks the agent’s rewrite of the same words', async () => {
+test('an edit you made after the agent read it stays, with the agent’s words for the same place kept beside it', async () => {
   await freshOrchard();
   const run = await start('script:orchardRace\nRename the heading', 'orchard');
   // Once it has read the page, and before it writes.
@@ -385,9 +385,8 @@ test('an edit you made after the agent read it forks the agent’s rewrite of th
   assert.equal(turn.status, 'completed');
 
   const after = await drive.store.read('orchard');
-  assert.match(after, /<marble-alt/, 'both of you changed it, from the same version');
-  assert.match(after, /Mine/);
-  assert.match(after, /Backlog/);
+  assert.match(after, /<h1[^>]*data-marble-both="[^"]*&quot;Backlog&quot;[^"]*"[^>]*>Mine</, 'both of you changed it, from the same version');
+  assert.doesNotMatch(after, /<marble-alt/);
 });
 
 test('the conversation stream replays what happened and follows what happens next', async () => {

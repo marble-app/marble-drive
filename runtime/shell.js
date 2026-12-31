@@ -2450,6 +2450,9 @@
         ['open', 'Show in Drive', () => { location.href = this.folderHref(folderOf(this.here)); }, { pick: 'drive' }],
         drive?.downloadHref && ['download', 'Download', () => { location.href = drive.downloadHref(this.here); }],
         '-',
+        // Other people in this page, and taking a change back (people.js).
+        window.marbleDrivePeople?.available && ['me', 'Who is here', () => window.marbleDrivePeople.show('people'), { pick: 'people', key: '⌥P' }],
+        window.marbleDrivePeople?.available && ['edit', 'What has changed', () => window.marbleDrivePeople.show('changes'), { pick: 'changes', key: '⌥H' }],
         this.chatInBar && ['history', 'History', () => { dispatchEvent(new CustomEvent('marble-build:toggle-history')); }],
         this.drawer && ['chat', this.state.pinChat ? 'Float the chat over the page' : 'Keep the chat beside the page', () => this.toggleDock(), { pick: 'dock' }],
         ['collapse', 'Hide this bar', () => this.setOpen(false), { pick: 'close', key: '⌘\\' }],

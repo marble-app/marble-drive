@@ -8,7 +8,7 @@
 //     the document it read is recorded too (its base);
 //   - an edit names that base, and the host rebases it over whatever other
 //     writers changed since (server/rebase.js): words merge, an element both
-//     changed is kept both ways (forked) rather than either being lost, and an
+//     changed is kept both ways rather than either being lost, and an
 //     op whose target somebody removed is dropped — the answer says which. An
 //     edit is only refused when it touches an element the agent never read;
 //   - the check, the undo record and the write all happen inside the
@@ -105,8 +105,8 @@ export const TOOL_SCHEMAS = [
     description:
       'Change a document with Marble ops (setText, setInner, setAttr, insert, move, remove) addressed by data-marble-id. ' +
       'At most 24 ops per call. Edits are made on the version you last read: if someone changed the same element since, ' +
-      'words are merged, a clash keeps both versions side by side (forked), and an op on something removed is dropped; ' +
-      'the answer lists what merged, forked or was dropped, with the current source of what merged or forked. ' +
+      'words are merged, a clash keeps theirs on the page with yours beside it for them to choose (both), and an op on something removed is dropped; ' +
+      'the answer lists what merged, was kept both ways or was dropped, with the current source of what merged. ' +
       'Inserted elements get ids minted for you. ' +
       'With no ops, reach, total and marks are drawn ahead of the first edit, and nothing is written. ' +
       'Example op: {"type":"setText","id":"h1","text":"New title"}.',
@@ -593,6 +593,13 @@ export function createTools({ store, writeOps, createDocument, buildStarter, com
       }));
       out.forkNote = 'Someone else changed these since you read them, so both versions are kept side by side in a <marble-alt> for the person to choose. Leave the choice to them.';
     }
+    // Two answers to one thing: the first stays in effect, and the other is
+    // kept on the element for the person to choose (`data-marble-both`).
+    if (result.sides?.length) {
+      out.both = [...new Map(result.sides.map((s) => [`${s.id} ${s.of}`, { id: s.id, of: s.of }])).values()];
+      out.bothNote = 'Someone else changed these since you read them. What is on the page now is theirs, and yours is kept beside it for the person to choose (data-marble-both). Leave the choice, and that attribute, to them.';
+    }
+    if (result.drafted) out.offered = `${result.drafted.by ?? 'Somebody'} is working on that part and has asked for it to be left alone, so this was not put in the page. It is offered to them as a version they can take in. Say so, and do not try again another way.`;
     const merged = fixes.filter((fix) => !forked.has(fix.id));
     if (merged.length) out.merged = merged.map((fix) => ({ id: fix.id, html: shown(fix) }));
     const dropped = [...gone, ...(result.dropped ?? []).map((d) => ({ index: d.index, reason: d.reason, ...(d.id ? { id: d.id } : {}) }))];

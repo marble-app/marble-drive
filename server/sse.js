@@ -15,6 +15,7 @@
 // the document.
 
 import { marksForVisitor } from './change/marks.js';
+import { documentOf } from './paths.js';
 
 const KEEPALIVE = 25_000;
 
@@ -53,10 +54,20 @@ export function forVisitor(frame) {
 export const RESET_FRAME = 'data: changed\n\n';
 
 /** A batch as an SSE frame (see `toBatch`). */
-export function batchFrame({ v, client = 'anon', batch = null, ops = [], by = 'person', reset = false }) {
-  const body = { v, client, batch, ops: reset ? [] : ops ?? [], by, ...(reset ? { reset: true } : {}) };
+//
+// Who made it is said by the name they gave (`who`); the name their browser
+// keeps to itself (`me`) only as `mine`, to their own pages.
+export function batchFrame({ v, client = 'anon', batch = null, ops = [], by = 'person', reset = false, who, me: whose, note, change, back, draft, mine }, me = null) {
+  const body = {
+    v, client, batch, ops: reset ? [] : ops ?? [], by,
+    ...(who ? { who } : {}), ...(mine || (whose && whose === me) ? { mine: true } : {}),
+    ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(draft ? { draft } : {}),
+    ...(reset ? { reset: true } : {}),
+  };
   return `id: ${v}\nevent: batch\ndata: ${JSON.stringify(body)}\n\n`;
 }
+
+export const togetherFrame = (state) => `event: together\ndata: ${JSON.stringify(state)}\n\n`;
 
 export function createChannels() {
   const perDoc = new Map();
@@ -120,24 +131,42 @@ export function createChannels() {
    *  document. */
   function toBatch(docPath, frame, { except = null } = {}) {
     const payload = frame.reset ? RESET_FRAME : batchFrame(frame);
+    let own = null;
     for (const listener of perDoc.get(docPath) ?? []) {
       if (!listener.versioned) continue;
       if (except && listener.id === except) continue;
-      write(listener, payload);
+      const mine = !frame.reset && frame.me && listener.me === frame.me;
+      write(listener, mine ? (own ??= batchFrame(frame, frame.me)) : payload);
     }
   }
 
   /** A presence frame to every tab on the document; a share link's
    *  listener (`visitor`) is sent `forVisitor`'s part of it. */
-  function toPresence(docPath, data, { except = null } = {}) {
+  function toPresence(docPath, data, { except = null, me = null } = {}) {
     const frame = (body) => `event: presence\ndata: ${JSON.stringify(body)}\n\n`;
     const payload = frame(data);
     let visitorPayload = null;
-    for (const listener of perDoc.get(docPath) ?? []) {
+    for (const listener of everyone(docPath)) {
       if (except && listener.id === except) continue;
-      if (listener.visitor) write(listener, (visitorPayload ??= frame(forVisitor(data))));
+      // That somebody left is for a page that keeps who is here.
+      if (data.gone && !listener.versioned) continue;
+      if (me && listener.me === me) write(listener, frame({ ...data, mine: true }));
+      else if (listener.visitor) write(listener, (visitorPayload ??= frame(forVisitor(data))));
       else write(listener, payload);
     }
+  }
+
+  /** Everybody on a document, whether they have it or a version of their own
+   *  of it in front of them (`name~id`, server/together.js). */
+  function* everyone(docPath) {
+    const name = documentOf(docPath);
+    for (const [key, set] of perDoc) if (key === name || (key.startsWith(name) && documentOf(key) === name)) yield* set;
+  }
+
+  /** Who holds what and who has a version of their own; `seen` says it as one
+   *  listener may hear it. */
+  function toTogether(docPath, seen) {
+    for (const listener of everyone(docPath)) if (listener.versioned) write(listener, togetherFrame(seen(listener)));
   }
 
   /** A named event with a body, for the Drive. */
@@ -165,6 +194,8 @@ export function createChannels() {
     toBatch,
     toDrive,
     toPresence,
+    toTogether,
+    everyone: (docPath) => [...everyone(docPath)],
     get counts() {
       return { docs: perDoc.size, drive: drive.size };
     },

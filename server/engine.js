@@ -23,7 +23,7 @@ const ROOT = new URL('./', import.meta.resolve('@bdhmin/marble/package.json'));
 
 const load = (relative) => import(new URL(relative, ROOT).href);
 
-const [patcher, guard, history, ops, intent, providers, scaffold, doctor, collab, element] = await Promise.all([
+const [patcher, guard, history, ops, intent, providers, scaffold, doctor, collab, element, both, ledger, drafts, changes] = await Promise.all([
   load('server/patcher.js'),
   load('server/guard.js'),
   load('server/history.js'),
@@ -34,6 +34,10 @@ const [patcher, guard, history, ops, intent, providers, scaffold, doctor, collab
   load('scripts/doctor.js'),
   load('server/collab.js'),
   load('server/versions.js'),
+  load('server/both.js'),
+  load('server/ledger.js'),
+  load('server/drafts.js'),
+  load('server/changes.js'),
 ]);
 
 /** Absolute path to a file inside the Marble package — the carrier, the
@@ -72,3 +76,10 @@ export const { classifyOverlap, createTouched, diffSources, forkAlt, idsOfOps, m
 // What one element has been, and the ops that make it that again
 // (server/element-past.js).
 export const { authorOf, planRewind, versionsOf } = element;
+
+// Several people in one document (server/together.js): both sides of a clash,
+// private versions and held parts, and the list of what has changed.
+export const { rebaseBoth } = both;
+export const { createLedger, missedIn, ownIn } = ledger;
+export const { createDrafts } = drafts;
+export const { changesOf, planTakeBack } = changes;

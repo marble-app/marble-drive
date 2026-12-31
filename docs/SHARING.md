@@ -42,8 +42,8 @@ No level can, ever:
 Nor can a link open another page, the tree, the agents, the console, history or
 restore, uploads, or any `/drive` route. The host allows a link exactly this
 (`visitorMay` in `server/app.js`) and refuses everything else before any route
-runs: `/a/<its page>`, that page's `/events`, `/presence` and (from `edit` up)
-`/ops`, `/runtime/*`, `/tab/alive`, and `/blob/<hash>` for blobs its page
+runs: `/a/<its page>`, that page's `/events`, `/presence`, `GET /together` and (from
+`edit` up) `/ops`, `/source` and a version of their own ([TOGETHER.md](TOGETHER.md)), `/runtime/*`, `/tab/alive`, and `/blob/<hash>` for blobs its page
 names.
 
 ## Looking is not changing

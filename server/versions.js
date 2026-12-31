@@ -34,9 +34,22 @@
 // Nothing here writes a file. server/app.js does that, inside each document's
 // queue, and tells this module what landed.
 
+import { ownIn } from './engine.js';
 import { ownStrings } from './own-strings.js';
 
 const RING_BATCHES = 2000;
+
+/** What a batch says of itself beside its ops: whose it is by name (`who`) and
+ *  by the name their browser keeps to itself (`me`, never sent to a page), what
+ *  the sender was doing (`note`), the larger change it is part of (`change`),
+ *  the versions it takes back (`back`), and the private version it came from
+ *  (`draft`, server/together.js). */
+const ABOUT = ['who', 'me', 'note', 'change', 'back', 'draft'];
+export const aboutOf = (x) => {
+  const out = {};
+  for (const key of ABOUT) if (x?.[key] != null && !(Array.isArray(x[key]) && !x[key].length)) out[key] = x[key];
+  return out;
+};
 
 /** A change record that changes nothing anyone can name. Passed as the one
  *  concurrent record when the real ones cannot be had, it puts the sync core
@@ -60,19 +73,7 @@ const envNumber = (name, fallback) => {
  *  heard of when it made its next one (`@bdhmin/marble/sync`, `own`): the
  *  names a fork gave its elements, and the text it had put in each by then,
  *  which is what its next words are typed on top of. */
-function ownSince(entries, client) {
-  const names = {};
-  const texts = {};
-  for (const entry of entries) {
-    if (entry.client !== client || !entry.own) continue;
-    Object.assign(names, entry.own.names);
-    for (const [id, text] of Object.entries(entry.own.texts ?? {})) {
-      if (text === null) delete texts[id];
-      else texts[id] = { v: entry.v, text };
-    }
-  }
-  return { names, texts };
-}
+const ownSince = (entries, client) => ownIn({ entries }, -1, (entry) => entry.client === client);
 
 /** What kind of writer a client is, for frames and records. */
 export function byOf(client) {
@@ -135,23 +136,56 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
     return state && !state.loading ? state.v : null;
   };
 
+  /** Its state, if it is known already. */
+  const peekState = (docPath) => docs.get(docPath) ?? null;
+
   /** A batch landed: version up by one, and its entry kept on the ring.
    *  Call only inside the document's queue. Returns the new version. */
   // `reload`: a batch with ops and a record (it is rebased over like any
   // other) that a copy can still only settle by reloading: catch-up across it
   // is a reset.
-  function landed(state, { client, batch = null, by = byOf(client), ops = null, record = null, own = null, reset = false, reload = false }) {
+  function landed(state, { client, batch = null, by = byOf(client), ops = null, record = null, own = null, reset = false, reload = false, ...said }) {
     state.v += 1;
-    const entry = { v: state.v, client: client ?? 'anon', batch, by, ops: reset ? null : ownStrings(ops ?? []), record: ownStrings(record), own: ownStrings(own), reset: Boolean(reset), reload: Boolean(reload) };
+    const entry = { v: state.v, t: Date.now(), ...aboutOf(said), client: client ?? 'anon', batch, by, ops: reset ? null : ownStrings(ops ?? []), record: ownStrings(record), own: ownStrings(own), reset: Boolean(reset), reload: Boolean(reload) };
     entry.size = sizeOf(entry);
     state.ring.push(entry);
     state.ringBytes += entry.size;
-    while (state.ring.length > 1 && (state.ring.length > maxBatches() || state.ringBytes > maxBytes())) {
+    // A private version is open that began here: what came after it is kept for
+    // it, within reason (server/together.js).
+    const wanted = () => state.hold != null && state.ring[0].v > state.hold && state.ring.length <= maxBatches() * 5 && state.ringBytes <= maxBytes() * 2;
+    while (state.ring.length > 1 && (state.ring.length > maxBatches() || state.ringBytes > maxBytes()) && !wanted()) {
       const old = state.ring.shift();
       state.ringBytes -= old.size;
       state.floor = old.v;
     }
     return state.v;
+  }
+
+  /** The batches after `base`, from the ring or, where it does not reach that
+   *  far back, from the op log, with the version now: what Marble's `missedIn`
+   *  and `ownIn` read (`@bdhmin/marble/ledger`). Fewer than there were when the
+   *  log cannot say, which they take for a past that is not known. */
+  async function entriesFrom(docPath, state, base) {
+    if (base >= state.floor) return { v: state.v, entries: state.ring };
+    const log_ = await versionsFromLog(docPath, base, state.floor).catch(() => null);
+    return { v: state.v, entries: [...(log_ ?? []).map((e) => (e.reset ? { ...e, ops: null } : e)), ...state.ring] };
+  }
+
+  /** Keep everything after `v` in memory while a private version began there
+   *  (null: no longer), read back from the log when it has been let go of. */
+  async function hold(docPath, v) {
+    const state = await stateOf(docPath);
+    state.hold = v;
+    if (v === null || v >= state.floor) return;
+    const older = await versionsFromLog(docPath, v, state.floor).catch(() => null);
+    if (!older?.length) return;
+    for (const e of older.toReversed()) {
+      const entry = { ...e, ops: e.reset ? null : e.ops, reset: Boolean(e.reset) };
+      entry.size = sizeOf(entry);
+      state.ring.unshift(entry);
+      state.ringBytes += entry.size;
+    }
+    state.floor = v;
   }
 
   /** The change records a batch from `client` made on `base` has to be
@@ -254,14 +288,15 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
     return read;
   }
 
-  async function since(docPath, since) {
+  // `me`: who is asking, so what they did on another of their pages says so.
+  async function since(docPath, since, me = null) {
     const state = await stateOf(docPath);
     const v = state.v;
     if (!Number.isInteger(since) || since < 0 || since > v) return { v, reset: true };
     if (since === v) return { v, batches: [] };
     let batches = null;
     if (since >= state.floor) {
-      batches = state.ring.filter((entry) => entry.v > since).map(({ v: at, client, batch, by, ops, reset, reload }) => ({ v: at, client, batch, by, ops, ...(reset || reload ? { reset: true } : {}) }));
+      batches = state.ring.filter((entry) => entry.v > since).map((entry) => ({ v: entry.v, client: entry.client, batch: entry.batch, by: entry.by, ops: entry.ops, ...aboutOf(entry), ...(entry.reset || entry.reload ? { reset: true } : {}) }));
     } else {
       // Shared with every catch-up asking for the same stretch: read, never changed.
       batches = await versionsFromLog(docPath, since, v).catch((err) => {
@@ -271,7 +306,7 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
     }
     if (!batches || batches.length !== v - since || batches.some((b) => b.reset || !Array.isArray(b.ops))) return { v, reset: true };
     // The records are the host's, for rebasing; a page catching up needs the ops.
-    return { v, batches: batches.map(({ record, own, ...b }) => b) };
+    return { v, batches: batches.map(({ record, own, t, me: whose, ...b }) => ({ ...b, ...(me && whose === me ? { mine: true } : {}) })) };
   }
 
   /** A document or folder moved: the versions of what it held follow the
@@ -304,5 +339,5 @@ export function createVersions({ oplog, log = console, ringBatches = null, ringB
    *  document made again at this name goes on from its last version). */
   const forget = (docPath) => docs.delete(docPath);
 
-  return { stateOf, current, peek, landed, concurrentFor, gapFor, since, move, reach, forget, byOf };
+  return { stateOf, current, peek, peekState, landed, entriesFrom, hold, concurrentFor, gapFor, since, move, reach, forget, byOf };
 }

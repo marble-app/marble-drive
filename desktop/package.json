@@ -79,6 +79,6 @@
     }
   },
   "dependencies": {
-    "@bdhmin/marble": "0.4.0"
+    "@bdhmin/marble": "0.5.1"
   }
 }
