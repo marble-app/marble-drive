@@ -3,7 +3,7 @@
 # what GitHub does (.github/workflows/ios.yml), on a Mac of your own
 # (mac-build.sh). The file keeps its name because a Mac set up with
 # mac-setup.sh lets the other computer run this one file and nothing else.
-#   ios/tools/reader-check.sh <out dir> [build|test|flow|shots|release ...]
+#   ios/tools/reader-check.sh <out dir> [build|test|flow|shots|lab|release ...]
 # `flow` drives the app by touch. Needs xcodegen on the path.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -50,7 +50,7 @@ if wants build; then
   echo "ok build"
 fi
 
-if wants test || wants flow || wants shots; then
+if wants test || wants flow || wants shots || wants lab; then
   PHONE="$(simulator 'Reader check iPhone' iPhone)" || { echo "FAILED simulator"; exit 1; }
   export MARBLE_PHONE="$PHONE"
 fi
@@ -78,6 +78,14 @@ if wants shots; then
   # The reading screens, and the ones around them; SCREENS asks for others.
   export SCREENS="${SCREENS:-drive reading:library web:Library reading:book reading:chrome reading:type reading:contents reading:scroll reading:theme reading:paper reading:paper-chrome reading:paper-later reading:paper-page-later today doc:Groceries doc:Notebook ipad:reading:library ipad:reading:book ipad:drive}"
   if tools/screenshots.sh build/Build/Products/Debug-iphonesimulator/Marble.app "$OUT/shots"; then echo "ok shots"; else echo "FAILED shots"; failed="$failed shots"; fi
+fi
+
+# The translation lab: every case in lab/cases drawn whole, and any in
+# lab/private, which git ignores and only a Mac of your own is sent.
+if wants lab; then
+  echo "== lab"
+  CASES=(lab/cases); [ ! -d lab/private ] || CASES+=(lab/private)
+  if tools/lab.sh build/Build/Products/Debug-iphonesimulator/Marble.app "$OUT/lab" "${CASES[@]}"; then echo "ok lab"; else echo "FAILED lab"; failed="$failed lab"; fi
 fi
 
 # What Product > Archive compiles: Release, for a phone. Signing is the

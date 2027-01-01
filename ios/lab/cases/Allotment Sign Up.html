@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allotment Sign Up</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+form{max-width:620px;display:grid;gap:16px}form label>span,legend{display:block;font-size:14px;font-weight:600;margin-bottom:4px}input[type=text],input[type=email],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card)}fieldset{border:0;padding:0;margin:0}.opts{display:flex;gap:10px;flex-wrap:wrap}.opts label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 12px}.ck{display:flex;gap:10px;align-items:center}.hint{font-size:13px;color:var(--muted);margin-top:4px}@media(min-width:700px){.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}}.pair{display:grid;gap:16px}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Allotment Sign Up</h1>
+<p class="muted">One plot for each household. We draw names on the first of the month.</p>
+<form data-marble-id="form" onsubmit="return false">
+<div class="pair"><label><span>Your name</span><input type="text" name="n" required placeholder="As on the gate list"></label><label><span>Email</span><input type="email" name="e" placeholder="name@example.com"></label></div>
+<div class="pair"><label><span>Start from</span><input type="date" name="d" value="2026-04-01"></label><label><span>Plot size</span><select name="s"><option>Quarter plot</option><option selected>Half plot</option><option>Full plot</option></select></label></div>
+<fieldset><legend>Water</legend><div class="opts"><label><input type="radio" name="w" checked> Shared tap</label><label><input type="radio" name="w"> Own butt</label><label><input type="radio" name="w"> Neither</label></div></fieldset>
+<label class="ck"><input type="checkbox" role="switch" checked> Share my number with the next plot</label>
+<label class="ck"><input type="checkbox"> I can help on the work day</label>
+<label><span>What you would like to grow</span><textarea rows="4" placeholder="Anything from beans to dahlias"></textarea><div class="hint">It helps us put the tall things on the north side.</div></label>
+<div><button class="main" type="submit">Put my name down</button></div>
+</form>
+</main>
+</body>
+</html>

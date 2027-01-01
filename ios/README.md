@@ -39,6 +39,36 @@ the native list of sections already is the contents. The compass
 button at the top of every document switches to the web page itself, which has
 been running underneath all along.
 
+Where a page's author knows better than a reading of it, the page can say so.
+`data-marble-phone="picture"` on an element shows that part as the page draws
+it, and a tap on it is a tap on the page; `data-marble-phone="skip"` leaves it
+out. `<meta name="marble-phone" content="page">` opens the whole document as its
+page.
+
+### Keeping it right: the lab
+
+`ios/lab` marks how well pages come across, so that a change to native.js can be
+judged on more than the page that prompted it.
+
+- `node ios/lab/mark.mjs` opens every case in `lab/cases` (or the files you
+  name) in a phone-sized browser with native.js inside, and holds the tree
+  against an independent reading of the page (`seen.js`). Twelve rules
+  (`rules.mjs`), each with its reason, give a mark out of 100 and a list of what
+  was lost. `--old` marks it as the app was before, `--native <file>` tries
+  another translator, `--least 92` fails when a page drops under that.
+- `ios/tools/lab.sh <Marble.app> <out>` draws the same cases in the iPhone
+  Simulator, each one whole in a single picture, in light and dark, with the web
+  page beside it, and reads the words back off the pictures.
+  `node ios/lab/screen.mjs <out> <marks>` says what never made it to the screen.
+- `ios-lab.yml` does both on every push that touches `ios/`. On a Mac of your
+  own it is `ios/tools/mac-build.sh build lab`, which also sends the pages in
+  `lab/private`. Git ignores that folder, so your own documents go to your Mac
+  and nowhere else.
+
+To add a case, put a page in `lab/cases` that holds the pattern that went wrong,
+in words that are nobody's. It should also work at a desk's width: the same file
+is both.
+
 ## Reading
 
 The drive's Library, its books and its papers have their own native views

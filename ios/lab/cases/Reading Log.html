@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading Log</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.top{display:flex;align-items:center;gap:10px;margin:30px 0 10px}.top h2{margin:0;flex:1}.b{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.b .w{flex:1}.b p{margin:2px 0}.st{white-space:nowrap}.st button{border:0;background:none;padding:2px;color:var(--muted)}.st button.on{color:var(--accent)}label.sw{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<p class="small muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;font-size:12px">2026</p>
+<h1>Reading Log</h1>
+<section data-marble-id="now"><div class="top"><h2>Reading now</h2><span class="muted">2</span><button>Add</button></div>
+<div class="b"><div class="w"><h3>The Living Mountain</h3><p class="muted">Nan Shepherd</p><p class="small">Page 61 of 114</p></div><button>Log pages</button></div>
+<div class="b"><div class="w"><h3>Piranesi</h3><p class="muted">Susanna Clarke</p><p class="small">Page 12 of 272</p></div><button>Log pages</button></div></section>
+<section data-marble-id="done"><div class="top"><h2>Finished</h2><label class="sw"><input type="checkbox" role="switch" checked> Covers</label></div>
+<div class="b" data-marble-id="b0"><div class="w"><h3>Small Things Like These</h3><p class="muted">Claire Keegan</p><p class="small">Read in one sitting, then again the next day.</p></div><div class="st" aria-label="5 of 5"><button class="on" aria-label="1 of 5">★</button><button class="on" aria-label="2 of 5">★</button><button class="on" aria-label="3 of 5">★</button><button class="on" aria-label="4 of 5">★</button><button class="on" aria-label="5 of 5">★</button></div></div>
+<div class="b" data-marble-id="b1"><div class="w"><h3>The Peregrine</h3><p class="muted">J. A. Baker</p><p class="small">A winter of looking. Skipped the introduction and was right to.</p></div><div class="st" aria-label="4 of 5"><button class="on" aria-label="1 of 5">★</button><button class="on" aria-label="2 of 5">★</button><button class="on" aria-label="3 of 5">★</button><button class="on" aria-label="4 of 5">★</button><button class="" aria-label="5 of 5">★</button></div></div>
+<div class="b" data-marble-id="b2"><div class="w"><h3>Stoner</h3><p class="muted">John Williams</p></div><div class="st" aria-label="5 of 5"><button class="on" aria-label="1 of 5">★</button><button class="on" aria-label="2 of 5">★</button><button class="on" aria-label="3 of 5">★</button><button class="on" aria-label="4 of 5">★</button><button class="on" aria-label="5 of 5">★</button></div></div></section>
+<section data-marble-id="later"><div class="top"><h2>Later</h2><button>Sort</button><button>Import a list</button><button>Clear</button></div>
+<ul><li>Orbital</li><li>The Salt Path</li><li>A Month in the Country</li></ul></section>
+</main>
+</body>
+</html>

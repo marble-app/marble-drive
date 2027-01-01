@@ -570,7 +570,10 @@ final class DemoPages: NSObject, WKURLSchemeHandler {
         let path = url.path.removingPercentEncoding ?? url.path
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         let file = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Fixtures")
-        let data = file.flatMap { try? Data(contentsOf: $0) } ?? DemoDriveClient.readingFixture(String(path.dropFirst(3))) ?? Data("<!doctype html><title>Missing</title><p>No such page.</p>".utf8)
+        // The translation lab's cases are put in the app's own folder by
+        // tools/lab.sh (see LabGallery).
+        let lab = path.hasPrefix("/a/Lab/") ? try? Data(contentsOf: LabFolder.cases.appending(path: "\(name).html")) : nil
+        let data = lab ?? file.flatMap { try? Data(contentsOf: $0) } ?? DemoDriveClient.readingFixture(String(path.dropFirst(3))) ?? Data("<!doctype html><title>Missing</title><p>No such page.</p>".utf8)
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/html; charset=utf-8"])!
         task.didReceive(response)
         task.didReceive(data)

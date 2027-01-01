@@ -12,6 +12,8 @@ struct NativePage: View {
     /// A title too long for the bar is set at the top of the page instead,
     /// wrapped, in the page's own face.
     var heading: String? = nil
+    /// A part the reader asked to go to, from the page's list of contents.
+    var jump: Binding<String?> = .constant(nil)
     var openInPage: (String?) -> Void
 
     @Environment(\.docTheme) private var theme
@@ -20,8 +22,30 @@ struct NativePage: View {
     @Environment(\.headingScroll) private var headingScroll
 
     var body: some View {
+        ScrollViewReader { scroller in
+            page
+                .onChange(of: jump.wrappedValue) { _, key in
+                    guard let key else { return }
+                    withAnimation(Motion.room) { scroller.scrollTo(key, anchor: .top) }
+                    jump.wrappedValue = nil
+                }
+        }
+    }
+
+    /// A long page draws the parts near the screen; a short one draws whole,
+    /// so everything in it moves together.
+    @ViewBuilder
+    private func column<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if tree.nodes.count > 30 {
+            LazyVStack(alignment: .leading, spacing: Space.m, content: content)
+        } else {
+            VStack(alignment: .leading, spacing: Space.m, content: content)
+        }
+    }
+
+    private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.m) {
+            column {
                 if let heading {
                     Text(heading)
                         .font(.display)
@@ -32,8 +56,9 @@ struct NativePage: View {
                         .padding(.top, Space.xs)
                         .padding(.bottom, Space.xs)
                 }
-                Blocks(nodes: tree.nodes.filter { !($0.k == "bar" && $0.edge == "top") }, engine: engine, depth: 0, openInPage: openInPage)
+                Blocks(nodes: tree.nodes, engine: engine, depth: 0, openInPage: openInPage)
                     .environment(\.pageTools, writingTools)
+                    .environment(\.pageEngine, engine)
                 if tree.truncated == true {
                     Button {
                         openInPage(nil)
@@ -106,6 +131,7 @@ struct Blocks: View {
     let engine: PageEngine
     let depth: Int
     var openInPage: (String?) -> Void
+    @Environment(\.docTheme) private var theme
 
     enum Block: Identifiable {
         case node(PageNode)
@@ -137,7 +163,14 @@ struct Blocks: View {
         ForEach(blocks) { block in
             switch block {
             case .node(let node):
-                NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                if node.apart == true {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        Rectangle().fill(theme.line).frame(height: 0.5)
+                        NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                    }
+                } else {
+                    NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                }
             case .buttons(let nodes):
                 ButtonRow(nodes: nodes, engine: engine)
             }
@@ -171,6 +204,12 @@ struct NodeView: View {
             } else {
                 GroupBlock(node: node, engine: engine, depth: depth, openInPage: openInPage)
             }
+        case "line":
+            LineBlock(node: node, engine: engine)
+        case "chips":
+            PageChipsBlock(node: node, engine: engine)
+        case "stats":
+            PageStatsBlock(node: node, engine: engine)
         case "list":
             ListBlock(node: node, engine: engine)
         case "cards":
@@ -179,6 +218,8 @@ struct NodeView: View {
             BoardBlock(node: node, engine: engine, openInPage: openInPage)
         case "choose":
             ChooseBlock(node: node, engine: engine)
+        case "rate":
+            RateBlock(node: node, engine: engine)
         case "button":
             ButtonRow(nodes: [node], engine: engine)
         case "check":
@@ -192,7 +233,7 @@ struct NodeView: View {
         case "slider":
             SliderBlock(node: node, engine: engine)
         case "img":
-            PictureBlock(node: node)
+            PictureBlock(node: node, engine: engine)
         case "island":
             IslandBlock(node: node, engine: engine, openInPage: openInPage)
         case "table":
@@ -252,7 +293,7 @@ struct TextBlock: View {
 
 enum Typeset {
     static func font(_ node: PageNode, theme: DocTheme) -> Font {
-        if node.mono == true { return .system(.callout, design: .monospaced) }
+        if node.mono == true { return .system(node.small == true ? .footnote : .callout, design: .monospaced) }
         if let level = node.h, level > 0 { return heading(level) }
         if node.eyebrow == true { return .caption.weight(.semibold) }
         if node.small == true { return .doc(.footnote) }
@@ -349,11 +390,7 @@ struct SectionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text(node.t?.marbleAttributed ?? AttributedString())
-                .font(Typeset.heading(max(2, node.level ?? 2)))
-                .tracking(Typeset.tracking(max(2, node.level ?? 2)))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
+            SectionHead(node: node, engine: engine, depth: depth, openInPage: openInPage)
             if let children = node.c, !children.isEmpty {
                 Blocks(nodes: children, engine: engine, depth: depth + 1, openInPage: openInPage)
             }
@@ -378,7 +415,7 @@ struct GroupBlock: View {
         let content = VStack(alignment: .leading, spacing: Space.m) {
             Blocks(nodes: node.c ?? [], engine: engine, depth: depth + 1, openInPage: openInPage)
         }
-        if insideCard || isOnlyCollections {
+        if insideCard || node.plain == true || node.k == "bar" || isOnlyCollections {
             content
         } else {
             content
@@ -386,13 +423,18 @@ struct GroupBlock: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .surface(theme.card, line: theme.line)
                 .environment(\.insideCard, true)
+                .contextMenu {
+                    if node.removable == true {
+                        Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(node.key, "remove") } }
+                    }
+                }
         }
     }
 
     /// A box that only holds a list of rows is the rows' own card already.
     private var isOnlyCollections: Bool {
         let kinds = Set((node.c ?? []).map(\.k))
-        return !kinds.isEmpty && kinds.isSubset(of: ["cards", "list", "board", "table", "button", "choose"])
+        return !kinds.isEmpty && kinds.isSubset(of: ["cards", "list", "board", "table", "button", "choose", "stats"])
     }
 }
 

@@ -324,7 +324,9 @@ enum ActionSymbol {
         ]
         // "Check" ticks something off; "Check the price" looks something up.
         if l == "check" || l.hasPrefix("check off") { return "checkmark" }
-        for (word, symbol) in table where l.hasPrefix(word) || l.contains(" \(word)") { return symbol }
+        // Whole words: "Address" adds nothing, "Notes on running" runs nothing.
+        let words = Set(l.split { !$0.isLetter }.map(String.init))
+        for (word, symbol) in table where words.contains(word) { return symbol }
         return nil
     }
 }

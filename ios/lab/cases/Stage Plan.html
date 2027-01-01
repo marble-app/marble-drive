@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage Plan</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stage{position:relative;height:360px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}.stage div{position:absolute;transform:translate(-50%,-50%);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;background:var(--soft);text-align:center;line-height:1.25}.stage small{display:block;color:var(--muted);font-size:11px}.stage .front{left:50%;top:94%;border:0;background:none;color:var(--muted)}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Stage Plan</h1>
+<p class="muted">Seen from the audience. Everyone is plugged in by six.</p>
+<div class="stage" data-marble-id="stage"><div style="left:50%;top:20%">Drums<small>riser</small></div><div style="left:24%;top:38%">Bass<small>DI box</small></div><div style="left:78%;top:36%">Keys<small>two sockets</small></div><div style="left:50%;top:64%">Lead vocal<small>mic 1</small></div><div style="left:22%;top:68%">Guitar<small>mic 3</small></div><div style="left:80%;top:66%">Backing<small>mic 2</small></div><div class="front">front of the stage</div></div>
+<h2>Running order</h2>
+<ol><li>Sound check, drums first</li><li>Doors at half past seven</li><li>On at eight, off by nine</li></ol>
+<h2>How loud it got last time</h2>
+<svg data-marble-id="loud" viewBox="0 0 640 180" width="100%" role="img" aria-label="Loudness through the set, rising to 96 decibels in the last song"><path d="M0 150H640M0 90H640M0 30H640" stroke="#b9b4aa" stroke-width="1" opacity=".5"/><path d="M0 140C80 120 120 90 180 100s90-50 150-40 90 50 150 20 110-60 160-56" fill="none" stroke="#5b7186" stroke-width="4"/><text x="4" y="24" font-size="13" fill="#8a857b">96 dB</text><text x="4" y="146" font-size="13" fill="#8a857b">70 dB</text></svg>
+</main>
+</body>
+</html>

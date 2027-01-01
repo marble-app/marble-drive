@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book Club</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.bar{position:sticky;top:0;display:flex;align-items:center;gap:12px;padding:10px 24px;background:var(--paper);border-bottom:1px solid var(--line)}.bar b{flex:1}.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 12px;font-size:14px;background:var(--card)}.pill button{border:0;background:none;padding:0 6px}.pills{display:flex;flex-wrap:wrap;gap:8px}.nums{display:flex;gap:36px;flex-wrap:wrap;margin:18px 0}.nums b{display:block;font-size:28px;line-height:1.1}.nums span{font-size:13px;color:var(--muted)}.q{margin-bottom:14px}.q p{margin:6px 0 10px}.q .by{display:flex;gap:8px;align-items:center}blockquote{margin:0 0 10px;padding-left:14px;border-left:1px solid var(--line);font-style:italic}@media(min-width:900px){.qs{display:grid;grid-template-columns:1fr;gap:0}}
+</style>
+</head>
+<body>
+<div class="bar"><b>Book Club</b><button>Share</button><button class="main">Add a question</button></div>
+<main data-marble-id="main">
+<h1>The Summer Book</h1>
+<p class="muted">Tove Jansson. We meet on the last Sunday, at Ines and Paul's.</p>
+<div class="pills" data-marble-id="who"><span class="pill" data-marble-id="w0" data-marble-removable>Ines<button aria-label="Remove Ines">×</button></span><span class="pill" data-marble-id="w1" data-marble-removable>Paul<button aria-label="Remove Paul">×</button></span><span class="pill" data-marble-id="w2" data-marble-removable>Mercy<button aria-label="Remove Mercy">×</button></span><span class="pill" data-marble-id="w3" data-marble-removable>Tomasz<button aria-label="Remove Tomasz">×</button></span><span class="pill" data-marble-id="w4" data-marble-removable>Yuki<button aria-label="Remove Yuki">×</button></span></div>
+<div class="nums" data-marble-id="nums"><div><b>22</b><span>chapters</span></div><div><b>14</b><span>read by everyone</span></div><div><b>9</b><span>days to go</span></div></div>
+<h2>To talk about</h2>
+<div class="qs">
+<article class="card q" data-marble-id="q0" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Is the island a character?</h3><p contenteditable="true" data-marble-editable="write">It decides the day more often than the grandmother does, and nobody in the book argues with it.</p><blockquote>They lived on the island and looked after it, as you would a boat.</blockquote><div class="by"><span class="muted small">Mercy</span><button>Reply</button><button aria-pressed="false">Talk about this first</button></div></article>
+<article class="card q" data-marble-id="q1" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Who is looking after whom?</h3><p contenteditable="true" data-marble-editable="write">Sophia asks, the grandmother answers sideways. By August the two have swapped places at least twice.</p><blockquote>The grandmother lay down and looked at the sky for a while.</blockquote><div class="by"><span class="muted small">Tomasz</span><button>Reply</button><button aria-pressed="true">Talk about this first</button></div></article>
+<article class="card q" data-marble-id="q2" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">What is left out on purpose?</h3><p contenteditable="true" data-marble-editable="write">One sentence near the start mentions the mother, and then the book never says it again.</p><blockquote>It was quiet, and the bed felt bigger than before.</blockquote><div class="by"><span class="muted small">Yuki</span><button>Reply</button><button aria-pressed="false">Talk about this first</button></div></article>
+</div>
+</main>
+<script>
+addEventListener('click', (e) => { const b = e.target.closest('[aria-pressed]'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); });
+</script>
+</body>
+</html>

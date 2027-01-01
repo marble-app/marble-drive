@@ -55,3 +55,7 @@ test-results/
 *.heapsnapshot
 # Brainstorm servers, their ports, tokens and pids.
 .superpowers/
+
+# The translation lab's own pages (ios/lab): someone's documents, sent only to
+# a Mac of theirs, never here.
+ios/lab/private/

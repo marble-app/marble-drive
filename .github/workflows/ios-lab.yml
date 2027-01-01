@@ -1,0 +1,55 @@
+name: iOS lab
+
+# The translation lab: marks how the app reads each page in ios/lab/cases, then
+# draws them in the iPhone Simulator and reads the words back off the pictures.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['ios/**', '.github/workflows/ios-lab.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      # The lab needs a browser and Marble's runtime, and nothing else of the host's.
+      - run: |
+          mkdir lab-tools && cd lab-tools && npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.63.0 @bdhmin/marble@latest
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT=$PWD/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "MARBLE_JS=$PWD/node_modules/@bdhmin/marble/runtime/marble.js" >> "$GITHUB_ENV"
+      - run: node ios/lab/mark.mjs --out marks --shots --least 92
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: marks, path: marks/ }
+  draw:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Build
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd ios && xcodegen generate
+          xcodebuild -project Marble.xcodeproj -scheme Marble -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -80; exit 1; }
+      - name: Draw every case
+        run: ios/tools/lab.sh ios/build/Build/Products/Debug-iphonesimulator/Marble.app lab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lab, path: lab/, if-no-files-found: ignore }

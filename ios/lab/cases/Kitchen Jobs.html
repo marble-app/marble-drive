@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Jobs</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:14px;overflow-x:auto}.col{background:var(--soft);border-radius:14px;padding:12px}.col h2{font-size:15px;margin:0 0 10px}.job{padding:12px;margin-bottom:8px}.job p{margin:0;font-size:14px}.job .t{font-size:12px;color:var(--muted)}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Kitchen Jobs</h1>
+<div class="tools"><button>Add a job</button><button>Undo</button><button>Sort</button><button>Filter</button><button>Print</button><button>Share</button><button>Copy the list</button><button>Settings</button></div>
+<div class="board" data-marble-id="board"><section class="col" data-marble-id="c0"><h2>To do</h2><div data-marble-sortable><article class="card job" data-marble-id="j00" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Order the tiles</h3><p class="muted">Six boxes, the off-white</p><span class="t">2 h</span></article><article class="card job" data-marble-id="j01" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Ring the electrician</h3><span class="t">10 min</span></article></div></section><section class="col" data-marble-id="c1"><h2>Doing</h2><div data-marble-sortable><article class="card job" data-marble-id="j10" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Sand the door</h3><p class="muted">Second coat after</p><span class="t">3 h</span></article></div></section><section class="col" data-marble-id="c2"><h2>Waiting</h2><div data-marble-sortable><article class="card job" data-marble-id="j20" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Sink delivery</h3><p class="muted">Promised for Tuesday</p></article><article class="card job" data-marble-id="j21" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Permit</h3><p class="muted">Council said ten days</p></article></div></section><section class="col" data-marble-id="c3"><h2>Done</h2><div data-marble-sortable><article class="card job" data-marble-id="j30" data-marble-removable><h3 contenteditable="true" data-marble-editable="write">Pull up the carpet</h3><span class="t">5 h</span></article></div></section></div>
+</main>
+</body>
+</html>
