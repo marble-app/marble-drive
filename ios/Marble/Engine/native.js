@@ -1741,6 +1741,9 @@
     const paints = new Set(cells.map((b) => paintOf(b.c)?.c ?? '-'));
     const texts = new Set(cells.map((b) => b.t));
     if (paints.size < 2 && texts.size < 3) return null;
+    // Cells that are names ("Shadow Ball 80") are things to read and press,
+    // not marks in a grid.
+    if (cells.filter((b) => /\p{L}{4,}/u.test(b.t ?? '')).length >= cells.length * 0.5) return null;
     const rowsAt = [];
     for (const b of cells) {
       const y = b.r.top + b.r.height / 2;
@@ -2178,6 +2181,17 @@
     if (!out.sub && rest.length) {
       out.sub = rest[0].t.slice(0, 240);
       out.meta = out.meta.filter((m) => m !== rest[0].t);
+    }
+    // The sentence is the line under the name, wherever the page set it, and
+    // the short facts (where from, what kind) go together after it.
+    const line = rest.reduce((a, l) => (l.t.length > (a?.t.length ?? 40) ? l : a), null);
+    if (line && line.t.slice(0, 240) !== out.sub && out.sub.length <= 40) {
+      out.sub = line.t.slice(0, 240);
+      out.meta = [];
+    }
+    for (const leaf of rest) {
+      if (leaf.t.slice(0, 240) === out.sub || out.meta.includes(leaf.t)) continue;
+      if (out.meta.length < 4 && [...out.meta, leaf.t, ...chips].join(' · ').length <= 54) out.meta.push(leaf.t);
     }
     // The line under it is written in too, where the page allows that, and an
     // empty place says what goes there.
@@ -2705,7 +2719,7 @@
   };
 
   // A grid of marks says little in words; a grid that says a lot is a table.
-  const saysEnough = (el, node) => { const t = plain(el); return t.length < 200 || keptOf(t, told(node)) >= 0.6; };
+  const saysEnough = (el, node) => { const t = plain(el); return (t.length < 200 && (t.match(/\p{L}{4,}/gu) ?? []).length < 4) || keptOf(t, told(node)) >= 0.6; };
 
   function walk(el) {
     if (budget <= 0) return null;
