@@ -31,7 +31,12 @@ for (const d of done) {
   // Held against what the page itself shows, not what the translator kept:
   // words it left out are as missing as words the screen cut.
   const shown = JSON.parse(fs.readFileSync(path.join(marks, `${d.name}.seen.json`), 'utf8')).words;
+  // A board is one column at a time on a phone. The ones a swipe away are
+  // drawn, but a picture of the screen can't hold them.
+  const swiped = new Set();
+  for (const p of flat.parts) if (p.k === 'board') for (const col of (p.n.items ?? []).slice(1)) for (const t of flatten({ nodes: [{ k: 'cards', items: [col] }, ...(col.c ?? [])] }).face) tokens(t.t).forEach((w) => swiped.add(w));
   for (const f of shown) {
+    if (swiped.size && tokens(f.t).every((w) => swiped.has(w))) continue;
     const ts = tokens(f.t).filter((w) => w.length > 1);
     const got = ts.filter(has).length;
     want += ts.length; hit += got;
