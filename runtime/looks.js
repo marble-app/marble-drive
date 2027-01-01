@@ -21,7 +21,9 @@
 // without saying so, an attribute named for where a person is (data-view,
 // data-tab, data-section, data-active, data-open …). A page that means one of
 // those as a change says so with { look: false } or data-marble-look="off" on
-// the element.
+// the element. A part that declares its values (data-marble-part="deal { step:
+// words; tab: notes | files, look }") has said it already: what it calls `look`
+// is, and nothing else it declares is, whatever its name.
 
 (() => {
   if (window.marbleLooks) return;
@@ -89,11 +91,39 @@
   // What a control that sets `name` on `el` says, or undefined if none does.
   const byControl = (el, name) => controlsSay().get(el)?.get(name);
 
+  // What a part declares: true for a value it calls `look`, false for any other
+  // it names, undefined for an attribute it says nothing about. Items of one
+  // kind may leave the declaration to the first of them.
+  const parsed = new Map();
+  function valuesOf(text) {
+    if (parsed.has(text)) return parsed.get(text);
+    const values = new Map();
+    const body = text.replace(/'[^']*'/g, "''").replace(/^[^{]*\{|\}\s*$/g, '');
+    for (const line of body.split(';')) {
+      const field = /^\s*([A-Za-z][\w-]*)\s*:(.*)$/s.exec(line);
+      if (field && !/^(must|should|lock)$/.test(field[1])) values.set(`data-${field[1]}`.toLowerCase(), /(^|,)\s*look\s*(,|$)/.test(field[2]));
+    }
+    if (parsed.size > 400) parsed.clear();
+    parsed.set(text, values);
+    return values;
+  }
+  function declared(el, name) {
+    let text = el.getAttribute('data-marble-part');
+    if (!text || !name.startsWith('data-')) return undefined;
+    if (!text.includes('{')) {
+      const kind = text.trim().split(/\s/)[0];
+      text = /^[\w-]+$/.test(kind) ? document.querySelector(`[data-marble-part^="${kind} {"]`)?.getAttribute('data-marble-part') : null;
+    }
+    return text ? valuesOf(text).get(name.toLowerCase()) : undefined;
+  }
+
   function isLook(el, name, flag) {
     if (flag === true) return true;
     if (flag === false || !el || !name) return false;
     const id = el.getAttribute(ID);
     if (id && known.has(keyOf(id, name))) return true;
+    const part = declared(el, name);
+    if (part !== undefined) return part;
     const said = byControl(el, name);
     if (said !== undefined) return said;
     if (el.getAttribute('data-marble-look') === 'off') return false;
@@ -258,7 +288,8 @@
       const [id, name, value] = Array.isArray(item) ? item : [];
       if (typeof id !== 'string' || typeof name !== 'string') continue;
       const el = window.marble?.byId(id);
-      if (!el) continue;
+      // Kept before the page said what it was (or said otherwise): it is a change.
+      if (!el || declared(el, name) === false) continue;
       known.add(keyOf(id, name));
       if (el.getAttribute(name) !== value) put(el, name, value ?? null);
       hold(id, name, value ?? null, el);

@@ -40,6 +40,10 @@ const APP = `<!doctype html>
       <button data-marble-id="no" data-marble-value="no">No</button>
     </span>
   </main>
+  <ul data-marble-id="deals">
+    <li data-marble-id="d1" data-marble-part="deal { name: words; step: words, 'Next; or later'; current: yes/no; tab: notes | files, look }" data-step="Call" data-tab="notes">One</li>
+    <li data-marble-id="d2" data-marble-part="deal" data-step="Write" data-tab="notes">Two</li>
+  </ul>
   <article class="doc" data-marble-id="doc" data-active="intro">
     <button data-marble-id="to-intro" data-go="intro">Intro</button>
     <button data-marble-id="to-method" data-go="method">Method</button>
@@ -137,6 +141,27 @@ test('a view picked in one tab is saved but leaves the other tab where it is; ty
   await until(async () => /data-view="c"/.test(await file()), 'the second tab’s view to be saved');
   await caughtUp([a.page, b.page]);
   assert.equal(await attr(a.page, '.app', 'data-view'), 'b');
+  assert.deepEqual(real([...a.errors, ...b.errors]), []);
+});
+
+test('a value a part declares is a change whatever it is called, and only what it calls look is looking', async () => {
+  await host.reset();
+  const a = await tab();
+  const b = await tab();
+  const set = (page, id, name, value) => page.evaluate((o) => { marble.apply(o); marble.op(o, { immediate: true }); }, { type: 'setAttr', id, name, value });
+  for (const [id, name, value] of [['d1', 'data-step', 'Send the quote'], ['d2', 'data-step', 'Visit'], ['d1', 'data-current', '']]) {
+    await set(a.page, id, name, value);
+    await until(async () => (await attr(b.page, `[data-marble-id="${id}"]`, name)) === value, `${name} of ${id} in the other tab`);
+  }
+  for (const id of ['d1', 'd2']) await set(a.page, id, 'data-tab', 'files');
+  await until(async () => (await file()).match(/data-tab="files"/g)?.length === 2, 'the tabs to be saved');
+  await caughtUp([a.page, b.page]);
+  assert.equal(await attr(b.page, '[data-marble-id="d1"]', 'data-tab'), 'notes');
+  assert.equal(await attr(b.page, '[data-marble-id="d2"]', 'data-tab'), 'notes');
+  // A change is not held through a reload either.
+  await set(b.page, 'd1', 'data-step', 'Sign');
+  await a.page.reload();
+  await a.page.waitForFunction(() => window.marble?.looksWrapped && document.querySelector('[data-marble-id="d1"]').dataset.step === 'Sign');
   assert.deepEqual(real([...a.errors, ...b.errors]), []);
 });
 

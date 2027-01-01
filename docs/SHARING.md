@@ -60,6 +60,7 @@ A page says which is which, control by control:
 |---|---|---|
 | `data-marble-step`, `-expand`, `-choose` | looking | the control carries `data-marble-look="off"`: a choose that records an answer or a status |
 | `data-marble-toggle` | changing | the control carries `data-marble-look`: a "hide what's done" |
+| a value a part declares (`data-marble-part="deal { step: words }"`) | changing, whatever it is called | it is declared `look` |
 | an op the page's own script files | changing | it is filed with `marble.op(op, { look: true })`, as the Note files its open note |
 
 In a visitor's tab, `runtime/share.js` applies a look and never sends it, at
