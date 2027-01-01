@@ -51,6 +51,9 @@ struct RootView: View {
             } else if startScreen.hasPrefix("glance") {
                 // CI's pictures of the widgets and the Lock Screen.
                 GlanceGallery(lock: startScreen == "glance:lock")
+            } else if startScreen == "lab" {
+                // The translation lab: every case, photographed whole.
+                LabGallery()
             } else if startScreen.hasPrefix("dpml:") {
                 // CI's pictures of DPML 2 apps drawn natively (Patterns/).
                 DPMLGallery(screen: startScreen)

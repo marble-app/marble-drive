@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coast Weekend</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.place{padding:0;overflow:hidden}.place img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}.place>div{padding:14px}.tags{display:flex;gap:6px;margin-bottom:10px}.tags span{font-size:12px;border-radius:99px;background:var(--soft);padding:2px 9px}.acts{display:flex;gap:8px}.acts button{font-size:14px}.day{display:grid;grid-template-columns:86px 1fr;gap:4px 14px}.day b{font-weight:500}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Coast Weekend</h1>
+<p class="muted">Two nights, one car, whatever the tide allows.</p>
+<h2>Places we could go</h2>
+<div class="grid" data-marble-id="places">
+<article class="card place" data-marble-id="p1"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23cfdde4%22%2F%3E%3Ccircle%20cx%3D%22236%22%20cy%3D%2262%22%20r%3D%2226%22%20fill%3D%22%235f8195%22%2F%3E%3Cpath%20d%3D%22M0%20200V140l70-46%2062%2044%2058-62%20130%2088v36z%22%20fill%3D%22%235f8195%22%20opacity%3D%22.6%22%2F%3E%3C%2Fsvg%3E" alt="Seal Cove"><div><h3>Seal Cove</h3><p class="muted">Low tide at ten. Bring shoes that can get wet.</p><div class="tags"><span>Walk</span><span>Free</span></div><div class="acts"><button>Add to a day</button><button aria-label="Hide Seal Cove">Hide</button></div></div></article>
+<article class="card place" data-marble-id="p2"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23eadcc9%22%2F%3E%3Ccircle%20cx%3D%22236%22%20cy%3D%2262%22%20r%3D%2226%22%20fill%3D%22%23a9764a%22%2F%3E%3Cpath%20d%3D%22M0%20200V140l70-46%2062%2044%2058-62%20130%2088v36z%22%20fill%3D%22%23a9764a%22%20opacity%3D%22.6%22%2F%3E%3C%2Fsvg%3E" alt="The Old Cannery"><div><h3>The Old Cannery</h3><p class="muted">Lunch upstairs, and the boats come in at two.</p><div class="tags"><span>Food</span><span>Indoors</span></div><div class="acts"><button>Add to a day</button><button aria-label="Hide The Old Cannery">Hide</button></div></div></article>
+<article class="card place" data-marble-id="p3"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23d9e2cf%22%2F%3E%3Ccircle%20cx%3D%22236%22%20cy%3D%2262%22%20r%3D%2226%22%20fill%3D%22%236d8a58%22%2F%3E%3Cpath%20d%3D%22M0%20200V140l70-46%2062%2044%2058-62%20130%2088v36z%22%20fill%3D%22%236d8a58%22%20opacity%3D%22.6%22%2F%3E%3C%2Fsvg%3E" alt="Lighthouse Road"><div><h3>Lighthouse Road</h3><p class="muted">Four miles out and back with a bench halfway.</p><div class="tags"><span>Walk</span><span>Dogs</span></div><div class="acts"><button>Add to a day</button><button aria-label="Hide Lighthouse Road">Hide</button></div></div></article>
+</div>
+<h2>Saturday</h2>
+<marble-alt data-marble-id="alt"><div data-marble-id="plan-a"><div class="day"><b>9:00</b><span>Leave after breakfast</span><b>10:10</b><span>Seal Cove at low tide</span><b>1:00</b><span>Lunch at the Old Cannery</span><b>4:30</b><span>Check in, feet up</span></div></div></marble-alt>
+<h2>What to bring</h2>
+<ul><li>Wet shoes and dry socks</li><li>The big flask</li><li>Tide table, <a href="/a/Tide%20Table">the one in the drive</a></li></ul>
+</main>
+</body>
+</html>

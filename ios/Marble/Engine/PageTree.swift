@@ -15,6 +15,15 @@ struct PageTree: Decodable {
     let canRedo: Bool?
     let nodes: [PageNode]
     let truncated: Bool?
+    /// The page's named parts, when it has enough of them to want a list.
+    let contents: [PageJump]?
+}
+
+/// A place on the page to go to: a section's name and its key.
+struct PageJump: Decodable, Identifiable {
+    let t: String
+    let key: String
+    var id: String { key }
 }
 
 struct PageTokens: Decodable, Equatable {
@@ -31,7 +40,7 @@ struct PageTokens: Decodable, Equatable {
 final class PageNode: Decodable, Identifiable {
     /// text, section, group, list, cards, board, choose, button, check,
     /// toggle, field, menu, slider, img, island, table, details, bar, rule,
-    /// flow, tools, lanes, matrix, meter, plane, dpml
+    /// flow, tools, lanes, matrix, meter, plane, dpml, line, chips, stats
     let k: String
     let key: String
     var id: String { key }
@@ -61,6 +70,17 @@ final class PageNode: Decodable, Identifiable {
     let adder: String?
     let ordered: Bool?
     let edge: String?
+    /// A group the page draws no box around.
+    let plain: Bool?
+    /// The next of several alike that stand open: a hairline goes before it.
+    let apart: Bool?
+    /// The page lets this whole part be taken out.
+    let removable: Bool?
+    /// What the page sets at the far end of a section's heading: a count, a
+    /// button, a switch.
+    let side: [PageNode]?
+    /// A line (k "line"): its last part stands at the far end.
+    let far: Bool?
 
     // controls
     let opts: [PageOption]?
@@ -97,6 +117,14 @@ final class PageNode: Decodable, Identifiable {
     let ar: Double?
     let iw: Double?
     let ih: Double?
+    /// The picture a button wears.
+    let img: PageImage?
+    /// An island the app shows as the page's own live drawing on purpose (a
+    /// month, a crossword): a tap on it is a tap on the page, `said` is every
+    /// word in it, and `holds` the controls it has.
+    let live: Bool?
+    let said: String?
+    let holds: [String]?
 
     // tables and disclosures
     let head: [String]?
@@ -414,10 +442,35 @@ struct PageItem: Decodable, Identifiable {
     let check: PageNode?
     let titleEdit: String?
     let titleRaw: String?
+    let titlePh: String?
+    /// The line under the name, where the page lets it be written in.
+    let subEdit: String?
+    let subRaw: String?
+    let subPh: String?
     let removable: Bool?
     let press: Bool?
     let tint: String?
     let c: [PageNode]?
+    /// What a row can do besides open, when that is all it holds more.
+    let acts: [PageAct]?
+    /// The page's own button that takes this out.
+    let rm: String?
+    /// The element to take out, where it is not the one a press lands on.
+    let rk: String?
+    // a chip's
+    let href: String?
+    let on: Bool?
+
+    var canRemove: Bool { removable == true || rm != nil }
+}
+
+/// A button a row carries.
+struct PageAct: Decodable, Identifiable {
+    let key: String
+    let t: String
+    let href: String?
+    let run: Bool?
+    var id: String { key }
 }
 
 /// One line of a writing surface, or an island in it (a stamp, a panel, a
@@ -475,6 +528,8 @@ struct FlowAnswer: Decodable {
 }
 
 struct PageImage: Decodable {
+    /// The page's own picture, photographed when its file can't be read here.
+    let key: String?
     let src: String
     let ar: Double?
 }
@@ -498,6 +553,8 @@ struct PageCell: Decodable, Identifiable {
     let key: String
     let edit: String?
     let raw: String?
+    /// The controls set in the cell.
+    let c: [PageNode]?
     var id: String { key }
 }
 

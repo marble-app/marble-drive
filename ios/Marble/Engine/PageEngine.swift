@@ -278,17 +278,57 @@ final class PageEngine {
 
     /// A picture of a part the app cannot draw natively (a chart, a canvas,
     /// a drawing), taken from the live page.
+    ///
+    /// Each picture scrolls the page to its part, so they are taken one after
+    /// another.
     func shot(of key: String) async -> UIImage? {
         if let cached = islandShots[key] { return cached }
-        guard let frame = await act(key, "frame") as? [String: Any],
-              let x = frame["x"] as? Double, let y = frame["y"] as? Double,
-              let w = frame["w"] as? Double, let h = frame["h"] as? Double, w > 1, h > 1 else { return nil }
-        let configuration = WKSnapshotConfiguration()
-        configuration.rect = CGRect(x: x, y: y, width: w, height: min(h, webView.bounds.height - y))
-        configuration.afterScreenUpdates = true
-        guard let image = try? await webView.takeSnapshot(configuration: configuration) else { return nil }
-        islandShots[key] = image
-        return image
+        let before = shooting
+        let mine = Task { @MainActor () -> UIImage? in
+            _ = await before?.value
+            if let cached = self.islandShots[key] { return cached }
+            guard !Task.isCancelled, let image = await self.photograph(key) else { return nil }
+            self.islandShots[key] = image
+            return image
+        }
+        shooting = mine
+        return await mine.value
+    }
+
+    @ObservationIgnored private var shooting: Task<UIImage?, Never>?
+    /// Every picture asked for so far is in.
+    func shotsTaken() async { _ = await shooting?.value }
+
+    /// A part taller than the view is photographed in pieces and put
+    /// together, down to a length no one scrolls a picture past.
+    private func photograph(_ key: String) async -> UIImage? {
+        let longest: CGFloat = 3200
+        var pieces: [(UIImage, CGFloat)] = []
+        var size = CGSize.zero
+        var top: CGFloat = 0
+        repeat {
+            guard let frame = await act(key, "frame", Double(top)) as? [String: Any],
+                  let x = frame["x"] as? Double, let y = frame["y"] as? Double,
+                  let w = frame["w"] as? Double, let h = frame["h"] as? Double, w > 1, h > 1 else { break }
+            size = CGSize(width: w, height: Swift.min(CGFloat(h), longest))
+            let from = CGFloat(y) + top
+            let tall = Swift.min(size.height - top, webView.bounds.height - from)
+            guard from > -1, tall > 1 else { break }
+            let configuration = WKSnapshotConfiguration()
+            configuration.rect = CGRect(x: CGFloat(x), y: Swift.max(0, from), width: size.width, height: tall)
+            configuration.afterScreenUpdates = true
+            guard let image = try? await webView.takeSnapshot(configuration: configuration) else { break }
+            pieces.append((image, top))
+            top += tall
+        } while top < size.height - 1 && pieces.count < 8
+        guard let first = pieces.first else { return nil }
+        if pieces.count == 1 { return first.0 }
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = false
+        format.scale = first.0.scale
+        return UIGraphicsImageRenderer(size: CGSize(width: size.width, height: top), format: format).image { _ in
+            for (image, at) in pieces { image.draw(at: CGPoint(x: 0, y: at)) }
+        }
     }
 
     /// Where a link in the page should go: another document opens natively,

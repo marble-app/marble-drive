@@ -29,7 +29,7 @@ fi
 if [ "${1:-}" = hello ]; then
   for m in $MACS; do echo "$m: $(on "$m" hello 2>&1 | tail -1)"; done; exit 0
 fi
-for s in "$@"; do case "$s" in build|test|flow|shots|release) ;; *) echo "The steps are build, test, flow, shots and release."; exit 2 ;; esac; done
+for s in "$@"; do case "$s" in build|test|flow|shots|lab|release) ;; *) echo "The steps are build, test, flow, shots, lab and release."; exit 2 ;; esac; done
 
 mac=""
 for m in $MACS; do
@@ -37,7 +37,9 @@ for m in $MACS; do
 done
 [ -n "$mac" ] || { echo "No Mac answered."; exit 3; }
 name="$(basename "$PWD" | tr -c 'A-Za-z0-9_\n-' '-')"
-git ls-files -z -co --exclude-standard ios | while IFS= read -r -d '' f; do [ ! -e "$f" ] || printf '%s\0' "$f"; done \
+# lab/private holds pages of your own for the lab: ignored by git, so they go
+# to your Mac and nowhere else.
+{ git ls-files -z -co --exclude-standard ios; [ ! -d ios/lab/private ] || find ios/lab/private -name '*.html' -print0; } | while IFS= read -r -d '' f; do [ ! -e "$f" ] || printf '%s\0' "$f"; done \
   | tar -czf - --null -T - | on "$mac" send "$name" || { echo "The code did not reach the Mac."; exit 3; }
 on "$mac" check "$name" "$@"; r=$?
 [ $r -ne 4 ] || exit 4

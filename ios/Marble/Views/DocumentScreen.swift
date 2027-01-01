@@ -30,6 +30,8 @@ struct DocumentScreen: View {
     /// A long title is set as the page's heading; the bar takes it over
     /// once that heading has scrolled under it, so it is never said twice.
     @State private var headingGone = false
+    /// The part of the page picked from its contents, until the page is there.
+    @State private var jump: String?
 
     /// A Library or a page of papers, which the app draws from the document
     /// itself; its web page runs only when it is asked for.
@@ -162,7 +164,7 @@ struct DocumentScreen: View {
         } else if let tree = engine.tree, let notes = tree.nodes.first, notes.k == "notes" {
             NotesApp(node: notes, engine: engine, openInPage: showInPage)
         } else if let tree = engine.tree {
-            NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, openInPage: showInPage)
+            NativePage(tree: tree, engine: engine, heading: longTitle ? title : nil, jump: $jump, openInPage: showInPage)
                 .background(theme.paper.ignoresSafeArea())
                 .refreshable { engine.reload() }
         } else if case .failed(let why) = engine.phase {
@@ -182,6 +184,14 @@ struct DocumentScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
+            if mode == .native, shelf == nil, let contents = engine?.tree?.contents, !contents.isEmpty {
+                Menu {
+                    ForEach(contents) { place in Button(place.t) { jump = place.key } }
+                } label: {
+                    Image(systemName: "list.bullet")
+                }
+                .accessibilityLabel("Contents")
+            }
             Button {
                 mode == .native ? showInPage(nil) : showNative()
             } label: {

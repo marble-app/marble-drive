@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saturday Shop</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.top{display:flex;align-items:baseline;justify-content:space-between}ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card)}li{display:flex;gap:12px;align-items:center;padding:10px 14px}li+li{border-top:1px solid var(--line)}.n{flex:1;display:flex;flex-direction:column}.n b{font-weight:500}.tick{width:22px;height:22px;padding:0;border-radius:50%}.tick[aria-pressed=true]{background:var(--accent)}.p{font-variant-numeric:tabular-nums}.x{border:0;background:none;padding:4px 8px;color:var(--muted)}@media(min-width:900px){.aisles{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Saturday Shop</h1>
+<p class="muted">For six people on Saturday evening. The oven is free from four.</p>
+<div class="aisles">
+<section data-marble-id="veg"><div class="top"><h2>Vegetables</h2><span class="muted small">1 of 3</span></div><ul data-marble-sortable><li data-marble-id="veg-0" data-marble-removable><button class="tick" aria-pressed="true" aria-label="Untick Fennel"></button><div class="n"><b contenteditable="true" data-marble-id="veg-0n" data-marble-editable="write">Fennel</b><span class="muted small">two, with the tops on</span></div><span class="p">$4.50</span><button class="x" aria-label="Remove Fennel">×</button></li><li data-marble-id="veg-1" data-marble-removable><button class="tick" aria-pressed="false" aria-label="Tick Leeks"></button><div class="n"><b contenteditable="true" data-marble-id="veg-1n" data-marble-editable="write">Leeks</b></div><span class="p">$3.20</span><button class="x" aria-label="Remove Leeks">×</button></li><li data-marble-id="veg-2" data-marble-removable><button class="tick" aria-pressed="false" aria-label="Tick New potatoes"></button><div class="n"><b contenteditable="true" data-marble-id="veg-2n" data-marble-editable="write">New potatoes</b><span class="muted small">small ones, about a kilo</span></div><span class="p">$5.00</span><button class="x" aria-label="Remove New potatoes">×</button></li></ul></section>
+<section data-marble-id="cold"><div class="top"><h2>From the fridge</h2><span class="muted small">1 of 2</span></div><ul data-marble-sortable><li data-marble-id="cold-0" data-marble-removable><button class="tick" aria-pressed="false" aria-label="Tick Crème fraîche"></button><div class="n"><b contenteditable="true" data-marble-id="cold-0n" data-marble-editable="write">Crème fraîche</b></div><span class="p">$3.80</span><button class="x" aria-label="Remove Crème fraîche">×</button></li><li data-marble-id="cold-1" data-marble-removable><button class="tick" aria-pressed="true" aria-label="Untick Butter"></button><div class="n"><b contenteditable="true" data-marble-id="cold-1n" data-marble-editable="write">Butter</b><span class="muted small">unsalted</span></div><span class="p">$4.10</span><button class="x" aria-label="Remove Butter">×</button></li></ul></section>
+<section data-marble-id="dry"><div class="top"><h2>Cupboard</h2><span class="muted small">0 of 2</span></div><ul data-marble-sortable><li data-marble-id="dry-0" data-marble-removable><button class="tick" aria-pressed="false" aria-label="Tick Mustard"></button><div class="n"><b contenteditable="true" data-marble-id="dry-0n" data-marble-editable="write">Mustard</b><span class="muted small">the grainy kind</span></div><span class="p">$3.60</span><button class="x" aria-label="Remove Mustard">×</button></li><li data-marble-id="dry-1" data-marble-removable><button class="tick" aria-pressed="false" aria-label="Tick Capers"></button><div class="n"><b contenteditable="true" data-marble-id="dry-1n" data-marble-editable="write">Capers</b></div><span class="p">$2.90</span><button class="x" aria-label="Remove Capers">×</button></li></ul></section>
+</div>
+<p><button data-marble-add="veg">Add something</button></p>
+</main>
+<script>
+addEventListener('click', (e) => { const b = e.target.closest('[aria-pressed]'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); });
+</script>
+</body>
+</html>

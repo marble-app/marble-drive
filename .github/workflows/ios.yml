@@ -2,9 +2,11 @@ name: iOS app
 
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    # The lab's own pages and marks have a workflow of their own (ios-lab.yml).
+    paths: ['ios/**', '!ios/lab/**', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    # The lab's own pages and marks have a workflow of their own (ios-lab.yml).
+    paths: ['ios/**', '!ios/lab/**', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       screens:
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - name: Choose Xcode

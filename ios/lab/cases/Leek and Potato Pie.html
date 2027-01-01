@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leek and Potato Pie</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:32px}@media(max-width:760px){.two{display:block}}.serv{display:flex;align-items:center;gap:12px;margin:16px 0}.serv input{flex:1;max-width:240px}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}dt{color:var(--muted)}dd{margin:0}ol li{margin-bottom:10px}details{border-top:1px solid var(--line);padding:12px 0}summary{font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Leek and Potato Pie</h1>
+<p class="muted">From the back of the flour packet, with more leeks.</p>
+<dl data-marble-id="facts"><dt>Time</dt><dd>1 hour 20 minutes</dd><dt>Oven</dt><dd>190 °C</dd><dt>Keeps</dt><dd>Three days, cold</dd></dl>
+<div class="serv"><label for="s">Serves</label><input id="s" type="range" min="2" max="10" step="1" value="6"><output>6</output></div>
+<div class="two"><div><h2>You need</h2><ul data-marble-id="need"><li>4 leeks, sliced thin</li><li>800 g potatoes</li><li>200 ml crème fraîche</li><li>1 tbsp grainy mustard</li><li>Pastry, a whole block</li></ul></div>
+<div><h2>What to do</h2><ol data-marble-id="steps"><li>Cook the leeks slowly in butter for <b>fifteen minutes</b>, lid on, until they give up.</li><li>Boil the potatoes in slices, just to the point of a knife going in.</li><li>Stir in the crème fraîche and mustard. Taste it now; it needs more salt than seems right.</li><li>Roll the pastry, fill, lid, two cuts in the top. Forty minutes in the oven.</li></ol></div></div>
+<details data-marble-id="d1" open><summary>If there is no pastry</summary><p>Mash half the potatoes and use that as the lid. Run a fork over it so it browns.</p></details>
+<details data-marble-id="d2"><summary>What went wrong last time</summary><p>Too wet. Drain the leeks and let the filling go cold before the pastry goes on.</p></details>
+</main>
+<script>
+const s = document.querySelector('#s'); s.addEventListener('input', () => { s.nextElementSibling.textContent = s.value; });
+</script>
+</body>
+</html>
