@@ -40,7 +40,7 @@ for (const d of done) {
   // Words the screen ended early: an ellipsis the page doesn't have, or a word
   // broken with a hyphen because its column was too thin for it.
   const page = clean(flat.face.map((f) => f.t).join(' ')).toLowerCase();
-  const dots = pic.lines.filter((l) => (/(…|\.\.\.?)$/.test(l.t) && !page.includes(l.t.toLowerCase())) || (/\p{L}-$/u.test(l.t) && !page.includes(l.t.toLowerCase().split(/\s/).at(-1)))).map((l) => l.t.slice(0, 70));
+  const dots = pic.lines.filter((l) => (/\p{L}.*(…|\.\.\.?)$/u.test(l.t) && !page.includes(l.t.toLowerCase())) || (/\p{L}-$/u.test(l.t) && !page.includes(l.t.toLowerCase().split(/\s/).at(-1)))).map((l) => l.t.slice(0, 70));
   out.push({ name: d.name, scheme: d.scheme, v: (want ? hit / want : 1) * (1 - Math.min(0.3, (3 * dots.length) / Math.max(12, pic.lines.length))), lost: [...new Set(lost)], cut: dots, height: d.height, wide: d.wide, read: d.read, draw: d.draw });
 }
 out.sort((a, b) => a.v - b.v);
