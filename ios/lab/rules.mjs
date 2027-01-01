@@ -102,7 +102,11 @@ export const RULES = [
     run: ({ seen, flat }) => {
       // Lines side by side on the page are one band; inside one, either order is right.
       const at = new Map();
-      [...seen.words].sort((a, b) => a.y - b.y).forEach((w) => { const t = clean(w.t).toLowerCase(); if (t.length > 3 && !at.has(t)) at.set(t, w.y); });
+      // Only words said once say where they are ("Move up" is on every row).
+      const times = new Map();
+      const count = (t) => times.set(t, (times.get(t) ?? 0) + 1);
+      seen.words.forEach((w) => { const t = clean(w.t).toLowerCase(); count(t); if (t.length > 3) at.set(t, w.y); });
+      for (const [t, n] of times) if (n > 1) at.delete(t);
       const seq = flat.face.map((f) => at.get(f.t.toLowerCase())).filter((y) => y !== undefined).map((y) => Math.round(y / 60));
       if (seq.length < 4) return { v: 1, misses: [] };
       return { v: share(lis(seq), seq.length), misses: [] };
