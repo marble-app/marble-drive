@@ -149,7 +149,7 @@ async function claimHost(dir) {
   return { held: null, release: null, why: 'could not take host.lock' };
 }
 
-export async function createAgents({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass = null, providers, log = console, usage = null, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null, pageRuntimes = {} }) {
+export async function createAgents({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass = null, providers, log = console, usage = null, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null, pageRuntimes = {}, whereNow = undefined }) {
   const dir = path.join(store.marbleDir, 'agents');
   const lock = await claimHost(dir);
   if (!lock.release) {
@@ -159,14 +159,14 @@ export async function createAgents({ config, store, oplog = null, snapshot = nul
     throw Object.assign(new Error(why), { code: 'EAGENTSHELD' });
   }
   try {
-    return await boot({ config, store, oplog, snapshot, writeOps, createDocument, putDocument, moveDocument, freePath, origin, browserPass, providers, log, dir, lock, usage, usageHistory, sandbox, restore, onLook, forgetWriter, awake, progress, streams, onActivity, drawSummary, taps, pageRuntimes });
+    return await boot({ config, store, oplog, snapshot, writeOps, createDocument, putDocument, moveDocument, freePath, origin, browserPass, providers, log, dir, lock, usage, usageHistory, sandbox, restore, onLook, forgetWriter, awake, progress, streams, onActivity, drawSummary, taps, pageRuntimes, whereNow });
   } catch (err) {
     await lock.release();
     throw err;
   }
 }
 
-async function boot({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass, providers, log, dir, lock, usage, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null, pageRuntimes = {} }) {
+async function boot({ config, store, oplog = null, snapshot = null, writeOps, createDocument, putDocument = null, moveDocument = null, freePath = null, origin, browserPass, providers, log, dir, lock, usage, usageHistory = null, sandbox = null, restore = null, onLook = null, forgetWriter = null, awake, progress, streams = null, onActivity = null, drawSummary = null, taps = null, pageRuntimes = {}, whereNow = undefined }) {
   const agentStore = createAgentStore({ dir, defaultProvider: config.agentProvider, log });
   await agentStore.ready();
   // The pictures answers found, which are the only ones a chat loads.
@@ -268,6 +268,7 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     browserPath: BROWSER,
     browserPass,
     readDocument: (docPath) => store.read(docPath),
+    whereNow,
     // A restore point before every turn, of the document as the turn found it:
     // ops writes are paced (server/store/fs-store.js), so this is what keeps
     // an undo's "back to where it started" (turn.origins) restorable.

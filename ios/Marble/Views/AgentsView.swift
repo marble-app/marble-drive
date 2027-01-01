@@ -457,7 +457,7 @@ struct WorkPlace: View {
     /// page's own name when it is the drive's.
     static func words(_ path: String?) -> String {
         guard let path, !path.isEmpty else { return "Drive" }
-        if DriveColors.system.contains(path) { return path == "drive" ? "Drive" : path }
+        if DriveColors.isSystem(path) { return DriveColors.ownName(path) == "drive" ? "Drive" : DriveColors.ownName(path) }
         let parts = path.split(separator: "/").map { $0.replacingOccurrences(of: ".mrbl", with: "") }
         return parts.suffix(2).joined(separator: " › ")
     }

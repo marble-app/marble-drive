@@ -18,6 +18,7 @@
 
 const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
+const { ownName } = require('./own-pages');
 
 const ALIVE_MS = 4 * 60_000;
 const IDLE_MS = 10 * 60_000;
@@ -208,7 +209,7 @@ class AgentWatch extends EventEmitter {
     let working = 0;
     for (const c of this.convs.values()) {
       if (c.archived) continue;
-      if ((c.file && open.has(c.file)) || (c.target && open.has(c.target) && c.target !== this.homeDoc?.())) continue;
+      if ((c.file && open.has(c.file)) || (c.target && open.has(c.target) && ownName(c.target) !== ownName(this.homeDoc?.()))) continue;
       if (this.asking(c)) waiting += 1;
       else if (c.running || c.queued) working += 1;
     }
@@ -220,7 +221,7 @@ class AgentWatch extends EventEmitter {
     let n = 0;
     for (const c of this.convs.values()) {
       if (c.archived || !this.asking(c)) continue;
-      if ((c.file && open.has(c.file)) || (c.target && open.has(c.target) && c.target !== this.homeDoc?.())) continue;
+      if ((c.file && open.has(c.file)) || (c.target && open.has(c.target) && ownName(c.target) !== ownName(this.homeDoc?.()))) continue;
       n += 1;
     }
     return n;

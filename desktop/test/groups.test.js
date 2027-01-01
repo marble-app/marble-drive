@@ -34,6 +34,10 @@ test('a tab’s group is its folder two levels down, in the colour the Drive giv
   assert.equal(groupOf('Chats/Weekly Todos Review', { about: 'Acme/Orchard/Season Plan Comparison', home: 'Chat' }).name, 'Orchard');
   assert.equal(groupOf('Chats/Protein in a steak', { about: 'Chat', home: 'Chat' }).name, 'Chats');
   assert.equal(groupOf('Chats/Protein in a steak', {}).name, 'Chats');
+  // The drive's own pages sorted into folders are still the drive's own.
+  assert.equal(groupOf('Apps/Agents', {}).name, 'This drive');
+  assert.equal(groupOf('System/Design System', { work }).name, 'This drive');
+  assert.equal(groupOf('Chats/Protein in a steak', { about: 'Apps/Chat', home: 'Chat' }).name, 'Chats');
   // Each group's tabs together, where its first tab stands.
   const tabs = ['a/x/1', 'b/y/1', 'a/x/2', 'c/z/1', 'b/y/2'];
   assert.deepEqual(grouped(tabs, (t) => t.split('/').slice(0, 2).join('/')), ['a/x/1', 'a/x/2', 'b/y/1', 'b/y/2', 'c/z/1']);

@@ -115,6 +115,15 @@ enum DriveColors {
     /// Pages that are the drive itself, not work in a folder.
     static let system: Set<String> = ["drive", "Agents", "Chat", "Board", "Console", "Design System", "Design Don'ts", "Projects"]
 
+    /// Whether a page is one of those: at the drive's top, or in the Apps or
+    /// System folder there once they are sorted (server/own-pages.js).
+    static func isSystem(_ path: String) -> Bool { system.contains(ownName(path)) }
+
+    static func ownName(_ path: String) -> String {
+        for folder in ["Apps/", "System/"] where path.hasPrefix(folder) { return String(path.dropFirst(folder.count)) }
+        return path
+    }
+
     /// A folder's colour: its tint, its realm's, or grey.
     @MainActor
     static func folder(_ path: String) -> Color {
@@ -127,7 +136,7 @@ enum DriveColors {
     /// the drive's blue otherwise.
     @MainActor
     static func accent(for path: String?) -> Color {
-        guard let path, !path.isEmpty, !system.contains(path) else { return docInk }
+        guard let path, !path.isEmpty, !isSystem(path) else { return docInk }
         if let hex = DriveTints.shared.tint(for: path), let ui = UIColor(css: hex) { return lifted(ui) }
         if let realm = realm(path) { return realm }
         return docInk
@@ -136,7 +145,7 @@ enum DriveColors {
     /// Whether a place has a colour of its own (a tint or a realm).
     @MainActor
     static func hasColour(_ path: String?) -> Bool {
-        guard let path, !path.isEmpty, !system.contains(path) else { return false }
+        guard let path, !path.isEmpty, !isSystem(path) else { return false }
         return DriveTints.shared.tint(for: path) != nil || realm(path) != nil
     }
 

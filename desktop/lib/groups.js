@@ -26,6 +26,8 @@ const REALMS = {
 
 const DEPTH = 2;
 
+const { ownName } = require('./own-pages');
+
 /** The colour a folder wears on the Drive, or null for none. */
 function colorOf(folder, { tints = [], realms = {}, dark = false } = {}) {
   if (!folder) return null;
@@ -47,10 +49,10 @@ function colorOf(folder, { tints = [], realms = {}, dark = false } = {}) {
 function groupOf(doc, { about = null, home = null, local = null, work = null, ...look } = {}) {
   if (local) return { key: '~app', name: 'Marble', color: null };
   if (!doc) return { key: '~out', name: 'Elsewhere', color: null };
-  let path = doc;
+  let path = ownName(doc);
   if (doc.startsWith('Chats/')) {
-    if (!about || about === home || about.startsWith('Chats/')) return { key: 'Chats', name: 'Chats', color: null };
-    path = about;
+    if (!about || ownName(about) === ownName(home) || about.startsWith('Chats/')) return { key: 'Chats', name: 'Chats', color: null };
+    path = ownName(about);
   }
   // Work kept in a folder of its own counts its levels from inside it, or
   // every project would be one group under that folder's name.

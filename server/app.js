@@ -3206,6 +3206,8 @@ export async function createDrive(config, { log = console, agentProviders = null
       // back, and to name and file the app it made.
       putDocument: (docPath, source, options) => putDocument(docPath, source, options),
       moveDocument: (from, to) => moveDocument(from, to),
+      // Where a document is now, for words aimed at where it was.
+      whereNow: async (docPath) => ((await store.has(docPath)) ? docPath : (await moves.resolve(docPath, (p) => store.has(p))) ?? docPath),
       freePath: (wanted) => freePath(wanted),
       // What a page needs inside it when the iPhone app draws it (server/agent/phone-page.js).
       pageRuntimes: { records: RUNTIME['marble-records.js'], kit: RUNTIME['page-kit.js'] },

@@ -33,7 +33,7 @@ struct DriveHomeView: View {
                 Section {
                     ForEach(session.working) { conversation in
                         Button {
-                            if let target = conversation.target, !DriveColors.system.contains(target) { openRoute(.document(target)) } else { openRoute(.conversation(conversation.id)) }
+                            if let target = conversation.target, !DriveColors.isSystem(target) { openRoute(.document(target)) } else { openRoute(.conversation(conversation.id)) }
                         } label: {
                             WorkingRow(conversation: conversation)
                         }

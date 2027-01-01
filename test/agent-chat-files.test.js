@@ -260,6 +260,19 @@ test('a chat follows the page it is about, and is not news for having moved', as
   await api('POST', '/drive/move', { from: 'Drive/garden', to: 'garden' });
 });
 
+test('words sent to a page by the name it had are about the page where it is now', async () => {
+  await api('POST', '/drive/move', { from: 'garden', to: 'Apps/garden' });
+  const id = await start();
+  // A phone, or a tab left open, that has not heard of the move.
+  await ended(id, await send(id, 'script:hello still the garden', 'garden', { viewing: 'garden' }));
+  assert.equal((await meta(id)).target, 'Apps/garden');
+  // A name nothing ever had stays what was said.
+  const other = await start();
+  await ended(other, await send(other, 'script:hello nowhere', 'never-there'));
+  assert.equal((await meta(other)).target, 'never-there');
+  await api('POST', '/drive/move', { from: 'Apps/garden', to: 'garden' });
+});
+
 test('two chats begun with the same words at once get a file each', async () => {
   const [a, b] = [await start(), await start()];
   const [ta, tb] = await Promise.all([send(a, 'script:hello same words'), send(b, 'script:hello same words')]);
