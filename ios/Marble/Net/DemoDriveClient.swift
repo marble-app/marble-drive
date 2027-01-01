@@ -248,6 +248,7 @@ final class DemoDriveClient: DriveClient {
     func imageData(_ url: String) async throws -> Data { throw DriveError.status(404, "") }
 
     func workspace() async throws -> String? { nil }
+    func workFolder() async throws -> String? { nil }
 
     /// The sample drive's folders wear colours, as a drive's do once someone
     /// picks them from the Drive page's row menu.

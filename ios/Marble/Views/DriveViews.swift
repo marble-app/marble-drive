@@ -125,7 +125,10 @@ struct DriveHomeView: View {
 
     private func load() async {
         async let lists: Void = session.refresh()
-        if let tree = try? await session.client?.tree(folder: "") { root = tree }
+        // Work kept in a folder of its own is what the Drive shows; the apps and
+        // system pages beside it are not the person's files.
+        let work = (try? await session.client?.workFolder()) ?? ""
+        if let tree = try? await session.client?.tree(folder: work) { root = tree }
         await lists
         // The page opened last is the one most likely opened next: start it
         // now, so it is drawn by the time its card has finished opening.

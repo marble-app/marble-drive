@@ -884,7 +884,7 @@ export async function createDrive(config, { log = console, agentProviders = null
     // After agent-run.js, which wires the page's morning run.
     if (/<meta\s+name="marble-projects"/i.test(source)) {
       tags += `\n<link rel="stylesheet" href="${runtimeUrl('projects.css')}" data-marble-transient>`;
-      tags += `\n<script src="${runtimeUrl('projects.js')}" data-marble-transient></script>`;
+      tags += `\n<script src="${runtimeUrl('projects.js')}"${settingsNow.workspace ? ` data-workspace="${escapeHtml(settingsNow.workspace)}"` : ''} data-marble-transient></script>`;
     }
     // After the callout, whose handle both tools hand their ids to, and after
     // agent-ui.js, whose tray is the only place these tools are reachable from

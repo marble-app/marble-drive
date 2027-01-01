@@ -242,6 +242,11 @@ final class LiveDriveClient: DriveClient, ReadingDrive {
         return try await get("/agent/workspace", as: Where.self).path
     }
 
+    func workFolder() async throws -> String? {
+        struct Settings: Decodable { let workspace: String? }
+        return try await get("/drive/settings", as: Settings.self).workspace
+    }
+
     /// The folder colours, off the Drive page as the drive serves it: its
     /// hidden `#folder-tints` list. (`/drive/file` refuses a document, so
     /// the source cannot be read raw.) The read says it is not a visit, so

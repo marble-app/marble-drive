@@ -25,6 +25,9 @@
 // its document is in (the deepest wins), else the one whose code it ran in.
 
 (() => {
+  // The folder the person's work is in, when it has one of its own
+  // (server/drive-settings.js `workspace`): a guess at a project starts there.
+  const WORK = document.currentScript?.dataset.workspace ?? '';
   const mount = document.querySelector('main[data-projects]');
   if (!mount || window.marbleProjects) return;
 
@@ -315,10 +318,13 @@
       if (!groups.has(key)) groups.set(key, { key, ...make(), chats: [] });
       groups.get(key).chats.push(chat);
     };
+    // A path as the person's work has it: read from inside the folder that
+    // holds it, and written back with that folder in front.
+    const inWork = (path) => (WORK && path.startsWith(`${WORK}/`) ? path.slice(WORK.length + 1) : path);
     // Subfolders of a top folder that has several busy ones are each their own.
     const sub = new Map();
     for (const chat of T.unfiled) {
-      const parts = (chat.target ?? '').split('/');
+      const parts = inWork(chat.target ?? '').split('/');
       if (parts.length > 2) sub.set(`${parts[0]}/${parts[1]}`, (sub.get(`${parts[0]}/${parts[1]}`) ?? 0) + 1);
     }
     const splitTops = new Set();
@@ -328,13 +334,17 @@
     const names = new Map(S.checkouts.map((c) => [c.id, c.name]));
     for (const chat of T.unfiled) {
       const target = chat.target ?? '';
-      const parts = target.split('/');
+      const parts = inWork(target).split('/');
+      const full = (path) => (inWork(target) === target ? path : `${WORK}/${path}`);
       if (target && !SYSTEM_DOCS.has(target)) {
-        if (parts.length === 1) add(`doc:${target}`, () => ({ name: target, members: [{ kind: 'doc', path: target }], where: target }), chat);
+        if (parts.length === 1) add(`doc:${target}`, () => ({ name: parts[0], members: [{ kind: 'doc', path: target }], where: target }), chat);
         else if (splitTops.has(parts[0]) && parts.length > 2) {
-          const path = `${parts[0]}/${parts[1]}`;
+          const path = full(`${parts[0]}/${parts[1]}`);
           add(`folder:${path}`, () => ({ name: parts[1], members: [{ kind: 'folder', path }], where: path }), chat);
-        } else add(`folder:${parts[0]}`, () => ({ name: parts[0], members: [{ kind: 'folder', path: parts[0] }], where: parts[0] }), chat);
+        } else {
+          const path = full(parts[0]);
+          add(`folder:${path}`, () => ({ name: parts[0], members: [{ kind: 'folder', path }], where: path }), chat);
+        }
       } else if (chat.project && chat.project !== 'drive' && names.has(chat.project)) {
         add(`code:${chat.project}`, () => ({ name: names.get(chat.project), members: [{ kind: 'code', runsIn: chat.project }], where: `Code in ${names.get(chat.project)}` }), chat);
       }

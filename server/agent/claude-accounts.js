@@ -94,6 +94,29 @@ export function listClaudeAccounts(entries, { exists = fs.existsSync, personalLa
   return [personal, ...byDir.values()];
 }
 
+/** The entries after a move. `at(path)` is where a path went, or null when it
+ *  did not move. A login goes by the folder a chat's document is in, so a rule
+ *  left on the old name would quietly run that folder's work on Personal.
+ *  Returns null when no rule named what moved. */
+export function followAccounts(entries, at) {
+  if (!Array.isArray(entries)) return null;
+  let changed = false;
+  const to = (folder) => {
+    const next = typeof folder === 'string' ? at(trimFolder(folder)) : null;
+    if (next) changed = true;
+    return next ?? folder;
+  };
+  const next = entries.map((entry) => {
+    if (!entry || typeof entry !== 'object') return entry;
+    return {
+      ...entry,
+      ...(entry.folder === undefined ? {} : { folder: to(entry.folder) }),
+      ...(Array.isArray(entry.folders) ? { folders: entry.folders.map(to) } : {}),
+    };
+  });
+  return changed ? next : null;
+}
+
 /** The login a turn on `target` runs under. A hand-picked `choice` wins when
  *  that login is here; otherwise the deepest folder that holds the target,
  *  skipping a paused login; otherwise Personal. `how` says which of the three

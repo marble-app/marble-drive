@@ -21,7 +21,7 @@ import { createVoiceUsage, voiceSettings } from './voice/settings.js';
 import { findProject } from './projects.js';
 import { createAgentRoutes } from './routes.js';
 import { createClaudeSignIn } from './claude-signin.js';
-import { listClaudeAccounts } from './claude-accounts.js';
+import { listClaudeAccounts, followAccounts } from './claude-accounts.js';
 import { claudeModelArg } from './providers/claude.js';
 import { folderModel } from './folder-model.js';
 import { runCommand } from './providers/exec.js';
@@ -541,6 +541,14 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
     /** Chats kept as files (chat-files.js), or null where they are not. */
     chatFiles,
     async followMove(at) {
+      // First, so a turn starting while the chats follow already goes by the
+      // folder's new name.
+      try {
+        const accounts = followAccounts((await agentStore.settings()).claudeAccounts, at);
+        if (accounts) await agentStore.saveSettings({ claudeAccounts: accounts });
+      } catch (err) {
+        log.error(`[accounts] the folders' logins did not follow a move: ${err.message}`);
+      }
       await builds.move(at).catch((err) => log.error(`[builds] ${err.message}`));
       const every = [...await agentStore.conversations(), ...await agentStore.conversations({ archived: true })];
       // A chat's own file moved: the chat goes with it.
