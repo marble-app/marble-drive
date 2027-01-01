@@ -1,0 +1,92 @@
+// A sketch of the native screen from its tree, in HTML, with the sizes,
+// spaces and line limits the SwiftUI views use (NativePage.swift,
+// NativeParts.swift, Theme.swift). It is for looking at a change in seconds on
+// a computer with no Xcode. What the phone really draws is the Simulator's
+// word (tools/lab.sh); where the two differ, this file is the one to fix.
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const md = (t) => esc(t)
+  .replace(/\\([\\`*_[\]#~|])/g, (_, c) => `&#${c.charCodeAt(0)};`).replace(/\\&lt;/g, '&lt;').replace(/\\&gt;/g, '&gt;')
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, '<a>$1</a>')
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/~~(.+?)~~/g, '<s>$1</s>').replace(/`(.+?)`/g, '<code>$1</code>');
+
+const CSS = (t) => `
+:root{--paper:${t.paper ?? '#fff'};--card:${t.card ?? (t.dark ? 'rgba(255,255,255,.06)' : '#fff')};--ink:${t.ink ?? '#111'};--muted:${t.muted ?? 'color-mix(in srgb,var(--ink) 62%,transparent)'};--line:${t.line ?? 'color-mix(in srgb,var(--ink) 12%,transparent)'};--accent:${t.accent ?? '#738698'}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.3 -apple-system,"SF Pro Text",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;width:402px}
+.nav{height:106px;padding:62px 16px 0;display:flex;justify-content:flex-end;gap:8px}.nav i{width:44px;height:44px;border-radius:22px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.page{padding:4px 16px 112px;display:flex;flex-direction:column;gap:12px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.display{font-size:34px;font-weight:600;letter-spacing:-.6px;line-height:1.18;margin:4px 0}.h1{font-size:28px;font-weight:600;line-height:1.2}.h2{font-size:22px;font-weight:600;line-height:1.25}.h3{font-size:20px;font-weight:600;line-height:1.25}.h4{font-size:17px;font-weight:600}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}.muted{color:var(--muted)}.small{font-size:13px}.eye{font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}.mono,code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}.q{padding-left:14px;font-style:italic;color:var(--muted)}
+.card{background:var(--card);border:.5px solid var(--line);border-radius:16px}.pad{padding:16px}.row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:52px}.row+.row,.cell+.cell{border-top:.5px solid var(--line)}
+.row .w{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.cl1,.cl2,.cl3{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}.cl1{-webkit-line-clamp:1}.cl2{-webkit-line-clamp:2}.cl3{-webkit-line-clamp:3}
+.t{font-weight:500}.s{font-size:15px;color:var(--muted)}.f{font-size:12px;color:var(--muted)}.v{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}.chev{color:var(--muted);opacity:.5;font-weight:600}
+.ck{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px solid color-mix(in srgb,var(--muted) 55%,transparent)}.ck.on{background:var(--accent);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.shelf{display:flex;gap:12px;overflow:hidden;margin-right:-16px}.tile{padding:12px;min-height:96px;display:flex;flex-direction:column;gap:6px;min-width:0}.shelf>.tile{flex:none;width:200px}.tile .t{font-size:15px;font-weight:600}.tile .s{font-size:13px}.tile .f{font-size:11px;margin-top:auto}
+.im{background:color-mix(in srgb,var(--ink) 6%,transparent) center/cover;border-radius:10px;width:100%}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.b{font-size:15px;font-weight:500;padding:7px 12px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.b.p{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}.b.o{opacity:.4}
+.seg{display:flex;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:9px;padding:2px}.seg span{flex:1;text-align:center;font-size:13px;font-weight:500;padding:6px 2px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.seg .on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.pills{display:flex;gap:8px;overflow:hidden;margin-right:-16px}.pill{flex:none;font-size:15px;padding:8px 14px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent)}.pill.on{background:var(--ink);color:var(--paper);font-weight:600}
+.fld{padding:12px;border:.5px solid var(--line);border-radius:12px;background:var(--card)}.ph{color:color-mix(in srgb,var(--ink) 30%,transparent)}.fr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;min-height:48px}.form>.fr{padding:10px 16px}.form>.fr+.fr{border-top:.5px solid var(--line)}.acc{color:var(--accent)}
+.sw{width:51px;height:31px;border-radius:16px;background:color-mix(in srgb,var(--ink) 14%,transparent)}.sw.on{background:var(--accent)}.tr{height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}.tr i{display:block;height:100%;background:var(--accent)}
+.isl{border:.5px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,transparent);display:grid;place-items:center;color:var(--muted);font-size:13px}
+table{border-collapse:collapse;font-size:15px}td,th{padding:5px 9px;text-align:left;vertical-align:top;max-width:260px}th{font-size:13px;color:var(--muted)}.scroll{overflow:hidden}
+.li{display:flex;gap:10px}.li>:first-child{color:var(--muted);min-width:14px;text-align:right}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:0}.stat{padding:12px 16px}.stat b{display:block;font-size:22px;font-weight:600;letter-spacing:-.3px}.stat span{font-size:13px;color:var(--muted)}
+.headrow{display:flex;align-items:center;gap:8px}.headrow>:first-child{flex:1;min-width:0}
+.hbox{display:flex;gap:12px;align-items:flex-start}.hbox>*{flex:1;min-width:0}
+.mx{display:grid;gap:2px}.mx i{aspect-ratio:1;border-radius:3px;font-size:9px;font-style:normal;display:grid;place-items:center}
+.lane{display:flex;align-items:center;height:34px}.lane b{width:110px;font-size:13px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lane div{position:relative;flex:1;height:22px}.lane div i{position:absolute;height:100%;border-radius:5px;font-size:10px;font-style:normal;overflow:hidden;white-space:nowrap;padding:3px}
+`;
+
+export const sketch = (tree, { pictures = {}, old = false } = {}) => {
+  const t = tree.tokens ?? {};
+  const long = (tree.title ?? '').length > 20;
+  const btn = (n) => `<span class="b ${n.prominent || n.on ? 'p' : ''} ${n.off ? 'o' : ''}">${n.run ? '▶ ' : n.adds ? '+ ' : ''}${esc(n.sym ? '◦ ' : '')}${esc(n.t)}</span>`;
+  const check = (c) => `<span class="ck ${c.on ? 'on' : ''}"></span>`;
+  const img = (i, style) => `<div class="im" style="${style};background-image:url('${esc(i.src)}')"></div>`;
+  const row = (i) => `<div class="row">${i.check ? check(i.check) : i.img ? img(i.img, 'width:44px;height:44px;border-radius:8px;flex:none') : ''}<div class="w"><div class="t cl2">${i.tint ? `<span style="display:inline-block;width:7px;height:7px;border-radius:4px;background:${i.tint};margin-right:6px"></span>` : ''}${md(i.title)}</div>${i.sub ? `<div class="s cl2">${md(i.sub)}</div>` : ''}${(i.chips ?? []).concat(i.meta ?? []).length ? `<div class="f cl1">${esc((i.chips ?? []).concat(i.meta ?? []).join(' · '))}</div>` : ''}</div>${i.value ? `<span class="v">${esc(i.value)}</span>` : ''}${i.acts?.length && !i.c ? (i.acts.length === 1 ? `<span class="b" style="font-size:13px;padding:5px 10px">${esc(i.acts[0].t)}</span>` : '<span class="b" style="font-size:13px">···</span>') : ''}${i.c?.length || i.press ? '<span class="chev">›</span>' : ''}</div>`;
+  const tile = (i) => `<div class="card tile">${i.img ? img(i.img, `aspect-ratio:${Math.max(0.6, Math.min(i.img.ar ?? 1.5, 2))}`) : ''}<div style="display:flex;gap:6px">${i.check ? check(i.check) : ''}<div class="t cl2">${md(i.title)}</div></div>${i.sub ? `<div class="s cl3">${md(i.sub)}</div>` : ''}<div class="f cl1">${esc([i.value, ...(i.chips ?? []), ...(i.meta ?? [])].filter(Boolean).join(' · '))}</div></div>`;
+  const blocks = (list, d, inCard) => { let out = ''; let run = []; const flush = () => { const some = !old && run.length > 6 ? run.slice(0, 4) : run; if (run.length) out += `<div class="btns">${some.map(btn).join('')}${some.length < run.length ? '<span class="b">··· More</span>' : ''}</div>`; run = []; }; for (const n of list ?? []) { if (n.k === 'button') { run.push(n); continue; } flush(); out += node(n, d, inCard); } flush(); return out; };
+  const form = (n) => {
+    const name = `<span>${esc(n.t)}${n.note ? `<br><small class="small muted">${esc(n.note)}</small>` : ''}</span>`;
+    if (n.k === 'toggle') return `<div class="fr">${name}<span class="sw ${n.on ? 'on' : ''}"></span></div>`;
+    if (n.k === 'menu') return `<div class="fr">${name}<span class="acc">${esc(n.opts?.find((o) => o.v === n.sel)?.t ?? '')} ⌄</span></div>`;
+    if (n.k === 'slider') return `<div class="fr" style="display:block"><div style="display:flex;justify-content:space-between">${name}<span class="v">${esc(n.num)} ${esc(n.unit ?? '')}</span></div><div class="tr" style="margin:14px 0"><i style="width:${100 * ((n.num - n.min) / ((n.max - n.min) || 1))}%"></i></div></div>`;
+    return `<div class="fr">${name}<span class="${n.val ? '' : 'ph'}">${esc(n.val || n.ph || 'Optional')} ${esc(n.unit ?? '')}</span></div>`;
+  };
+  const only = (c) => c?.length && c.every((n) => ['cards', 'list', 'board', 'table', 'button', 'choose', 'stats'].includes(n.k));
+  const node = (n, d, inCard) => {
+    const box = (html, cls = '') => `<div class="${inCard ? '' : 'card'} ${cls}">${html}</div>`;
+    switch (n.k) {
+      case 'text': { const c = n.eyebrow ? 'eye' : n.mono ? 'mono' : n.h ? `h${Math.min(4, n.h)}` : n.small ? 'small' : ''; return `<div class="txt ${c} ${n.muted && !n.h ? 'muted' : ''} ${n.quote ? 'q' : ''}" style="${n.center ? 'text-align:center;' : ''}${n.h && n.h < 3 ? 'padding-top:16px' : n.h === 3 ? 'padding-top:8px' : ''}">${n.t ? md(n.t) : `<span class="ph">${esc(n.ph || 'Write here')}</span>`}</div>`; }
+      case 'section': { const head = `<div class="h${Math.min(4, Math.max(2, n.level ?? 2))}">${md(n.t)}</div>`; return `<div class="stack" style="padding-top:${d ? 4 : 16}px">${n.side?.length ? `<div class="headrow">${head}${n.side.filter((x) => x.k !== 'button').map((x) => (x.k === 'text' ? `<span class="v">${md(x.t)}</span>` : node(x, 1, true))).join('')}${n.side.filter((x) => x.k === 'button').length > 1 ? '<span class="b">···</span>' : n.side.filter((x) => x.k === 'button').map(btn).join('')}</div>` : head}${blocks(n.c, d + 1, inCard)}</div>`; }
+      case 'group': case 'bar': if (n.form) return box((n.c ?? []).map(form).join(''), 'form'); if (inCard || n.plain || n.k === 'bar' || only(n.c)) return blocks(n.c, d + 1, inCard); return `<div class="card pad stack">${blocks(n.c, d + 1, true)}</div>`;
+      case 'line': { const one = (c) => (c.k === 'text' ? `<span class="${c.eyebrow ? 'eye' : c.h ? `h${Math.min(4, c.h)}` : c.small ? 'small' : ''} ${c.muted && !c.h ? 'muted' : ''}">${md(c.t)}</span>` : c.k === 'button' ? btn(c) : `<div style="flex:1;min-width:60px">${node(c, d + 1, true)}</div>`); return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${n.c.map((c, i) => (n.far && i === n.c.length - 1 ? '<span style="flex:1"></span>' : '') + one(c)).join('')}</div>`; }
+      case 'chips': return `<div class="btns">${n.items.map((i) => `<span class="b" style="font-weight:400">${i.tint ? `<span style="display:inline-block;width:7px;height:7px;border-radius:4px;background:${i.tint};margin-right:6px"></span>` : ''}${esc(i.t)}${i.rm || i.removable ? ' <span class="chev">×</span>' : ''}</span>`).join('')}</div>`;
+      case 'row': return `<div class="hbox">${(n.c ?? []).map((c) => `<div class="stack">${blocks([c], d + 1, inCard)}</div>`).join('')}</div>`;
+      case 'list': if (n.items?.some((i) => i.check || i.edit)) return box(n.items.map((i) => `<div class="row">${i.check ? check(i.check) : ''}<div class="w">${md(i.t || i.raw)}</div></div>`).join('')); return `<div class="stack" style="gap:8px">${(n.items ?? []).map((i, x) => `<div class="li"><span>${n.ordered ? `${i.value ?? x + 1}.` : '•'}</span><div class="txt">${md(i.t)}</div></div>`).join('')}</div>`;
+      case 'cards': if (n.layout === 'grid') return `<div class="grid">${n.items.map(tile).join('')}</div>`; if (n.layout === 'carousel' || n.layout === 'row') return `<div class="shelf">${n.items.map(tile).join('')}</div>`; return box(n.items.map(row).join(''));
+      case 'board': return `<div class="shelf">${n.items.map((c) => `<div style="flex:none;width:310px;padding:10px;border-radius:20px;background:color-mix(in srgb,var(--ink) 4%,transparent)"><b>${esc(c.title)}</b> <span class="v">${c.c?.find((x) => x.k === 'cards')?.items.length ?? 0}</span><div class="stack" style="gap:8px;margin-top:10px">${(c.c?.find((x) => x.k === 'cards')?.items ?? []).map(tile).join('')}</div></div>`).join('')}</div>`;
+      case 'stats': return box(`<div class="stats">${n.items.map((s) => `<div class="stat"><b>${esc(s.value)}</b><span>${esc(s.title)}</span>${s.sub ? `<br><span>${esc(s.sub)}</span>` : ''}</div>`).join('')}</div>`);
+      case 'choose': { const o = n.opts ?? []; if (o.length <= 4 && o.reduce((a, x) => a + x.t.length, 0) <= 34) return `<div class="seg">${o.map((x) => `<span class="${x.on ? 'on' : ''}">${esc(x.t)}</span>`).join('')}</div>`; return `<div class="pills">${o.map((x) => `<span class="pill ${x.on ? 'on' : ''}">${esc(x.t)}</span>`).join('')}</div>`; }
+      case 'check': return `<div style="display:flex;gap:10px;align-items:center">${check(n)}${n.plainLabel ? '' : `<span>${esc(n.t)}</span>`}</div>`;
+      case 'toggle': case 'menu': case 'slider': return form(n);
+      case 'field': return `<div>${n.t ? `<div class="small muted" style="margin-bottom:6px;font-weight:500">${esc(n.t)}</div>` : ''}<div class="fld ${n.val ? '' : 'ph'}">${esc(n.val || n.ph || ' ')}&nbsp;</div></div>`;
+      case 'img': return img({ src: n.src }, `aspect-ratio:${n.ar ?? 1.5};border-radius:12px`);
+      case 'island': case 'live': return `<div class="isl" style="aspect-ratio:${n.k === 'live' ? n.iw / Math.max(n.ih, 1) : Math.max(0.75, n.iw / Math.max(n.ih, 1))};${pictures[n.key] ? `background:url(${pictures[n.key]}) top/100% auto no-repeat` : ''}">${pictures[n.key] ? '' : `picture · ${esc(n.t)}`}</div>`;
+      case 'table': { const cols = Math.max(n.head?.length ?? 0, ...(n.rows ?? []).map((r) => r.cells.length)); if (cols <= 2) return box((n.rows ?? []).map((r) => `<div class="row" style="justify-content:space-between"><span>${md(r.cells[0]?.t)}</span><span class="muted" style="text-align:right">${md(r.cells[1]?.t ?? '')}</span></div>`).join('')); return box(`<table>${n.head ? `<tr>${n.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>` : ''}${(n.rows ?? []).map((r) => `<tr>${r.cells.map((c) => `<td>${md(c.t)}</td>`).join('')}</tr>`).join('')}</table>`, 'scroll pad'); }
+      case 'details': return `<div class="stack"><div class="h4" style="display:flex;justify-content:space-between"><span>${esc(n.t)}</span><span class="chev">${n.open ? '⌄' : '›'}</span></div>${n.open ? blocks(n.c, d + 1, inCard) : ''}</div>`;
+      case 'rule': return '<div style="height:1px;background:var(--line);margin:4px 0"></div>';
+      case 'flow': return `<div class="stack" style="gap:8px">${(n.parts ?? []).map((p) => (p.embed ? blocks(p.embed, 1, inCard) : `<div class="txt ${p.h ? `h${p.h}` : ''}" style="padding-left:${(p.in ?? 0) * 20}px">${p.list ? `${p.list === 'number' ? `${p.n}.` : '•'} ` : ''}${esc(p.raw) || '&nbsp;'}</div>`)).join('')}</div>`;
+      case 'notes': return `<div class="card">${n.notes.map((x) => `<div class="row"><div class="w"><div class="t cl1">${esc(x.t)}</div><div class="s cl1">${esc(x.s)}</div></div></div>`).join('')}</div>`;
+      case 'meter': return `<div><div style="display:flex;justify-content:space-between"><span>${esc(n.t ?? '')}</span><span class="v">${esc(n.val ?? '')}</span></div><div class="tr" style="height:8px;border-radius:4px;margin-top:6px"><i style="width:${100 * (n.v ?? 0)}%;background:${n.tint ?? 'var(--accent)'}"></i></div></div>`;
+      case 'matrix': return box(`<div class="stack" style="gap:2px">${(n.grid ?? []).map((r) => `<div style="display:flex;gap:4px;align-items:center">${r.t ? `<span class="small" style="width:70px;overflow:hidden;white-space:nowrap">${esc(r.t)}</span>` : ''}<div class="mx" style="flex:1;grid-template-columns:repeat(${n.n},1fr)">${r.cells.map((c) => `<i style="grid-column:${c.i + 1};background:${c.c ?? 'transparent'}">${esc((c.t ?? '').slice(0, 3))}</i>`).join('')}</div></div>`).join('')}</div>`, 'pad');
+      case 'lanes': return box((n.lanes ?? []).slice(0, 40).map((r) => `<div class="lane"><b>${esc(r.t ?? '')}</b><div>${(r.marks ?? []).map((m) => `<i style="left:${100 * m.a}%;width:${Math.max(2, 100 * ((m.b ?? m.a) - m.a))}%;background:${m.c ?? 'var(--accent)'}">${esc(m.t ?? '')}</i>`).join('')}</div></div>`).join(''), 'pad');
+      case 'plane': return `<div class="isl" style="aspect-ratio:1.2;position:relative">${(n.marks ?? []).slice(0, 200).map((m) => `<i style="position:absolute;left:${100 * (m.x - m.w / 2)}%;top:${100 * (m.y - m.h / 2)}%;width:${Math.max(1, 100 * m.w)}%;height:${Math.max(1, 100 * m.h)}%;background:${m.c ?? 'var(--accent)'};border-radius:${m.round ? '50%' : '4px'};font-size:9px;overflow:hidden">${esc(m.t ?? '')}</i>`).join('')}</div>`;
+      case 'dpml': return '<div class="isl" style="height:240px">DPML, drawn by PatternKit</div>';
+      case 'deck': return `<div class="card pad stack"><div class="h3">${esc(n.t)}</div><div class="muted">${n.cards?.length} cards</div><span class="b p" style="align-self:start">Start</span></div>`;
+      default: return blocks(n.c, d + 1, inCard);
+    }
+  };
+  const nodes = (tree.nodes ?? []).filter((n) => !(old && n.k === 'bar' && n.edge === 'top'));
+  return `<!doctype html><meta charset="utf-8"><style>${CSS(t)}</style><div class="nav"><i></i><i></i></div><div class="page">${long ? `<div class="display">${esc(tree.title)}</div>` : `<div class="display" style="font-weight:700">${esc(tree.title)}</div>`}${blocks(nodes, 0, false)}</div>`;
+};

@@ -285,11 +285,19 @@ struct CardRow: View {
                     if let tint = Color(css: item.tint) {
                         Circle().fill(tint).frame(width: 7, height: 7)
                     }
-                    Text((item.title ?? "").marbleAttributed)
-                        .font(.doc(.body, weight: .medium))
-                        .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
-                        .strikethrough(item.check?.on == true, color: theme.muted)
-                        .lineLimit(2)
+                    // A name the page lets a person change is changed in the
+                    // row, unless a tap on the row already opens something.
+                    if let edit = item.titleEdit, !opens, item.press != true {
+                        InlineField(edit: edit, words: item.titleRaw ?? (item.title ?? "").marblePlain, placeholder: "Name", engine: engine)
+                            .font(.doc(.body, weight: .medium))
+                            .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
+                    } else {
+                        Text((item.title ?? "").marbleAttributed)
+                            .font(.doc(.body, weight: .medium))
+                            .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
+                            .strikethrough(item.check?.on == true, color: theme.muted)
+                            .lineLimit(2)
+                    }
                 }
                 if let sub = item.sub, !sub.isEmpty {
                     Text(sub.marbleAttributed)
@@ -311,6 +319,7 @@ struct CardRow: View {
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(theme.muted)
             }
+            if !opens { RowActs(item: item, engine: engine) }
             if opens || item.press == true {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -338,8 +347,8 @@ struct CardRow: View {
         .contextMenu {
             if canMove { Button("Reorder", systemImage: "arrow.up.arrow.down") { onReorder() } }
             Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
-            if item.removable == true {
-                Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
+            if item.canRemove {
+                Button("Delete", systemImage: "trash", role: .destructive) { engine.takeOut(item) }
             }
         }
     }
@@ -352,6 +361,7 @@ struct CardTile: View {
     var openInPage: (String?) -> Void
     var minHeight: CGFloat = 96
     @Environment(\.docTheme) private var theme
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let tile = VStack(alignment: .leading, spacing: 6) {
@@ -403,9 +413,12 @@ struct CardTile: View {
             }
         }
         .contextMenu {
+            ForEach(item.acts ?? []) { act in
+                Button(act.t) { engine.follow(act.key, href: act.href, with: openURL) }
+            }
             Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
-            if item.removable == true {
-                Button("Delete", systemImage: "trash", role: .destructive) { Task { await engine.act(item.key, "remove") } }
+            if item.canRemove {
+                Button("Delete", systemImage: "trash", role: .destructive) { engine.takeOut(item) }
             }
         }
     }
@@ -437,9 +450,9 @@ struct CardDetail: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Show in the page", systemImage: "safari") { openInPage(item.key) }
-                    if item.removable == true {
+                    if item.canRemove {
                         Button("Delete", systemImage: "trash", role: .destructive) {
-                            Task { await engine.act(item.key, "remove") }
+                            engine.takeOut(item)
                             dismiss()
                         }
                     }
@@ -553,28 +566,24 @@ struct ButtonRow: View {
     let nodes: [PageNode]
     let engine: PageEngine
     @Environment(\.docTheme) private var theme
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        // A toolbar's worth of buttons would fill the screen: the first few
+        // stay, and the rest are one tap away.
+        let shown = nodes.count > 6 ? Array(nodes.prefix(4)) : nodes
         FlowLayout(spacing: 8) {
-            ForEach(nodes) { node in
-                Button {
-                    if let href = node.href, let url = URL(string: href), !href.hasPrefix("marble-act") {
-                        UIApplication.shared.open(url)
-                    } else {
-                        engine.press(node.key)
-                    }
-                } label: {
-                    if let symbol = node.run == true ? "play.fill" : (node.adds == true ? "plus" : ActionSymbol.of(node.t ?? "")) {
-                        Label(node.t ?? "", systemImage: symbol)
-                    } else {
-                        Text(node.t ?? "")
-                    }
-                }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(node.prominent == true || node.on == true ? theme.accent : theme.ink)
-                .disabled(node.off == true)
+            ForEach(shown) { node in
+                Button { engine.follow(node.key, href: node.href, with: openURL) } label: { ButtonFace(node: node) }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(node.prominent == true || node.on == true ? theme.accent : theme.ink)
+                    .disabled(node.off == true)
+                    .accessibilityLabel(node.name ?? node.t ?? "")
+            }
+            if shown.count < nodes.count {
+                ButtonMenu(nodes: Array(nodes.dropFirst(shown.count)), engine: engine, title: "More")
             }
         }
     }
@@ -584,11 +593,20 @@ struct ButtonRow: View {
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
 
+    /// A child's own size, or what it makes of a whole line when it is wider
+    /// than one.
+    private static func size(_ view: LayoutSubview, in width: CGFloat) -> CGSize {
+        let own = view.sizeThatFits(.unspecified)
+        guard width.isFinite, own.width > width else { return own }
+        let fitted = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: min(fitted.width, width), height: fitted.height)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.size(view, in: width)
             if x > 0, x + size.width > width { x = 0; y += line + spacing; line = 0 }
             x += size.width + spacing
             line = max(line, size.height)
@@ -600,7 +618,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.size(view, in: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += line + spacing; line = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
@@ -1000,14 +1018,67 @@ struct PictureBlock: View {
 
 /// A part with no native counterpart (a chart, a canvas, a drawing): shown
 /// as a picture of the live page's own drawing, and opened in the page.
+///
+/// A live one (a month, a crossword) is drawn that way on purpose, because its
+/// shape is what it says: a tap on it lands on the page where the finger did,
+/// and the corner button opens it in the page.
 struct IslandBlock: View {
     let node: PageNode
     let engine: PageEngine
     var openInPage: (String?) -> Void
     @Environment(\.docTheme) private var theme
     @State private var shot: UIImage?
+    @State private var size = CGSize.zero
+
+    private var taps: Bool { node.live == true && !(node.holds ?? []).isEmpty }
 
     var body: some View {
+        picture
+            .task(id: engine.revision) {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                if let image = await engine.shot(of: node.key) { shot = image }
+            }
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if node.live == true {
+            drawing
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                .contentShape(.rect)
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    guard taps, size.width > 1, size.height > 1 else { openInPage(node.key); return }
+                    let at: [String: Any] = ["x": Double(tap.location.x / size.width), "y": Double(tap.location.y / size.height)]
+                    Task { await engine.act(node.key, "tap", at) }
+                })
+                .accessibilityElement()
+                .accessibilityLabel(node.said?.isEmpty == false ? node.said! : (node.t ?? "Drawing"))
+                .accessibilityAction(named: "Open in the page") { openInPage(node.key) }
+                .contextMenu {
+                    Button("Show in the page", systemImage: "safari") { openInPage(node.key) }
+                }
+        } else {
+            closed
+        }
+    }
+
+    /// The page's own drawing, as large as the page drew it.
+    private var drawing: some View {
+        Group {
+            if let shot {
+                Image(uiImage: shot).resizable().scaledToFit()
+            } else {
+                Rectangle()
+                    .fill(theme.ink.opacity(0.04))
+                    .aspectRatio(Swift.max(0.12, (node.iw ?? 4) / Swift.max(node.ih ?? 3, 1)), contentMode: .fit)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .clipShape(.marble(Radius.field))
+    }
+
+    private var closed: some View {
         Button { openInPage(node.key) } label: {
             ZStack(alignment: .bottomTrailing) {
                 if let shot {
@@ -1035,10 +1106,6 @@ struct IslandBlock: View {
         }
         .buttonStyle(CardPress())
         .accessibilityLabel(node.t?.isEmpty == false ? node.t! : "Drawing, opens in the page")
-        .task(id: engine.revision) {
-            try? await Task.sleep(for: .milliseconds(250))
-            if let image = await engine.shot(of: node.key) { shot = image }
-        }
     }
 }
 
@@ -1064,7 +1131,7 @@ struct TableBlock: View {
                             .foregroundStyle(theme.ink)
                         Spacer(minLength: 12)
                         if row.cells.count > 1 {
-                            Text(row.cells[1].t.marbleAttributed)
+                            CellView(cell: row.cells[1], engine: engine, trailing: true)
                                 .font(.doc(.body))
                                 .foregroundStyle(theme.muted)
                                 .multilineTextAlignment(.trailing)
@@ -1092,7 +1159,7 @@ struct TableBlock: View {
                     ForEach(node.rows ?? []) { row in
                         GridRow {
                             ForEach(row.cells) { cell in
-                                Text(cell.t.marbleAttributed)
+                                CellView(cell: cell, engine: engine)
                                     .font(.doc(.subheadline))
                                     .foregroundStyle(theme.ink)
                                     .frame(maxWidth: 260, alignment: .leading)
@@ -1103,6 +1170,28 @@ struct TableBlock: View {
                 .padding(16)
             }
             .modifier(CardSurface(enabled: !insideCard))
+        }
+    }
+}
+
+/// A cell: its words, changed in place where the page allows it, and any
+/// control the page sets in it.
+struct CellView: View {
+    let cell: PageCell
+    let engine: PageEngine
+    var trailing = false
+
+    var body: some View {
+        let parts = cell.c ?? []
+        HStack(spacing: Space.s) {
+            ForEach(parts.filter { $0.k == "check" }) { CompactPart(node: $0, engine: engine) }
+            if let edit = cell.edit {
+                InlineField(edit: edit, words: cell.raw ?? cell.t.marblePlain, placeholder: "–", engine: engine)
+                    .frame(minWidth: 44)
+            } else if !cell.t.isEmpty {
+                Text(cell.t.marbleAttributed)
+            }
+            ForEach(parts.filter { $0.k != "check" }) { CompactPart(node: $0, engine: engine) }
         }
     }
 }

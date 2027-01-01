@@ -71,12 +71,20 @@
   // parts, such as the list of notes its script draws, are the page.
   const hostChrome = (el) => {
     const tag = el.tagName;
-    if ((tag && tag.startsWith('MARBLE-')) || el.hasAttribute('data-marble-native-skip')) return true;
+    // <marble-alt> is not the drive's layer: it holds the page's own words, in
+    // the versions someone kept, one of which shows.
+    if ((tag && tag.startsWith('MARBLE-') && tag !== 'MARBLE-ALT') || el.hasAttribute('data-marble-native-skip')) return true;
     if (!el.hasAttribute('data-marble-transient')) return false;
     // A deck's context is drawn by the page's own script into unnamed
     // transient wrappers; while it is read, those wrappers are the page.
-    if (!el.classList.length && !el.id) return !deckReading;
-    for (const name of el.classList) if (name.startsWith('marble-')) return true;
+    // Anywhere in the page's own flow an unnamed one is the page's drawing (a
+    // count, a list its script keeps); only one laid over the window is not.
+    if (!el.classList.length && !el.id) return !deckReading && (el.parentElement === document.body || el.parentElement === document.documentElement) && /^(fixed|absolute)$/.test(getComputedStyle(el).position);
+    // The button that adds a line is the one piece of the drive's own layer a
+    // person on a phone needs.
+    // So is the box that ticks a line, where the drive draws it.
+    if (el.classList.contains('marble-add') || el.classList.contains('marble-check')) return false;
+    for (const name of el.classList) if (name.startsWith('marble-') && name !== 'marble-on') return true;
     return false;
   };
   let deckReading = false;
@@ -261,7 +269,24 @@
     return out;
   };
 
-  const plain = (el) => (el.innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  // What the drive lays over a row (the handle that drags it, the cross that
+  // deletes it, the switch between versions) is not the row's words.
+  const LAID = '.marble-grip, .marble-handle, .marble-remove, .marble-alts, [data-marble-native-skip]';
+  const wordsBut = (el) => {
+    let out = '';
+    const apart = /(flex|grid)/.test(getComputedStyle(el).display);
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) { out += c.data; continue; }
+      if (c.nodeType !== 1 || SKIP.has(c.tagName) || c.matches(LAID)) continue;
+      const cs = getComputedStyle(c);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const inner = wordsBut(c);
+      // Boxes in a row stand apart by the gap between them, not by a space.
+      out += !apart && (cs.display === 'inline' || cs.display === 'contents') ? inner : ` ${inner} `;
+    }
+    return out;
+  };
+  const plain = (el) => (el.querySelector?.(LAID) ? wordsBut(el) : (el.innerText ?? el.textContent ?? '')).replace(/\s+/g, ' ').trim();
 
   // A link to another page of this drive opens natively; any other opens in
   // Safari; a link that is really a button (a "#" or javascript:) is pressed.
@@ -279,7 +304,7 @@
 
   const labelOf = (el) => {
     const said = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-marble-instruction');
-    const text = plain(el);
+    const text = el.childElementCount ? wordsBut(el).replace(/\s+/g, ' ').trim() : plain(el);
     if (text && text.length <= 80) return text;
     return (said || text || '').slice(0, 80);
   };
@@ -338,9 +363,20 @@
       const on = el.hasAttribute('data-marble-toggle') ? toggleState(el) : el.getAttribute('aria-checked') === 'true';
       return { k: 'check', key, t: labelOf(el), on, plainLabel: !plain(el) };
     }
+    // A small box with nothing in it that says whether it is pressed is a tick.
+    if (el.hasAttribute('aria-pressed') && !plain(el) && !el.closest('[role=toolbar]') && (/\b(check|tick|done|box)/i.test(el.className) || /\b(done|finish|got it|complete)/i.test(el.getAttribute('aria-label') || '')) && bigBox(el).w <= 56) {
+      return { k: 'check', key, t: labelOf(el), on: el.getAttribute('aria-pressed') === 'true', plainLabel: true };
+    }
+    // So is one named for what it does, whose row says whether it is done.
+    if (tag === 'BUTTON' && !plain(el) && bigBox(el).w <= 40 && /^(toggle|tick|untick|check|uncheck|mark)\b/i.test(el.getAttribute('aria-label') || el.getAttribute('title') || '') && !el.closest('[role=toolbar]')) {
+      const on = el.hasAttribute('aria-pressed') ? el.getAttribute('aria-pressed') === 'true' : Boolean(el.closest('[data-done], [data-checked], .done, .is-done, .checked, [aria-checked=true]')) || /^(untick|uncheck)/i.test(el.getAttribute('aria-label') || '');
+      return { k: 'check', key, t: labelOf(el), on, plainLabel: true };
+    }
     const label = labelOf(el);
     if (!label) return null;
     const node = { k: 'button', key, t: label };
+    const face = el.querySelector('img');
+    if (face && bigBox(face).w >= 28) node.img = { src: face.currentSrc || face.src, ar: bigBox(face).w / Math.max(1, bigBox(face).h) };
     const said = el.getAttribute('aria-label') || el.getAttribute('title');
     if (said && said !== label) node.name = said.replace(/\s*\(.*\)\s*$/, '').slice(0, 60);
     if (el.hasAttribute('data-marble-run')) node.run = true;
@@ -387,6 +423,34 @@
     return rest && rest.length <= 160 ? rest : undefined;
   };
 
+  // A wrapper that holds one thing is that thing (a list item round a button).
+  const core = (el) => {
+    let n = el;
+    for (let i = 0; i < 3; i += 1) {
+      if (interactive(n) || n.childElementCount !== 1) return n;
+      if ([...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())) return n;
+      n = n.firstElementChild;
+    }
+    return n;
+  };
+  const seenKids = (el) => [...el.children].filter((c) => !SKIP.has(c.tagName) && !hostChrome(c) && shown(c, getComputedStyle(c)));
+  const isOn = (b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-checked') === 'true'
+    || (b.hasAttribute('aria-current') && b.getAttribute('aria-current') !== 'false') || /(^|\s)(marble-on|is-on|is-active|active|current|selected|on)(\s|$)/.test(b.className);
+
+  // Tabs, pills, a switch between views: buttons of one kind, side by side,
+  // of which the page marks exactly one. They are one choice, whatever the
+  // page calls them.
+  const tabsOf = (el) => {
+    if (el.getAttribute('role') === 'toolbar' || el.childElementCount < 2 || el.childElementCount > 14) return null;
+    const kids = seenKids(el);
+    if (kids.length < 2 || kids.length > 12) return null;
+    const bs = kids.map(core);
+    if (!bs.every((b) => (b.tagName === 'BUTTON' || b.tagName === 'A' || /^(button|tab|radio)$/.test(b.getAttribute('role') || '')) && !b.hasAttribute('aria-haspopup') && !b.hasAttribute('data-marble-toggle') && !b.hasAttribute('data-marble-run'))) return null;
+    if (!bs.every((b) => { const t = plain(b); return t && t.length <= 34; })) return null;
+    if (bs.filter(isOn).length !== 1) return null;
+    return bs.map((o) => ({ key: keyOf(o), t: labelOf(o), on: isOn(o) }));
+  };
+
   // A row of choices where one is current: the drive's choose, a tablist, or
   // a run of buttons where exactly one says it is pressed.
   const choice = (el) => {
@@ -420,6 +484,7 @@
         if (on) opts = kids.map((o) => ({ key: keyOf(o), t: labelOf(o), on: o === on }));
       }
     }
+    if (!opts) opts = tabsOf(el);
     if (!opts || opts.length < 2 || opts.some((o) => !o.t)) return null;
     return { k: 'choose', key: keyOf(el), opts, look: el.getAttribute('data-marble-look') !== 'off' };
   };
@@ -1862,6 +1927,10 @@
   let budget = 6000;
   // Parts a figure has already read (a strip's scale set beside it).
   let taken = new WeakSet();
+  // The page's own links to its parts, for the app's Contents.
+  let jumps = [];
+  // Parts a reading would lose, to be shown as the page draws them.
+  let forced = new WeakSet();
 
   // ------------------------------------------------------------------ DPML
 
@@ -1933,7 +2002,7 @@
     if (tag === 'BLOCKQUOTE' || el.closest('blockquote')) node.quote = true;
     if (tag === 'PRE' || serifOf(cs) === 'mono') node.mono = true;
     else if (serifOf(cs) === 'serif') node.serif = true;
-    if (cs.textAlign === 'center') node.center = true;
+    if (cs.textAlign === 'center' && el.getBoundingClientRect().width >= innerWidth * 0.5) node.center = true;
     const host = writable(el) ? el : el.closest?.('[contenteditable]');
     // Words inside a note's island are not the note's to type in here.
     if (host?.isContentEditable && !isFlow(host)) {
@@ -2013,6 +2082,10 @@
         if (!check && (child.hasAttribute('data-marble-toggle') || (child.tagName === 'INPUT' && child.type === 'checkbox'))) {
           check = control(child, cs);
           if (child.tagName === 'INPUT' || !plain(child)) continue;
+        }
+        if (!check && child.tagName === 'BUTTON' && !plain(child)) {
+          const tick = control(child, cs);
+          if (tick?.k === 'check') { check = tick; continue; }
         }
         if (interactive(child) && child.tagName !== 'A' && !child.hasAttribute('data-marble-toggle')) {
           // A button holding the card's own words (a row that opens) is the
@@ -2097,6 +2170,126 @@
     return { ...found, key: keyOf(item), t: found.t || name || '', val: found.val || reading || undefined };
   };
 
+  // ---- what a reading kept
+
+  const TOLD = ['t', 'title', 'sub', 'value', 'val', 'raw', 'note', 'unit', 'said', 's', 'ht', 'ph', 'tip', 'head', 'meta', 'chips', 'cols'];
+  const HOLDS = ['c', 'items', 'opts', 'rows', 'cells', 'lanes', 'marks', 'ticks', 'grid', 'labels', 'regions', 'parts', 'embed', 'check', 'acts', 'tools', 'side', 'notes', 'flow', 'rules'];
+  /** Every word a run of nodes says, wherever in them it is said. */
+  const told = (nodes) => {
+    const out = [];
+    const go = (n) => {
+      if (!n) return;
+      if (Array.isArray(n)) { n.forEach(go); return; }
+      if (typeof n === 'string') { out.push(n); return; }
+      if (typeof n !== 'object') return;
+      for (const f of TOLD) { const v = n[f]; if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && out.push(x)); }
+      for (const f of HOLDS) if (n[f]) go(n[f]);
+    };
+    go(nodes);
+    return wordsOf_(out.join(' '));
+  };
+  const tally = (t) => { const m = new Map(); for (const w of t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) m.set(w, (m.get(w) ?? 0) + 1); return m; };
+  /** What share of the words in `all` are also in `kept`. */
+  const keptOf = (all, kept) => {
+    const have = tally(kept);
+    let n = 0;
+    let hit = 0;
+    for (const [w, k] of tally(all)) { n += k; hit += Math.min(k, have.get(w) ?? 0); }
+    return n ? hit / n : 1;
+  };
+  const any = (nodes, test) => (nodes ?? []).some((n) => test(n) || any(n.c, test) || (n.items ?? []).some((i) => any(i.c, test)));
+  const PRESSED = new Set(['button', 'check', 'toggle', 'choose', 'menu', 'field', 'slider']);
+
+  // ---- small things in a wrapping row
+
+  const REMOVES = /^(remove|delete|dismiss|clear|take (it )?(off|out|away))\b|^[×✕✖xX]$/i;
+  /** Short words in capsules that wrap like a line does: tags, people, what
+   * is in the cupboard. Drawn as chips, each with its cross if it has one. */
+  const chipsOf = (el, items) => {
+    if (items.length < 2) return null;
+    const room = el.getBoundingClientRect().width || el.parentElement.getBoundingClientRect().width;
+    const out = [];
+    let sideBySide = false;
+    let last = null;
+    for (const item of items) {
+      const r = item.getBoundingClientRect();
+      if (r.height > 52 || r.width > room * 0.8) return null;
+      const t = plain(item);
+      if (!t || t.length > 36) return null;
+      if (last && Math.abs(r.top - last.top) < 6) sideBySide = true;
+      last = r;
+      const chip = { key: keyOf(item), t };
+      let others = 0;
+      for (const b of item.querySelectorAll('button, a[href], [role=button], input')) {
+        if (!shown(b, getComputedStyle(b)) || hostChrome(b.parentElement) || inChrome(b)) continue;
+        const said = plain(b) || b.getAttribute('aria-label') || b.getAttribute('title') || '';
+        if (REMOVES.test(said)) { chip.rm = keyOf(b); chip.t = plain(b) ? t.replace(plain(b), '').trim() : t; } else if (b !== core(item)) others += 1;
+      }
+      if (others) return null;
+      const face = core(item);
+      if (interactive(face)) { chip.key = keyOf(face); chip.press = true; if (face.tagName === 'A') chip.href = linkFor(face); if (isOn(face)) chip.on = true; }
+      const words = writable(face) ? face : item.querySelector('[contenteditable]');
+      if (words?.isContentEditable) chip.edit = keyOf(words);
+      if (item.hasAttribute('data-marble-removable')) { chip.removable = true; if (chip.key !== keyOf(item)) chip.rk = keyOf(item); }
+      const dot = [...item.children].find((c) => { const b = c.getBoundingClientRect(); return b.width > 3 && b.width <= 14 && Math.abs(b.width - b.height) <= 2 && !plain(c) && hex(getComputedStyle(c).backgroundColor); });
+      if (dot) chip.tint = hex(getComputedStyle(dot).backgroundColor);
+      out.push(chip);
+    }
+    if (!sideBySide || out.every((c) => c.press && !c.rm && !c.href)) return null;
+    return { k: 'chips', key: keyOf(el), items: out };
+  };
+
+  // ---- figures in a row
+
+  const NUMBER = /^[\s$€£¥+−–-]*[\d.,:/%×\s]*\d[\d.,:/%×\s]*(k|m|b|%|x|h|min|m|s|d|days?|hours?|gb|mb|kb|pt|px|ms|°[cf]?)?(\s*(of|\/)\s*[\d.,]+\s*\w{0,8})?$|^[–—-]$/i;
+  /** A number set large over the words that say what it counts: a row of
+   * these is read at a glance, and stays a row. */
+  const statOf = (item) => {
+    if (interactive(item) || writable(item)) return null;
+    const leaves = [];
+    const visit = (n, d) => {
+      for (const c of n.children) {
+        if (leaves.length > 4) return;
+        if (SKIP.has(c.tagName) || hostChrome(c)) continue;
+        const cs = getComputedStyle(c);
+        if (!shown(c, cs)) continue;
+        if (interactive(c)) { leaves.length = 9; return; }
+        if (MEDIA.has(c.tagName) || c.tagName === 'IMG') { if (bigBox(c).w > 40) leaves.length = 9; continue; }
+        if (textLeaf(c) && plain(c)) leaves.push({ el: c, t: plain(c), size: parseFloat(cs.fontSize), weight: weightOf(cs) });
+        else if (d < 4) visit(c, d + 1);
+      }
+    };
+    visit(item, 0);
+    if (leaves.length < 2 || leaves.length > 3) return null;
+    const v = leaves.find((l) => NUMBER.test(l.t) && l.t.length <= 14);
+    const name = leaves.find((l) => l !== v && /\p{L}/u.test(l.t));
+    if (!v || !name || name.t.length > 48 || (v.size < name.size * 1.15 && v.weight <= name.weight)) return null;
+    const rest = leaves.find((l) => l !== v && l !== name);
+    if (rest && rest.t.length > 60) return null;
+    return { key: keyOf(item), value: v.t, title: name.t, sub: rest?.t };
+  };
+  const statsOf = (el, items) => {
+    if (items.length < 2 || items.length > 12) return null;
+    const stats = items.map(statOf);
+    return stats.every(Boolean) ? { k: 'stats', key: keyOf(el), items: stats } : null;
+  };
+
+  // ---- a card: a row, or itself
+
+  /** Whether the page shows these things whole, one under the other, each too
+   * full for a row to stand for. Then the phone shows them whole as well: a
+   * row with a chevron would hide what the page was made to show. */
+  const standsOpen = (el, items, cards) => {
+    const room = el.getBoundingClientRect().width || innerWidth;
+    if (items.filter((i) => i.getBoundingClientRect().width >= Math.min(room, innerWidth) * 0.72).length < items.length * 0.7) return false;
+    // Parts of something to read, each under a heading, with no box of its own.
+    const read = items.filter((i) => /^(SECTION|ARTICLE|DIV)$/.test(i.tagName) && /^H[12]$/.test(i.firstElementChild?.tagName ?? '') && i.querySelector(':scope > p, :scope > ul, :scope > ol') && !paintOf(i));
+    if (read.length === items.length && read.length >= 3) { for (const card of cards) card.c ??= card.nested; return true; }
+    const full = cards.filter((card) => card.c && (card.all > 26 && card.face < 0.8));
+    const made = cards.filter((card) => card.c && any(card.c, (n) => ['cards', 'list', 'chips', 'stats', 'table', 'img', 'island', 'meter', 'matrix', 'lanes', 'plane', 'field', 'slider', 'toggle', 'choose', 'flow'].includes(n.k)));
+    return full.length >= cards.length * 0.4 || made.length >= cards.length * 0.5;
+  };
+
   const collection = (el, cs, children) => {
     const counts = new Map();
     for (const child of children) counts.set(signature(child), (counts.get(signature(child)) ?? 0) + 1);
@@ -2104,11 +2297,23 @@
     for (const [sig, n] of counts) if (!top || n > top[1]) top = [sig, n];
     if (!top) return null;
     const sortable = el.hasAttribute('data-marble-sortable');
-    const min = sortable || el.querySelector(':scope > [data-marble-removable]') ? 2 : 3;
+    const listed = el.tagName === 'UL' || el.tagName === 'OL';
+    const min = listed ? 1 : sortable || el.querySelector(':scope > [data-marble-removable]') ? 2 : 3;
+    const same = children.filter((c) => signature(c) === top[0]);
+    // Two figures side by side are already a row of figures, and two tags a
+    // row of tags; anything else wants three of a kind.
+    const few = top[1] >= 2 && top[1] === children.length ? statsOf(el, same) ?? chipsOf(el, same) : null;
+    if (few) return [few];
     if (top[1] < min || top[1] < children.length * 0.6) return null;
-    const items = children.filter((c) => signature(c) === top[0]);
+    const items = same;
+    const chips = top[1] === children.length ? null : chipsOf(el, items);
+    if (chips) return [...children.flatMap((c) => { if (signature(c) === top[0]) return c === items[0] ? [chips] : []; const n = walk(c); return n ? (Array.isArray(n) ? n : [n]) : []; })];
     if (items.filter(cardLike).length < items.length * 0.6) return null;
     if (items.every((c) => c.tagName === 'LI' && textLeaf(c))) return null; // a plain list
+    // A choice of radios is one control, not a card for each answer.
+    if (items.every((c) => { const held = c.querySelectorAll('input, button, select, textarea'); return held.length === 1 && held[0].type === 'radio' && !held[0].disabled; })) return null;
+    // Things that are each one button are buttons, not cards with no words.
+    if (items.every((c) => { const b = core(c); return interactive(b) && !cardLike(b); })) return null;
     const before = [];
     const after = [];
     let seen = false;
@@ -2151,16 +2356,59 @@
       budget -= 1;
       const card = { key: keyOf(item), ...summary(item) };
       if (item.hasAttribute('data-marble-removable')) card.removable = true;
-      const nested = kids(item);
-      if (nested.length) card.c = nested;
+      const nested = interactive(item) && item.tagName !== 'A' ? [] : kids(item);
+      const all = plain(item);
+      card.all = (all.match(/\S+/g) ?? []).length;
+      // Only what fits: a row gives its name two lines, the line under it two,
+      // and its small facts one (CardRow in NativeParts.swift).
+      const facts = [(card.title ?? '').slice(0, 76), (card.sub ?? '').slice(0, 92), card.value, [...(card.chips ?? []), ...(card.meta ?? [])].join(' · ').slice(0, 54), card.check?.t ?? ''].join(' ');
+      card.face = keptOf(all, facts);
+      // What a row already says in full needs no screen behind it. One or two
+      // buttons come with the row; anything more is worth opening.
+      const more = nested.filter((n) => n.k !== 'text' && n.k !== 'button' && n.key !== card.check?.key);
+      const acts = [];
+      const gather = (ns) => { for (const n of ns) { if (n.k === 'button' && n.key !== card.key) acts.push(n); if (n.c) gather(n.c); } };
+      gather(nested);
+      const writes = any(nested, (n) => n.edit && n.edit !== card.titleEdit);
+      const gone = acts.findIndex((a) => REMOVES.test(a.name ?? a.t));
+      if (gone >= 0) card.rm = acts.splice(gone, 1)[0].key;
+      if (acts.length && acts.length <= 4) card.acts = acts.map((a) => ({ key: a.key, t: a.name ?? a.t, href: a.href, run: a.run }));
+      if (nested.length && !(card.face >= 0.84 && !writes && acts.length <= 4 && !any(more, (n) => !['text', 'button', 'group', 'section', 'line'].includes(n.k) && n.key !== card.check?.key))) card.c = nested;
+      else if (nested.length) card.nested = nested;
       const ics = getComputedStyle(item);
       if (item.tagName === 'A' || ics.cursor === 'pointer' || item.hasAttribute('onclick') || item.getAttribute('role') === 'button') card.press = true;
       const tint = hex(ics.borderLeftColor) && parseFloat(ics.borderLeftWidth) >= 3 ? hex(ics.borderLeftColor) : null;
       if (tint) card.tint = tint;
       return card;
-    });
-    // A board: every card is a column holding cards of its own.
-    const board = cards.length >= 2 && cards.every((card) => card.c?.some((n) => n.k === 'cards'));
+    }).filter((card) => card.title || card.sub || card.img || card.c);
+    if (!cards.length) return before.length || after.length ? [...before, ...after] : null;
+    // A board: columns beside each other, each holding cards of its own.
+    const held = cards.length >= 2 && cards.every((card) => card.c?.some((n) => n.k === 'cards'));
+    const r0 = items[0].getBoundingClientRect();
+    const beside = items.some((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top - r0.top) < 8 && r.left > r0.left + 20; });
+    const board = held && (beside || layoutOf(el, cs) !== 'list');
+    const whole = !board && standsOpen(el, items, cards);
+    for (const card of cards) { delete card.all; delete card.face; delete card.nested; }
+    if (whole) {
+      const open = cards.map((card, i) => {
+        if (!card.c) return { k: 'cards', key: `${card.key}:one`, layout: 'list', items: [card] };
+        const ics = getComputedStyle(items.find((x) => keyOf(x) === card.key) ?? items[i]);
+        const boxed = (hex(ics.backgroundColor) && alphaOf(ics.backgroundColor) > 0.02 && parseFloat(ics.borderRadius) >= 6) || (parseFloat(ics.borderTopWidth) >= 1 && parseFloat(ics.borderRadius) >= 6);
+        const head = card.c[0];
+        const named = head?.k === 'text' && head.h && !head.edit;
+        if (boxed) return { k: 'group', key: card.key, removable: card.removable, c: card.c };
+        if (named) return { k: 'section', key: card.key, t: head.t, level: Math.max(2, head.h), removable: card.removable, c: card.c.slice(1) };
+        return { k: 'group', key: card.key, plain: true, removable: card.removable, c: card.c };
+      });
+      // Rows that stand alone beside one another are one list again.
+      const joined = [];
+      for (const n of open) {
+        const was = joined.at(-1);
+        if (n.k === 'cards' && was?.k === 'cards') was.items.push(...n.items);
+        else joined.push(n);
+      }
+      return [...before, ...joined, ...after];
+    }
     const node = { k: board ? 'board' : 'cards', key: keyOf(el), layout: layoutOf(el, cs), items: cards };
     if (sortable) node.sortable = true;
     const adder = document.querySelector(`[data-marble-add][data-marble-into="#${CSS.escape(el.id || '-')}"]`);
@@ -2190,6 +2438,157 @@
     const after = side(found.after);
     return before.length || after.length ? [...before, found.node, ...after] : found.node;
   };
+
+  // ---- one line
+
+  const LINED = new Set(['text', 'button', 'check', 'meter', 'choose', 'menu', 'toggle']);
+  const lineOf = (el, cs, children, out) => {
+    if (out.length < 2 || out.length > 5 || !out.every((n) => LINED.has(n.k))) return null;
+    if (!/(flex|grid)/.test(cs.display) || cs.flexDirection.startsWith('column')) return null;
+    const texts = out.filter((n) => n.k === 'text');
+    if (!texts.length || texts.length === out.length && texts.every((n) => n.edit)) return null;
+    if (texts.some((n) => wordsOf_(n.t).length > 60)) return null;
+    const boxes = children.map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const mid = boxes.map((r) => r.top + r.height / 2);
+    if (boxes.length < 2 || Math.max(...mid) - Math.min(...mid) > 16 || el.getBoundingClientRect().height > 76) return null;
+    // The last part stands at the far end when the page put room before it.
+    const sorted = [...boxes].sort((a, b) => a.left - b.left);
+    const gap = sorted.at(-1).left - sorted.at(-2).right;
+    return { k: 'line', key: keyOf(el), c: out, far: gap > 24 || undefined };
+  };
+
+  // ---- names and values
+
+  const pairsOf = (el) => {
+    const rows = [];
+    const terms = [...el.querySelectorAll('dt')].filter((d) => shown(d, getComputedStyle(d)));
+    for (const dt of terms) {
+      const dd = dt.nextElementSibling;
+      if (dd?.tagName !== 'DD' || !textLeaf(dt) || !textLeaf(dd)) return null;
+      const host = writable(dd) ? dd : dd.querySelector('[contenteditable]');
+      rows.push({ key: keyOf(dt), cells: [{ key: `${keyOf(dt)}:t`, t: runs(dt).trim() }, { key: keyOf(dd), t: runs(dd).trim(), ...(host?.isContentEditable ? { edit: keyOf(host), raw: host.innerText.replace(/\n$/, '') } : {}) }] });
+    }
+    return rows.length >= 2 ? { k: 'table', key: keyOf(el), head: null, rows } : null;
+  };
+
+  /** Two columns filled in turn, a time and what happens then: names and
+   * values, whatever elements the page made them from. */
+  const pairedOf = (el, cs, children) => {
+    if (!cs.display.includes('grid') || children.length < 4 || children.length % 2 || cs.gridTemplateColumns.split(' ').length !== 2) return null;
+    if (!children.every((c) => textLeaf(c) && plain(c) && !interactive(c))) return null;
+    const names = children.filter((_, i) => i % 2 === 0);
+    if (names.some((c, i) => plain(c).length > 28 || Math.abs(c.getBoundingClientRect().top - children[i * 2 + 1].getBoundingClientRect().top) > 12)) return null;
+    const cell = (c) => ({ key: keyOf(c), t: runs(c).trim(), ...(writable(c) ? { edit: keyOf(c), raw: c.innerText.replace(/\n$/, '') } : {}) });
+    return { k: 'table', key: keyOf(el), head: null, rows: names.map((c, i) => ({ key: `${keyOf(c)}:r`, cells: [cell(c), cell(children[i * 2 + 1])] })) };
+  };
+
+  // A month: weeks of seven equal cells, each with its number and whatever
+  // falls on it.
+  const gridOfCells = (children) => {
+    const rows = children.filter((c) => c.getBoundingClientRect().height > 30);
+    const cellsOf = (c) => seenKids(c).filter((k) => k.getBoundingClientRect().width > 12);
+    const sevens = rows.filter((r) => { const cs = cellsOf(r); if (cs.length < 7 || cs.length > 24) return false; const line = cs.filter((k) => Math.abs(k.getBoundingClientRect().top - cs[0].getBoundingClientRect().top) < 4); const w = line.map((k) => k.getBoundingClientRect().width); return line.length === 7 && Math.max(...w) - Math.min(...w) < 6; });
+    return sevens.length >= 4 && sevens.length >= rows.length * 0.6;
+  };
+
+  // A board to fill in: squares in a grid, some with nothing in them yet.
+  // What an empty one is for is only said by its row and its column.
+  const emptyCells = (el, cs, children) => {
+    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 3) return false;
+    const empty = children.filter((c) => { const b = bigBox(c); return c.tagName === 'BUTTON' && b.w >= 28 && b.h >= 28 && !plain(c) && !c.querySelector('svg, img'); });
+    return empty.length >= 3;
+  };
+
+  const bareBox = (c) => !plain(c) && !c.querySelector('img, canvas, input, svg');
+  /** Places along a scale, most of them empty: what stands in the third of
+   * five cells says "neither" by standing there. */
+  const placesOf = (el) => {
+    const cs = getComputedStyle(el);
+    if (!/(flex|grid)/.test(cs.display)) return false;
+    const cells = seenKids(el);
+    if (cells.length < 4 || cells.length > 40) return false;
+    const w = cells.map((c) => c.getBoundingClientRect().width);
+    const top = cells[0].getBoundingClientRect().top;
+    if (Math.max(...w) - Math.min(...w) > 8 || w[0] < 12 || cells.some((c) => Math.abs(c.getBoundingClientRect().top - top) > 6)) return false;
+    const empty = cells.filter(bareBox).length;
+    return empty >= cells.length * 0.3 && empty < cells.length;
+  };
+  /** Bars drawn as boxes: no words, one end level, the other saying how much. */
+  const barsIn = (el) => {
+    const kids = seenKids(el);
+    if (kids.length < 5) return false;
+    const bars = [];
+    for (const k of kids) {
+      if (!bareBox(k)) return false;
+      const full = paintOf(k) ? k : [...k.children].find((c) => paintOf(c));
+      if (full) bars.push(full.getBoundingClientRect());
+    }
+    if (bars.length < 5) return false;
+    const spread = (v) => Math.max(...v) - Math.min(...v);
+    return (spread(bars.map((b) => b.bottom)) <= 3 && spread(bars.map((b) => b.height)) >= 8) || (spread(bars.map((b) => b.left)) <= 3 && spread(bars.map((b) => b.width)) >= 12);
+  };
+  /** A chart or a scale made of boxes, with the labels that stand by it. */
+  const drawnWithBoxes = (el, children) => {
+    if (bigBox(el).h > innerHeight * 1.2 || bigBox(el).h < 24 || children.length < 1) return false;
+    if (barsIn(el)) return true;
+    if (children.length > 24 || el.querySelector('input, textarea, select, p')) return false;
+    const holds = (c, test, d = 0) => test(c) || (d < 3 && seenKids(c).some((k) => holds(k, test, d + 1)));
+    const bars = children.filter((c) => holds(c, barsIn));
+    // The bars and only short labels: numbers along the axis, a legend.
+    if (bars.length === 1 && /^H[1-6]$/.test(children[0].tagName) === false) return children.every((c) => c === bars[0] || (plain(c).length <= 80 && !/[.!?]$/.test(plain(c)) && !c.querySelector('h1, h2, h3, h4, button')));
+    const rows = children.filter((c) => holds(c, placesOf));
+    return rows.length >= 2 && rows.length >= children.length * 0.5;
+  };
+
+  // ---- a part shown as the page draws it
+
+  // Some parts only make sense where the page put them: a map of machines
+  // joined by wires, a month with its days in a grid, a drawing with words
+  // on it. Read as rows they are soup. Those go to the phone as the page's
+  // own drawing, live: it is drawn again when it changes, and a tap on it is
+  // a tap on the page at that point. `said` is what it says, for VoiceOver
+  // and for search.
+  const pictured = (el) => {
+    const box = bigBox(el);
+    const holds = [];
+    for (const c of el.querySelectorAll('button, a[href], input, select, textarea, [role=button], [contenteditable], canvas, svg, img')) { if (holds.length > 200) break; if (shown(c, getComputedStyle(c))) holds.push(keyOf(c)); }
+    return { k: 'island', key: keyOf(el), live: true, iw: box.w, ih: box.h, t: el.getAttribute('aria-label') || '', said: plain(el).slice(0, 4000), holds };
+  };
+  const pictureOf = (el, cs, children, out) => {
+    const box = bigBox(el);
+    if (box.h < 90 || box.w < 140 || (box.h > innerHeight * 2.2 && !forced.has(el) && el.childElementCount < 2)) return null;
+    if (any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'lanes', 'plane', 'matrix', 'notes'].includes(n.k))) return null;
+    const writes = any(out, (n) => n.edit || (n.items ?? []).some((i) => i.edit || i.titleEdit));
+    // Words the page placed by hand, here and there, not one under another.
+    const placed = absKids(el).filter((c) => { const r = c.getBoundingClientRect(); return plain(c) && r.width < box.w * 0.8 && r.height < box.h * 0.8; });
+    const placedWords = placed.reduce((a, c) => a + plain(c).length, 0);
+    if (placed.length >= 3 && !writes && placedWords >= plain(el).length * 0.6) {
+      const xs = new Set(placed.map((c) => Math.round(c.getBoundingClientRect().left / 24)));
+      const ys = new Set(placed.map((c) => Math.round(c.getBoundingClientRect().top / 24)));
+      if (xs.size >= 2 && ys.size >= 2) return pictured(el);
+    }
+    // A reading that lost what the page says is worse than the page.
+    const all = plain(el);
+    if (all.length < 24 || all.length > 6000 || el.childElementCount < 2) return null;
+    const kept = told(out);
+    if (keptOf(all, kept) >= (writes ? 0.4 : 0.55)) return null;
+    // Only the part that lost them: what stands around it is read as it was.
+    const lost = (n) => { const t = plain(n); return (1 - keptOf(t, kept)) * (t.match(/[\p{L}\p{N}]+/gu) ?? []).length; };
+    let at = el;
+    for (let d = 0; d < 12; d += 1) {
+      const whole = lost(at);
+      const next = seenKids(at).filter((c) => { const b = bigBox(c); return b.h >= 72 && b.w >= 120; }).map((c) => [c, lost(c)]).sort((a, b) => b[1] - a[1])[0];
+      if (!next || next[1] < whole * 0.75) break;
+      at = next[0];
+    }
+    if (at === el) return box.h > innerHeight * 2.2 ? null : pictured(el);
+    if (bigBox(at).h > innerHeight * 2.2 || forced.has(at)) return null;
+    forced.add(at);
+    return walk(el);
+  };
+
+  // A grid of marks says little in words; a grid that says a lot is a table.
+  const saysEnough = (el, node) => { const t = plain(el); return t.length < 200 || keptOf(t, told(node)) >= 0.6; };
 
   function walk(el) {
     if (budget <= 0) return null;
@@ -2222,17 +2621,36 @@
       if (r.width < 40 && r.height < 40) return null;
       return { k: 'img', key: keyOf(el), src: el.currentSrc || el.src, alt: el.alt || '', ar: el.naturalWidth && el.naturalHeight ? el.naturalWidth / el.naturalHeight : r.width / Math.max(1, r.height) };
     }
+    // The page can say how a part goes to the phone, where its author knows
+    // better than a reading of it: data-marble-phone="picture" (as the page
+    // draws it), "skip" (not on a phone).
+    if (forced.has(el)) return pictured(el);
+    const asked = el.getAttribute('data-marble-phone');
+    if (asked === 'skip') return null;
+    if (asked === 'picture') return pictured(el);
+
     if (MEDIA.has(tag) || el.hasAttribute('data-marble-canvas')) {
       const box = bigBox(el);
       if (box.w < 48 && box.h < 48) return null;
+      if (!MEDIA.has(tag) && plain(el)) return { ...pictured(el), t: el.getAttribute('aria-label') || el.getAttribute('title') || '' };
       return { k: 'island', key: keyOf(el), iw: box.w, ih: box.h, t: el.getAttribute('aria-label') || el.getAttribute('title') || '' };
     }
     if (tag === 'HR') return { k: 'rule', key: keyOf(el) };
 
-    if (interactive(el) && tag !== 'SUMMARY') {
+    // A label drawn as the button for a field hidden inside it.
+    if (tag === 'LABEL') {
+      const inner = el.querySelector('input[type=radio], input[type=checkbox]');
+      if (inner && !inner.disabled && el.querySelectorAll('input, select, textarea').length === 1) return { ...control(inner, getComputedStyle(inner)), t: plain(el) || labelFor(inner) };
+    }
+
+    // A whole panel that can be pressed (a card's head that folds it) still
+    // holds its own words and buttons: they are read, not its name alone.
+    const panel = interactive(el) && !/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(tag) && el.childElementCount >= 2
+      && (el.querySelector('button, a[href], input, select, textarea, [role=button], [data-marble-toggle], [contenteditable]') || plain(el).length > 120);
+    if (interactive(el) && tag !== 'SUMMARY' && !panel) {
       // A link or button wrapping a whole card reads as the card, pressable.
       const r = el.getBoundingClientRect();
-      if ((tag === 'A' || tag === 'BUTTON') && !textLeaf(el) && cardLike(el) && r.height >= 56 && plain(el).length > 40) {
+      if ((tag === 'A' || tag === 'BUTTON') && !textLeaf(el) && cardLike(el) && ((r.height >= 56 && plain(el).length > 40) || (r.width >= innerWidth * 0.6 && r.height >= 32 && seenKids(el).length >= 2))) {
         return { k: 'cards', key: `${keyOf(el)}:one`, layout: 'list', items: [{ key: keyOf(el), ...summary(el), press: true }] };
       }
       return control(el, cs);
@@ -2255,7 +2673,7 @@
       const cells = [...el.querySelectorAll('td, th')];
       if (cells.length >= 12 && new Set(cells.map((c) => paintOf(c)?.c ?? '-')).size >= 3) {
         const m = matrixOf(el, cells);
-        if (m) return m;
+        if (m && saysEnough(el, m)) return m;
       }
       return table(el);
     }
@@ -2268,7 +2686,7 @@
 
     if ((tag === 'UL' || tag === 'OL') && el.children.length) {
       const items = [...el.children].filter((li) => li.tagName === 'LI' && shown(li, getComputedStyle(li)));
-      if (items.length && items.every((li) => textLeaf(li) || li.querySelector(':scope > input[type=checkbox], :scope > [data-marble-toggle], :scope > label > input[type=checkbox]'))) {
+      if (items.length && items.every((li) => lineOnly(li)) && items.every((li) => textLeaf(li) || li.querySelector(':scope > input[type=checkbox], :scope > [data-marble-toggle], :scope > label > input[type=checkbox]'))) {
         return {
           k: 'list', key: keyOf(el), ordered: tag === 'OL',
           sortable: el.hasAttribute('data-marble-sortable') || undefined,
@@ -2279,6 +2697,9 @@
 
     if (textLeaf(el)) {
       if (!plain(el) && !writable(el)) return null;
+      // An empty line with nothing to say what goes in it can't be seen on the
+      // page either.
+      if (!plain(el) && writable(el) && !(el.getAttribute('data-ph') || el.getAttribute('data-placeholder') || el.getAttribute('aria-placeholder')) && (getComputedStyle(el, '::before').content || 'none') === 'none') return null;
       if (!plain(el) && writable(el)) return { ...textNode(el, cs) ?? { k: 'text', key: keyOf(el), t: '' }, edit: keyOf(el), raw: '', ph: el.getAttribute('data-ph') || el.getAttribute('data-placeholder') || '' };
       return textNode(el, cs);
     }
@@ -2304,14 +2725,27 @@
     if (children.length >= 12 || (children.length >= 2 && children.every((c) => c.childElementCount >= 5 && signature(c) === signature(children[0])))) {
       const pool = children.length >= 12 ? children : children.flatMap((c) => [...c.children].filter((k) => !SKIP.has(k.tagName) && shown(k, getComputedStyle(k))));
       const m = matrixOf(el, pool);
-      if (m) return m;
+      if (m && saysEnough(el, m)) return m;
     }
 
-    const grouped = children.length >= 2 ? collection(el, cs, children) : null;
-    if (grouped) return grouped;
+    if (children.length >= 4 && (gridOfCells(children) || emptyCells(el, cs, children))) return pictured(el);
+    if (drawnWithBoxes(el, children)) return pictured(el);
+
+    const grouped = children.length >= 1 ? collection(el, cs, children) : null;
+    if (grouped) return pictureOf(el, cs, children, grouped) ?? grouped;
 
     // Text sitting loose beside elements (a label then a button) is a line of its own.
     const loose = [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data.trim()).join(' ');
+    // Links that only jump down this page: the app's own Contents does that.
+    if (children.length >= 4 && children.map(core).every((c) => c.tagName === 'A' && /^#./.test(c.getAttribute('href') || ''))) {
+      const there = children.map(core).filter((c) => document.getElementById(decodeURIComponent(c.getAttribute('href').slice(1))));
+      if (there.length >= children.length * 0.8) { jumps.push(...there); return null; }
+    }
+    const pairs = tag === 'DL' ? pairsOf(el) : pairedOf(el, cs, children);
+    if (pairs) return pairs;
+    const few = children.length >= 2 ? statsOf(el, children) : null;
+    if (few) return few;
+
     let out = kids(el);
     if (loose && loose.length > 1) out.unshift({ k: 'text', key: `${keyOf(el)}:t`, t: md(loose.replace(/\s+/g, ' ')) });
 
@@ -2325,10 +2759,20 @@
       }
     }
 
+    // What the page sets on one line stays on one line: a name with its
+    // count, a heading with its button.
+    const line = lineOf(el, cs, children, out);
+    if (line) return line;
+    const live = pictureOf(el, cs, children, out);
+    if (live) return live;
+
     // A box with a heading of its own is a section; anything else dissolves.
     const isBox = /^(SECTION|ARTICLE|ASIDE|NAV|FORM|FIELDSET|FIGURE|DIALOG|MAIN|HEADER|FOOTER|DIV)$/.test(tag);
     if (isBox && out.length >= 2 && out[0].k === 'text' && out[0].h && out[0].h >= 2 && !out[0].edit) {
       return { k: 'section', key: keyOf(el), t: out[0].t, level: out[0].h, c: out.slice(1) };
+    }
+    if (isBox && out.length >= 2 && out[0].k === 'line' && out[0].c[0].k === 'text' && out[0].c[0].h >= 2 && !out[0].c[0].edit) {
+      return { k: 'section', key: keyOf(el), t: out[0].c[0].t, level: out[0].c[0].h, side: out[0].c.slice(1), c: out.slice(1) };
     }
     if (tag === 'FIGURE' || tag === 'BLOCKQUOTE' || tag === 'ASIDE') {
       if (out.length) return { k: 'group', key: keyOf(el), quote: tag === 'BLOCKQUOTE' || undefined, c: out };
@@ -2339,6 +2783,27 @@
     if (boxed && out.length >= 2 && el.getBoundingClientRect().width < innerWidth * 0.98) return { k: 'group', key: keyOf(el), c: out };
     return out;
   }
+
+  // A line of a list says one thing. One that also carries a price, a note or
+  // a button is a row, and is read as one.
+  const lineOnly = (li) => {
+    let leaves = 0;
+    const visit = (n) => {
+      for (const c of n.children) {
+        if (SKIP.has(c.tagName) || hostChrome(c)) continue;
+        const cs = getComputedStyle(c);
+        if (!shown(c, cs)) continue;
+        if (c.tagName === 'IMG' || (MEDIA.has(c.tagName) && bigBox(c).w > 40)) { leaves += 2; continue; }
+        if (c.tagName === 'LABEL') { visit(c); continue; }
+        if (interactive(c) && c.tagName !== 'A') { if (!c.hasAttribute('data-marble-toggle') && !(c.tagName === 'INPUT' && c.type === 'checkbox')) leaves += 1; continue; }
+        if (textLeaf(c)) { if (plain(c) || writable(c)) leaves += 1; } else visit(c);
+      }
+    };
+    if (textLeaf(li)) return true;
+    visit(li);
+    if ([...li.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) leaves += 1;
+    return leaves <= 1 || [...li.querySelectorAll('*')].every((c) => INLINE.has(c.tagName) || c.tagName === 'INPUT' || hostChrome(c) || inChrome(c)) && !li.querySelector('button') && leaves <= 1;
+  };
 
   const listItem = (li) => {
     const box = li.querySelector(':scope > input[type=checkbox], :scope > label > input[type=checkbox], :scope > [data-marble-toggle]');
@@ -2369,7 +2834,9 @@
     const rows = [...el.rows].slice(0, 300).filter((r) => shown(r, getComputedStyle(r)));
     if (!rows.length) return null;
     const cellOf = (cell) => {
-      const c = { t: runs(cell).trim(), key: keyOf(cell) };
+      const c = { t: (textLeaf(cell) ? runs(cell) : md(plain(cell))).trim(), key: keyOf(cell) };
+      const pressed = [...cell.querySelectorAll('button, [role=button], [data-marble-toggle], input[type=checkbox], select')].filter((b) => shown(b, getComputedStyle(b)) && !inChrome(b)).slice(0, 4).map((b) => control(b, getComputedStyle(b))).filter(Boolean);
+      if (pressed.length) { c.c = pressed; for (const b of pressed) if (b.t && c.t.endsWith(md(b.t))) c.t = c.t.slice(0, -md(b.t).length).trim(); }
       const host = writable(cell) ? cell : cell.querySelector('[contenteditable]');
       if (host?.isContentEditable) {
         c.edit = keyOf(host);
@@ -2411,7 +2878,13 @@
     const out = [];
     let open = null;
     for (const node of nodes) {
-      if (node.c) node.c = sectionize(node.c);
+      if (node.c && node.k !== 'line') node.c = sectionize(node.c);
+      if (node.k === 'line' && node.c[0].k === 'text' && node.c[0].h >= 2 && !node.c[0].edit && (!open || node.c[0].h <= open.level)) {
+        // A heading with its count or its buttons beside it keeps them.
+        open = { k: 'section', key: `${node.key}:s`, t: node.c[0].t, level: node.c[0].h, side: node.c.slice(1), c: [] };
+        out.push(open);
+        continue;
+      }
       const heads = node.k === 'text' && node.h && node.h >= 2 && !node.edit;
       if (heads && (!open || node.h <= open.level)) {
         open = { k: 'section', key: `${node.key}:s`, t: node.t, level: node.h, c: [] };
@@ -2455,6 +2928,8 @@
       const next = nodes[i + 1];
       // Words the control already says as its own label, set beside it again.
       if (next && LABELLED.has(next.k) && next.seen && shortLine(n, 40) && wordsOf_(n.t).replace(/:$/, '') === wordsOf_(next.t)) continue;
+      // A hint the control above already carries.
+      if (n.k === 'text' && !n.edit && out.at(-1)?.note && wordsOf_(n.t) === out.at(-1).note.trim()) continue;
       // A meter takes the short words before it as its name, and a number
       // after it as its reading.
       if (next && next.k === 'meter' && !next.t && shortLine(n, 40)) {
@@ -2491,6 +2966,14 @@
       }
     }
     return out;
+  };
+
+  // The sections of a long page, for the menu that jumps to them.
+  const contentsOf = (nodes) => {
+    const at = (list) => list.filter((n) => n.k === 'section' && n.t).map((n) => ({ t: wordsOf_(n.t).slice(0, 80), key: n.key }));
+    let found = at(nodes);
+    for (let i = 0; found.length < 3 && i < nodes.length; i += 1) if (nodes[i].c) { const inner = at(nodes[i].c); if (inner.length > found.length) found = inner; }
+    return found.length >= 4 ? found.slice(0, 60) : undefined;
   };
 
   const titleOf_ = (t) => wordsOf_(t).toLowerCase().replace(/^[\d.]+\s*[·.:)\-–—]?\s*/, '').trim();
@@ -2545,7 +3028,24 @@
     return out;
   };
 
-  const tidy = (nodes) => formed(contentsGone(labelled(nodes)));
+  // Neighbouring radio buttons are one choice.
+  const chosenOf = (nodes) => {
+    const out = [];
+    for (let i = 0; i < nodes.length; i += 1) {
+      const n = nodes[i];
+      if (n.c) n.c = chosenOf(n.c);
+      for (const item of n.items ?? []) if (item.c) item.c = chosenOf(item.c);
+      if (!(n.k === 'toggle' && n.radio)) { out.push(n); continue; }
+      const name = elementOf(n.key)?.name;
+      const run = [n];
+      while (nodes[i + 1]?.k === 'toggle' && nodes[i + 1].radio && elementOf(nodes[i + 1].key)?.name === name) run.push(nodes[i += 1]);
+      if (run.length >= 2 && run.every((r) => r.t && r.t.length <= 24)) out.push({ k: 'choose', key: `${n.key}:radio`, opts: run.map((r) => ({ key: r.key, t: r.t, on: r.on })), look: false });
+      else out.push(...run);
+    }
+    return out;
+  };
+
+  const tidy = (nodes) => formed(contentsGone(labelled(chosenOf(nodes))));
 
 
   // ------------------------------------------------------------------ a deck
@@ -3089,6 +3589,8 @@
     inkColour = bcs.color;
     budget = 6000;
     taken = new WeakSet();
+    jumps = [];
+    forced = new WeakSet();
     const start = performance.now();
     try {
       dpRegions = window.__dpmlRead ? new Set(window.__dpmlRead.regions(body)) : null;
@@ -3123,19 +3625,31 @@
       };
     }
     const nodes = kids(body);
-    // The page's first big heading is the screen's title.
+    // The screen is titled with the document's name, so a heading at the top
+    // of the page that says the same again goes; one that says something else
+    // ("3rd Year Timeline" in Travel Timeline) is the page's, and stays.
+    const path = decodeURIComponent(location.pathname.replace(/^\/a\//, '')).replace(/\.mrbl$/, '');
     let title = document.title || '';
-    const first = nodes.slice(0, 3).find((n) => n.k === 'text' && n.h === 1 && !n.edit);
-    if (first) {
-      title = first.t.replace(/\\([\\`*_[\]<>#~|])/g, '$1').replace(/[*_~`]/g, '');
-      nodes.splice(nodes.indexOf(first), 1);
-    }
+    const bare = (t) => wordsOf_(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const names = new Set([bare(title), bare(path.split('/').pop())].filter(Boolean));
+    let left = 9;
+    const untitle = (list) => {
+      for (let i = 0; i < list.length && left > 0; i += 1) {
+        const n = list[i];
+        left -= 1;
+        if (n.k === 'text' && (n.h || n.eyebrow || (n.edit && i === 0)) && names.has(bare(n.t))) { title = wordsOf_(n.t); list.splice(i, 1); left = 0; return; }
+        if (n.k === 'section' && names.has(bare(n.t))) { title = wordsOf_(n.t); list.splice(i, 1, ...(n.side ?? []), ...n.c); left = 0; return; }
+        if (n.c) { untitle(n.c); if (n.k === 'line' && n.c.length === 1) list.splice(i, 1, n.c[0]); if (!n.c.length) { list.splice(i, 1); i -= 1; } }
+      }
+    };
+    untitle(nodes);
     const shaped = tidy(sectionize(nodes));
     return {
       v: 1,
       title: title.trim(),
       path: decodeURIComponent(location.pathname.replace(/^\/a\//, '')),
       tokens: tokens(),
+      contents: contentsOf(shaped),
       // A page made to be played or drawn on asks to open as itself:
       // `<meta name="marble-phone" content="page">`.
       ...(metaNamed('marble-phone') === 'page' ? { opens: 'page' } : {}),
@@ -3300,9 +3814,27 @@
         el.scrollIntoView({ block: 'center' });
         if (el.animate) el.animate([{ outline: '3px solid rgba(115,134,152,.7)', outlineOffset: '4px' }, { outline: '3px solid rgba(115,134,152,0)', outlineOffset: '4px' }], { duration: 1600 });
         break;
-      case 'frame': {
-        // Where an island sits, so the app can photograph it.
+      case 'tap': {
+        // A tap on a part shown as the page draws it, as shares of its box.
         el.scrollIntoView({ block: 'start' });
+        const b = el.getBoundingClientRect();
+        const x = b.left + b.width * (value?.x ?? 0.5);
+        const y = b.top + b.height * (value?.y ?? 0.5);
+        if (y > innerHeight) scrollBy(0, y - innerHeight / 2);
+        const b2 = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(x, b2.top + b2.height * (value?.y ?? 0.5));
+        if (!hit || !el.contains(hit)) return false;
+        const target = hit.closest('button, a[href], input, select, summary, [role=button], [data-marble-toggle], [data-marble-value]') ?? hit;
+        press(target);
+        soon(60);
+        return true;
+      }
+      case 'frame': {
+        // Where an island sits, so the app can photograph it: clear of a bar
+        // that sticks to the top when it fits, and in pieces, `value` of it
+        // already taken, when it is taller than the view.
+        el.scrollIntoView({ block: el.getBoundingClientRect().height < innerHeight - 160 ? 'center' : 'start', behavior: 'instant' });
+        if (value) scrollBy({ top: value, behavior: 'instant' });
         const r = el.getBoundingClientRect();
         return { x: r.left, y: r.top, w: r.width, h: r.height };
       }

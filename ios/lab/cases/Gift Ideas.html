@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gift Ideas</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.row>div{flex:1}[contenteditable]:empty::before{content:attr(data-placeholder);color:var(--muted)}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1 contenteditable="true" data-marble-id="title" data-marble-editable="write">Gift Ideas</h1>
+<p contenteditable="true" data-marble-id="lead" data-marble-editable="write" data-placeholder="Who this list is for"></p>
+<h2>Ideas</h2>
+<div data-marble-id="ideas" data-marble-sortable><div class="row" data-marble-id="g1" data-marble-removable><div contenteditable="true" data-marble-editable="write" data-placeholder="An idea">A torch that clips to a hat</div><div contenteditable="true" data-marble-editable="write" data-placeholder="Who for">Ravi</div></div><div class="row" data-marble-id="g2" data-marble-removable><div contenteditable="true" data-marble-editable="write" data-placeholder="An idea"></div><div contenteditable="true" data-marble-editable="write" data-placeholder="Who for"></div></div></div>
+<p><button data-marble-add="ideas">Add an idea</button></p>
+<h2>Already bought</h2>
+<div data-marble-id="bought"></div>
+<p class="muted">Nothing yet.</p>
+</main>
+</body>
+</html>

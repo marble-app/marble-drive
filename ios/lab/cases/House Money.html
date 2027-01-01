@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House Money</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.nums .card b{display:block;font-size:24px}.nums .card span{font-size:13px;color:var(--muted)}@media(max-width:700px){.nums{grid-template-columns:1fr 1fr}.wide{overflow-x:auto}}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td.r{text-align:right;font-variant-numeric:tabular-nums}.fill{display:flex;align-items:center;gap:12px;margin:8px 0}.fill>span:first-child{width:110px}.track{flex:1;height:8px;border-radius:4px;background:var(--line)}.track i{display:block;height:100%;border-radius:4px;background:var(--accent)}.hist{display:flex;align-items:flex-end;gap:6px;height:130px;border-bottom:1px solid var(--line)}.hist div{flex:1;background:var(--accent);opacity:.75;border-radius:3px 3px 0 0}.months{display:flex;gap:6px;font-size:11px;color:var(--muted)}.months span{flex:1;text-align:center}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>House Money</h1>
+<div class="nums" data-marble-id="nums"><div class="card"><b>$3,900</b><span>came in</span></div><div class="card"><b>$2,207</b><span>went out</span></div><div class="card"><b>$1,693</b><span>left</span></div><div class="card"><b>43%</b><span>saved this month</span></div></div>
+<h2>Planned and spent</h2>
+<div class="wide"><table data-marble-id="t"><thead><tr><th>What</th><th>For</th><th>Planned</th><th>Spent</th><th>Paid</th></tr></thead><tbody><tr data-marble-id="r0"><td contenteditable="true" data-marble-editable="write">Rent</td><td>House</td><td class="r" contenteditable="true" data-marble-editable="write">1,450</td><td class="r">1,450</td><td><input type="checkbox" aria-label="Rent paid" checked></td></tr><tr data-marble-id="r1"><td contenteditable="true" data-marble-editable="write">Food</td><td>House</td><td class="r" contenteditable="true" data-marble-editable="write">520</td><td class="r">466</td><td><input type="checkbox" aria-label="Food paid"></td></tr><tr data-marble-id="r2"><td contenteditable="true" data-marble-editable="write">Trains</td><td>Getting about</td><td class="r" contenteditable="true" data-marble-editable="write">140</td><td class="r">171</td><td><input type="checkbox" aria-label="Trains paid"></td></tr><tr data-marble-id="r3"><td contenteditable="true" data-marble-editable="write">Piano lessons</td><td>Ana</td><td class="r" contenteditable="true" data-marble-editable="write">120</td><td class="r">120</td><td><input type="checkbox" aria-label="Piano lessons paid" checked></td></tr><tr data-marble-id="r4"><td contenteditable="true" data-marble-editable="write">Dentist</td><td>Health</td><td class="r" contenteditable="true" data-marble-editable="write">80</td><td class="r">0</td><td><input type="checkbox" aria-label="Dentist paid"></td></tr></tbody></table></div>
+<h2>How full each pot is</h2>
+<div class="fill" data-marble-id="f0"><span>Holiday</span><div class="track"><i style="width:64%"></i></div><span class="muted small">64%</span></div>
+<div class="fill" data-marble-id="f1"><span>New roof</span><div class="track"><i style="width:22%"></i></div><span class="muted small">22%</span></div>
+<div class="fill" data-marble-id="f2"><span>Rainy day</span><div class="track"><i style="width:91%"></i></div><span class="muted small">91%</span></div>
+<h2>Spent each month</h2>
+<div class="hist" data-marble-id="hist" aria-label="Spending by month, highest in August"><div style="height:52%" title="Jan: $1560"></div><div style="height:48%" title="Feb: $1440"></div><div style="height:60%" title="Mar: $1800"></div><div style="height:55%" title="Apr: $1650"></div><div style="height:71%" title="May: $2130"></div><div style="height:64%" title="Jun: $1920"></div><div style="height:82%" title="Jul: $2460"></div><div style="height:96%" title="Aug: $2880"></div><div style="height:58%" title="Sep: $1740"></div><div style="height:50%" title="Oct: $1500"></div><div style="height:44%" title="Nov: $1320"></div><div style="height:77%" title="Dec: $2310"></div></div>
+<div class="months"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
+</main>
+</body>
+</html>

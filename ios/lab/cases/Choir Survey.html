@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choir Survey</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#5b7186;--soft:#e9eef2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#9dc0dc;--soft:#26303a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:0 auto;padding:32px 24px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 6px}h2{font-size:21px;margin:32px 0 10px}h3{font-size:16px;margin:0 0 4px}p{margin:0 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper)}.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ask{margin:18px 0}.ask p{margin:0 0 6px;font-weight:500}.scale{position:relative;height:46px;border-bottom:1px solid var(--line)}.gl{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}.dot{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--accent);margin-left:-4px}.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.say{display:grid;gap:12px}.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{border:0;border-radius:0}.seg [aria-pressed=true]{background:var(--soft);font-weight:600}@media(min-width:900px){.say{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main data-marble-id="main">
+<h1>Choir Survey</h1>
+<p class="muted">14 of 31 people have answered.</p>
+<div class="seg" role="group" aria-label="Who"><button aria-pressed="true">Everyone</button><button aria-pressed="false">Altos</button><button aria-pressed="false">Tenors</button><button aria-pressed="false">Basses</button></div>
+<div class="ask" data-marble-id="a1"><p>Did you enjoy the spring concert?</p><div class="scale"><i class="gl" style="left:0%"></i><i class="gl" style="left:25%"></i><i class="gl" style="left:50%"></i><i class="gl" style="left:75%"></i><i class="gl" style="left:100%"></i><i class="dot" style="left:100%;top:10px" title="5 of 5"></i><i class="dot" style="left:100%;top:21px" title="5 of 5"></i><i class="dot" style="left:75%;top:32px" title="4 of 5"></i><i class="dot" style="left:75%;top:10px" title="4 of 5"></i><i class="dot" style="left:100%;top:21px" title="5 of 5"></i><i class="dot" style="left:50%;top:32px" title="3 of 5"></i><i class="dot" style="left:75%;top:10px" title="4 of 5"></i></div><div class="ends"><span>Not at all</span><span>Very much</span></div></div>
+<div class="ask" data-marble-id="a2"><p>Is the hall warm enough?</p><div class="scale"><i class="gl" style="left:0%"></i><i class="gl" style="left:25%"></i><i class="gl" style="left:50%"></i><i class="gl" style="left:75%"></i><i class="gl" style="left:100%"></i><i class="dot" style="left:0%;top:10px" title="1 of 5"></i><i class="dot" style="left:25%;top:21px" title="2 of 5"></i><i class="dot" style="left:25%;top:32px" title="2 of 5"></i><i class="dot" style="left:0%;top:10px" title="1 of 5"></i><i class="dot" style="left:50%;top:21px" title="3 of 5"></i><i class="dot" style="left:25%;top:32px" title="2 of 5"></i><i class="dot" style="left:75%;top:10px" title="4 of 5"></i></div><div class="ends"><span>Not at all</span><span>Very much</span></div></div>
+<h2>In their words</h2>
+<div class="say" data-marble-id="say"><div class="card" data-marble-id="y0"><p>The Latin piece was the best thing we have done in years, and I would happily sing it again at Christmas.</p><span class="muted small">Alto, six years</span></div><div class="card" data-marble-id="y1"><p>Please can someone look at the radiator by the piano before November. It has been knocking since the spring.</p><span class="muted small">Bass, two years</span></div><div class="card" data-marble-id="y2"><p>Starting ten minutes late every week adds up. I have a bus to catch.</p><span class="muted small">Tenor, one year</span></div></div>
+</main>
+<script>
+document.querySelector('.seg').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) for (const b of t.parentElement.children) b.setAttribute('aria-pressed', b === t); });
+</script>
+</body>
+</html>
