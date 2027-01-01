@@ -38,6 +38,8 @@
   const LEVEL_WORD = { main: 'Main', side: 'Side', resting: 'Resting' };
   // Pages every drive is seeded with. A chat on one of them is about the
   // app, not a project of the owner's, until a project says otherwise.
+  // In an Apps or a System folder too, once they are sorted (server/own-pages.js).
+  const ownName = (docPath) => String(docPath ?? '').replace(/^(?:Apps|System)\//, '');
   const SYSTEM_DOCS = new Set(['drive', 'Agents', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts", 'Projects', 'start-here', 'Start here']);
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -336,7 +338,7 @@
       const target = chat.target ?? '';
       const parts = inWork(target).split('/');
       const full = (path) => (inWork(target) === target ? path : `${WORK}/${path}`);
-      if (target && !SYSTEM_DOCS.has(target)) {
+      if (target && !SYSTEM_DOCS.has(ownName(target))) {
         if (parts.length === 1) add(`doc:${target}`, () => ({ name: parts[0], members: [{ kind: 'doc', path: target }], where: target }), chat);
         else if (splitTops.has(parts[0]) && parts.length > 2) {
           const path = full(`${parts[0]}/${parts[1]}`);

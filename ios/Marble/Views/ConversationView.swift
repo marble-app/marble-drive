@@ -202,7 +202,7 @@ struct ConversationScreen: View {
             // work to show. The bar keeps the title room to be read.
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    if let target = conversation?.target, !compact, !DriveColors.system.contains(target) {
+                    if let target = conversation?.target, !compact, !DriveColors.isSystem(target) {
                         Button {
                             openRoute(.document(target))
                         } label: {

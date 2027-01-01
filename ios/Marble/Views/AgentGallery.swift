@@ -467,7 +467,7 @@ struct AgentMenu: View {
 
     var body: some View {
         Button("Open", systemImage: "bubble.left.and.text.bubble.right") { openZoomed(.conversation(conversation.id)) }
-        if let target = conversation.target, !DriveColors.system.contains(target) {
+        if let target = conversation.target, !DriveColors.isSystem(target) {
             Button("Open the page", systemImage: "doc.text") { openRoute(.document(target)) }
         }
         if conversation.needsReview == true {

@@ -10,6 +10,7 @@
 import { parseSource, indexIds } from '../engine.js';
 import { claudeOnLogin } from '../agent/side-model.js';
 import { shaOf } from './store.js';
+import { ownName } from '../own-pages.js';
 
 const ID = 'data-marble-id';
 const TRANSIENT = 'data-marble-transient';
@@ -20,7 +21,7 @@ const DOCS_MAX = 40;
 const CSS_MAX = 60_000;
 const SCRIPT_MAX = 80_000;
 // The drive's own pages are the frame apps sit in, not apps to take from.
-const SYSTEM = new Set(['Drive', 'drive', 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts", 'System/Design System', "System/Design Don'ts", 'start-here']);
+const SYSTEM = new Set(['Drive', 'drive', 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts", 'start-here']);
 const REGION_TAGS = new Set(['section', 'aside', 'article', 'table', 'form', 'figure', 'nav', 'details', 'fieldset']);
 const HEADINGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'legend', 'caption', 'summary', 'figcaption']);
 
@@ -150,7 +151,7 @@ export function createDriveIndex({ store }) {
   const cache = new Map();
   return async function driveRegions({ exclude = null } = {}) {
     const entries = (await store.list({ folder: '', recursive: true }))
-      .filter((e) => e.kind === 'doc' && e.path !== exclude && !SYSTEM.has(e.path) && !e.path.startsWith('.'))
+      .filter((e) => e.kind === 'doc' && e.path !== exclude && !SYSTEM.has(ownName(e.path)) && !e.path.startsWith('.'))
       .sort((a, b) => (Number(b.mtime ?? b.modified ?? 0) - Number(a.mtime ?? a.modified ?? 0)))
       .slice(0, DOCS_MAX);
     const out = [];

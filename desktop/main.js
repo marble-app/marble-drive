@@ -22,6 +22,7 @@ const { Store } = require('./lib/store');
 const { Offline } = require('./lib/offline');
 const { DriveWindow, PLACES, SIDE_MIN, SIDE_MAX } = require('./lib/window');
 const { groupOf } = require('./lib/groups');
+const { ownName } = require('./lib/own-pages');
 const { AgentWatch } = require('./lib/agents');
 const { TabDrag, NEAR, overStrip, overWindow } = require('./lib/drag');
 const signin = require('./lib/signin');
@@ -165,7 +166,7 @@ class Controller {
 
   /** A page said which one the Drive is. */
   sawDrive(doc) {
-    if (doc === this.store.data.driveDoc || doc === this.launcherDoc()) return;
+    if (doc === this.store.data.driveDoc || ownName(doc) === ownName(this.launcherDoc())) return;
     const first = !this.store.data.driveDoc;
     this.store.data.driveDoc = doc;
     this.store.saveSoon();
@@ -231,8 +232,8 @@ class Controller {
     if (new URL(url).pathname === '/') return 'drive';
     const doc = this.docOf(url);
     if (!doc) return null;
-    if (doc === this.launcherDoc()) return 'home';
-    if (doc === 'Agents') return 'agents';
+    if (ownName(doc) === ownName(this.launcherDoc())) return 'home';
+    if (ownName(doc) === 'Agents') return 'agents';
     if (doc === this.store.data.driveDoc) return 'drive';
     if (doc === this.store.data.dayDoc) return 'day';
     return null;

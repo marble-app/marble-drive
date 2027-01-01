@@ -12,6 +12,7 @@
 // the Chat app beside the ones the owner typed, runs with the same power, and
 // can be picked up at the desk where it was left.
 
+import { ownName } from '../own-pages.js';
 import { parsePath } from '../paths.js';
 
 export const PROTOCOL = '2025-06-18';
@@ -265,7 +266,7 @@ export function createMcp({ agents, read, hasDocument, log = console }) {
       if (!prompt) return { error: 'a prompt is required' };
       const target = input.document ? docPathOf(input.document) : meta.target ?? 'Chat';
       const context = { viewing: null, target, selection: [], also: [] };
-      if (target === 'Chat') context.surface = 'chat';
+      if (ownName(target) === 'Chat') context.surface = 'chat';
       const { turnId } = await runner.send(id, { prompt, context, dispatch: input.dispatch });
       await settle(turnId, clampWait(input.wait_seconds));
       return report(id, turnId, origin);

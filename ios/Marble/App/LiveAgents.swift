@@ -92,7 +92,7 @@ final class LiveAgents {
         let list = session.conversations.map { c -> AgentGlance in
             let card = session.glances[c.id]
             let path = card?.place ?? c.target
-            let place = path.flatMap { DriveColors.system.contains($0) ? nil : $0 }
+            let place = path.flatMap { DriveColors.isSystem($0) ? nil : $0 }
             let tint = UIColor(DriveColors.accent(for: place))
             let question = asks[c.id]?.first.map { $0.questions.first?.text ?? $0.summary }
             let phase: AgentGlance.Phase
@@ -132,7 +132,7 @@ final class LiveAgents {
         var out: [String: [UInt32]] = [:]
         for c in session.conversations where c.running == true || (c.updatedAt ?? .distantPast) > since {
             let path = session.glances[c.id]?.place ?? c.target
-            let place = path.flatMap { DriveColors.system.contains($0) ? nil : $0 }
+            let place = path.flatMap { DriveColors.isSystem($0) ? nil : $0 }
             let tint = UIColor(DriveColors.accent(for: place))
             out[c.id] = [tint.hexValue(), tint.hexValue(dark: true)]
             if out.count >= 60 { break }

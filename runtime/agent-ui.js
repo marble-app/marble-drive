@@ -13806,9 +13806,10 @@
       }
       try {
         const docs = await window.marble.docs();
-        if (docs.some((doc) => (doc.path ?? doc.name) === 'Agents')) {
+        const agents = docs.map((doc) => doc.path ?? doc.name).find((at) => at === 'Agents' || at === 'Apps/Agents');
+        if (agents) {
           this.item(this.actions, 'Open Agents', 'Every conversation, as a list or a board', () => {
-            location.href = window.marble.href('Agents');
+            location.href = window.marble.href(agents);
           });
         }
       } catch {

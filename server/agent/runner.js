@@ -41,6 +41,7 @@ import {
   usageStopped,
 } from './usage-failover.js';
 import { fallbackFor, limitResetsAt, listClaudeAccounts, sharesSessions } from './claude-accounts.js';
+import { ownName } from '../own-pages.js';
 
 // What a chat's progress card says, shared with the card itself.
 const words = globalThis.marbleAgentWords;
@@ -73,7 +74,7 @@ const STEER_NOTE = 'While you were working I added this note. Treat it as course
 const SPOKEN_NOTE = "They said this aloud, and your reply will be read aloud to them. Start your reply at once. Keep it to one to three short sentences that sound right spoken: no lists, headings, tables, code, links, file paths or ids. Say what you did or found and anything you need from them; the page and the chat already show the work, so don't walk through it. A transcription can mishear a name: if a word doesn't fit, take the nearest document or term that does.";
 const DISPATCH = new Set(['queue', 'steer', 'interrupt']);
 
-export function createRunner({ store, tools, providers, workdir, origin, bridgePath, connectors = null, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, shots = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress(), zone = 'America/Los_Angeles', about = null }) {
+export function createRunner({ store, tools, providers, workdir, origin, bridgePath, connectors = null, browserPath, browserPass = null, readDocument, markOrigin = null, publish, publishAsk = () => {}, limits, log = console, skills = [], driveRoot, projects = null, power = '', sandbox = null, shots = null, onLook = null, onFinish = null, nameConversation = null, drawProgress = null, awake = createAwakeClock(), progress = createProgress(), zone = 'America/Los_Angeles', about = null, whereNow = async (docPath) => docPath }) {
   const live = new Map(); // turnId → live turn
   const order = []; // turnIds, in the order they were sent
   const tokens = new Map(); // token → live turn
@@ -300,7 +301,7 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
       // too, aimed at the Agents app or at the document the chat works on.
       lines.push(
         'Context from Marble Drive:',
-        context.target === 'Agents'
+        ownName(context.target) === 'Agents'
           ? '- Sent from their list of agents (the Agents tab on their phone, or this chat\'s own page). This is a conversation: answer in your reply, and leave the Agents app alone unless they ask you to change it.'
           : `- Sent from their list of agents (the Agents tab on their phone, or this chat's own page), to this chat about "${context.target}". This is a conversation: answer in your reply. "${context.target}" is the document you may edit, if they ask for a change.`,
       );
@@ -394,6 +395,8 @@ export function createRunner({ store, tools, providers, workdir, origin, bridgeP
     const meta = await store.conversation(conversationId);
     if (!meta) throw Object.assign(new Error(`no conversation "${conversationId}"`), { status: 404 });
     if (!context?.target) throw Object.assign(new Error('a turn needs context.target'), { status: 400 });
+    // A page or a phone may still say where a document was before it moved.
+    context = { ...context, target: await whereNow(context.target), viewing: context.viewing ? await whereNow(context.viewing) : null };
     dispatch = DISPATCH.has(dispatch) ? dispatch : 'queue';
     const behind = liveFor(conversationId).some((t) => t.status === 'queued' || t.status === 'running');
 

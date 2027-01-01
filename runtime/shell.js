@@ -88,6 +88,8 @@
   ];
   // The pages a drive is seeded with, at its top, as the Drive names them
   // (templates/drive.mrbl, SYSTEM). The host may say so on the entry instead.
+  // Once sorted they are in an Apps or a System folder there (server/own-pages.js).
+  const ownName = (docPath) => String(docPath ?? '').replace(/^(?:Apps|System)\//, '');
   const SYSTEM = new Set(['drive', 'Agents', 'Projects', 'Chat', 'Board', 'Console', 'Design System', "Design Don'ts"]);
   // The three apps New can send a sentence to, as the Drive's New menu has
   // them, and which one Enter goes to: the one used last, shared with it.
@@ -2324,7 +2326,7 @@
         last.classList.add('here');
         return;
       }
-      const place = PLACES[this.here];
+      const place = PLACES[ownName(this.here)];
       if (place) crumbs.replaceChildren();
       const parts = splitPath(this.here);
       parts.slice(0, -1).forEach((part, i) => {
@@ -2838,7 +2840,7 @@
     }
 
     isSystem(entry) {
-      return entry?.kind === 'doc' && (entry.system ?? (SYSTEM.has(entry.path) || entry.path === HOME_DOC || Boolean(this.seeded?.has(entry.path))));
+      return entry?.kind === 'doc' && (entry.system ?? (SYSTEM.has(ownName(entry.path)) || entry.path === HOME_DOC || Boolean(this.seeded?.has(entry.path))));
     }
 
     /** Whether the tree's Drive and Recent leave this out: every choice but
