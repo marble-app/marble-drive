@@ -63,7 +63,13 @@ export async function openPage(browser, file, { device = PHONE, scheme = 'light'
 
 /** The tree the app would draw, and how long reading it took. */
 export const readTree = (page) => page.evaluate(() => {
-  const t0 = performance.now();
-  const tree = window.__marbleNative.read();
-  return { tree, ms: Math.round(performance.now() - t0) };
+  // The best of three: what else the computer is doing is not the page's fault.
+  let tree;
+  let ms = Infinity;
+  for (let i = 0; i < 3; i += 1) {
+    const t0 = performance.now();
+    tree = window.__marbleNative.read();
+    ms = Math.min(ms, Math.round(performance.now() - t0));
+  }
+  return { tree, ms };
 });

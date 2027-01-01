@@ -58,6 +58,7 @@ struct NativePage: View {
                 }
                 Blocks(nodes: tree.nodes, engine: engine, depth: 0, openInPage: openInPage)
                     .environment(\.pageTools, writingTools)
+                    .environment(\.pageEngine, engine)
                 if tree.truncated == true {
                     Button {
                         openInPage(nil)
@@ -130,6 +131,7 @@ struct Blocks: View {
     let engine: PageEngine
     let depth: Int
     var openInPage: (String?) -> Void
+    @Environment(\.docTheme) private var theme
 
     enum Block: Identifiable {
         case node(PageNode)
@@ -161,7 +163,14 @@ struct Blocks: View {
         ForEach(blocks) { block in
             switch block {
             case .node(let node):
-                NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                if node.apart == true {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        Rectangle().fill(theme.line).frame(height: 0.5)
+                        NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                    }
+                } else {
+                    NodeView(node: node, engine: engine, depth: depth, openInPage: openInPage)
+                }
             case .buttons(let nodes):
                 ButtonRow(nodes: nodes, engine: engine)
             }
@@ -209,6 +218,8 @@ struct NodeView: View {
             BoardBlock(node: node, engine: engine, openInPage: openInPage)
         case "choose":
             ChooseBlock(node: node, engine: engine)
+        case "rate":
+            RateBlock(node: node, engine: engine)
         case "button":
             ButtonRow(nodes: [node], engine: engine)
         case "check":
@@ -222,7 +233,7 @@ struct NodeView: View {
         case "slider":
             SliderBlock(node: node, engine: engine)
         case "img":
-            PictureBlock(node: node)
+            PictureBlock(node: node, engine: engine)
         case "island":
             IslandBlock(node: node, engine: engine, openInPage: openInPage)
         case "table":

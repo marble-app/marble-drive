@@ -258,7 +258,7 @@
       // page a gap keeps it from the words before, here a space has to.
       if (out && !/\s$/.test(out) && !lead) {
         if (!/^(inline|contents|ruby)/.test(ccs.display)) out += /(flex|grid)/.test(cs.display) ? ' ' : '\n';
-        else if (ccs.display !== 'inline' && ccs.display !== 'contents' && parseFloat(ccs.marginLeft) + parseFloat(ccs.paddingLeft) >= 3) out += ' ';
+        else if (ccs.display !== 'contents' && parseFloat(ccs.marginLeft) + (ccs.display === 'inline' ? 0 : parseFloat(ccs.paddingLeft)) >= 3) out += ' ';
       }
       if (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP') core = `\`${core.replace(/\\([\\`*_[\]<>#~|])/g, '$1').replace(/`/g, "'")}\``;
       else {
@@ -400,7 +400,7 @@
     if (!label) return null;
     const node = { k: 'button', key, t: label };
     const face = el.querySelector('img');
-    if (face && bigBox(face).w >= 28) node.img = { src: face.currentSrc || face.src, ar: bigBox(face).w / Math.max(1, bigBox(face).h) };
+    if (face && bigBox(face).w >= 28) node.img = { key: keyOf(face), src: face.currentSrc || face.src, ar: bigBox(face).w / Math.max(1, bigBox(face).h) };
     const said = el.getAttribute('aria-label') || el.getAttribute('title');
     if (said && said !== label) node.name = said.replace(/\s*\(.*\)\s*$/, '').slice(0, 60);
     if (el.hasAttribute('data-marble-run')) node.run = true;
@@ -1616,6 +1616,10 @@
     if (data.length < 2) return null;
     const scaleBeside = [el.previousElementSibling, el.nextElementSibling].some((s) => s && absKids(s).length >= 2 && scaleOf(marksOfAbs({ el: s }), sizeOf(s), 'x'));
     if (!meaningful(data, scaleBeside, Boolean(el.querySelector(':scope > [role="slider"]')))) return null;
+    // Dots piled over one another count something: how high they pile is the
+    // figure, and one line of marks would lose it.
+    const points = raw.filter((m) => m.box.w <= 20 && m.box.h <= 20 && m.box.h < size.H * 0.6 && paintOf(m.el));
+    if (points.some((m, i) => points.some((o, j) => j > i && Math.abs(o.box.x - m.box.x) < 3 && Math.abs(o.box.y - m.box.y) > 4))) return pictured(el);
     const node = { k: 'lanes', key: figureKey(el, 'strip'), axis: 'x', len: Math.round(size.W), strip: true, lanes: [{ key: `${figureKey(el, 'strip')}:r`, marks: data.slice(0, 120) }] };
     const rules = marks.filter((m) => m.k === 'rule').map((m) => ({ k: 'rule', a: m.a, b: m.b, c: m.c, t: m.tip || m.t, dash: m.dash }));
     if (rules.length) node.back = rules;
@@ -1876,6 +1880,9 @@
     // A board of free cards or sticky notes is a canvas, not a figure.
     const bigWords = marks.filter((m) => wordsIn(m.el).length > 60).length;
     if (bigWords > marks.length * 0.3) return null;
+    // Boxes that say two things each (a name over a note) are a diagram: run
+    // together into one small label they stop saying either.
+    if (marks.filter((m) => [...m.el.children].some((c) => plain(c)) && !sayOf(m.el)).length >= marks.length * 0.5) return pictured(el);
     const node = { k: 'plane', key: figureKey(el, 'plane'), ar: r4(size.W / Math.max(1, size.H)), marks: [], labels: [] };
     for (const m of marks.slice(0, 300)) {
       budget -= 1;
@@ -2065,6 +2072,8 @@
         if (node.data.trim()) texts += 1;
       } else if (node.tagName === 'IMG' || node.tagName === 'CANVAS' || node.tagName === 'svg') media += 1;
       else if (interactive(node)) controls += 1;
+      // A place to write with nothing in it yet is still a line of the card.
+      else if (writable(node) && !node.childElementCount && !node.textContent.trim()) texts += 1;
     }
     return texts >= 2 || (texts >= 1 && (media || controls));
   };
@@ -2092,6 +2101,7 @@
     let image = null;
     let check = null;
     const chips = [];
+    const blanks = [];
     const visit = (node, depth) => {
       if (leaves.length > 8 || depth > 12) return;
       for (const child of node.children) {
@@ -2100,7 +2110,7 @@
         if (!shown(child, cs)) continue;
         if (!image && child.tagName === 'IMG') {
           const r = child.getBoundingClientRect();
-          if (r.width >= 28) image = { src: child.currentSrc || child.src, ar: child.naturalWidth && child.naturalHeight ? child.naturalWidth / child.naturalHeight : r.width / Math.max(1, r.height) };
+          if (r.width >= 28) image = { key: keyOf(child), src: child.currentSrc || child.src, ar: child.naturalWidth && child.naturalHeight ? child.naturalWidth / child.naturalHeight : r.width / Math.max(1, r.height) };
           continue;
         }
         if (!check && (child.hasAttribute('data-marble-toggle') || (child.tagName === 'INPUT' && child.type === 'checkbox'))) {
@@ -2118,6 +2128,11 @@
             opens = true;
             visit(child, depth + 1);
           }
+          continue;
+        }
+        if (textLeaf(child) && !plain(child) && writable(child)) {
+          const ph = child.getAttribute('data-ph') || child.getAttribute('data-placeholder') || child.getAttribute('aria-placeholder');
+          if (ph) blanks.push({ key: keyOf(child), ph });
           continue;
         }
         if (textLeaf(child) && plain(child)) {
@@ -2164,6 +2179,12 @@
       out.sub = rest[0].t.slice(0, 240);
       out.meta = out.meta.filter((m) => m !== rest[0].t);
     }
+    // The line under it is written in too, where the page allows that, and an
+    // empty place says what goes there.
+    const under = rest.find((l) => l.t.slice(0, 240) === out.sub);
+    if (under && writable(under.el)) { out.subEdit = keyOf(under.el); out.subRaw = wrote(under.el); }
+    if (!title && blanks.length) { const b = blanks.shift(); out.titleEdit = b.key; out.titleRaw = ''; out.titlePh = b.ph; }
+    if (!out.sub && blanks.length) { const b = blanks.shift(); out.subEdit = b.key; out.subRaw = ''; out.subPh = b.ph; }
     if (value) out.value = value;
     if (opens) out.press = true;
     if (chips.length) out.chips = chips;
@@ -2235,6 +2256,10 @@
     const out = [];
     let sideBySide = false;
     let last = null;
+    // A chip is a shape round its words. Words merely set side by side (the
+    // days of a week, two ends of a scale) are not chips.
+    const shaped = (i) => [i, core(i)].some((e) => { const s = getComputedStyle(e); return paintOf(e, s) && parseFloat(s.borderTopLeftRadius) >= 3; });
+    if (items.filter(shaped).length < items.length * 0.7) return null;
     for (const item of items) {
       const r = item.getBoundingClientRect();
       if (r.height > 52 || r.width > room * 0.8) return null;
@@ -2309,7 +2334,7 @@
     // Parts of something to read, each under a heading, with no box of its own.
     const read = items.filter((i) => /^(SECTION|ARTICLE|DIV)$/.test(i.tagName) && /^H[12]$/.test(i.firstElementChild?.tagName ?? '') && i.querySelector(':scope > p, :scope > ul, :scope > ol') && !paintOf(i));
     if (read.length === items.length && read.length >= 3) { for (const card of cards) card.c ??= card.nested; return true; }
-    const full = cards.filter((card) => card.c && (card.all > 26 && card.face < 0.8));
+    const full = cards.filter((card) => card.c && ((card.all > 26 && card.face < 0.8) || (card.title ?? '').length > 76));
     const made = cards.filter((card) => card.c && any(card.c, (n) => ['cards', 'list', 'chips', 'stats', 'table', 'img', 'island', 'meter', 'matrix', 'lanes', 'plane', 'field', 'slider', 'toggle', 'choose', 'flow'].includes(n.k)));
     return full.length >= cards.length * 0.4 || made.length >= cards.length * 0.5;
   };
@@ -2322,7 +2347,7 @@
     if (!top) return null;
     const sortable = el.hasAttribute('data-marble-sortable');
     const listed = el.tagName === 'UL' || el.tagName === 'OL';
-    const min = listed ? 1 : sortable || el.querySelector(':scope > [data-marble-removable]') ? 2 : 3;
+    const min = listed || sortable ? 1 : sortable || el.querySelector(':scope > [data-marble-removable]') ? 2 : 3;
     const same = children.filter((c) => signature(c) === top[0]);
     // Two figures side by side are already a row of figures, and two tags a
     // row of tags; anything else wants three of a kind.
@@ -2393,7 +2418,7 @@
       const acts = [];
       const gather = (ns) => { for (const n of ns) { if (n.k === 'button' && n.key !== card.key) acts.push(n); if (n.c) gather(n.c); } };
       gather(nested);
-      const writes = any(nested, (n) => n.edit && n.edit !== card.titleEdit);
+      const writes = any(nested, (n) => n.edit && n.edit !== card.titleEdit && n.edit !== card.subEdit);
       const gone = acts.findIndex((a) => REMOVES.test(a.name ?? a.t));
       if (gone >= 0) card.rm = acts.splice(gone, 1)[0].key;
       if (acts.length && acts.length <= 4) card.acts = acts.map((a) => ({ key: a.key, t: a.name ?? a.t, href: a.href, run: a.run }));
@@ -2404,17 +2429,22 @@
       const tint = hex(ics.borderLeftColor) && parseFloat(ics.borderLeftWidth) >= 3 ? hex(ics.borderLeftColor) : null;
       if (tint) card.tint = tint;
       return card;
-    }).filter((card) => card.title || card.sub || card.img || card.c);
+    }).filter((card) => card.title || card.sub || card.img || card.c || card.titlePh || card.subPh);
     if (!cards.length) return before.length || after.length ? [...before, ...after] : null;
     // A board: columns beside each other, each holding cards of its own.
-    const held = cards.length >= 2 && cards.every((card) => card.c?.some((n) => n.k === 'cards'));
+    // A column with nothing in it yet is still a column.
+    const columnar = cards.map((card) => (card.c ?? card.nested ?? [])).map((c) => (c.some((n) => n.k === 'cards') ? 2 : c.length <= 2 && c[0]?.k === 'text' && c[0].h ? 1 : 0));
+    const held = cards.length >= 2 && columnar.every(Boolean) && columnar.filter((x) => x === 2).length >= cards.length / 2;
     const r0 = items[0].getBoundingClientRect();
     const beside = items.some((i) => { const r = i.getBoundingClientRect(); return Math.abs(r.top - r0.top) < 8 && r.left > r0.left + 20; });
     const board = held && (beside || layoutOf(el, cs) !== 'list');
     const whole = !board && standsOpen(el, items, cards);
-    for (const card of cards) { delete card.all; delete card.face; delete card.nested; }
     if (whole) {
+      // Alike on the page, alike here: one short quote among long ones is
+      // not the only row in a run of cards.
+      for (const card of cards) if (!card.press && !card.check) card.c ??= card.nested?.length ? card.nested : undefined;
       const open = cards.map((card, i) => {
+        delete card.all; delete card.face; delete card.nested;
         if (!card.c) return { k: 'cards', key: `${card.key}:one`, layout: 'list', items: [card] };
         const ics = getComputedStyle(items.find((x) => keyOf(x) === card.key) ?? items[i]);
         const boxed = (hex(ics.backgroundColor) && alphaOf(ics.backgroundColor) > 0.02 && parseFloat(ics.borderRadius) >= 6) || (parseFloat(ics.borderTopWidth) >= 1 && parseFloat(ics.borderRadius) >= 6);
@@ -2424,6 +2454,8 @@
         if (named) return { k: 'section', key: card.key, t: head.t, level: Math.max(2, head.h), removable: card.removable, c: card.c.slice(1) };
         return { k: 'group', key: card.key, plain: true, removable: card.removable, c: card.c };
       });
+      // Nothing but space would tell one from the next: a hairline does.
+      open.forEach((n, i) => { if (i && (n.plain || (n.k === 'section' && n.level > 2)) && open[i - 1].k !== 'cards') n.apart = true; });
       // Rows that stand alone beside one another are one list again.
       const joined = [];
       for (const n of open) {
@@ -2433,6 +2465,8 @@
       }
       return [...before, ...joined, ...after];
     }
+    for (const card of cards) { delete card.all; delete card.face; delete card.nested; }
+    if (board) cards.forEach((card) => { card.c ??= []; });
     const node = { k: board ? 'board' : 'cards', key: keyOf(el), layout: layoutOf(el, cs), items: cards };
     if (sortable) node.sortable = true;
     const adder = document.querySelector(`[data-marble-add][data-marble-into="#${CSS.escape(el.id || '-')}"]`);
@@ -2465,7 +2499,7 @@
 
   // ---- one line
 
-  const LINED = new Set(['text', 'button', 'check', 'meter', 'choose', 'menu', 'toggle']);
+  const LINED = new Set(['text', 'rate', 'button', 'check', 'meter', 'choose', 'menu', 'toggle']);
   const lineOf = (el, cs, children, out) => {
     if (out.length < 2 || out.length > 5 || !out.every((n) => LINED.has(n.k))) return null;
     if (!/(flex|grid)/.test(cs.display) || cs.flexDirection.startsWith('column')) return null;
@@ -2513,6 +2547,32 @@
     const cellsOf = (c) => seenKids(c).filter((k) => k.getBoundingClientRect().width > 12);
     const sevens = rows.filter((r) => { const cs = cellsOf(r); if (cs.length < 7 || cs.length > 24) return false; const line = cs.filter((k) => Math.abs(k.getBoundingClientRect().top - cs[0].getBoundingClientRect().top) < 4); const w = line.map((k) => k.getBoundingClientRect().width); return line.length === 7 && Math.max(...w) - Math.min(...w) < 6; });
     return sevens.length >= 4 && sevens.length >= rows.length * 0.6;
+  };
+
+  /** The same month as one grid of days, with no element for a week. */
+  const sevenAcross = (cs, children) => {
+    if (!cs.display.includes('grid') || children.length < 28 || cs.gridTemplateColumns.split(' ').length !== 7) return false;
+    return children.filter((c) => /^\d{1,2}\b/.test(plain(c))).length >= 28;
+  };
+
+  const STAR = /^[★☆⭐●○♥♡]$/;
+  /** Three to ten of one mark in a row, each a button: a rating, filled up to
+   * the one chosen. */
+  const ratingOf = (el, children) => {
+    if (children.length < 3 || children.length > 10) return null;
+    const marks = children.map(core);
+    if (!marks.every((b) => interactive(b) && !/^(A|INPUT|SELECT)$/.test(b.tagName) && bigBox(b).w <= 60)) return null;
+    const names = marks.map((b) => b.getAttribute('aria-label') || b.getAttribute('title') || '');
+    const glyphs = marks.every((b) => STAR.test(plain(b)));
+    if (!glyphs && !(marks.every((b) => !plain(b)) && names.every((n, i) => new RegExp(`^${i + 1}\\b.*(star|of ${marks.length}|out of)`, 'i').test(n)))) return null;
+    const look = (b) => { const s = b.querySelector('svg, i, span') ?? b; const cs = getComputedStyle(s); return `${plain(b)}|${cs.color}|${cs.fill}|${cs.opacity}|${cs.backgroundColor}`; };
+    const looks = marks.map(look);
+    const pressed = marks.filter(isOn).length;
+    const same = looks.findIndex((l) => l !== looks[0]);
+    const told = /^\s*(\d+)/.exec(el.getAttribute('aria-label') || '');
+    const empty = looks[0].startsWith('☆') || looks[0].startsWith('○') || looks[0].startsWith('♡');
+    const num = told ? Number(told[1]) : pressed || (same > 0 ? same : empty ? 0 : looks[0].startsWith('★') && same < 0 && !/\b(on|active|filled|is-on)\b/.test(marks[0].className) ? 0 : marks.length);
+    return { k: 'rate', key: keyOf(el), t: el.getAttribute('aria-label') || '', num, max: marks.length, opts: marks.map((b, i) => ({ key: keyOf(b), t: names[i] || String(i + 1) })) };
   };
 
   // A board to fill in: squares in a grid, some with nothing in them yet.
@@ -2572,11 +2632,44 @@
   // own drawing, live: it is drawn again when it changes, and a tap on it is
   // a tap on the page at that point. `said` is what it says, for VoiceOver
   // and for search.
+  // The days over a month, the months under a chart, the two ends of a scale:
+  // words that only mean something lined up with the figure go in its picture.
+  let strips = [];
+  const beside = new Map();
+  const scaleBy = (el) => {
+    const r = el.getBoundingClientRect();
+    const fits = (s) => {
+      if (!s || SKIP.has(s.tagName) || hostChrome(s) || s.querySelector('button, a, input, select, textarea, img, svg, canvas, h1, h2, h3, [contenteditable]')) return false;
+      const b = s.getBoundingClientRect();
+      const parts = seenKids(s).filter((k) => plain(k));
+      if (b.height > 44 || b.height < 6 || parts.length < 2 || parts.some((k) => plain(k).length > 16) || Math.abs(b.left - r.left) > 12 || Math.abs(b.right - r.right) > 12) return false;
+      const a = parts[0].getBoundingClientRect();
+      const z = parts.at(-1).getBoundingClientRect();
+      return a.left - r.left < r.width * 0.2 && r.right - z.right < r.width * 0.2 && Math.min(Math.abs(b.bottom - r.top), Math.abs(r.bottom - b.top)) < 20;
+    };
+    return [el.previousElementSibling, el.nextElementSibling].filter(fits);
+  };
+  /** A part's box with the scale beside it, which is one picture with it. */
+  const boxWith = (el) => {
+    const all = [el, ...(beside.get(el) ?? [])].map((e) => e.getBoundingClientRect());
+    const left = Math.min(...all.map((b) => b.left));
+    const top = Math.min(...all.map((b) => b.top));
+    return { left, top, width: Math.max(...all.map((b) => b.right)) - left, height: Math.max(...all.map((b) => b.bottom)) - top };
+  };
+  const unscaled = (nodes) => {
+    if (!strips.length) return nodes;
+    const inside = (n) => { const e = elementOf(n.key); return e && strips.some((s) => s.contains(e)); };
+    return nodes.filter((n) => !inside(n)).map((n) => { if (n.c) n.c = unscaled(n.c); for (const i of n.items ?? []) if (i.c) i.c = unscaled(i.c); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
+  };
   const pictured = (el) => {
-    const box = bigBox(el);
+    const scale = scaleBy(el);
+    beside.set(el, scale);
+    strips.push(...scale);
+    const whole = boxWith(el);
+    const box = { w: Math.round(whole.width), h: Math.round(whole.height) };
     const holds = [];
     for (const c of el.querySelectorAll('button, a[href], input, select, textarea, [role=button], [contenteditable], canvas, svg, img')) { if (holds.length > 200) break; if (shown(c, getComputedStyle(c))) holds.push(keyOf(c)); }
-    return { k: 'island', key: keyOf(el), live: true, iw: box.w, ih: box.h, t: el.getAttribute('aria-label') || '', said: plain(el).slice(0, 4000), holds };
+    return { k: 'island', key: keyOf(el), live: true, iw: box.w, ih: box.h, t: el.getAttribute('aria-label') || '', said: [...scale.filter((s) => s === el.previousElementSibling), el, ...scale.filter((s) => s === el.nextElementSibling)].map(plain).join(' ').slice(0, 4000), holds };
   };
   const pictureOf = (el, cs, children, out) => {
     const box = bigBox(el);
@@ -2730,6 +2823,10 @@
 
     const children = [...el.children].filter((c) => !SKIP.has(c.tagName) && !hostChrome(c) && shown(c, getComputedStyle(c)));
 
+    // A month, or a chart to fill in, before anything reads its rows as lanes.
+    if (children.length >= 4 && (gridOfCells(children) || sevenAcross(cs, children) || emptyCells(el, cs, children))) return pictured(el);
+    const stars = ratingOf(el, children);
+    if (stars) return stars;
     // Figures, read by where things sit: rows on a shared axis, marks on two
     // axes, a grid of cells.
     const figure = children.length >= 3 ? figureRows(el, children) : null;
@@ -2752,7 +2849,6 @@
       if (m && saysEnough(el, m)) return m;
     }
 
-    if (children.length >= 4 && (gridOfCells(children) || emptyCells(el, cs, children))) return pictured(el);
     if (drawnWithBoxes(el, children)) return pictured(el);
 
     const grouped = children.length >= 1 ? collection(el, cs, children) : null;
@@ -2954,6 +3050,8 @@
       if (next && LABELLED.has(next.k) && next.seen && shortLine(n, 40) && wordsOf_(n.t).replace(/:$/, '') === wordsOf_(next.t)) continue;
       // A hint the control above already carries.
       if (n.k === 'text' && !n.edit && out.at(-1)?.note && wordsOf_(n.t) === out.at(-1).note.trim()) continue;
+      // The number a slider stands at, which the native one shows itself.
+      if (n.k === 'text' && !n.edit && out.at(-1)?.k === 'slider' && wordsOf_(n.t) === String(out.at(-1).num)) continue;
       // A meter takes the short words before it as its name, and a number
       // after it as its reading.
       if (next && next.k === 'meter' && !next.t && shortLine(n, 40)) {
@@ -3095,7 +3193,7 @@
     }
     return out;
   };
-  const tidy = (nodes) => formed(contentsGone(labelled(ticked(chosenOf(nodes)))));
+  const tidy = (nodes) => formed(contentsGone(labelled(ticked(chosenOf(unscaled(nodes))))));
 
 
   // ------------------------------------------------------------------ a deck
@@ -3644,6 +3742,8 @@
     budget = 6000;
     taken = new WeakSet();
     jumps = [];
+    strips = [];
+    beside.clear();
     forced = new WeakSet();
     const start = performance.now();
     try {
@@ -3697,6 +3797,10 @@
       }
     };
     untitle(nodes);
+    // A top bar that says the title again, over a page whose own heading says
+    // something else.
+    const unbar = (list) => list.filter((n) => !(n.k === 'text' && !n.edit && names.has(bare(n.t)))).map((n) => { if (n.c && ['line', 'group', 'bar'].includes(n.k)) n.c = unbar(n.c); return n; }).filter((n) => !n.c || n.c.length || !['line', 'group', 'bar'].includes(n.k));
+    for (const n of [...nodes]) if (n.k === 'bar') { n.c = unbar(n.c); if (!n.c.length) nodes.splice(nodes.indexOf(n), 1); }
     const shaped = tidy(sectionize(nodes));
     return {
       v: 1,
@@ -3871,11 +3975,11 @@
       case 'tap': {
         // A tap on a part shown as the page draws it, as shares of its box.
         el.scrollIntoView({ block: 'start' });
-        const b = el.getBoundingClientRect();
+        const b = boxWith(el);
         const x = b.left + b.width * (value?.x ?? 0.5);
         const y = b.top + b.height * (value?.y ?? 0.5);
-        if (y > innerHeight) scrollBy(0, y - innerHeight / 2);
-        const b2 = el.getBoundingClientRect();
+        if (y > innerHeight || y < 0) scrollBy({ top: y - innerHeight / 2, behavior: 'instant' });
+        const b2 = boxWith(el);
         const hit = document.elementFromPoint(x, b2.top + b2.height * (value?.y ?? 0.5));
         if (!hit || !el.contains(hit)) return false;
         const target = hit.closest('button, a[href], input, select, summary, [role=button], [data-marble-toggle], [data-marble-value]') ?? hit;
@@ -3889,8 +3993,10 @@
         // already taken, when it is taller than the view.
         el.scrollIntoView({ block: el.getBoundingClientRect().height < innerHeight - 160 ? 'center' : 'start', behavior: 'instant' });
         if (value) scrollBy({ top: value, behavior: 'instant' });
-        const r = el.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height };
+        const r = boxWith(el);
+        if (!value && r.top < 0) scrollBy({ top: r.top - 4, behavior: 'instant' });
+        const r2 = boxWith(el);
+        return { x: r2.left, y: r2.top, w: r2.width, h: r2.height };
       }
       case 'edit': {
         // A keystroke in a writing surface (see writeIn). The answer is the

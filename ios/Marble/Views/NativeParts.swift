@@ -276,7 +276,8 @@ struct CardRow: View {
                     if check.k == "toggle" { Task { await engine.act(check.key, "check", !(check.on ?? false)) } } else { engine.press(check.key) }
                 }
             } else if let img = item.img {
-                RemoteImage(src: img.src)
+                RemoteImage(src: img.src, key: img.key)
+                    .environment(\.pageEngine, engine)
                     .frame(width: 44, height: 44)
                     .clipShape(.rect(cornerRadius: 8, style: .continuous))
             }
@@ -288,7 +289,7 @@ struct CardRow: View {
                     // A name the page lets a person change is changed in the
                     // row, unless a tap on the row already opens something.
                     if let edit = item.titleEdit, !opens, item.press != true {
-                        InlineField(edit: edit, words: item.titleRaw ?? (item.title ?? "").marblePlain, placeholder: "Name", engine: engine)
+                        InlineField(edit: edit, words: item.titleRaw ?? (item.title ?? "").marblePlain, placeholder: item.titlePh ?? "Name", engine: engine)
                             .font(.doc(.body, weight: .medium))
                             .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
                     } else {
@@ -299,7 +300,11 @@ struct CardRow: View {
                             .lineLimit(2)
                     }
                 }
-                if let sub = item.sub, !sub.isEmpty {
+                if let edit = item.subEdit, !opens, item.press != true {
+                    InlineField(edit: edit, words: item.subRaw ?? (item.sub ?? "").marblePlain, placeholder: item.subPh ?? "Add a line", engine: engine)
+                        .font(.doc(.subheadline))
+                        .foregroundStyle(theme.muted)
+                } else if let sub = item.sub, !sub.isEmpty {
                     Text(sub.marbleAttributed)
                         .font(.doc(.subheadline))
                         .foregroundStyle(theme.muted)
@@ -366,7 +371,8 @@ struct CardTile: View {
     var body: some View {
         let tile = VStack(alignment: .leading, spacing: 6) {
             if let img = item.img {
-                RemoteImage(src: img.src)
+                RemoteImage(src: img.src, key: img.key)
+                    .environment(\.pageEngine, engine)
                     .aspectRatio(max(0.6, min(img.ar ?? 1.5, 2)), contentMode: .fill)
                     .frame(maxWidth: .infinity)
                     .clipShape(.rect(cornerRadius: 10, style: .continuous))
@@ -497,6 +503,10 @@ struct BoardBlock: View {
                                 }
                             }
                         }
+                        // What the column itself offers: a card to add, a
+                        // word about being empty.
+                        let own = (column.c ?? []).filter { $0.k == "button" || ($0.k == "text" && !$0.isHeading && $0.t != column.title) }
+                        if !own.isEmpty { Blocks(nodes: own, engine: engine, depth: 2, openInPage: openInPage) }
                     }
                     .padding(Space.s + 2)
                     .background(theme.ink.opacity(0.04), in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
@@ -571,7 +581,9 @@ struct ButtonRow: View {
     var body: some View {
         // A toolbar's worth of buttons would fill the screen: the first few
         // stay, and the rest are one tap away.
-        let shown = nodes.count > 6 ? Array(nodes.prefix(4)) : nodes
+        // Keys (a number pad, letters) are only any use all at once.
+        let keys = nodes.allSatisfy { ($0.t ?? "").count <= 2 && $0.img == nil }
+        let shown = nodes.count > 6 && !keys ? Array(nodes.prefix(4)) : nodes
         FlowLayout(spacing: 8) {
             ForEach(shown) { node in
                 Button { engine.follow(node.key, href: node.href, with: openURL) } label: { ButtonFace(node: node) }
@@ -993,22 +1005,47 @@ struct SliderBlock: View {
 
 struct RemoteImage: View {
     let src: String
+    /// The page's own element for it. A file this phone can't read by itself
+    /// (a drawing in the page, one behind a sign-in) is taken from the page.
+    var key: String? = nil
     @Environment(\.docTheme) private var theme
+    @Environment(\.pageEngine) private var engine
+    @State private var taken: UIImage?
 
     var body: some View {
         AsyncImage(url: URL(string: src), transaction: Transaction(animation: Motion.colour)) { phase in
             switch phase {
             case .success(let image): image.resizable().scaledToFill()
-            default: Rectangle().fill(theme.ink.opacity(0.06))
+            case .failure:
+                if let taken {
+                    Image(uiImage: taken).resizable().scaledToFill()
+                } else {
+                    blank.task(id: src) { if let key, let engine { taken = await engine.shot(of: key) } }
+                }
+            default: blank
             }
         }
+    }
+
+    private var blank: some View { Rectangle().fill(theme.ink.opacity(0.06)) }
+}
+
+private struct PageEngineKey: EnvironmentKey { static let defaultValue: PageEngine? = nil }
+
+extension EnvironmentValues {
+    /// The page being drawn, for the few parts that ask it for a picture.
+    var pageEngine: PageEngine? {
+        get { self[PageEngineKey.self] }
+        set { self[PageEngineKey.self] = newValue }
     }
 }
 
 struct PictureBlock: View {
     let node: PageNode
+    let engine: PageEngine
     var body: some View {
-        RemoteImage(src: node.src ?? "")
+        RemoteImage(src: node.src ?? "", key: node.key)
+            .environment(\.pageEngine, engine)
             .aspectRatio(node.ar ?? 1.5, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .clipShape(.rect(cornerRadius: 12, style: .continuous))
@@ -1118,58 +1155,172 @@ struct TableBlock: View {
     @Environment(\.insideCard) private var insideCard
 
     private var columns: Int { Swift.max(node.head?.count ?? 0, node.rows?.map(\.cells.count).max() ?? 0) }
+    private var head: [String]? { (node.head ?? []).contains(where: { !$0.isEmpty }) ? node.head : nil }
 
     var body: some View {
-        if columns <= 2 {
-            // Two columns read as a name and its value, as Settings lists them.
-            VStack(spacing: 0) {
-                let rows = node.rows ?? []
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text((row.cells.first?.t ?? "").marbleAttributed)
+        if columns <= 2, head == nil {
+            pairs.modifier(CardSurface(enabled: !insideCard))
+        } else {
+            // A table wraps its words to fit the screen. It scrolls sideways
+            // only when the longest word of every column can't stand side by
+            // side.
+            ViewThatFits(in: .horizontal) {
+                grid(roomy: false)
+                ScrollView(.horizontal, showsIndicators: false) { grid(roomy: true) }
+            }
+            .modifier(CardSurface(enabled: !insideCard))
+        }
+    }
+
+    /// Two columns read as a name and its value, as Settings lists them.
+    private var pairs: some View {
+        VStack(spacing: 0) {
+            let rows = node.rows ?? []
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if let first = row.cells.first {
+                        CellView(cell: first, engine: engine)
                             .font(.doc(.body))
                             .foregroundStyle(theme.ink)
-                        Spacer(minLength: 12)
-                        if row.cells.count > 1 {
-                            CellView(cell: row.cells[1], engine: engine, trailing: true)
-                                .font(.doc(.body))
-                                .foregroundStyle(theme.muted)
-                                .multilineTextAlignment(.trailing)
-                        }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    if index < rows.count - 1 {
-                        Rectangle().fill(theme.line).frame(height: 0.5).padding(.leading, 16)
+                    Spacer(minLength: 12)
+                    if row.cells.count > 1 {
+                        CellView(cell: row.cells[1], engine: engine)
+                            .font(.doc(.body))
+                            .foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.trailing)
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                if index < rows.count - 1 {
+                    Rectangle().fill(theme.line).frame(height: 0.5).padding(.leading, 16)
+                }
             }
-            .modifier(CardSurface(enabled: !insideCard))
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
-                    if let head = node.head {
-                        GridRow {
-                            ForEach(Array(head.enumerated()), id: \.offset) { _, title in
-                                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(theme.muted)
-                            }
+        }
+    }
+
+    private func grid(roomy: Bool) -> some View {
+        let rows = node.rows ?? []
+        return TableLayout(narrowest: narrowest, roomy: roomy) {
+            if let head {
+                ForEach(0..<columns, id: \.self) { column in
+                    Text(head.indices.contains(column) ? head[column] : "")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.muted)
+                }
+                Rectangle().fill(theme.line)
+            }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                ForEach(0..<columns, id: \.self) { column in
+                    Group {
+                        if row.cells.indices.contains(column) {
+                            CellView(cell: row.cells[column], engine: engine)
+                        } else {
+                            Color.clear.frame(width: 1, height: 1)
                         }
-                        Rectangle().fill(theme.line).frame(height: 0.5).gridCellUnsizedAxes(.horizontal)
                     }
-                    ForEach(node.rows ?? []) { row in
-                        GridRow {
-                            ForEach(row.cells) { cell in
-                                CellView(cell: cell, engine: engine)
-                                    .font(.doc(.subheadline))
-                                    .foregroundStyle(theme.ink)
-                                    .frame(maxWidth: 260, alignment: .leading)
-                            }
-                        }
+                    .font(.doc(.subheadline))
+                    .foregroundStyle(theme.ink)
+                }
+                Rectangle().fill(index < rows.count - 1 ? theme.line : .clear)
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+    }
+
+    /// The least each column can be without breaking a word.
+    private var narrowest: [CGFloat] {
+        func word(_ text: String, _ letter: CGFloat) -> CGFloat {
+            let longest = text.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(\.count).max() ?? 0
+            return Swift.min(CGFloat(longest) * letter + 4, 150)
+        }
+        return (0..<columns).map { column in
+            var least: CGFloat = 20
+            if let head, head.indices.contains(column) { least = Swift.max(least, word(head[column], 8)) }
+            for row in node.rows ?? [] where row.cells.indices.contains(column) {
+                let cell = row.cells[column]
+                var width = word(cell.t.marblePlain, 8.6)
+                if cell.edit != nil { width = Swift.max(width + 8, 44) }
+                for part in cell.c ?? [] {
+                    switch part.k {
+                    case "check": width += 34
+                    case "toggle": width += 56
+                    case "button": width += CGFloat((part.t ?? "").count) * 7.5 + 28
+                    case "rate": width += CGFloat((part.opts ?? []).count) * 24
+                    default: width += 72
                     }
                 }
-                .padding(16)
+                least = Swift.max(least, width)
             }
-            .modifier(CardSurface(enabled: !insideCard))
+            return least
+        }
+    }
+}
+
+/// Columns as wide as their words ask, shared out fairly when they ask for
+/// more than there is. Each row is its cells and then the hairline under it.
+struct TableLayout: Layout {
+    let narrowest: [CGFloat]
+    /// Scrolled sideways: every column gets the width it would like.
+    let roomy: Bool
+    private let gap: CGFloat = 14
+    private let pad: CGFloat = 9
+
+    private func widths(_ subviews: Subviews, in width: CGFloat?) -> [CGFloat] {
+        let count = narrowest.count
+        guard count > 0 else { return [] }
+        let gaps = gap * CGFloat(count - 1)
+        var like = narrowest
+        for (index, view) in subviews.enumerated() where index % (count + 1) < count {
+            let column = index % (count + 1)
+            like[column] = Swift.max(like[column], Swift.min(view.sizeThatFits(.unspecified).width, 260))
+        }
+        if roomy { return like }
+        guard let width, width.isFinite else { return narrowest }
+        let least = narrowest.reduce(0, +)
+        let spare = Swift.max(0, width - gaps - least)
+        let asks = zip(like, narrowest).map { $0 - $1 }
+        let asked = asks.reduce(0, +)
+        if asked <= spare {
+            let more = (spare - asked) / CGFloat(count)
+            return like.map { $0 + more }
+        }
+        return zip(narrowest, asks).map { $0 + $1 / asked * spare }
+    }
+
+    private func heights(_ subviews: Subviews, _ widths: [CGFloat]) -> [CGFloat] {
+        let step = widths.count + 1
+        return stride(from: 0, to: subviews.count, by: step).map { start in
+            (0..<widths.count).reduce(0) { tallest, column in
+                guard subviews.indices.contains(start + column) else { return tallest }
+                return Swift.max(tallest, subviews[start + column].sizeThatFits(ProposedViewSize(width: widths[column], height: nil)).height)
+            } + pad * 2
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let columns = widths(subviews, in: proposal.width)
+        guard !columns.isEmpty else { return .zero }
+        return CGSize(width: columns.reduce(0, +) + gap * CGFloat(columns.count - 1), height: heights(subviews, columns).reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = widths(subviews, in: roomy ? nil : bounds.width)
+        guard !columns.isEmpty else { return }
+        let step = columns.count + 1
+        var y = bounds.minY
+        for (row, height) in heights(subviews, columns).enumerated() {
+            var x = bounds.minX
+            for (column, width) in columns.enumerated() where subviews.indices.contains(row * step + column) {
+                subviews[row * step + column].place(at: CGPoint(x: x, y: y + height / 2), anchor: .leading, proposal: ProposedViewSize(width: width, height: height - pad * 2))
+                x += width + gap
+            }
+            y += height
+            if subviews.indices.contains(row * step + columns.count) {
+                subviews[row * step + columns.count].place(at: CGPoint(x: bounds.minX, y: y - 0.5), proposal: ProposedViewSize(width: bounds.width, height: 0.5))
+            }
         }
     }
 }
@@ -1179,19 +1330,19 @@ struct TableBlock: View {
 struct CellView: View {
     let cell: PageCell
     let engine: PageEngine
-    var trailing = false
 
     var body: some View {
         let parts = cell.c ?? []
         HStack(spacing: Space.s) {
-            ForEach(parts.filter { $0.k == "check" }) { CompactPart(node: $0, engine: engine) }
+            ForEach(parts.filter { $0.k == "check" }) { CompactPart(node: $0, engine: engine, bare: true) }
             if let edit = cell.edit {
                 InlineField(edit: edit, words: cell.raw ?? cell.t.marblePlain, placeholder: "–", engine: engine)
                     .frame(minWidth: 44)
             } else if !cell.t.isEmpty {
                 Text(cell.t.marbleAttributed)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(parts.filter { $0.k != "check" }) { CompactPart(node: $0, engine: engine) }
+            ForEach(parts.filter { $0.k != "check" }) { CompactPart(node: $0, engine: engine, bare: true) }
         }
     }
 }

@@ -70,7 +70,7 @@ struct ButtonFace: View {
     var body: some View {
         if let img = node.img {
             HStack(spacing: Space.s) {
-                RemoteImage(src: img.src)
+                RemoteImage(src: img.src, key: img.key)
                     .aspectRatio(img.ar ?? 1, contentMode: .fit)
                     .frame(height: 24)
                     .clipShape(.marble(Radius.control / 2))
@@ -178,6 +178,50 @@ struct RowActs: View {
     }
 }
 
+// MARK: - Ratings
+
+/// A row of stars, filled up to the one chosen. A tap on one sets it, on the
+/// page's own star.
+struct RateBlock: View {
+    let node: PageNode
+    let engine: PageEngine
+    var small = false
+    @Environment(\.docTheme) private var theme
+    @State private var pending: Int?
+
+    var body: some View {
+        let options = node.opts ?? []
+        let filled = pending ?? Int(node.num ?? 0)
+        HStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                Button {
+                    pending = index + 1
+                    if let key = option.key { engine.press(key) }
+                } label: {
+                    Image(systemName: index < filled ? "star.fill" : "star")
+                        .font(.system(size: small ? 15 : 20))
+                        .foregroundStyle(index < filled ? theme.accent : theme.muted.opacity(0.55))
+                        .frame(width: small ? 24 : 36, height: small ? 32 : 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, small ? 0 : -8)
+        .sensoryFeedback(.selection, trigger: filled)
+        .onChange(of: engine.revision) { _, _ in pending = nil }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(node.t?.isEmpty == false ? node.t! : "Rating")
+        .accessibilityValue("\(filled) of \(options.count)")
+        .accessibilityAdjustableAction { direction in
+            let next = filled + (direction == .increment ? 1 : -1)
+            guard options.indices.contains(next - 1), let key = options[next - 1].key else { return }
+            pending = next
+            engine.press(key)
+        }
+    }
+}
+
 // MARK: - Compact controls
 
 /// A control at the size of the words beside it: in a line, at the end of a
@@ -185,6 +229,8 @@ struct RowActs: View {
 struct CompactPart: View {
     let node: PageNode
     let engine: PageEngine
+    /// In a table the column says what the control is.
+    var bare = false
     @Environment(\.docTheme) private var theme
     @State private var pending: String?
 
@@ -192,7 +238,7 @@ struct CompactPart: View {
     static func fits(_ node: PageNode) -> Bool {
         switch node.k {
         case "text": return node.edit == nil && (node.t ?? "").count <= 24 && !(node.t ?? "").contains("\n")
-        case "button", "check", "menu": return true
+        case "button", "check", "menu", "rate": return true
         case "toggle": return (node.t ?? "").count <= 14
         case "choose": return (node.opts ?? []).contains { $0.on == true }
         default: return false
@@ -208,14 +254,16 @@ struct CompactPart: View {
                 .lineLimit(1)
         case "button":
             SmallButton(node: node, engine: engine)
+        case "rate":
+            RateBlock(node: node, engine: engine, small: true)
         case "check":
             HStack(spacing: Space.xs) {
                 CheckCircle(on: node.on ?? false) { engine.tick(node) }
-                if node.plainLabel != true, let t = node.t, !t.isEmpty { Text(t).font(.subheadline).foregroundStyle(theme.ink) }
+                if !bare, node.plainLabel != true, let t = node.t, !t.isEmpty { Text(t).font(.subheadline).foregroundStyle(theme.ink) }
             }
         case "toggle":
             HStack(spacing: Space.s) {
-                if let t = node.t, !t.isEmpty { Text(t).font(.subheadline).foregroundStyle(theme.muted).lineLimit(1) }
+                if !bare, let t = node.t, !t.isEmpty { Text(t).font(.subheadline).foregroundStyle(theme.muted).lineLimit(1) }
                 Toggle(node.t ?? "", isOn: Binding(get: { pending.map { $0 == "on" } ?? node.on ?? false }, set: { value in
                     pending = value ? "on" : "off"
                     Task { await engine.act(node.key, "check", value) }

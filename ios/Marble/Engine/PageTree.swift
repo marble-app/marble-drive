@@ -72,6 +72,8 @@ final class PageNode: Decodable, Identifiable {
     let edge: String?
     /// A group the page draws no box around.
     let plain: Bool?
+    /// The next of several alike that stand open: a hairline goes before it.
+    let apart: Bool?
     /// The page lets this whole part be taken out.
     let removable: Bool?
     /// What the page sets at the far end of a section's heading: a count, a
@@ -440,6 +442,11 @@ struct PageItem: Decodable, Identifiable {
     let check: PageNode?
     let titleEdit: String?
     let titleRaw: String?
+    let titlePh: String?
+    /// The line under the name, where the page lets it be written in.
+    let subEdit: String?
+    let subRaw: String?
+    let subPh: String?
     let removable: Bool?
     let press: Bool?
     let tint: String?
@@ -521,6 +528,8 @@ struct FlowAnswer: Decodable {
 }
 
 struct PageImage: Decodable {
+    /// The page's own picture, photographed when its file can't be read here.
+    let key: String?
     let src: String
     let ar: Double?
 }

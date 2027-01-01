@@ -29,14 +29,17 @@ for (const d of done) {
   const flat = flatten(JSON.parse(fs.readFileSync(at, 'utf8')));
   let want = 0; let hit = 0; const lost = [];
   for (const f of flat.face) {
-    if (['picture', 'label'].includes(f.role)) continue;
+    if (f.role === 'picture') continue;
     const ts = tokens(f.cut ? f.t.slice(0, f.t.length - f.cut) : f.t).filter((w) => w.length > 1);
     const got = ts.filter(has).length;
     want += ts.length; hit += got;
     if (ts.length && got / ts.length < 0.5) lost.push(f.t.slice(0, 70));
   }
-  const dots = pic.lines.filter((l) => /(…|\.\.\.)$/.test(l.t)).map((l) => l.t.slice(0, 70));
-  out.push({ name: d.name, scheme: d.scheme, v: want ? hit / want : 1, lost: [...new Set(lost)], cut: dots, height: d.height, wide: d.wide, read: d.read, draw: d.draw });
+  // Words the screen ended early: an ellipsis the page doesn't have, or a word
+  // broken with a hyphen because its column was too thin for it.
+  const page = clean(flat.face.map((f) => f.t).join(' ')).toLowerCase();
+  const dots = pic.lines.filter((l) => (/(…|\.\.\.?)$/.test(l.t) && !page.includes(l.t.toLowerCase())) || (/\p{L}-$/u.test(l.t) && !page.includes(l.t.toLowerCase().split(/\s/).at(-1)))).map((l) => l.t.slice(0, 70));
+  out.push({ name: d.name, scheme: d.scheme, v: (want ? hit / want : 1) * (1 - Math.min(0.3, (3 * dots.length) / Math.max(12, pic.lines.length))), lost: [...new Set(lost)], cut: dots, height: d.height, wide: d.wide, read: d.read, draw: d.draw });
 }
 out.sort((a, b) => a.v - b.v);
 for (const r of out) console.log(`${String(Math.round(r.v * 100)).padStart(4)}  ${r.name} ${r.scheme}${r.wide ? `  ${r.wide} pt too wide` : ''}${r.cut?.length ? `  cut: ${r.cut.slice(0, 4).join(' | ')}` : ''}${r.lost.length ? `  not seen: ${r.lost.slice(0, 6).join(' | ')}` : ''}`);

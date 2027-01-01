@@ -31,6 +31,7 @@ export const flatten = (tree, old = false) => {
       case 'cards': case 'board': for (const i of n.items ?? []) item(i, to, set, depth + 1, n.layout !== 'list' || n.k === 'board', n.k === 'board'); break;
       case 'list': for (const i of n.items ?? []) { see(set, i.key); see(set, i.edit); see(set, i.check?.key); say(to, i.t || i.raw, 'row', i.key); go(i.c); } break;
       case 'choose': for (const o of n.opts ?? []) { see(set, o.key); say(to, o.t, 'choice', o.key); } break;
+      case 'rate': for (const o of n.opts ?? []) see(set, o.key); say(to, `${n.num} of ${n.max}`, 'value', n.key); break;
       case 'menu': say(to, n.t, 'label', n.key); say(to, n.opts?.find((o) => o.v === n.sel)?.t, 'value', n.key); break;
       case 'field': case 'slider': say(to, n.t, 'label', n.key); say(to, n.note, 'text', n.key); say(to, n.val || n.ph || (n.num ?? ''), 'value', n.key); say(to, n.unit, 'value', n.key); break;
       case 'table': for (const h of n.head ?? []) say(to, h, 'label', n.key); for (const r of n.rows ?? []) { see(set, r.key); for (const c of r.cells ?? []) { see(set, c.key); see(set, c.edit); say(to, c.t, 'cell', c.key); go(c.c); } } break;
@@ -52,7 +53,7 @@ export const flatten = (tree, old = false) => {
   };
   const item = (i, to, set, depth, tile, column) => {
     nodes += 1;
-    see(set, i.key); see(set, i.titleEdit); see(set, i.check?.key);
+    see(set, i.key); see(set, i.titleEdit); see(set, i.subEdit); see(set, i.check?.key);
     say(to, i.title, 'title', i.key, column ? 0 : tile ? FIT.tileTitle : FIT.title);
     if (!column) {
       say(to, i.sub, 'text', i.key, tile ? FIT.tileSub : FIT.sub);

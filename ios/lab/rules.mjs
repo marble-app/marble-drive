@@ -89,7 +89,7 @@ export const RULES = [
           const t = clean(n.t) || clean(n.ph) || clean(n.name);
           if (!/[\p{L}\p{N}]{2}|^[\p{L}\p{N}]$/u.test(t) && !n.sym && !clean(n.name)) bad.push(`${n.k} “${t}”`);
         }
-        for (const i of n.items ?? []) { if (n.k === 'cards' || n.k === 'board') { all += 1; if (!clean(i.title)) bad.push(`a row with no title${i.sub ? `: ${i.sub.slice(0, 40)}` : ''}`); } (i.c ?? []).forEach(look); }
+        for (const i of n.items ?? []) { if (n.k === 'cards' || n.k === 'board') { all += 1; if (!clean(i.title) && !clean(i.titlePh) && !clean(i.subPh) && !clean(i.sub)) bad.push(`a row with no title${i.sub ? `: ${i.sub.slice(0, 40)}` : ''}`); } (i.c ?? []).forEach(look); }
         (n.c ?? []).forEach(look);
       };
       flat.parts.filter((p) => p.depth === 0).forEach((p) => look(p.n));
