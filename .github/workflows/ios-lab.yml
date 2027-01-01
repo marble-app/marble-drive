@@ -21,8 +21,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
+      # The lab needs a browser and Marble's runtime, and nothing else of the host's.
+      - run: |
+          mkdir lab-tools && cd lab-tools && npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.63.0 @bdhmin/marble@latest
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT=$PWD/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "MARBLE_JS=$PWD/node_modules/@bdhmin/marble/runtime/marble.js" >> "$GITHUB_ENV"
       - run: node ios/lab/mark.mjs --out marks --shots --least 92
       - uses: actions/upload-artifact@v4
         if: always()

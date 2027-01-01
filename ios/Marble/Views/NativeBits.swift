@@ -367,7 +367,7 @@ struct LineBlock: View {
 
 /// Short words in capsules: tags, people, what is in the cupboard. One with a
 /// cross on the page has one here; one the page opens, opens.
-struct ChipsBlock: View {
+struct PageChipsBlock: View {
     let node: PageNode
     let engine: PageEngine
 
@@ -436,7 +436,7 @@ struct ChipView: View {
 // MARK: - Figures in a row
 
 /// Numbers with what they count under them, read at a glance.
-struct StatsBlock: View {
+struct PageStatsBlock: View {
     let node: PageNode
     let engine: PageEngine
     @Environment(\.docTheme) private var theme

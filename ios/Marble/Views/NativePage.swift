@@ -198,9 +198,9 @@ struct NodeView: View {
         case "line":
             LineBlock(node: node, engine: engine)
         case "chips":
-            ChipsBlock(node: node, engine: engine)
+            PageChipsBlock(node: node, engine: engine)
         case "stats":
-            StatsBlock(node: node, engine: engine)
+            PageStatsBlock(node: node, engine: engine)
         case "list":
             ListBlock(node: node, engine: engine)
         case "cards":

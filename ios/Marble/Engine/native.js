@@ -254,6 +254,12 @@
       const tail = inner.match(/\s*$/)[0];
       let core = inner.trim();
       const tag = child.tagName;
+      // A box of its own starts a line, or stands off by its margin: on the
+      // page a gap keeps it from the words before, here a space has to.
+      if (out && !/\s$/.test(out) && !lead) {
+        if (!/^(inline|contents|ruby)/.test(ccs.display)) out += /(flex|grid)/.test(cs.display) ? ' ' : '\n';
+        else if (ccs.display !== 'inline' && ccs.display !== 'contents' && parseFloat(ccs.marginLeft) + parseFloat(ccs.paddingLeft) >= 3) out += ' ';
+      }
       if (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP') core = `\`${core.replace(/\\([\\`*_[\]<>#~|])/g, '$1').replace(/`/g, "'")}\``;
       else {
         if (tag === 'A' && child.href) {
@@ -286,7 +292,25 @@
     }
     return out;
   };
-  const plain = (el) => (el.querySelector?.(LAID) ? wordsBut(el) : (el.innerText ?? el.textContent ?? '')).replace(/\s+/g, ' ').trim();
+  // A part folded away (a closed <details>) has words but no innerText.
+  const folded = (el) => !el.innerText && Boolean(el.textContent?.trim());
+  // Asked of the same element many times in one reading, and never changed by
+  // it: kept until the reading is done.
+  let said_ = null;
+  const plain = (el) => {
+    const was = said_?.get(el);
+    if (was !== undefined) return was;
+    let t = el.textContent ?? '';
+    if (t.trim()) {
+      const shownWords = el.innerText;
+      t = el.querySelector?.(LAID) || shownWords === '' ? wordsBut(el) : shownWords ?? t;
+    }
+    t = t.replace(/\s+/g, ' ').trim();
+    said_?.set(el, t);
+    return t;
+  };
+  /** What an editable place holds now, as it was typed. */
+  const wrote = (el) => (folded(el) ? el.textContent : el.innerText ?? '').replace(/\n$/, '');
 
   // A link to another page of this drive opens natively; any other opens in
   // Safari; a link that is really a button (a "#" or javascript:) is pressed.
@@ -2007,7 +2031,7 @@
     // Words inside a note's island are not the note's to type in here.
     if (host?.isContentEditable && !isFlow(host)) {
       node.edit = keyOf(host);
-      node.raw = host.innerText.replace(/\n$/, '');
+      node.raw = wrote(host);
       node.ph = host.getAttribute('data-ph') || host.getAttribute('data-placeholder') || host.getAttribute('aria-placeholder') || '';
     }
     return node;
@@ -2130,7 +2154,7 @@
     if (title && (writable(title.el) || title.el.closest('[contenteditable]')?.isContentEditable)) {
       const host = writable(title.el) ? title.el : title.el.closest('[contenteditable]');
       out.titleEdit = keyOf(host);
-      out.titleRaw = host.innerText.replace(/\n$/, '');
+      out.titleRaw = wrote(host);
     }
     for (const leaf of rest) {
       if (!out.sub && !(leaf.size < base * 0.88 && muted(leaf.cs)) && leaf.t.length > 0) out.sub = leaf.t.slice(0, 240);
@@ -2466,7 +2490,7 @@
       const dd = dt.nextElementSibling;
       if (dd?.tagName !== 'DD' || !textLeaf(dt) || !textLeaf(dd)) return null;
       const host = writable(dd) ? dd : dd.querySelector('[contenteditable]');
-      rows.push({ key: keyOf(dt), cells: [{ key: `${keyOf(dt)}:t`, t: runs(dt).trim() }, { key: keyOf(dd), t: runs(dd).trim(), ...(host?.isContentEditable ? { edit: keyOf(host), raw: host.innerText.replace(/\n$/, '') } : {}) }] });
+      rows.push({ key: keyOf(dt), cells: [{ key: `${keyOf(dt)}:t`, t: runs(dt).trim() }, { key: keyOf(dd), t: runs(dd).trim(), ...(host?.isContentEditable ? { edit: keyOf(host), raw: wrote(host) } : {}) }] });
     }
     return rows.length >= 2 ? { k: 'table', key: keyOf(el), head: null, rows } : null;
   };
@@ -2478,7 +2502,7 @@
     if (!children.every((c) => textLeaf(c) && plain(c) && !interactive(c))) return null;
     const names = children.filter((_, i) => i % 2 === 0);
     if (names.some((c, i) => plain(c).length > 28 || Math.abs(c.getBoundingClientRect().top - children[i * 2 + 1].getBoundingClientRect().top) > 12)) return null;
-    const cell = (c) => ({ key: keyOf(c), t: runs(c).trim(), ...(writable(c) ? { edit: keyOf(c), raw: c.innerText.replace(/\n$/, '') } : {}) });
+    const cell = (c) => ({ key: keyOf(c), t: runs(c).trim(), ...(writable(c) ? { edit: keyOf(c), raw: wrote(c) } : {}) });
     return { k: 'table', key: keyOf(el), head: null, rows: names.map((c, i) => ({ key: `${keyOf(c)}:r`, cells: [cell(c), cell(children[i * 2 + 1])] })) };
   };
 
@@ -2824,7 +2848,7 @@
     if (writable(li) || li.querySelector('[contenteditable]')?.isContentEditable) {
       const host = writable(li) ? li : li.querySelector('[contenteditable]');
       item.edit = keyOf(host);
-      item.raw = host.innerText.replace(/\n$/, '');
+      item.raw = wrote(host);
     }
     if (li.hasAttribute('data-marble-removable')) item.removable = true;
     return item;
@@ -2840,7 +2864,7 @@
       const host = writable(cell) ? cell : cell.querySelector('[contenteditable]');
       if (host?.isContentEditable) {
         c.edit = keyOf(host);
-        c.raw = host.innerText.replace(/\n$/, '');
+        c.raw = wrote(host);
       }
       return c;
     };
@@ -3045,7 +3069,33 @@
     return out;
   };
 
-  const tidy = (nodes) => formed(contentsGone(labelled(chosenOf(nodes))));
+  // A tick with no name of its own, and the words beside it, are one line of
+  // a checklist; lines one under another are one checklist.
+  const ticked = (nodes) => {
+    const out = [];
+    const add = (item) => {
+      const was = out.at(-1);
+      if (was?.ticks) was.items.push(item);
+      else out.push({ k: 'list', key: `${item.key}:ticks`, ticks: true, items: [item] });
+    };
+    for (let i = 0; i < nodes.length; i += 1) {
+      const n = nodes[i];
+      if (n.c) n.c = ticked(n.c);
+      for (const item of n.items ?? []) if (item.c) item.c = ticked(item.c);
+      const next = nodes[i + 1];
+      const nameless = (n.k === 'toggle' && !n.radio && (!n.t || /^(done|tick|toggle|check)\b/i.test(n.t)) && !n.seen) || (n.k === 'check' && n.plainLabel);
+      if (nameless && next?.k === 'text' && !next.h && !next.eyebrow && (next.t || next.edit) && !(nodes.length === 2 && wordsOf_(next.t).length > 160)) {
+        add({ key: n.key, t: next.t, edit: next.edit, raw: next.raw, check: { k: n.k, key: n.key, t: n.t, on: n.on } });
+        i += 1;
+        continue;
+      }
+      // A row that is only such a line.
+      if (n.k === 'group' && n.c?.length === 1 && n.c[0].ticks && n.c[0].items.length === 1) { add({ ...n.c[0].items[0], key: n.key, removable: n.removable }); continue; }
+      out.push(n);
+    }
+    return out;
+  };
+  const tidy = (nodes) => formed(contentsGone(labelled(ticked(chosenOf(nodes)))));
 
 
   // ------------------------------------------------------------------ a deck
@@ -3582,6 +3632,10 @@
   };
 
   const read = () => {
+    said_ = new WeakMap();
+    try { return readPage(); } finally { said_ = null; }
+  };
+  const readPage = () => {
     const body = document.body;
     if (!body) return null;
     const bcs = getComputedStyle(body);
