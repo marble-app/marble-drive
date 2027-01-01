@@ -25,8 +25,11 @@ struct LabGallery: UIViewControllerRepresentable {
 
 final class LabController: UIViewController {
     private let client = DemoDriveClient()
-    /// The longest screen worth a picture, in points.
-    private let longest: CGFloat = 4000
+    /// The longest page worth a picture, in points, and how much of it is
+    /// drawn at once: a Mac's graphics won't hold a taller view, and it comes
+    /// out black.
+    private let longest: CGFloat = 6000
+    private let atOnce: CGFloat = 2400
     private var started = false
 
     override func viewDidAppear(_ animated: Bool) {
@@ -84,14 +87,14 @@ final class LabController: UIViewController {
             screen.removeFromParent()
         }
         try? await Task.sleep(for: .milliseconds(700))
-        // Stretched to its own length, so one picture holds the whole page.
-        // Twice, because a part not drawn yet has only a guessed height.
+        // Stretched towards its own length, so few pictures hold the whole
+        // page. Twice, because a part not drawn yet has only a guessed height.
         for _ in 0..<2 {
             guard let scroll = Self.scroll(in: screen.view) else { break }
             let whole = scroll.contentSize.height + scroll.adjustedContentInset.top + scroll.adjustedContentInset.bottom
             line["height"] = Int(whole)
             line["wide"] = Int(Swift.max(0, scroll.contentSize.width - scroll.bounds.width))
-            screen.view.frame.size.height = Swift.min(longest, Swift.max(view.bounds.height, whole))
+            screen.view.frame.size.height = Swift.min(atOnce, Swift.max(view.bounds.height, whole))
             screen.view.layoutIfNeeded()
             try? await Task.sleep(for: .milliseconds(450))
         }
@@ -101,8 +104,40 @@ final class LabController: UIViewController {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = true
-        let picture = UIGraphicsImageRenderer(bounds: screen.view.bounds, format: format).image { _ in
-            screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+        let bounds = screen.view.bounds
+        func shot() -> UIImage {
+            UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+                screen.view.drawHierarchy(in: bounds, afterScreenUpdates: true)
+            }
+        }
+        // Each picture starts where the one before ended, under the bar.
+        var shots: [(image: UIImage, from: CGFloat, at: CGFloat)] = [(shot(), 0, 0)]
+        var end = bounds.height
+        if let scroll = Self.scroll(in: screen.view) {
+            let bar = scroll.adjustedContentInset.top + 12
+            while end < longest {
+                let last = scroll.contentSize.height + scroll.adjustedContentInset.bottom - bounds.height
+                let was = scroll.contentOffset.y
+                let next = Swift.min(last, was + bounds.height - bar)
+                guard next > was + 2 else { break }
+                scroll.setContentOffset(CGPoint(x: 0, y: next), animated: false)
+                try? await Task.sleep(for: .milliseconds(500))
+                await engine.shotsTaken()
+                try? await Task.sleep(for: .milliseconds(200))
+                let moved = scroll.contentOffset.y - was
+                guard moved > 2 else { break }
+                shots.append((shot(), bounds.height - moved, end))
+                end += moved
+            }
+        }
+        line["drawn"] = Int(end)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: bounds.width, height: end), format: format).image { context in
+            for s in shots {
+                context.cgContext.saveGState()
+                context.cgContext.clip(to: CGRect(x: 0, y: s.at, width: bounds.width, height: bounds.height - s.from))
+                s.image.draw(at: CGPoint(x: 0, y: s.at - s.from))
+                context.cgContext.restoreGState()
+            }
         }
         save(picture, "\(name).app.\(look)")
         return line

@@ -3201,8 +3201,8 @@
     const out = [];
     const add = (item) => {
       const was = out.at(-1);
-      if (was?.ticks) was.items.push(item);
-      else out.push({ k: 'list', key: `${item.key}:ticks`, ticks: true, items: [item] });
+      if (was?.ticklist) was.items.push(item);
+      else out.push({ k: 'list', key: `${item.key}:ticks`, ticklist: true, items: [item] });
     };
     for (let i = 0; i < nodes.length; i += 1) {
       const n = nodes[i];
@@ -3216,7 +3216,7 @@
         continue;
       }
       // A row that is only such a line.
-      if (n.k === 'group' && n.c?.length === 1 && n.c[0].ticks && n.c[0].items.length === 1) { add({ ...n.c[0].items[0], key: n.key, removable: n.removable }); continue; }
+      if (n.k === 'group' && n.c?.length === 1 && n.c[0].ticklist && n.c[0].items.length === 1) { add({ ...n.c[0].items[0], key: n.key, removable: n.removable }); continue; }
       out.push(n);
     }
     return out;
