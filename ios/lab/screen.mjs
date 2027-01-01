@@ -28,9 +28,11 @@ for (const d of done) {
   const has = (w) => all.has(w) || read.some((r) => near(w, r));
   const flat = flatten(JSON.parse(fs.readFileSync(at, 'utf8')));
   let want = 0; let hit = 0; const lost = [];
-  for (const f of flat.face) {
-    if (f.role === 'picture') continue;
-    const ts = tokens(f.cut ? f.t.slice(0, f.t.length - f.cut) : f.t).filter((w) => w.length > 1);
+  // Held against what the page itself shows, not what the translator kept:
+  // words it left out are as missing as words the screen cut.
+  const shown = JSON.parse(fs.readFileSync(path.join(marks, `${d.name}.seen.json`), 'utf8')).words;
+  for (const f of shown) {
+    const ts = tokens(f.t).filter((w) => w.length > 1);
     const got = ts.filter(has).length;
     want += ts.length; hit += got;
     if (ts.length && got / ts.length < 0.5) lost.push(f.t.slice(0, 70));

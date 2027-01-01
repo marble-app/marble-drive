@@ -1053,7 +1053,13 @@
   // script draws again after every edit has new elements each time, so its
   // key comes from the nearest part with an id of its own and the path down
   // from there. The app's scroll and pinch on it then survive the edit.
+  const figures = new Map();
   const figureKey = (el, kind) => {
+    const key = figureKeyOf(el, kind);
+    figures.set(key, el);
+    return key;
+  };
+  const figureKeyOf = (el, kind) => {
     if (el.hasAttribute('data-marble-id')) return keyOf(el);
     const path = [];
     let n = el;
@@ -2469,7 +2475,7 @@
         return { k: 'group', key: card.key, plain: true, removable: card.removable, c: card.c };
       });
       // Nothing but space would tell one from the next: a hairline does.
-      open.forEach((n, i) => { if (i && (n.plain || (n.k === 'section' && n.level > 2)) && open[i - 1].k !== 'cards') n.apart = true; });
+      open.forEach((n, i) => { if (i && (n.plain || (n.k === 'section' && n.level > 2)) && open[i - 1].k !== 'cards' && !any([n], (c) => (c !== n && c.k === 'section') || ['cards', 'table'].includes(c.k))) n.apart = true; });
       // Rows that stand alone beside one another are one list again.
       const joined = [];
       for (const n of open) {
@@ -2666,13 +2672,21 @@
   /** A part's box with the scale beside it, which is one picture with it. */
   const boxWith = (el) => {
     const all = [el, ...(beside.get(el) ?? [])].map((e) => e.getBoundingClientRect());
+    // A dot on the last mark of a scale stands half outside its box.
+    if (getComputedStyle(el).overflow === 'visible') {
+      const own = all[0];
+      for (const c of [...el.querySelectorAll('*')].slice(0, 300)) {
+        const b = c.getBoundingClientRect();
+        if (b.width && b.height && (b.left < own.left || b.right > own.right || b.top < own.top || b.bottom > own.bottom) && own.left - b.left < 14 && b.right - own.right < 14 && own.top - b.top < 14 && b.bottom - own.bottom < 14 && b.left >= 0 && b.right <= innerWidth) all.push(b);
+      }
+    }
     const left = Math.min(...all.map((b) => b.left));
     const top = Math.min(...all.map((b) => b.top));
     return { left, top, width: Math.max(...all.map((b) => b.right)) - left, height: Math.max(...all.map((b) => b.bottom)) - top };
   };
   const unscaled = (nodes) => {
     if (!strips.length) return nodes;
-    const inside = (n) => { const e = elementOf(n.key); return e && strips.some((s) => s.contains(e)); };
+    const inside = (n) => { const e = figures.get(n.key) ?? elementOf(n.key); return e && strips.some((s) => s.contains(e)); };
     return nodes.filter((n) => !inside(n)).map((n) => { if (n.c) n.c = unscaled(n.c); for (const i of n.items ?? []) if (i.c) i.c = unscaled(i.c); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
   };
   const pictured = (el) => {
@@ -3757,6 +3771,7 @@
     taken = new WeakSet();
     jumps = [];
     strips = [];
+    figures.clear();
     beside.clear();
     forced = new WeakSet();
     const start = performance.now();

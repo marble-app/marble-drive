@@ -60,6 +60,33 @@ struct InlineField: View {
 
 // MARK: - Buttons
 
+/// A button as a pill: ink on a quiet wash. The page's one main action is
+/// filled, so it can't be taken for one that is switched off, and one that is
+/// on is washed in the page's accent.
+struct PillButton: ButtonStyle {
+    var filled = false
+    var on = false
+    var small = false
+    @Environment(\.docTheme) private var theme
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let ink = filled ? theme.paper : (on ? theme.accent : theme.ink)
+        let wash = filled ? theme.ink.opacity(configuration.isPressed ? 0.75 : 1)
+            : on ? theme.accent.opacity(configuration.isPressed ? 0.28 : 0.16)
+            : theme.ink.opacity(configuration.isPressed ? 0.14 : 0.07)
+        configuration.label
+            .font(small ? .footnote.weight(.medium) : .subheadline.weight(.medium))
+            .foregroundStyle(ink)
+            .padding(.horizontal, small ? 11 : 14)
+            .frame(minHeight: small ? 30 : 36)
+            .background(wash, in: .capsule)
+            // A finger needs more room than the pill takes.
+            .contentShape(Rectangle().inset(by: small ? -7 : -4))
+            .opacity(enabled ? 1 : 0.4)
+    }
+}
+
 /// What a button says: its picture, its symbol, its words.
 struct ButtonFace: View {
     let node: PageNode
@@ -93,11 +120,7 @@ struct SmallButton: View {
 
     var body: some View {
         Button { engine.follow(node.key, href: node.href, with: openURL) } label: { ButtonFace(node: node).lineLimit(1) }
-            .font(.footnote.weight(.medium))
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .tint(node.prominent == true || node.on == true ? theme.accent : theme.ink)
+            .buttonStyle(PillButton(filled: node.prominent == true, on: node.on == true, small: true))
             .disabled(node.off == true)
             .accessibilityLabel(node.name ?? node.t ?? "")
     }
@@ -130,7 +153,7 @@ struct ButtonMenu: View {
         .tint(theme.ink)
         .accessibilityLabel(title ?? "More")
         if title != nil {
-            menu.font(.subheadline.weight(.medium)).buttonStyle(.bordered).buttonBorderShape(.capsule)
+            menu.buttonStyle(PillButton())
         } else {
             menu
         }
@@ -148,11 +171,7 @@ struct RowActs: View {
         let acts = item.acts ?? []
         if acts.count == 1, acts[0].t.count <= 14 {
             Button { engine.follow(acts[0].key, href: acts[0].href, with: openURL) } label: { Text(acts[0].t).lineLimit(1) }
-                .font(.footnote.weight(.medium))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .tint(theme.ink)
+                .buttonStyle(PillButton(small: true))
                 .fixedSize()
         } else if !acts.isEmpty {
             Menu {

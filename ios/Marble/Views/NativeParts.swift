@@ -482,7 +482,7 @@ struct BoardBlock: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 ForEach(node.items ?? []) { column in
                     let cards = column.c?.first { $0.k == "cards" }
                     VStack(alignment: .leading, spacing: 10) {
@@ -500,6 +500,7 @@ struct BoardBlock: View {
                             VStack(spacing: 8) {
                                 ForEach(cards.items ?? []) { card in
                                     CardTile(item: card, engine: engine, openInPage: openInPage, minHeight: 0)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         }
@@ -587,10 +588,7 @@ struct ButtonRow: View {
         FlowLayout(spacing: 8) {
             ForEach(shown) { node in
                 Button { engine.follow(node.key, href: node.href, with: openURL) } label: { ButtonFace(node: node) }
-                    .font(.subheadline.weight(.medium))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(node.prominent == true || node.on == true ? theme.accent : theme.ink)
+                    .buttonStyle(PillButton(filled: node.prominent == true, on: node.on == true))
                     .disabled(node.off == true)
                     .accessibilityLabel(node.name ?? node.t ?? "")
             }
@@ -1112,7 +1110,8 @@ struct IslandBlock: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .clipShape(.marble(Radius.field))
+        // Only enough to soften it: a grid's last square reaches the corner.
+        .clipShape(.marble(4))
     }
 
     private var closed: some View {
@@ -1226,7 +1225,7 @@ struct TableBlock: View {
                 Rectangle().fill(index < rows.count - 1 ? theme.line : .clear)
             }
         }
-        .padding(.horizontal, Space.l)
+        .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
     }
 
@@ -1234,19 +1233,19 @@ struct TableBlock: View {
     private var narrowest: [CGFloat] {
         func word(_ text: String, _ letter: CGFloat) -> CGFloat {
             let longest = text.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(\.count).max() ?? 0
-            return Swift.min(CGFloat(longest) * letter + 4, 150)
+            return Swift.min(CGFloat(longest) * letter + 3, 150)
         }
         return (0..<columns).map { column in
             var least: CGFloat = 20
-            if let head, head.indices.contains(column) { least = Swift.max(least, word(head[column], 8)) }
+            if let head, head.indices.contains(column) { least = Swift.max(least, word(head[column], 7.3)) }
             for row in node.rows ?? [] where row.cells.indices.contains(column) {
                 let cell = row.cells[column]
-                var width = word(cell.t.marblePlain, 8.6)
-                if cell.edit != nil { width = Swift.max(width + 8, 44) }
+                var width = word(cell.t.marblePlain, 7.8)
+                if cell.edit != nil { width = Swift.max(width + 5, 44) }
                 for part in cell.c ?? [] {
                     switch part.k {
                     case "check": width += 34
-                    case "toggle": width += 56
+                    case "toggle": width += 52
                     case "button": width += CGFloat((part.t ?? "").count) * 7.5 + 28
                     case "rate": width += CGFloat((part.opts ?? []).count) * 24
                     default: width += 72
@@ -1265,7 +1264,7 @@ struct TableLayout: Layout {
     let narrowest: [CGFloat]
     /// Scrolled sideways: every column gets the width it would like.
     let roomy: Bool
-    private let gap: CGFloat = 14
+    private let gap: CGFloat = 11
     private let pad: CGFloat = 9
 
     private func widths(_ subviews: Subviews, in width: CGFloat?) -> [CGFloat] {
@@ -1287,7 +1286,17 @@ struct TableLayout: Layout {
             let more = (spare - asked) / CGFloat(count)
             return like.map { $0 + more }
         }
-        return zip(narrowest, asks).map { $0 + $1 / asked * spare }
+        // Short asks are met in full first; what is left goes to the long
+        // ones, which wrap either way.
+        var left = spare
+        var given = narrowest
+        let order = asks.indices.sorted { asks[$0] < asks[$1] }
+        for (place, column) in order.enumerated() {
+            let share = Swift.min(asks[column], left / CGFloat(order.count - place))
+            given[column] += share
+            left -= share
+        }
+        return given
     }
 
     private func heights(_ subviews: Subviews, _ widths: [CGFloat]) -> [CGFloat] {
