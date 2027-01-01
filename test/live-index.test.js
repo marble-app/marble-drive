@@ -111,6 +111,40 @@ test('a change nobody said is found by the sweep', async () => {
   }
 });
 
+test('a folder that lands while its new home is being read is listed, and keeps its history', async () => {
+  const root = path.join(ROOT, 'landing');
+  const store = createStore({ root });
+  await store.ready();
+  await store.write('work/first', doc('First'));
+  for (let i = 0; i < 12; i++) {
+    await store.write(`big${i}/inner/page`, doc('One'));
+    await fsp.writeFile(path.join(store.marbleDir, `big${i}%2Finner%2Fpage.ops.jsonl`), '{}\n');
+  }
+  const watcher = watchDrive(store, () => {}, { recursiveSupported: false });
+  try {
+    await store.tree();
+    for (let i = 0; i < 12; i++) {
+      // Other readers all the way through the move, as a drive with pages open has.
+      let moving = true;
+      const readers = Array.from({ length: 4 }, async () => {
+        while (moving) {
+          store._fsIndex.saw('work/first.mrbl');
+          await store.list({ recursive: true });
+        }
+      });
+      await store.move(`big${i}`, `work/big${i}`);
+      const inside = await store.list({ folder: `work/big${i}`, recursive: true });
+      moving = false;
+      await Promise.all(readers);
+      assert.deepEqual(inside.map((e) => e.path).sort(), [`work/big${i}/inner`, `work/big${i}/inner/page`]);
+      const logs = (await fsp.readdir(store.marbleDir)).filter((name) => name.includes(`big${i}%2F`));
+      assert.deepEqual(logs, [`work%2Fbig${i}%2Finner%2Fpage.ops.jsonl`]);
+    }
+  } finally {
+    watcher.close();
+  }
+});
+
 test('a folder removed and made again under its name is read anew', async () => {
   const root = path.join(ROOT, 'again');
   await fsp.mkdir(path.join(root, 'x'), { recursive: true });

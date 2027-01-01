@@ -35,6 +35,7 @@ import {
   DOC_EXT,
   PathError,
   docKey,
+  unKey,
   isValidPath,
   joinPath,
   parsePath,
@@ -651,15 +652,35 @@ export function createFsStore({ root, historyMinInterval = null }) {
     }
 
     if (isDoc) await renameHistory(from, to);
-    else if (isFolder) {
-      // Every document under the folder moved with it.
-      for (const entry of await list({ folder: to, recursive: true })) {
-        if (entry.kind !== 'doc') continue;
-        const was = joinPath(from, entry.path.slice(to.length + 1));
-        await renameHistory(was, entry.path);
-      }
-    }
+    else if (isFolder) await renameHistories(from, to);
     return { from, to, moved: true, kind: isDoc ? 'doc' : isFolder ? 'folder' : 'file' };
+  }
+
+  // Every document under a folder moved with it, and so does its history. Which
+  // ones have any is read from the histories' own names, never from a listing
+  // of the folder: a listing is what other readers share, and one taken just as
+  // the folder lands can miss it, leaving the pasts of everything in it behind.
+  // A history whose document is not in the folder (deleted, and waiting in the
+  // trash under its old path) stays where it is.
+  async function renameHistories(from, to) {
+    const under = `${docKey(from)}%2F`;
+    for (const key of [...lastPoint.keys()]) if (key.startsWith(under)) lastPoint.delete(key);
+    const keys = new Set();
+    for (const name of await fsp.readdir(marbleDir).catch(() => [])) {
+      if (!name.startsWith(under)) continue;
+      const key = name.replace(/\.(ops|history|intents)\.jsonl$/, '');
+      if (key === name) continue;
+      keys.add(key);
+      // A sealed segment of an op log is `<docKey>@<first>-<last>`.
+      keys.add(key.replace(/@\d+-\d+$/, ''));
+    }
+    for (const name of await fsp.readdir(path.join(marbleDir, 'history')).catch(() => [])) {
+      if (name.startsWith(under)) keys.add(name);
+    }
+    for (const key of keys) {
+      const now = `${to}/${unKey(key.slice(under.length))}`;
+      if (await exists(fileOf(now))) await renameHistory(unKey(key), now);
+    }
   }
 
   // The history of a document is an index file and a directory of blobs, both
