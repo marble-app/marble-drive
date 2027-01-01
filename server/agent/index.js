@@ -556,7 +556,9 @@ async function boot({ config, store, oplog = null, snapshot = null, writeOps, cr
       for (const summary of every) {
         const next = at(summary.target);
         if (!next) continue;
-        await agentStore.updateConversation(summary.id, { target: next });
+        // Not news: a moved folder must not bring its every old chat back as
+        // one that was just active.
+        await agentStore.updateConversation(summary.id, { target: next }, { touch: false });
         hub.publish(summary.id, { type: 'meta' }, await agentStore.summary(summary.id));
       }
     },
