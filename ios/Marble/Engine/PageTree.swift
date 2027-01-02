@@ -17,6 +17,18 @@ struct PageTree: Decodable {
     let truncated: Bool?
     /// The page's named parts, when it has enough of them to want a list.
     let contents: [PageJump]?
+    /// What the page laid over itself when something was pressed here: a menu,
+    /// a dialog, a panel. Drawn as a sheet.
+    let over: PageOver?
+}
+
+struct PageOver: Decodable, Identifiable {
+    let key: String
+    /// Counts openings: the same panel opens many times.
+    let n: Int
+    var id: String { "\(key)#\(n)" }
+    let t: String
+    let nodes: [PageNode]
 }
 
 extension PageTree {
@@ -88,7 +100,7 @@ struct PageTokens: Decodable, Equatable {
 final class PageNode: Decodable, Identifiable {
     /// text, section, group, list, cards, board, choose, button, check,
     /// toggle, field, menu, slider, img, island, table, details, bar, rule,
-    /// flow, tools, lanes, matrix, meter, plane, dpml, line, chips, stats
+    /// flow, tools, lanes, matrix, meter, plane, dpml, line, chips, stats, month
     let k: String
     let key: String
     var id: String { key }
@@ -237,6 +249,9 @@ final class PageNode: Decodable, Identifiable {
     let labels: [PlaneLabel]?
     let regions: [PlaneRegion]?
 
+    /// A calendar's month (k "month"). See Month.swift.
+    let month: MonthSheet?
+
     // a deck (k "deck"): the same question asked of many cards, dealt one at
     // a time to swipe. `t` is the question. See Deck.swift.
     /// What one card is called ("step").
@@ -298,6 +313,75 @@ struct DeckCard: Decodable, Hashable, Identifiable {
     let ch: [DeckChoice]?
     let hk: String?
     var id: String { key }
+}
+
+// MARK: - A month
+
+/// One month as the page shows it: whole weeks of days, what falls on them,
+/// and the page's own buttons that turn it.
+struct MonthSheet: Decodable {
+    /// Its year and month, 0 when the page doesn't say.
+    let y: Int?
+    let m: Int?
+    /// The names of the week's days, as the page orders them.
+    let dow: [String]?
+    /// Seven to a week. One with no number is a gap.
+    let days: [MonthDay]
+    let items: [MonthItem]?
+    let washes: [MonthWash]?
+    /// The page does something when a day is pressed anywhere on it.
+    let tap: Bool?
+    /// The page starts something new where a day is pressed twice.
+    let new: Bool?
+    let prev: String?
+    let next: String?
+    let today: String?
+    /// The page's own button for choosing another month.
+    let pick: String?
+}
+
+struct MonthDay: Decodable {
+    let key: String
+    let n: Int
+    /// Its date, when the page says it: "2027-01-31".
+    let d: String?
+    /// A day of the month before or after.
+    let out: Bool?
+    let now: Bool?
+    let on: Bool?
+    /// What a press on the day, or on its number, presses on the page.
+    let press: String?
+    let add: String?
+    /// The page's "3 more", and how many that is.
+    let more: String?
+    let hid: Int?
+    /// The colour the page gives the day.
+    let c: String?
+}
+
+/// Something on one day, or on several: `a` and `b` count days from the
+/// month's first.
+struct MonthItem: Decodable, Identifiable {
+    let key: String
+    let t: String
+    let s: String?
+    let p: String?
+    let a: Int
+    let b: Int
+    let c: String?
+    let struck: Bool?
+    /// Drawn in outline: not yet answered, not yet sure.
+    let open: Bool?
+    let press: Bool?
+    var id: String { key }
+}
+
+/// A tint behind a run of days, with its name.
+struct MonthWash: Decodable {
+    let a: Int
+    let b: Int
+    let c: String
+    let t: String?
 }
 
 // MARK: - Figures

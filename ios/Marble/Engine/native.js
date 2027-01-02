@@ -100,6 +100,7 @@
     // <marble-alt> is not the drive's layer: it holds the page's own words, in
     // the versions someone kept, one of which shows.
     if ((tag && tag.startsWith('MARBLE-') && tag !== 'MARBLE-ALT') || el.hasAttribute('data-marble-native-skip')) return true;
+    if (setApart.size && setApart.has(el)) return true;
     if (!el.hasAttribute('data-marble-transient')) return false;
     // A deck's context is drawn by the page's own script into unnamed
     // transient wrappers; while it is read, those wrappers are the page.
@@ -117,6 +118,8 @@
     return false;
   };
   let deckReading = false;
+  /** Layers the page stands open, while the page under them is read. */
+  let setApart = new Set();
   const inChrome = (el) => {
     for (let n = el; n && n !== document.body; n = n.parentElement) if (hostChrome(n)) return true;
     return false;
@@ -381,6 +384,13 @@
   };
 
   const labelOf = (el) => {
+    // The key that does the same ("Week  0") is no use on a phone.
+    if (el.childElementCount && el.querySelector('kbd')) {
+      const bare = el.cloneNode(true);
+      for (const k of bare.querySelectorAll('kbd')) k.remove();
+      const t = bare.textContent.replace(/\s+/g, ' ').trim();
+      if (/[\p{L}\p{N}]/u.test(t) && t.length <= 80) return t;
+    }
     const said = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-marble-instruction');
     const text = el.childElementCount ? wordsBut(el).replace(/\s+/g, ' ').trim() : plain(el);
     if (text && text.length <= 80) return text;
@@ -2388,6 +2398,7 @@
       if (typeof n !== 'object') return;
       for (const f of TOLD) { const v = n[f]; if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => typeof x === 'string' && out.push(x)); }
       for (const f of HOLDS) if (n[f]) go(n[f]);
+      if (n.month) out.push(...n.month.dow, ...n.month.days.map((d) => String(d.n || '')), ...n.month.days.filter((d) => d.hid).map((d) => `${d.hid} more`), ...[...n.month.items, ...(n.month.washes ?? [])].flatMap((i) => [i.s ?? '', i.t ?? '']));
     };
     go(nodes);
     return wordsOf_(out.join(' '));
@@ -2753,10 +2764,26 @@
 
   // A month: weeks of seven equal cells, each with its number and whatever
   // falls on it.
+  /** The seven days of a week's row, whatever else is laid over it: a layer
+   * of events, a tint behind some of the days. */
+  const sevenIn = (row) => {
+    const all = seenKids(row);
+    if (all.length < 7 || all.length > 24) return null;
+    const boxes = all.map((k) => k.getBoundingClientRect());
+    for (let i = 0; i <= all.length - 7; i += 1) {
+      const a = boxes[i];
+      if (a.width <= 12) continue;
+      const line = all.filter((_, j) => j >= i && Math.abs(boxes[j].top - a.top) < 4 && Math.abs(boxes[j].width - a.width) < 6);
+      if (line.length !== 7) continue;
+      // Side by side, not one on another.
+      const lefts = line.map((k) => boxes[all.indexOf(k)].left).sort((x, y) => x - y);
+      if (lefts.every((x, n) => !n || x - lefts[n - 1] > a.width * 0.8)) return line;
+    }
+    return null;
+  };
   const gridOfCells = (children) => {
     const rows = children.filter((c) => c.getBoundingClientRect().height > 30);
-    const cellsOf = (c) => seenKids(c).filter((k) => k.getBoundingClientRect().width > 12);
-    const sevens = rows.filter((r) => { const cs = cellsOf(r); if (cs.length < 7 || cs.length > 24) return false; const line = cs.filter((k) => Math.abs(k.getBoundingClientRect().top - cs[0].getBoundingClientRect().top) < 4); const w = line.map((k) => k.getBoundingClientRect().width); return line.length === 7 && Math.max(...w) - Math.min(...w) < 6; });
+    const sevens = rows.filter(sevenIn);
     return sevens.length >= 4 && sevens.length >= rows.length * 0.6;
   };
 
@@ -2765,6 +2792,11 @@
     if (!cs.display.includes('grid') || children.length < 28 || cs.gridTemplateColumns.split(' ').length !== 7) return false;
     return children.filter((c) => /^\d{1,2}\b/.test(plain(c))).length >= 28;
   };
+
+  const figureIn = (el, cs, children) => (children.length >= 3 ? figureRows(el, children) : null)
+    ?? (children.length >= 6 ? gridLanesOf(el, cs, children) : null)
+    ?? (cs.position !== 'static' && children.length >= 3 ? stripOf(el, cs) : null)
+    ?? (cs.position !== 'static' && children.length >= 4 ? planeOf(el, cs) : null);
 
   const STAR = /^[★☆⭐●○♥♡]$/;
   /** Three to ten of one mark in a row, each a button: a rating, filled up to
@@ -2892,6 +2924,337 @@
     return rows.length >= 2 && rows.length >= children.length * 0.5;
   };
 
+  // ---- a month
+
+  // Days in weeks of seven go to the phone as the phone's own month: a grid
+  // of dates with a mark for what falls on each, and the chosen day's list
+  // under it. Nothing here knows one calendar from another. Days are read by
+  // where they stand, dates from what the page says about them, and events
+  // from the boxes that lie over the columns, in a day's own box or in a
+  // layer above the week.
+
+  const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const monthNo = (w) => { const s = String(w ?? '').toLowerCase().replace(/\.$/, ''); return s.length < 3 ? 0 : MONTHS.findIndex((m) => m.startsWith(s) || (s === 'sept' && m === 'september')) + 1; };
+  /** "January 2027", "Jan 2027", "March": a month by its name, and no more. */
+  const monthNamed = (t) => {
+    const m = /^(\p{L}{3,9})\.?,?(?:\s+(\d{4}))?$/u.exec(t);
+    const no = m ? monthNo(m[1]) : 0;
+    return no ? { m: no, y: m[2] ? Number(m[2]) : 0 } : null;
+  };
+  /** The date a day says it is, from its attributes, else from its name. */
+  const dateOf = (cell) => {
+    const all = [cell, ...[...cell.querySelectorAll('*')].slice(0, 12)];
+    for (const n of all) for (const a of n.attributes) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(a.value);
+      if (m && !/(end|until|to|due|made|created|updated)$/i.test(a.name)) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+    }
+    for (const n of all) {
+      const said = n.getAttribute('aria-label') || n.getAttribute('title') || '';
+      const m = /(\p{L}{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?/u.exec(said) ;
+      if (m && monthNo(m[1]) && Number(m[2]) <= 31) return { y: m[3] ? Number(m[3]) : 0, m: monthNo(m[1]), d: Number(m[2]) };
+      const r = /\b(\d{1,2})\s+(\p{L}{3,9})\b(?:\s+(\d{4}))?/u.exec(said);
+      if (r && monthNo(r[2]) && Number(r[1]) <= 31) return { y: r[3] ? Number(r[3]) : 0, m: monthNo(r[2]), d: Number(r[1]) };
+    }
+    return null;
+  };
+  /** A day's number, and the part of the page that says it. */
+  const numberIn = (cell) => {
+    const tw = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    while (tw.nextNode()) {
+      const t = tw.currentNode.data.trim();
+      if (!t || SKIP.has(tw.currentNode.parentElement.tagName)) continue;
+      const m = /^(?:(\p{L}{3,9})\.?\s+)?(\d{1,2})$/u.exec(t);
+      if (!m || Number(m[2]) < 1 || Number(m[2]) > 31 || (m[1] && !monthNo(m[1]))) return null;
+      let el = tw.currentNode.parentElement;
+      while (el !== cell && el.parentElement !== cell && plain(el.parentElement) === plain(el)) el = el.parentElement;
+      return { n: Number(m[2]), m: m[1] ? monthNo(m[1]) : 0, el };
+    }
+    return null;
+  };
+
+  const TIME = String.raw`\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m?\.?)?`;
+  const TIMED = new RegExp(String.raw`^${TIME}(?:\s*[–—-]\s*${TIME})?$`, 'i');
+  const SPAN = new RegExp(String.raw`(?:${TIME}\s*[–—-]\s*)?\d{1,2}(?::\d{2}\s*(?:[ap]\.?m\.?)?|\s*[ap]\.?m\.?)(?=$|[\s,.;·)])`, 'i');
+  const PREV = /^(previous|prev|back|earlier)( month| page)?$|^[‹<←«]$/i;
+  const NEXT = /^(next|forward|later)( month| page)?$|^[›>→»]$/i;
+  const NOWB = /^(today|this month|now)$/i;
+  const nameOf = (b) => (b.getAttribute('aria-label') || b.getAttribute('title') || b.getAttribute('data-tip') || plain(b)).trim();
+
+  /** The strongest colour a thing wears: its bar, its dot, its fill. */
+  const hueOf = (el) => {
+    const found = [];
+    const take = (c, near) => { const h = hexa(c); if (h) found.push({ c: h, s: chromaOf(h) * (0.4 + 0.6 * alphaOf(h)) + near }); };
+    const look = (n, depth) => {
+      const cs = getComputedStyle(n);
+      for (const q of ['::before', '::after']) { const ps = getComputedStyle(n, q); if (ps.content && ps.content !== 'none' && ps.content !== 'normal') take(ps.backgroundColor, 0.03); }
+      if (parseFloat(cs.borderLeftWidth) >= 1 && cs.borderLeftStyle !== 'none') take(cs.borderLeftColor, 0.02);
+      take(cs.backgroundColor, n !== el && !plain(n) ? 0.04 : 0);
+      if (depth < 2) for (const k of [...n.children].slice(0, 4)) if (!SKIP.has(k.tagName)) look(k, depth + 1);
+    };
+    look(el, 0);
+    found.sort((a, b) => b.s - a.s);
+    if (found[0] && chromaOf(found[0].c) > 0.05) return found[0].c;
+    const ink = hexa(getComputedStyle(el).color);
+    if (ink && chromaOf(ink) > 0.15) return ink;
+    // A pale box round its words is no colour to mark a day with.
+    const paper = getComputedStyle(document.body).backgroundColor;
+    return found.find((f) => lumaGap(f.c, hexa(paper) ? paper : '#fff') > 0.15 && alphaOf(f.c) > 0.4)?.c;
+  };
+
+  /** A month somewhere inside: what holds one is not itself a chart, however
+   * its weeks line up. */
+  const holdsMonth = (el, depth = 0) => seenKids(el).some((c) => {
+    if (c.childElementCount < 1 || c.getElementsByTagName('*').length < 30) return false;
+    const inner = seenKids(c);
+    return (inner.length >= 4 && (gridOfCells(inner) || sevenAcross(getComputedStyle(c), inner))) || (depth < 4 && holdsMonth(c, depth + 1));
+  });
+
+  /** The page's own script takes two quick presses on a place for something. */
+  let twice_ = null;
+  const twice = () => (twice_ ??= [...document.scripts].some((s) => !s.src && /addEventListener\(\s*['"`]dblclick|ondblclick\s*=/.test(s.textContent)));
+
+  let months = 0;
+  const monthOf = (el, cs, children) => {
+    if (months >= 2 || el.getBoundingClientRect().width < innerWidth * 0.6) return null;
+    if (el.querySelector('input:not([type=hidden]), select, textarea, img, canvas, video, [contenteditable]')) return null;
+
+    // The days, in rows of seven by where they stand.
+    const rows = [];
+    let over = [];
+    if (sevenAcross(cs, children)) {
+      const days = children.filter((c) => !/^\p{L}{1,9}\.?$/u.test(plain(c)));
+      over = children.filter((c) => !days.includes(c));
+      const left = Math.min(...children.map((c) => c.getBoundingClientRect().left));
+      const wide = el.getBoundingClientRect().width / 7;
+      for (const c of days) {
+        const r = c.getBoundingClientRect();
+        let row = rows.find((w) => Math.abs(w.top - r.top) < 6);
+        if (!row) rows.push(row = { top: r.top, cells: Array(7).fill(null) });
+        const at = Math.round((r.left - left) / wide);
+        if (at < 0 || at > 6) return null;
+        row.cells[at] = c;
+      }
+    } else {
+      for (const c of children) {
+        // The names of the days are seven across too.
+        const line = sevenIn(c);
+        if (line && line.some((k) => /\d/.test(plain(k)))) rows.push({ top: line[0].getBoundingClientRect().top, cells: line });
+        else over.push(c);
+      }
+    }
+    if (rows.length < 4) return null;
+    rows.sort((a, b) => a.top - b.top);
+
+    // Which day each is. One with no date of its own counts on from the last.
+    let run = 0;
+    let last = 0;
+    const days = new Map();
+    for (const row of rows) for (const cell of row.cells) {
+      if (!cell) continue;
+      const num = numberIn(cell);
+      if (!num) { if (plain(cell)) return null; continue; }
+      const date = dateOf(cell);
+      if (num.n < last) run += 1;
+      last = num.n;
+      const own = date && date.d === num.n ? date : null;
+      days.set(cell, { ...num, y: own?.y ?? 0, mo: own?.m ?? 0, month: own ? `${own.y}-${own.m}` : `run ${run}` });
+    }
+    const count = new Map();
+    for (const d of days.values()) count.set(d.month, (count.get(d.month) ?? 0) + 1);
+
+    // The month to show: the one the page names, else the one most in sight.
+    let title = null;
+    const named = (n) => { const t = plain(n); return t.length <= 20 ? monthNamed(t) : null; };
+    for (let n = el, d = 0; n && n !== document.documentElement && d < 7 && !title; n = n.parentElement, d += 1) {
+      for (const h of n.querySelectorAll('h1, h2, h3, h4, [role=heading], [aria-live], time, strong, b, button, span, div, p')) {
+        if ([...days.keys()].some((c) => c.contains(h)) || rows.some((r) => r.cells.some((c) => c && h.contains(c)))) continue;
+        const said = named(h);
+        if (said && shown(h, getComputedStyle(h)) && !inChrome(h)) { title = { ...said, el: h }; break; }
+      }
+    }
+    const box = windowOf(el);
+    const view = box.getBoundingClientRect();
+    const sight = new Map();
+    for (const [cell, d] of days) {
+      const r = cell.getBoundingClientRect();
+      const high = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top);
+      if (high > 0) sight.set(d.month, (sight.get(d.month) ?? 0) + high / r.height);
+    }
+    const whole = [...count].filter(([, n]) => n >= 26).map(([k]) => k);
+    if (!whole.length) return null;
+    const first = (k) => [...days.values()].find((d) => d.month === k);
+    const month = whole.find((k) => title && first(k).mo === title.m && (!title.y || !first(k).y || first(k).y === title.y))
+      ?? whole.sort((a, b) => (sight.get(b) ?? 0) - (sight.get(a) ?? 0))[0];
+    const it = first(month);
+    const no = it.mo || title?.m || 0;
+    const year = it.y || title?.y || 0;
+    const weeks = rows.filter((r) => r.cells.some((c) => days.get(c)?.month === month));
+    if (weeks.length < 4 || weeks.length > 6) return null;
+    for (const r of weeks) { const b = r.cells.find(Boolean).getBoundingClientRect(); r.top = b.top; r.bottom = b.bottom; }
+
+    // The names of the week's days: over the grid, or its own first row.
+    let dow = null;
+    const isDow = (n) => { const ps = seenKids(n).filter((k) => plain(k)); return ps.length >= 7 && ps.length <= 8 && ps.slice(-7).every((k) => /^\p{L}{1,9}\.?$/u.test(plain(k))) ? ps.slice(-7).map((k) => plain(k)) : null; };
+    if (over.length === 7 && over.every((c) => /^\p{L}{1,9}\.?$/u.test(plain(c)))) dow = over.map((c) => plain(c));
+    for (let n = el, d = 0; !dow && n && n !== document.body && d < 3; n = n.parentElement, d += 1) for (const s of d ? [n, ...n.parentElement.children] : [...over, ...el.parentElement.children]) { if (rows.some((r) => s.contains(r.cells.find(Boolean)))) continue; dow = isDow(s); if (dow) { strips.push(s); break; } }
+
+    if (!dow) {
+      const dated = weeks[1].cells.map((c) => days.get(c));
+      if (dated.every((d) => d?.y && d.mo)) dow = dated.map((d) => new Date(Date.UTC(d.y, d.mo - 1, d.n)).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' }));
+    }
+
+    // What falls on the days.
+    const items = [];
+    const washes = [];
+    const more = new Map();
+    const adds = new Map();
+    const at = (week, r) => {
+      const hits = [];
+      const row = weeks[week];
+      row.cells.forEach((c, i) => {
+        if (!c) return;
+        const b = c.getBoundingClientRect();
+        const wide = Math.min(r.right, b.right) - Math.max(r.left, b.left);
+        if (wide > Math.min(b.width * 0.4, r.width * 0.5)) hits.push(i);
+      });
+      return hits.length ? [week * 7 + hits[0], week * 7 + hits.at(-1)] : null;
+    };
+    const label = (n) => { for (const q of ['::after', '::before']) { const t = getComputedStyle(n, q).content; const from = /^attr\(([\w-]+)\)/.exec(t); const s = from ? n.getAttribute(from[1]) : /^"(.*)"$/.exec(t)?.[1]; if (s && /[\p{L}\p{N}]/u.test(s)) return s.trim(); } return ''; };
+    const event = (n, week, span, said) => {
+      const wordy = said ?? plain(n);
+      const more_ = /^\+?\s*(\d+)\s*(more|others?)\b/i.exec(wordy);
+      if (more_ && interactive(n)) { more.set(span[0], { key: keyOf(n), n: Number(more_[1]) }); return; }
+      const told = sayOf(n);
+      const tip = (n.getAttribute('data-tip') || n.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+      if (interactive(n) && span[0] === span[1] && (wordy ? /^(\+|\+?\s*(add|new)( an?)?( event| item| task)?)$/i.test(wordy) : /^(add|new|create)\b/i.test(told))) { adds.set(span[0], keyOf(n)); return; }
+      const leaves = [...n.querySelectorAll('*')].filter((k) => !k.childElementCount && plain(k));
+      const clock = leaves.find((k) => TIMED.test(plain(k)) && /[:apm]/i.test(plain(k)));
+      let words = wordy;
+      if (clock && words.startsWith(plain(clock))) words = words.slice(plain(clock).length).trim();
+      else if (clock && words.endsWith(plain(clock))) words = words.slice(0, -plain(clock).length).trim();
+      else { const m = new RegExp(String.raw`^(${SPAN.source})\s+(?=\p{L})`, 'iu').exec(words) ?? new RegExp(String.raw`(?<=\p{L}\S*)[,\s]+${SPAN.source}$`, 'iu').exec(words); if (m) words = (m.index ? words.slice(0, m.index) : words.slice(m[0].length)).trim(); }
+      const rest = words && told.startsWith(words) ? told.slice(words.length) : told;
+      const when = SPAN.exec(rest.replace(/^[,\s]+/, ''))?.[0] ?? (clock ? plain(clock) : SPAN.exec(wordy)?.[0]);
+      const place = tip.includes(' · ') ? tip.split(' · ').slice(1).join(' · ') : '';
+      const face = getComputedStyle(n);
+      const item = { key: keyOf(n), t: words || told || label(n), a: span[0], b: span[1] };
+      if (when && !/^\d{1,2}$/.test(when.trim())) item.s = when.trim();
+      if (place) item.p = place;
+      const c = hueOf(n);
+      if (c) item.c = c;
+      if (struckOf(leaves.find((k) => k !== clock) ?? n)) item.struck = true;
+      if (/dash|dot/.test(`${face.borderTopStyle} ${face.borderLeftStyle}`) && parseFloat(face.borderTopWidth) + parseFloat(face.borderLeftWidth) > 0) item.open = true;
+      if (interactive(n) || n.hasAttribute('data-key') || (face.cursor === 'pointer' && getComputedStyle(n.parentElement).cursor !== 'pointer')) item.press = true;
+      items.push(item);
+    };
+    const gather = (n) => {
+      for (const c of n.children) {
+        if (SKIP.has(c.tagName) || (hostChrome(c) && !c.hasAttribute('data-marble-transient'))) continue;
+        const ccs = getComputedStyle(c);
+        if (!shown(c, ccs)) continue;
+        const r = c.getBoundingClientRect();
+        if (rows.some((w) => w.cells.some((k) => k && c !== k && c.contains(k)))) { if (r.bottom > weeks[0].top && r.top < weeks.at(-1).bottom) gather(c); continue; }
+        const mid = r.top + Math.min(r.height / 2, 12);
+        const week = weeks.findIndex((w) => mid >= w.top - 1 && mid <= w.bottom + 1);
+        if (week < 0) { if (r.height > (weeks[0].bottom - weeks[0].top) * 1.5) gather(c); continue; }
+        const day = days.get(c);
+        if (day) {
+          const loose = [...c.childNodes].filter((k) => k.nodeType === 3).map((k) => k.data).join(' ').replace(/\s+/g, ' ').trim().replace(/^\d{1,2}\s*/, '');
+          if (loose) { const i = weeks[week].cells.indexOf(c); event(c, week, [week * 7 + i, week * 7 + i], loose); }
+          gather(c);
+          continue;
+        }
+        if ([...days.values()].some((d) => d.el === c)) continue;
+        // A place in the grid before the first or after the last.
+        if (weeks[week].cells.includes(c)) { gather(c); continue; }
+        if ([...days.values()].some((d) => d.el !== c && c.contains(d.el))) { gather(c); continue; }
+        const span = at(week, r);
+        if (!span) continue;
+        const words = plain(c);
+        if (!words && !interactive(c) && !c.childElementCount) {
+          const p = paintOf(c, ccs);
+          if (!p || r.width < 3 || r.height < 3) continue;
+          const t = label(c) || sayOf(c);
+          // A tint behind the days is a stretch of time, not a thing to do.
+          if (r.height > (weeks[week].bottom - weeks[week].top) * 0.55) { washes.push({ a: span[0], b: span[1], c: p.c, ...(t ? { t } : {}) }); continue; }
+          items.push({ key: keyOf(c), t, a: span[0], b: span[1], c: p.c });
+          continue;
+        }
+        const one = interactive(c) || c.hasAttribute('data-key') || textLeaf(c) || (words && c.childElementCount > 1 && (ccs.cursor === 'pointer' || paintOf(c, ccs) || r.height <= 26));
+        if (one) event(c, week, span); else gather(c);
+      }
+    };
+    gather(el);
+    if (items.length > 400) return null;
+
+    // The days themselves.
+    const fills = new Map();
+    for (const w of weeks) for (const c of w.cells) if (c) { const f = hexa(getComputedStyle(c).backgroundColor) ?? '-'; fills.set(f, (fills.get(f) ?? 0) + 1); }
+    const today = new Date();
+    const says = [...days].filter(([c, d]) => [c, d.el, d.el.parentElement].some((n) => n && (n.getAttribute('aria-current') === 'date' || /(^|[\s_-])(is-)?today(\s|$)/.test(typeof n.className === 'string' ? n.className : ''))));
+    const flat_ = [];
+    let taps = 0;
+    weeks.forEach((w, wi) => w.cells.forEach((c, i) => {
+      const d = days.get(c);
+      const out = { n: d?.n ?? 0, key: c ? keyOf(c) : `${keyOf(el)}:${wi}:${i}` };
+      flat_.push(out);
+      if (!d) return;
+      if (d.y && d.mo) out.d = `${d.y}-${String(d.mo).padStart(2, '0')}-${String(d.n).padStart(2, '0')}`;
+      if (d.month !== month) out.out = true;
+      if (says.length ? says.some(([k]) => k === c) : d.y === today.getFullYear() && d.mo === today.getMonth() + 1 && d.n === today.getDate()) out.now = true;
+      const held = [c, d.el].some((n) => n.getAttribute('aria-selected') === 'true' || n.getAttribute('aria-pressed') === 'true');
+      if (held) out.on = true;
+      // A day that is a button is pressed when it is chosen; a number that is
+      // one opens its day, which the phone offers beside the day's list.
+      const own = interactive(c) || getComputedStyle(c).cursor === 'pointer';
+      const button = d.el !== c && interactive(d.el) ? d.el : d.el.closest('button, a[href], [role=button]');
+      if (own && !c.disabled) { out.press = keyOf(c); taps += 1; } else if (button && c.contains(button)) out.press = keyOf(button);
+      const fill = hexa(getComputedStyle(c).backgroundColor);
+      if (fill && !out.now && chromaOf(fill) > 0.06 && (fills.get(fill) ?? 0) < weeks.length * 4) out.c = fill;
+      const m = more.get(wi * 7 + i);
+      if (m) { out.more = m.key; out.hid = m.n; }
+      const plus = adds.get(wi * 7 + i);
+      if (plus) out.add = plus;
+    }));
+
+    // The buttons that turn it, wherever the page keeps them.
+    const turn = {};
+    for (let n = el.parentElement, d = 0; n && d < 7 && !(turn.prev && turn.next); n = n.parentElement, d += 1) {
+      const bs = [...n.querySelectorAll('button, a[href], [role=button]')].filter((b) => !el.contains(b) && shown(b, getComputedStyle(b)) && !inChrome(b));
+      const prev = bs.filter((b) => PREV.test(nameOf(b)));
+      const next = bs.filter((b) => NEXT.test(nameOf(b)));
+      if (prev.length === 1 && next.length === 1) { turn.prev = prev[0]; turn.next = next[0]; turn.today = bs.find((b) => (NOWB.test(nameOf(b)) || NOWB.test(plain(b)))); }
+      else if (prev.length > 1 && next.length > 1) {
+        // Two pairs: the one nearest the month's own name.
+        const t = (title?.el ?? el).getBoundingClientRect();
+        const near = (b) => { const r = b.getBoundingClientRect(); return Math.abs(r.top - t.top) + Math.abs(r.left - t.left) * 0.2; };
+        turn.prev = prev.sort((a, b) => near(a) - near(b))[0]; turn.next = next.sort((a, b) => near(a) - near(b))[0]; turn.today = bs.find((b) => (NOWB.test(nameOf(b)) || NOWB.test(plain(b))));
+      }
+    }
+    // "Today" often stands a little further off than the two arrows.
+    for (let n = turn.prev?.parentElement, d = 0; n && n !== document.body && d < 4 && !turn.today; n = n.parentElement, d += 1) turn.today = [...n.querySelectorAll('button, a[href], [role=button]')].find((b) => !el.contains(b) && (NOWB.test(nameOf(b)) || NOWB.test(plain(b))) && shown(b, getComputedStyle(b)));
+    for (const b of Object.values(turn)) if (b) strips.push(b);
+    // A calendar that only scrolls is turned by going to the month's first week.
+    const order = [...new Set([...days.values()].map((d) => d.month))];
+    const beside_ = (by) => { const k = order[order.indexOf(month) + by]; return k && whole.includes(k) ? [...days].find(([, d]) => d.month === k)[0] : null; };
+    const prev = turn.prev ?? beside_(-1);
+    const next = turn.next ?? beside_(1);
+    const named_ = title && title.m === no && (!title.y || !year || title.y === year);
+    const pick = named_ && interactive(title.el) ? keyOf(title.el) : undefined;
+    if (named_) strips.push(title.el);
+
+    months += 1;
+    const names = no ? `${MONTHS[no - 1][0].toUpperCase()}${MONTHS[no - 1].slice(1)}` : title ? plain(title.el) : '';
+    return {
+      k: 'month', key: keyOf(el), t: names, ...(el.getAttribute('aria-label') ? { name: el.getAttribute('aria-label') } : {}),
+      month: {
+        y: year, m: no, dow: dow ?? [], days: flat_, items: items.sort((a, b) => a.a - b.a),
+        ...(washes.length ? { washes } : {}), ...(taps >= 20 ? { tap: true } : {}), ...(taps < 20 && !adds.size && twice() ? { new: true } : {}),
+        ...(prev ? { prev: keyOf(prev) } : {}), ...(next ? { next: keyOf(next) } : {}), ...(turn.today ? { today: keyOf(turn.today) } : {}), ...(pick ? { pick } : {}),
+      },
+    };
+  };
+
   // ---- a part shown as the page draws it
 
   // Some parts only make sense where the page put them: a map of machines
@@ -2935,7 +3298,7 @@
   const unscaled = (nodes) => {
     if (!strips.length) return nodes;
     const inside = (n) => { const e = figures.get(n.key) ?? elementOf(n.key); return e && strips.some((s) => s.contains(e)); };
-    return nodes.filter((n) => !inside(n)).map((n) => { if (n.c) n.c = unscaled(n.c); for (const i of n.items ?? []) if (i.c) i.c = unscaled(i.c); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
+    return nodes.filter((n) => !inside(n)).map((n) => { if (n.c) n.c = unscaled(n.c); if (n.side) n.side = unscaled(n.side); for (const i of n.items ?? []) if (i.c) i.c = unscaled(i.c); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
   };
   /** What scrolls inside a box of its own is shown as the box shows it: a
    * calendar that goes on for years stands at this month. */
@@ -2968,7 +3331,7 @@
     const box = bigBox(el);
     const worded = plain(el);
     if (box.w < 120 || box.h > innerHeight * 1.3 || (worded.length > 24 ? box.h < 48 : box.h < 8) || worded.length > 500) return false;
-    if (any(out, (n) => n.edit && elementOf(n.edit)?.getAttribute('data-marble-editable') === 'write') || any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'menu', 'slider', 'toggle', 'notes', 'cards', 'board', 'table', 'img', 'choose', 'rate', 'details'].includes(n.k))) return false;
+    if (any(out, (n) => n.edit && elementOf(n.edit)?.getAttribute('data-marble-editable') === 'write') || any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'menu', 'slider', 'toggle', 'notes', 'cards', 'board', 'table', 'img', 'choose', 'rate', 'details', 'month'].includes(n.k))) return false;
     if ([...el.querySelectorAll('button, a[href], input, p, h1, h2, h3, h4')].some((c) => plain(c) || c.tagName === 'INPUT')) return false;
     const read = [];
     const gather = (ns) => { for (const n of ns ?? []) { if (['meter', 'matrix', 'lanes', 'plane', 'chips'].includes(n.k)) { const e = figures.get(n.key) ?? elementOf(n.key); if (e) read.push(e); } gather(n.c); } };
@@ -3008,7 +3371,7 @@
     if (inkLost(el, out)) return pictured(el);
     const box = bigBox(el);
     if (box.h < 90 || box.w < 140 || (box.h > innerHeight * 2.2 && !forced.has(el) && el.childElementCount < 2)) return null;
-    if (any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'lanes', 'plane', 'matrix', 'notes'].includes(n.k))) return null;
+    if (any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'lanes', 'plane', 'matrix', 'notes', 'month'].includes(n.k))) return null;
     const writes = any(out, (n) => n.edit || (n.items ?? []).some((i) => i.edit || i.titleEdit));
     // Words the page placed by hand, here and there, not one under another.
     const placed = absKids(el).filter((c) => { const r = c.getBoundingClientRect(); return plain(c) && r.width < box.w * 0.8 && r.height < box.h * 0.8; });
@@ -3183,26 +3546,15 @@
     const children = [...el.children].filter((c) => !SKIP.has(c.tagName) && !hostChrome(c) && shown(c, getComputedStyle(c)));
 
     // A month, or a chart to fill in, before anything reads its rows as lanes.
-    if (children.length >= 4 && (gridOfCells(children) || sevenAcross(cs, children) || emptyCells(el, cs, children))) return pictured(el);
+    if (children.length >= 4 && (gridOfCells(children) || sevenAcross(cs, children))) return monthOf(el, cs, children) ?? pictured(el);
+    if (children.length >= 4 && emptyCells(el, cs, children)) return pictured(el);
     const stars = ratingOf(el, children);
     if (stars) return stars;
     if (plannerOf(cs, children) || staffOf(el)) return pictured(el);
     // Figures, read by where things sit: rows on a shared axis, marks on two
     // axes, a grid of cells.
-    const figure = children.length >= 3 ? figureRows(el, children) : null;
-    if (figure) return figure;
-    if (children.length >= 6) {
-      const grid = gridLanesOf(el, cs, children);
-      if (grid) return grid;
-    }
-    if (cs.position !== 'static' && children.length >= 3) {
-      const strip = stripOf(el, cs);
-      if (strip) return strip;
-    }
-    if (cs.position !== 'static' && children.length >= 4) {
-      const plane = planeOf(el, cs);
-      if (plane) return plane;
-    }
+    const figure = figureIn(el, cs, children);
+    if (figure && !holdsMonth(el)) return figure;
     // Rows that are each one button are a list to press, not rows of cells.
     if (children.length >= 12 || (children.length >= 2 && !children.every((c) => interactive(c)) && children.every((c) => c.childElementCount >= 5 && signature(c) === signature(children[0])))) {
       const pool = children.length >= 12 ? children : children.flatMap((c) => [...c.children].filter((k) => !SKIP.has(k.tagName) && shown(k, getComputedStyle(k))));
@@ -3396,7 +3748,7 @@
     .replace(/\s+/g, ' ')
     .trim();
   const shortLine = (n, max) => n && n.k === 'text' && !n.h && !n.edit && !n.eyebrow && !n.quote
-    && wordsOf_(n.t).length > 0 && wordsOf_(n.t).length <= max && !/[.!?]$/.test(wordsOf_(n.t));
+    && /[\p{L}\p{N}%°$€£¥#+−-]/u.test(wordsOf_(n.t)) && wordsOf_(n.t).length <= max && !/[.!?]$/.test(wordsOf_(n.t));
   const LABELLED = new Set(['field', 'menu', 'slider']);
   // What a number is counted in: "BPM", "s", "kg", "%", "°C", "min".
   const UNIT = /^([A-Z]{1,5}|[a-zµ]{1,4}|[%°$€£¥][A-Za-z]?|[a-z]+\/[a-z]+)$/;
@@ -3416,6 +3768,9 @@
       if (n.k === 'text' && !n.edit && out.at(-1)?.k === 'slider' && wordsOf_(n.t) === String(out.at(-1).num)) continue;
       // A meter takes the short words before it as its name, and a number
       // after it as its reading.
+      // An arrow or a dash between two fields ("9:30 → 10:00") says no more
+      // than that one follows the other, which a phone's rows say already.
+      if (n.k === 'text' && !n.edit && next && LABELLED.has(next.k) && LABELLED.has(out.at(-1)?.k) && /^[→↦>–—-]$/.test(wordsOf_(n.t))) continue;
       if (next && next.k === 'meter' && !next.t && shortLine(n, 40)) {
         next.t = wordsOf_(n.t).replace(/:$/, '');
         continue;
@@ -4144,7 +4499,19 @@
 
   const read = () => {
     said_ = new WeakMap();
-    try { return readPage(); } finally { said_ = null; }
+    // A note's own app and a book draw themselves, and what they open.
+    const open = readingKind() || notesHost() ? [] : oversNow();
+    setApart = new Set(peeking ? [...open, peeking] : open);
+    try {
+      const tree = readPage();
+      const top = open.at(-1);
+      if (!tree || !top) return tree;
+      setApart = new Set();
+      said_ = new WeakMap();
+      budget = Math.max(budget, 2000);
+      const over = overNode(top);
+      return over.nodes.length || over.t ? { ...tree, over } : tree;
+    } finally { said_ = null; setApart = new Set(); }
   };
   const readPage = () => {
     const body = document.body;
@@ -4156,6 +4523,7 @@
     taken = new WeakSet();
     jumps = [];
     strips = [];
+    months = 0;
     figures.clear();
     beside.clear();
     forced = new WeakSet();
@@ -4268,6 +4636,127 @@
     soon();
   });
 
+  // ------------------------------------------------------------------ what a press opens
+  //
+  // A menu, a dialog or a panel the page lays over itself when something is
+  // pressed is a sheet on a phone. It is known by having come with the press:
+  // what already lay over the page when it opened is the page's own.
+
+  const LAYER = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog, [popover]';
+// Only what closes the layer itself: "Cancel this booking" and "Close the
+  // account" do something else.
+  const PART = '(?: (?:the |this )?(?:panel|dialog|menu|sidebar|side bar|window|details|sheet|pop-?up|popover|list|pane|drawer|view|preview|palette|finder|search|settings))?';
+  const CLOSES = new RegExp(`^(?:[×✕✖⨯]|(?:close|dismiss|hide)${PART}|not now|cancel|done)(?:\\s*\\(.{1,12}\\))?$`, 'i');
+  let overs = [];
+  /** Which opening this is: the same panel opens many times. */
+  const opening = new WeakMap();
+  let openings = 0;
+  let wereOver = null;
+  let pressedAt = 0;
+  let pressedOn = null;
+  /** The page has been looked over since the press had its say. On a slow
+   * phone that first look can come after any clock has run out. */
+  let lookedSince = true;
+  let leftAlone = new WeakSet();
+  /** A list opened only to be read, and about to close. */
+  let peeking = null;
+  const layersNow = () => {
+    const out = [];
+    const look = (n, depth) => {
+      for (const c of n.children) {
+        if (SKIP.has(c.tagName) || c.namespaceURI?.endsWith('svg') || hostChrome(c)) continue;
+        const cs = getComputedStyle(c);
+        if (cs.display === 'none') continue;
+        if (/^(fixed|absolute)$/.test(cs.position) && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.02) {
+          const b = c.getBoundingClientRect();
+          const high = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0);
+          const wide = Math.min(b.right, innerWidth) - Math.max(b.left, 0);
+          if (b.width >= 100 && b.height >= 60 && high >= Math.min(60, b.height * 0.5) && wide >= b.width * 0.5) { out.push(c); continue; }
+        }
+        if (depth < 24) look(c, depth + 1);
+      }
+    };
+    look(document.body, 0);
+    return out;
+  };
+  /** Something new over the page that is a place of its own: it says it is, or
+   * hangs off what was pressed, or can be closed. A word that comes and goes
+   * at the foot of the window is not, nor is the page's next screen. */
+  const opensAs = (el) => {
+    if (leftAlone.has(el) || (!plain(el) && !el.querySelector('input, textarea, button'))) return false;
+    const r = el.getBoundingClientRect();
+    if (el.matches(LAYER) || el.querySelector(LAYER)) return true;
+    const acts = [...el.querySelectorAll('button, a[href], [role=button], input, select, textarea')].filter((b) => shown(b, getComputedStyle(b)));
+    if (!acts.length || r.height < 88) return false;
+    if (acts.some((b) => CLOSES.test(nameOf(b)))) return true;
+    if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) return false;
+    if (getComputedStyle(el).position === 'fixed' || el.parentElement === document.body) return true;
+    const p = pressedOn?.isConnected ? pressedOn.getBoundingClientRect() : null;
+    return Boolean(p) && Number(getComputedStyle(el).zIndex) >= 1 && Math.min(Math.abs(r.top - p.bottom), Math.abs(p.top - r.bottom)) < 24;
+  };
+  const watchOver = (el) => {
+    // Only the outermost of what is new: a dialog, not the boxes in it.
+    wereOver = new Set(layersNow());
+    pressedOn = el;
+    lookAgain();
+  };
+  /** The press has just been made, or asked for a second time. A look at the
+   * page between the two says nothing about the second. */
+  const lookAgain = () => {
+    pressedAt = Date.now();
+    lookedSince = false;
+    setTimeout(() => { if (!lookedSince) soon(); }, 450);
+  };
+  const standing = (el) => el.isConnected && shown(el, getComputedStyle(el)) && (() => { const b = el.getBoundingClientRect(); return b.height > 20 && b.top < innerHeight - 20 && b.bottom > 0 && b.left < innerWidth - 20 && b.right > 0; })();
+  /** The layers the page stands open now, the last on top. */
+  const oversNow = () => {
+    overs = overs.filter((o) => !leftAlone.has(o) && standing(o));
+    const late = Date.now() - pressedAt;
+    if (wereOver && (late < 4000 || !lookedSince)) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) { overs.push(l); opening.set(l, openings += 1); }
+    if (late > 400) lookedSince = true;
+    return overs;
+  };
+  const closerOf = (el) => {
+    const all = [...el.querySelectorAll('button, [role=button], a[href]')].filter((b) => CLOSES.test(nameOf(b)) && shown(b, getComputedStyle(b)));
+    return all.find((b) => !/^(not now|cancel|done)/i.test(nameOf(b))) ?? all.find((b) => !/^done/i.test(nameOf(b))) ?? all[0];
+  };
+  /** The open layer as a sheet: its name, what it holds, how it closes. */
+  const overNode = (el) => {
+    const close = closerOf(el);
+    let nodes = [walk(el)].flat().filter(Boolean);
+    while (nodes.length === 1 && ['group', 'bar'].includes(nodes[0].k) && nodes[0].c) nodes = nodes[0].c;
+    const ck = close && !/^(not now|cancel|done)/i.test(nameOf(close)) ? keyOf(close) : null;
+    const without = (list) => list.filter((n) => !(n.k === 'button' && n.key === ck)).map((n) => { if (n.c) n.c = without(n.c); if (n.side) n.side = without(n.side); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
+    if (ck) nodes = without(nodes);
+    let t = el.getAttribute('aria-label') || '';
+    const by = el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby'));
+    if (by) t = plain(by);
+    if (t && nodes.length > 1 && nodes[0].k === 'line' && nodes[0].c.length === 1 && wordsOf_(nodes[0].c[0].t) === t) nodes.shift();
+    const top = nodes[0];
+    if (top?.k === 'text' && !top.edit && wordsOf_(top.t).length <= 48 && nodes.length > 1 && (!t || top.h || wordsOf_(top.t) === t)) { t = wordsOf_(top.t); nodes.shift(); } else if (top?.k === 'section' && nodes.length === 1) { t = wordsOf_(top.t); nodes = [...(top.side ?? []), ...top.c]; }
+    if (!t && pressedOn) { const said = labelOf(pressedOn); if (said.length <= 28) t = said; }
+    return { key: keyOf(el), n: opening.get(el) ?? 0, t, nodes: tidy(nodes) };
+  };
+  const closeOver = async (el) => {
+    // Gone as soon as it is gone, however long it takes to slide away.
+    const gone = async (ms) => { for (const until = Date.now() + ms; ;) { if (!standing(el)) return true; if (Date.now() > until) return false; await new Promise((done) => setTimeout(done, 40)); } };
+    const button = closerOf(el);
+    if (button) { press(button); if (await gone(500)) return true; }
+    // A browser shuts these itself on Escape, and only for a real key.
+    if (el.matches(':popover-open')) { el.hidePopover(); if (await gone(300)) return true; }
+    if (el.tagName === 'DIALOG' && el.open) { if (el.dispatchEvent(new Event('cancel', { cancelable: true }))) el.close(); if (await gone(300)) return true; }
+    const at = el.contains(document.activeElement) ? document.activeElement : el;
+    keyEvent(at, 'keydown', 'Escape'); keyEvent(at, 'keyup', 'Escape');
+    if (await gone(300)) return true;
+    press(document.body);
+    if (await gone(500)) return true;
+    // What opened it often shuts it.
+    if (pressedOn?.isConnected && !el.contains(pressedOn)) { press(pressedOn); if (await gone(500)) return true; }
+    // One that will not close stays where it is, in the page.
+    leftAlone.add(el);
+    return false;
+  };
+
   // ------------------------------------------------------------------ gestures from the app
 
   const fire = (el, type, init = {}) => el.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, view: window, ...init }));
@@ -4277,6 +4766,57 @@
     fire(el, 'pointerup', { pointerType: 'touch', isPrimary: true });
     fire(el, 'mouseup');
     el.click();
+  };
+
+  /** A press that did nothing is asked for again the way a keyboard asks: a
+   * page that works out where a pointer came down may not know this one. */
+  const pressFirm = async (el) => {
+    let moved = false;
+    // What changes while the press is being handled is its doing. Later, a
+    // page still loading changes its root and its head for reasons of its own.
+    const count = (list, atOnce) => { for (const m of list) {
+      const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (!t || el.contains(t) || inChrome(t) || document.head.contains(t)) continue;
+      if (!atOnce && (t === document.documentElement || t === document.body) && (m.type === 'attributes' || [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType !== 1 || SKIP.has(n.tagName) || hostChrome(n)))) continue;
+      moved = true;
+    } };
+    const seen = new MutationObserver((list) => count(list, false));
+    seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    seen.takeRecords();
+    press(el);
+    count(seen.takeRecords(), true);
+    await new Promise((done) => setTimeout(done, 90));
+    count(seen.takeRecords(), false);
+    seen.disconnect();
+    if (moved || !el.isConnected) return;
+    lookAgain();
+    el.focus?.({ preventScroll: true });
+    if (keyEvent(el, 'keydown', 'Enter') && el.tagName === 'BUTTON') el.click();
+    keyEvent(el, 'keyup', 'Enter');
+  };
+  /** What a day keeps behind "3 more": pressed, read and closed again. With a
+   * name, that one of them is pressed instead. */
+  const hiddenBehind = async (button, name) => {
+    const before = new Set(layersNow());
+    watchOver(button);
+    press(button);
+    await new Promise((done) => setTimeout(done, 30));
+    const list = layersNow().find((l) => !before.has(l) && opensAs(l));
+    if (!list) return [];
+    const rows = [...list.querySelectorAll('button, a[href], [role=button], [role=menuitem], [role=option]')].filter((b) => plain(b) && !CLOSES.test(nameOf(b)));
+    if (name !== undefined) { const row = rows.find((b) => plain(b) === name); if (row) await pressFirm(row); return []; }
+    peeking = list;
+    const out = rows.map((b) => {
+      const bits = [...b.querySelectorAll('*')].filter((k) => !k.childElementCount && plain(k));
+      const words = bits.length ? bits.map(plain) : [plain(b)];
+      const clock = words.find((w) => /^all.day$/i.test(w) || (TIMED.test(w) && /[:apm]/i.test(w)));
+      const c = hueOf(b);
+      return { key: plain(b), t: words.filter((w) => w !== clock).join(' '), ...(clock && !/^all/i.test(clock) ? { s: clock } : {}), ...(c ? { c } : {}), ...(struckOf(bits.at(-1) ?? b) ? { struck: true } : {}), a: 0, b: 0, press: true };
+    });
+    wereOver = null;
+    await closeOver(list);
+    peeking = null;
+    return out;
   };
 
   // A card is pressed by the button its words sit in, when it has one.
@@ -4382,8 +4922,45 @@
     if (!el && action !== 'undo' && action !== 'redo' && action !== 'read' && action !== 'story' && action !== 'story-read') return false;
     switch (action) {
       case 'press':
+        watchOver(el);
         press(opener(el));
+        soon(400);
         break;
+      case 'month-to':
+        // A month is turned by the page's own arrow, or by scrolling to it.
+        if (interactive(el) && !/^\d/.test(plain(el))) press(el);
+        else el.scrollIntoView({ block: 'start', behavior: 'instant' });
+        soon(60);
+        return true;
+      case 'month-press':
+        watchOver(el);
+        // Read at once: what it opened need not wait for a timer, which a
+        // page that is not on the screen may hold back.
+        return pressFirm(el).then(() => { clearTimeout(timer); send(); soon(60); return true; });
+      case 'month-new': {
+        // Twice on a day's empty part, where the page takes that for "new".
+        watchOver(el);
+        el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        const r = el.getBoundingClientRect();
+        let at = null;
+        let hit = el;
+        for (const [fx, fy] of [[0.7, 0.9], [0.7, 0.75], [0.7, 0.6], [0.7, 0.45], [0.9, 0.3], [0.9, 0.12], [0.96, 0.05], [0.5, 0.05]]) {
+          at = { clientX: r.left + r.width * fx, clientY: r.top + r.height * fy };
+          hit = document.elementFromPoint(at.clientX, at.clientY);
+          if (hit && el.contains(hit) && !interactive(hit)) break;
+          hit = null;
+        }
+        fire(hit ?? el, 'dblclick', { ...at, detail: 2 });
+        soon(400);
+        return true;
+      }
+      case 'month-more':
+        // The rest of a day, read off the list the page opens for it.
+        return hiddenBehind(el).then((list) => JSON.stringify(list));
+      case 'month-hidden':
+        return hiddenBehind(el, value).then(() => { soon(60); return true; });
+      case 'over-close':
+        return closeOver(el).then((done) => { soon(30); return done; });
       case 'text':
         if (el.isContentEditable) typeInto(el, value ?? '');
         else if ('value' in el) setValue(el, value ?? '');
@@ -4578,7 +5155,7 @@
     return true;
   };
 
-  window.__marbleNative = { read, act, keyOf, readStory };
+  window.__marbleNative = { read, act, keyOf, elementOf, readStory };
 
   const start = () => {
     observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -4586,6 +5163,10 @@
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => soon(50));
     document.fonts?.ready?.then(() => soon(30));
     addEventListener('load', () => soon(30));
+    // A panel that slides in has its place only once it has arrived, and a
+    // calendar turned by scrolling only once it has stopped.
+    for (const type of ['transitionend', 'animationend']) document.addEventListener(type, () => { if (wereOver && Date.now() - pressedAt < 4000) soon(40); }, true);
+    document.addEventListener('scrollend', () => { if (months) soon(60); }, true);
     soon(30);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

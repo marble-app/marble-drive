@@ -57,7 +57,10 @@ export const RULES = [
     id: 'face', weight: 2, name: 'In sight without a press',
     why: 'Words the page shows at once are not hidden behind rows that open.',
     run: ({ seen, flat }) => {
+      // A month marks its days and says what is on the one that is chosen, as
+      // the phone's own does; the words rule still asks for every other day's.
       const want = bag(seen.words.map((w) => w.t));
+      for (const [w, n] of bag(flat.quiet ?? [])) if (want.has(w)) want.set(w, Math.max(0, want.get(w) - n));
       const have = bag(flat.face.map((f) => (f.cut ? f.t.slice(0, f.t.length - f.cut) : f.t)));
       return { v: share(overlap(want, have), size(want)), misses: some(missing(seen.words, have)) };
     },
