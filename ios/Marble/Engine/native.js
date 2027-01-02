@@ -4697,8 +4697,13 @@
   const watchOver = (el) => {
     // Only the outermost of what is new: a dialog, not the boxes in it.
     wereOver = new Set(layersNow());
-    pressedAt = Date.now();
     pressedOn = el;
+    lookAgain();
+  };
+  /** The press has just been made, or asked for a second time. A look at the
+   * page between the two says nothing about the second. */
+  const lookAgain = () => {
+    pressedAt = Date.now();
     lookedSince = false;
     setTimeout(() => { if (!lookedSince) soon(); }, 450);
   };
@@ -4784,7 +4789,7 @@
     count(seen.takeRecords(), false);
     seen.disconnect();
     if (moved || !el.isConnected) return;
-    pressedAt = Date.now();
+    lookAgain();
     el.focus?.({ preventScroll: true });
     if (keyEvent(el, 'keydown', 'Enter') && el.tagName === 'BUTTON') el.click();
     keyEvent(el, 'keyup', 'Enter');
@@ -4929,7 +4934,9 @@
         return true;
       case 'month-press':
         watchOver(el);
-        return pressFirm(el).then(() => { soon(60); return true; });
+        // Read at once: what it opened need not wait for a timer, which a
+        // page that is not on the screen may hold back.
+        return pressFirm(el).then(() => { clearTimeout(timer); send(); soon(60); return true; });
       case 'month-new': {
         // Twice on a day's empty part, where the page takes that for "new".
         watchOver(el);

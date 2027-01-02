@@ -122,7 +122,11 @@ final class LabTests: XCTestCase {
     func testASheetOpensHoweverSlowThePageIs() async throws {
         try FileManager.default.createDirectory(at: LabFolder.cases, withIntermediateDirectories: true)
         let settling = """
-        <script>document.addEventListener('click', (e) => {
+        <script>const began = Date.now(), log = window.labLog = [], note = (what) => log.push(what + ' ' + (Date.now() - began));
+        for (const kind of ['click', 'keydown']) document.addEventListener(kind, () => note(kind), true);
+        new MutationObserver((list) => list.forEach((m) => note(m.target.nodeName + ' ' + (m.attributeName || 'children')))).observe(document, { subtree: true, childList: true, attributes: true });
+        document.addEventListener('visibilitychange', () => note(document.visibilityState));
+        document.addEventListener('click', (e) => {
           if (!e.target.matches('.ev')) return;
           setTimeout(() => document.documentElement.setAttribute('data-settling', '1'), 30);
           setTimeout(() => { const until = Date.now() + 4500; while (Date.now() < until); }, 95);
@@ -134,7 +138,12 @@ final class LabTests: XCTestCase {
         func event() -> MonthItem? { nodes(engine).first { $0.k == "month" }?.month?.items?.first }
         try await until("the month is read") { event() != nil }
         await engine.act(try XCTUnwrap(event()).key, "month-press")
-        try await until("the booking opens over the page") { engine.tree?.over?.t == "Booking" }
+        for _ in 0..<200 where engine.tree?.over == nil { try await Task.sleep(for: .milliseconds(100)) }
+        if engine.tree?.over == nil {
+            let said = try? await engine.webView.evaluateJavaScript("document.visibilityState + ' ' + document.querySelector('.panel').className + ' now ' + (Date.now() - began) + ': ' + labLog.join(', ') + ' | over ' + JSON.stringify(window.__marbleNative.read().over || null)") as? String
+            XCTFail("The booking did not open. \(said ?? "the page does not answer")")
+        }
+        XCTAssertEqual(engine.tree?.over?.t, "Booking")
     }
 
     /// A field of a kind the app doesn't know costs that field, or the part
