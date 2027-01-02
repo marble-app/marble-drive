@@ -433,12 +433,13 @@ final class ProjectsTests: XCTestCase {
     func testACompileGivenUpOnIsReadWhenItFinishes() async throws {
         let (folder, defaults) = scratch()
         let demo = DemoDriveClient()
-        demo.projectsDelay = 0.2
+        // Far enough past the giving up that a slow machine still gives up first.
+        demo.projectsDelay = 2
         let compiler = quick(ProjectsCompiler(drive: "d", folder: folder, defaults: defaults))
         compiler.giveUpAfter = 0.05
         await compiler.compile(with: demo)
         guard case .failed = compiler.phase else { return XCTFail("\(compiler.phase)") }
-        try await Task.sleep(for: .milliseconds(250))
+        try await Task.sleep(for: .milliseconds(2100))
         await compiler.refresh(with: demo)
         XCTAssertNotNil(compiler.board)
         XCTAssertEqual(compiler.phase, .idle)
