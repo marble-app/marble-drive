@@ -144,7 +144,8 @@ enum DriveColors {
     }
 
     private static func realm(_ path: String) -> Color? {
-        guard let top = path.split(separator: "/").first.map(String.init), let pair = realms[top] else { return nil }
+        // The first folder, or the one under it where work has a folder of its own.
+        guard let pair = path.split(separator: "/").prefix(2).lazy.compactMap({ realms[String($0)] }).first else { return nil }
         return lifted(light: UIColor(hex: pair.light), dark: UIColor(hex: pair.dark))
     }
 

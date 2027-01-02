@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { PERSONAL, accountGroups, claudeLoginFor, describeLogin, limitResetsAt, listClaudeAccounts, publicAccount, readApiKey, sharesSessions } from '../server/agent/claude-accounts.js';
+import { PERSONAL, accountGroups, claudeLoginFor, describeLogin, followAccounts, limitResetsAt, listClaudeAccounts, publicAccount, readApiKey, sharesSessions } from '../server/agent/claude-accounts.js';
 
 const here = () => true;
 
@@ -21,6 +21,24 @@ test('logins are listed Personal first, one per config dir, named by label or fo
     ['lab', 'Lab', ['Lab']],
   ]);
   assert.deepEqual(Object.keys(publicAccount(accounts[1])).sort(), ['fallback', 'folders', 'group', 'id', 'kind', 'label', 'paused', 'present'], 'no config dir goes to the page');
+});
+
+test('a login goes with its folder when the folder moves', () => {
+  const entries = [
+    { id: 'personal', label: 'Mine' },
+    { folder: 'Acme', configDir: '/h/.claude-acme', label: 'Acme' },
+    { folders: ['Research/Lab', 'Other'], configDir: '/h/.claude-lab', label: 'Lab' },
+  ];
+  const moved = (from, to) => (p) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : null);
+  const acme = followAccounts(entries, moved('Acme', 'Drive/Acme'));
+  assert.equal(claudeLoginFor({ target: 'Drive/Acme/Plan', entries: acme, exists: here }).label, 'Acme');
+  assert.equal(claudeLoginFor({ target: 'Acme/Plan', entries: acme, exists: here }).id, PERSONAL);
+  // A folder above it moving takes it along, and only the rule that moved changes.
+  const both = followAccounts(acme, moved('Research', 'Drive/Research'));
+  assert.deepEqual(both[2].folders, ['Drive/Research/Lab', 'Other']);
+  assert.deepEqual(both[0], entries[0]);
+  assert.equal(followAccounts(entries, moved('Acme Notes', 'x')), null, 'nothing moved is nothing to write');
+  assert.equal(followAccounts(undefined, moved('a', 'b')), null);
 });
 
 test('a chat on a picked login runs there, wherever its document is', () => {

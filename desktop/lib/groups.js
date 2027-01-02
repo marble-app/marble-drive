@@ -33,7 +33,9 @@ function colorOf(folder, { tints = [], realms = {}, dark = false } = {}) {
     .filter((t) => t?.path && t.hex && (folder === t.path || folder.startsWith(`${t.path}/`)))
     .sort((a, b) => b.path.length - a.path.length)[0];
   if (tint) return tint.hex;
-  const realm = realms?.[folder.split('/')[0]];
+  let at = folder;
+  while (at && !realms?.[at]) at = at.split('/').slice(0, -1).join('/');
+  const realm = realms?.[at];
   return REALMS[realm]?.[dark ? 1 : 0] ?? null;
 }
 
@@ -42,7 +44,7 @@ function colorOf(folder, { tints = [], realms = {}, dark = false } = {}) {
  * Chats/ works on (its conversation's target), and `home` the launcher's
  * path, which every chat started there names as its target.
  */
-function groupOf(doc, { about = null, home = null, local = null, ...look } = {}) {
+function groupOf(doc, { about = null, home = null, local = null, work = null, ...look } = {}) {
   if (local) return { key: '~app', name: 'Marble', color: null };
   if (!doc) return { key: '~out', name: 'Elsewhere', color: null };
   let path = doc;
@@ -50,8 +52,11 @@ function groupOf(doc, { about = null, home = null, local = null, ...look } = {})
     if (!about || about === home || about.startsWith('Chats/')) return { key: 'Chats', name: 'Chats', color: null };
     path = about;
   }
-  const folders = path.split('/').slice(0, -1).slice(0, DEPTH);
-  if (!folders.length) return { key: '', name: 'This drive', color: null };
+  // Work kept in a folder of its own counts its levels from inside it, or
+  // every project would be one group under that folder's name.
+  const deep = work && path.startsWith(`${work}/`) ? work.split('/').length : 0;
+  const folders = path.split('/').slice(0, -1).slice(0, deep + DEPTH);
+  if (folders.length === deep) return deep ? { key: work, name: folders.at(-1), color: colorOf(work, look) } : { key: '', name: 'This drive', color: null };
   const key = folders.join('/');
   return { key, name: folders.at(-1), color: colorOf(key, look) };
 }

@@ -86,6 +86,26 @@ test('moving a folder carries its documents and their history', async () => {
   assert.equal((await store.history('work/inbox/a')).length, 1);
 });
 
+test('a folder that moves carries the sealed parts of a log, and leaves the past of what is in the trash', async () => {
+  await store.write('box/kept', doc('Kept'));
+  await store.write('box/gone', doc('Gone'));
+  const dir = store.marbleDir;
+  const put = (name) => fsp.writeFile(path.join(dir, name), '{}\n');
+  await put('box%2Fkept.ops.jsonl');
+  await put('box%2Fkept@100-200.ops.jsonl');
+  await put('box%2Fkept.intents.jsonl');
+  await put('box%2Fgone.ops.jsonl');
+  await put('boxes%2Fother.ops.jsonl');
+  await fsp.rm(path.join(store.root, 'box/gone.mrbl'));
+  await store.move('box', 'work/box');
+  const names = await fsp.readdir(dir);
+  for (const name of ['work%2Fbox%2Fkept.ops.jsonl', 'work%2Fbox%2Fkept@100-200.ops.jsonl', 'work%2Fbox%2Fkept.intents.jsonl', 'box%2Fgone.ops.jsonl', 'boxes%2Fother.ops.jsonl']) {
+    assert.ok(names.includes(name), name);
+  }
+  assert.ok(!names.some((name) => name.startsWith('box%2Fkept')));
+  for (const name of ['work%2Fbox%2Fkept.ops.jsonl', 'work%2Fbox%2Fkept@100-200.ops.jsonl', 'work%2Fbox%2Fkept.intents.jsonl', 'box%2Fgone.ops.jsonl', 'boxes%2Fother.ops.jsonl']) await fsp.rm(path.join(dir, name));
+});
+
 test('a folder cannot be moved inside itself, and nothing is overwritten', async () => {
   await assert.rejects(() => store.move('work', 'work/deeper'), /inside itself/);
   await store.write('one', doc('One'));

@@ -452,7 +452,7 @@ class Controller {
     const said = JSON.stringify(look);
     if (said === this.lookSaid) return;
     this.lookSaid = said;
-    this.look = { tints: Array.isArray(look?.tints) ? look.tints : [], realms: look?.realms && typeof look.realms === 'object' ? look.realms : {} };
+    this.look = { tints: Array.isArray(look?.tints) ? look.tints : [], realms: look?.realms && typeof look.realms === 'object' ? look.realms : {}, work: typeof look?.work === 'string' ? look.work : null };
     for (const w of this.windows) w.changed();
   }
 

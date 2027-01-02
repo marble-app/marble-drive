@@ -90,6 +90,9 @@ export function createLiveIndex({ abs, entryOf, sweepMs = SWEEP_MS }) {
   dirs.set('', stateOf(''));
   dirty.add('');
 
+  // Folders being read this moment: no longer dirty, and not yet up to date.
+  const reading = new Set();
+
   const needs = (d) => d.all || !d.entries || d.stale.size > 0 || lost.has(d.path);
 
   function drop(dir) {
@@ -163,6 +166,7 @@ export function createLiveIndex({ abs, entryOf, sweepMs = SWEEP_MS }) {
 
   function fresh(d) {
     if (d.busy) return d.busy;
+    reading.add(d);
     d.busy = (async () => {
       const whole = d.all || !d.entries || lost.has(d.path);
       const names = whole ? null : [...d.stale];
@@ -211,6 +215,7 @@ export function createLiveIndex({ abs, entryOf, sweepMs = SWEEP_MS }) {
       dirty.add(d.path);
       throw err;
     }).finally(() => {
+      reading.delete(d);
       d.busy = null;
     });
     return d.busy;
@@ -272,23 +277,39 @@ export function createLiveIndex({ abs, entryOf, sweepMs = SWEEP_MS }) {
     for (let i = 0; ; i++) {
       const d = dirs.get(at);
       if (!d) return false;
-      if (needs(d)) await fresh(d);
+      // A read already under way may have begun before whatever this caller
+      // has just done (a folder moved in here), so joining it is not enough:
+      // what it left owed is read again.
+      for (let n = 0; n < 3 && needs(d); n++) {
+        const joined = Boolean(d.busy);
+        await fresh(d);
+        if (!joined) break;
+      }
       if (dirs.get(at) !== d) return false;
       if (i === down.length) break;
       at = joinPath(at, down[i]);
     }
     if (!deep) return true;
     const reads = new Map();
+    const joined = new Map();
     const within = (dir) => dir === folder || isInside(dir, folder);
     for (;;) {
       const todo = [];
+      // One another caller is already reading is waited for: its entries are
+      // not in until it is done. Twice at most, because the first may have
+      // begun before this call, and a second cannot have.
+      for (const d of reading) {
+        if (!within(d.path) || (joined.get(d) ?? 0) >= 2 || dirs.get(d.path) !== d) continue;
+        joined.set(d, (joined.get(d) ?? 0) + 1);
+        todo.push(d);
+      }
       for (const dir of [...dirty, ...lost]) {
         if (!within(dir) || (reads.get(dir) ?? 0) >= (lost.has(dir) ? 1 : 2)) continue;
         const d = dirs.get(dir);
-        if (d && needs(d)) todo.push(d);
+        if (d && !d.busy && needs(d)) todo.push(d);
       }
       if (!todo.length) return true;
-      for (const d of todo) reads.set(d.path, (reads.get(d.path) ?? 0) + 1);
+      for (const d of todo) if (!d.busy) reads.set(d.path, (reads.get(d.path) ?? 0) + 1);
       await inPool([...new Set(todo)], READ_AT_ONCE, fresh);
     }
   }

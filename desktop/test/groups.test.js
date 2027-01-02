@@ -24,6 +24,12 @@ test('a tab’s group is its folder two levels down, in the colour the Drive giv
   assert.deepEqual(groupOf('Agents', {}), { key: '', name: 'This drive', color: null });
   // A realm's colour when the folder has no tint of its own.
   assert.equal(groupOf('Research/Field Notes/Plan', { realms: { Research: 'research' } }).color, '#2f6f5b');
+  // Work in a folder of its own counts from inside it.
+  const work = 'Drive';
+  assert.deepEqual(groupOf('Drive/Acme/Orchard/Season Plan', { work, tints: [{ path: 'Drive/Acme', hex: '#d067bd' }] }), { key: 'Drive/Acme/Orchard', name: 'Orchard', color: '#d067bd' });
+  assert.equal(groupOf('Drive/Research/Field Notes/Plan', { work, realms: { 'Drive/Research': 'research' } }).color, '#2f6f5b');
+  assert.equal(groupOf('Drive/Reading List', { work }).name, 'Drive');
+  assert.equal(groupOf("Dora's Days/today", { work }).name, "Dora's Days");
   // A chat's file sits with the app it works on; one asked on Home in Chats.
   assert.equal(groupOf('Chats/Weekly Todos Review', { about: 'Acme/Orchard/Season Plan Comparison', home: 'Chat' }).name, 'Orchard');
   assert.equal(groupOf('Chats/Protein in a steak', { about: 'Chat', home: 'Chat' }).name, 'Chats');

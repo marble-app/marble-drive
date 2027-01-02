@@ -44,6 +44,8 @@ protocol DriveClient: AnyObject {
     func imageData(_ url: String) async throws -> Data
     /// Where the drive is on its computer, so a file an agent edits can be named in it.
     func workspace() async throws -> String?
+    /// The folder the person's work is in, when it has one of its own.
+    func workFolder() async throws -> String?
     /// The colours the Drive page gives its folders.
     func driveTints() async throws -> [String: String]
     func answer(_ ask: Ask, response: JSONValue) async throws

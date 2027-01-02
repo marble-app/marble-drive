@@ -252,7 +252,10 @@ class Tab {
         // The colours the Drive gives its folders, for the tabs' groups.
         const look = shell && (shell.tints || shell.realms) ? { tints: shell.tints || [], realms: shell.realms || {} } : null;
         // Which page is the Drive, as the host tells the shell on every page.
-        const drive = document.querySelector('script[data-home]')?.dataset.home || null;
+        const told = document.querySelector('script[data-home]')?.dataset;
+        const drive = told?.home || null;
+        // And the folder the person's work is in, when it has its own.
+        if (look) look.work = told?.workspace || null;
         return { drive, tone: (shown && of(bar)) || of(document.body) || of(document.documentElement) || null, look };
       })()`, true);
       this.tone = read?.tone ?? null;

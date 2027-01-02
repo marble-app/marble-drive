@@ -248,6 +248,18 @@ test('a file the person moves or renames takes the chat with it', async () => {
   assert.equal((await meta(id)).file, 'Notes/Steak notes');
 });
 
+test('a chat follows the page it is about, and is not news for having moved', async () => {
+  const id = await start();
+  await ended(id, await send(id, 'script:hello about the garden'));
+  await chats().idle();
+  const before = await meta(id);
+  assert.equal(before.target, 'garden');
+  await api('POST', '/drive/move', { from: 'garden', to: 'Drive/garden' });
+  await until(async () => (await meta(id)).target === 'Drive/garden');
+  assert.equal((await meta(id)).updatedAt, before.updatedAt);
+  await api('POST', '/drive/move', { from: 'Drive/garden', to: 'garden' });
+});
+
 test('two chats begun with the same words at once get a file each', async () => {
   const [a, b] = [await start(), await start()];
   const [ta, tb] = await Promise.all([send(a, 'script:hello same words'), send(b, 'script:hello same words')]);
