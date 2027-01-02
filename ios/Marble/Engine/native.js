@@ -4654,6 +4654,9 @@
   let wereOver = null;
   let pressedAt = 0;
   let pressedOn = null;
+  /** The page has been looked over since the press had its say. On a slow
+   * phone that first look can come after any clock has run out. */
+  let lookedSince = true;
   let leftAlone = new WeakSet();
   /** A list opened only to be read, and about to close. */
   let peeking = null;
@@ -4696,12 +4699,16 @@
     wereOver = new Set(layersNow());
     pressedAt = Date.now();
     pressedOn = el;
+    lookedSince = false;
+    setTimeout(() => { if (!lookedSince) soon(); }, 450);
   };
   const standing = (el) => el.isConnected && shown(el, getComputedStyle(el)) && (() => { const b = el.getBoundingClientRect(); return b.height > 20 && b.top < innerHeight - 20 && b.bottom > 0 && b.left < innerWidth - 20 && b.right > 0; })();
   /** The layers the page stands open now, the last on top. */
   const oversNow = () => {
     overs = overs.filter((o) => !leftAlone.has(o) && standing(o));
-    if (wereOver && Date.now() - pressedAt < 4000) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) { overs.push(l); opening.set(l, openings += 1); }
+    const late = Date.now() - pressedAt;
+    if (wereOver && (late < 4000 || !lookedSince)) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) { overs.push(l); opening.set(l, openings += 1); }
+    if (late > 400) lookedSince = true;
     return overs;
   };
   const closerOf = (el) => {
@@ -4759,13 +4766,25 @@
   /** A press that did nothing is asked for again the way a keyboard asks: a
    * page that works out where a pointer came down may not know this one. */
   const pressFirm = async (el) => {
-    let moved = 0;
-    const seen = new MutationObserver((list) => { for (const m of list) if (!el.contains(m.target)) moved += 1; });
+    let moved = false;
+    // What changes while the press is being handled is its doing. Later, a
+    // page still loading changes its root and its head for reasons of its own.
+    const count = (list, atOnce) => { for (const m of list) {
+      const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (!t || el.contains(t) || inChrome(t) || document.head.contains(t)) continue;
+      if (!atOnce && (t === document.documentElement || t === document.body) && (m.type === 'attributes' || [...m.addedNodes, ...m.removedNodes].every((n) => n.nodeType !== 1 || SKIP.has(n.tagName) || hostChrome(n)))) continue;
+      moved = true;
+    } };
+    const seen = new MutationObserver((list) => count(list, false));
     seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    seen.takeRecords();
     press(el);
+    count(seen.takeRecords(), true);
     await new Promise((done) => setTimeout(done, 90));
+    count(seen.takeRecords(), false);
     seen.disconnect();
     if (moved || !el.isConnected) return;
+    pressedAt = Date.now();
     el.focus?.({ preventScroll: true });
     if (keyEvent(el, 'keydown', 'Enter') && el.tagName === 'BUTTON') el.click();
     keyEvent(el, 'keyup', 'Enter');
