@@ -10,10 +10,10 @@ final class HomeFlowUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launch(_ screen: String? = nil) {
+    private func launch(_ screen: String? = nil, bar: Bool = true) {
         app.launchArguments = ["-MarbleDemo", "YES", "-agents.density", "grid"] + (screen.map { ["-MarbleScreen", $0] } ?? [])
         app.launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
+        if bar { XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20)) }
         // The pages to the sides are drawn a moment after the first.
         sleep(3)
     }
@@ -115,6 +115,53 @@ final class HomeFlowUITests: XCTestCase {
         assertFront("Drive", "a swipe back closes the folder, and stops at Drive")
         back()
         assertFront("Home", "and only the next one turns the page")
+    }
+
+    /// The pages sit in controllers of their own, which the keyboard does not
+    /// lift by itself. What you write in stays in sight above it.
+    private func assertWritable(_ field: XCUIElement, _ why: String, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "\(why): the keyboard is up", line: line)
+        sleep(1)
+        XCTAssertTrue(field.exists, "\(why): there is a field", line: line)
+        XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "\(why): the field is above the keyboard", line: line)
+        XCTAssertGreaterThan(field.frame.minY, 60, "\(why): and on the screen", line: line)
+    }
+
+    private func written(_ hint: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", hint)).firstMatch
+    }
+
+    func testTheKeyboardNeverCoversAReply() {
+        launch("chat:c1", bar: false)
+        let capsule = app.descendants(matching: .any)["reply-capsule"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 5))
+        capsule.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        assertWritable(written("Reply"), "a reply")
+    }
+
+    func testTheKeyboardNeverCoversANewChat() {
+        launch("chats", bar: false)
+        app.staticTexts["Ask anything"].firstMatch.tap()
+        assertWritable(written("Ask anything"), "a new chat")
+    }
+
+    /// A row low enough that the keyboard would stand on it, in the app's own
+    /// drawing of a page and then in the page itself.
+    func testTheKeyboardNeverCoversAPagesField() {
+        launch("doc:Groceries", bar: false)
+        let salt = NSPredicate(format: "value == 'Flaky salt'")
+        let row = app.textFields.matching(salt).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the list's rows can be written in")
+        row.tap()
+        assertWritable(row, "a page's field")
+
+        app.terminate()
+        launch("web:Groceries", bar: false)
+        let web = app.webViews.textViews.matching(salt).firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 10), "and so can the page's own")
+        web.tap()
+        assertWritable(web, "the page's own field")
     }
 
     func testTheRecentShelfScrollsByItself() {

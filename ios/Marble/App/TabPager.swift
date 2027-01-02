@@ -39,6 +39,12 @@ enum Paging {
 
     /// The bar stays under lists, and leaves the screen to a page or a chat.
     static func showsBar(path: [Route]) -> Bool { path.last?.isList ?? true }
+
+    /// What a page's foot gives up, past the room the phone already keeps
+    /// clear: to the tab bar or to the keyboard, whichever stands taller.
+    static func foot(bar: CGFloat, keyboard: CGFloat, safe: CGFloat) -> CGFloat {
+        max(0, max(bar, keyboard) - safe)
+    }
 }
 
 private struct OpenTabKey: EnvironmentKey {
@@ -113,6 +119,8 @@ final class PagerController: UIViewController, UIScrollViewDelegate, UITabBarDel
     private var hosts: [UIHostingController<AnyView>]
     private(set) var front: Int
     private var laidOut: CGSize = .zero
+    /// How much of the screen's foot the keyboard has.
+    private var keyboard: CGFloat = 0
 
     init(pages: [TabPager.Page], front: RootTab) {
         self.pages = pages
@@ -155,6 +163,8 @@ final class PagerController: UIViewController, UIScrollViewDelegate, UITabBarDel
         ])
         mount(front)
         settle(animated: false)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -228,11 +238,32 @@ final class PagerController: UIViewController, UIScrollViewDelegate, UITabBarDel
         }
     }
 
-    /// Each page's content ends above the bar while the bar is under it.
+    /// SwiftUI lifts what you write in above the keyboard only at the root of
+    /// a window, and not in a hosting controller inside another. So the page in
+    /// front is told here. A keyboard for a sheet is the sheet's own affair.
+    @objc private func keyboardMoved(_ note: Notification) {
+        guard let info = note.userInfo, let window = view.window,
+              let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+        let hiding = note.name == UIResponder.keyboardWillHideNotification || window.rootViewController?.presentedViewController != nil
+        let covered = hiding ? 0 : max(0, view.bounds.maxY - view.convert(end, from: window.screen.coordinateSpace).minY)
+        guard covered != keyboard else { return }
+        keyboard = covered
+        let time = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+        let curve = (info[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber)?.uintValue ?? 7
+        UIView.animate(withDuration: time, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, UIView.AnimationOptions(rawValue: curve << 16)]) {
+            self.inset()
+            self.hosts[self.front].view.layoutIfNeeded()
+        }
+    }
+
+    /// Each page's content ends above the bar while the bar is under it, and
+    /// the front page's above the keyboard while that is up.
     private func inset() {
-        let room = max(0, bar.frame.height - view.safeAreaInsets.bottom)
+        let under = view.safeAreaInsets.bottom
         for i in hosts.indices {
-            let bottom = Paging.showsBar(path: pages[i].path) ? room : 0
+            let bottom = Paging.foot(
+                bar: Paging.showsBar(path: pages[i].path) ? bar.frame.height : 0,
+                keyboard: i == front ? keyboard : 0, safe: under)
             if hosts[i].additionalSafeAreaInsets.bottom != bottom { hosts[i].additionalSafeAreaInsets.bottom = bottom }
         }
     }

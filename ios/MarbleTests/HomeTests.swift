@@ -111,6 +111,14 @@ final class HomeTests: XCTestCase {
         XCTAssertFalse(Paging.showsBar(path: [.project("Garden"), .conversation("c1")]))
     }
 
+    /// The foot of a page goes to the bar or to the keyboard, never to both.
+    func testAPageEndsAboveTheBarOrTheKeyboard() {
+        XCTAssertEqual(Paging.foot(bar: 83, keyboard: 0, safe: 34), 49)
+        XCTAssertEqual(Paging.foot(bar: 0, keyboard: 0, safe: 34), 0)
+        XCTAssertEqual(Paging.foot(bar: 0, keyboard: 335, safe: 34), 301)
+        XCTAssertEqual(Paging.foot(bar: 83, keyboard: 335, safe: 34), 301)
+    }
+
     func testThePagesAreInOrder() {
         XCTAssertEqual(RootTab.allCases.map(\.title), ["Home", "Drive", "Agents", "Projects"])
     }
