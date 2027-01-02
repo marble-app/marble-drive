@@ -140,7 +140,37 @@ final class LabController: UIViewController {
             }
         }
         save(picture, "\(name).app.\(look)")
+        if let deck = Self.deck(in: tree.nodes), deck.ready == true { await photograph(deck, engine, tree, name, look) }
         return line
+    }
+
+    private static func deck(in nodes: [PageNode]) -> PageNode? {
+        for node in nodes {
+            if node.k == "deck" { return node }
+            if let inside = deck(in: node.c ?? []) { return inside }
+        }
+        return nil
+    }
+
+    /// A deck's own screen: the card in front, and what it is judged against.
+    private func photograph(_ deck: PageNode, _ engine: PageEngine, _ tree: PageTree, _ name: String, _ look: String) async {
+        let theme = DocTheme(tree.tokens)
+        let screen = UIHostingController(rootView: DeckScreen(key: deck.key, engine: engine).environment(\.docTheme, theme))
+        screen.overrideUserInterfaceStyle = look == "dark" ? .dark : .light
+        addChild(screen)
+        screen.view.frame = view.bounds
+        view.addSubview(screen.view)
+        screen.didMove(toParent: self)
+        defer {
+            screen.willMove(toParent: nil)
+            screen.view.removeFromSuperview()
+            screen.removeFromParent()
+        }
+        try? await Task.sleep(for: .seconds(2))
+        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+        }
+        save(picture, "\(name).deck.\(look)")
     }
 
     private static func scroll(in view: UIView) -> UIScrollView? {

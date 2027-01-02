@@ -86,5 +86,8 @@ final class LabTests: XCTestCase {
         XCTAssertEqual(ActionSymbol.of("Add a job"), "plus")
         XCTAssertNil(ActionSymbol.of("Address"))
         XCTAssertNil(ActionSymbol.of("Running order"))
+        // What it does comes first; a later word is only what it is about.
+        XCTAssertNil(ActionSymbol.of("Recount the boxes with new labels"))
+        XCTAssertEqual(ActionSymbol.of("Load more"), "ellipsis")
     }
 }

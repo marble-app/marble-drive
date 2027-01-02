@@ -40,7 +40,17 @@ export const RULES = [
     run: ({ seen, flat }) => {
       const want = bag(seen.words.map((w) => w.t));
       const have = bag([...flat.face, ...flat.deep].map((f) => f.t));
-      return { v: share(overlap(want, have), size(want)), misses: some(missing(seen.words, have)) };
+      // A deck's cards are judged against something the page shows one at a
+      // time: each of those has to be whole, not only the one open now.
+      let v = share(overlap(want, have), size(want));
+      const lost = [];
+      for (const d of flat.decks) {
+        const all = bag(d.want);
+        const got = bag(d.have.map((f) => f.t));
+        v = Math.min(v, share(overlap(all, got), size(all)));
+        lost.push(...missing(d.want.map((t) => ({ t })), got));
+      }
+      return { v, misses: some([...lost.slice(0, 6), ...missing(seen.words, have)]) };
     },
   },
   {

@@ -313,6 +313,7 @@ final class PageEngine {
                   let x = frame["x"] as? Double, let y = frame["y"] as? Double,
                   let w = frame["w"] as? Double, let h = frame["h"] as? Double, w > 1, h > 1 else { break }
             size = CGSize(width: w, height: Swift.min(CGFloat(h), longest))
+            try? await Task.sleep(for: .milliseconds(frame["late"] as? Bool == true ? 160 : 34))
             let from = CGFloat(y) + top
             let tall = Swift.min(size.height - top, webView.bounds.height - from)
             guard from > -1, tall > 1 else { break }
@@ -323,6 +324,7 @@ final class PageEngine {
             pieces.append((image, top))
             top += tall
         } while top < size.height - 1 && pieces.count < 8
+        await act(key, "framed")
         guard let first = pieces.first else { return nil }
         if pieces.count == 1 { return first.0 }
         let format = UIGraphicsImageRendererFormat()

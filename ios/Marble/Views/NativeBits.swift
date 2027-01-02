@@ -79,8 +79,11 @@ struct PillButton: ButtonStyle {
             .font(small ? .footnote.weight(.medium) : .subheadline.weight(.medium))
             .foregroundStyle(ink)
             .padding(.horizontal, small ? 11 : 14)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, small ? 5 : 7)
             .frame(minHeight: small ? 30 : 36)
-            .background(wash, in: .capsule)
+            // A capsule on one line; words that take two keep its corner.
+            .background(wash, in: .rect(cornerRadius: small ? 15 : 18, style: .continuous))
             // A finger needs more room than the pill takes.
             .contentShape(Rectangle().inset(by: small ? -7 : -4))
             .opacity(enabled ? 1 : 0.4)
@@ -301,6 +304,8 @@ struct CompactPart: View {
             .pickerStyle(.menu)
             .labelsHidden()
             .tint(theme.accent)
+            // Its words stay on one line; what is beside it moves down instead.
+            .fixedSize(horizontal: (node.opts?.first { ($0.v ?? $0.t) == node.sel }?.t.count ?? 0) <= 28, vertical: true)
             .onChange(of: node.sel) { _, _ in pending = nil }
         case "choose":
             Picker("", selection: Binding(get: { pending ?? node.opts?.first { $0.on == true }?.id ?? "" }, set: { id in
@@ -409,7 +414,15 @@ struct LineBlock: View {
         switch part.k {
         case "text":
             if part.edit != nil {
-                EditableText(node: part, engine: engine)
+                // A text field has no width of its own to be set out by, so a
+                // short one takes the width of its words.
+                let words = part.raw ?? part.t ?? ""
+                if !words.isEmpty, words.count <= 16 {
+                    Text(words).font(Typeset.font(part, theme: theme)).lineLimit(1).fixedSize().padding(.trailing, 8).hidden()
+                        .overlay(alignment: .leading) { EditableText(node: part, engine: engine) }
+                } else {
+                    EditableText(node: part, engine: engine)
+                }
             } else {
                 Text((part.t ?? "").marbleAttributed)
                     .font(Typeset.font(part, theme: theme))
@@ -439,8 +452,8 @@ struct PageChipsBlock: View {
     let engine: PageEngine
 
     var body: some View {
-        FlowLayout(spacing: Space.s) {
-            ForEach(node.items ?? []) { item in ChipView(item: item, engine: engine) }
+        FlowLayout(spacing: node.plain == true ? Space.xs : Space.s) {
+            ForEach(node.items ?? []) { item in ChipView(item: item, engine: engine, key: node.plain == true) }
         }
     }
 }
@@ -448,6 +461,8 @@ struct PageChipsBlock: View {
 struct ChipView: View {
     let item: PageItem
     let engine: PageEngine
+    /// A name in a figure's key: its colour and its words, with no capsule.
+    var key = false
     @Environment(\.docTheme) private var theme
     @Environment(\.openURL) private var openURL
     @State private var writing = false
@@ -477,7 +492,7 @@ struct ChipView: View {
                 .accessibilityLabel("Remove \(item.t ?? "")")
             }
         }
-        .background(item.on == true ? theme.accent.opacity(0.16) : theme.ink.opacity(0.06), in: .capsule)
+        .background(key ? .clear : item.on == true ? theme.accent.opacity(0.16) : theme.ink.opacity(0.06), in: .capsule)
         .alert("Change this", isPresented: $writing) {
             TextField("Name", text: $draft)
             Button("Cancel", role: .cancel) {}
@@ -487,15 +502,18 @@ struct ChipView: View {
 
     private var words: some View {
         HStack(spacing: 6) {
-            if let tint = Color(css: item.tint) { Circle().fill(tint).frame(width: 7, height: 7) }
+            if let tint = Color(css: item.tint) { 
+                // A pale colour still has to show on the paper.
+                Circle().fill(tint).overlay { if key { Circle().strokeBorder(theme.ink.opacity(0.28), lineWidth: 0.5) } }.frame(width: key ? 9 : 7, height: key ? 9 : 7)
+            }
             Text(item.t ?? "")
-                .font(.subheadline)
-                .foregroundStyle(item.on == true ? theme.accent : theme.ink)
+                .font(key ? .footnote : .subheadline)
+                .foregroundStyle(key ? theme.muted : item.on == true ? theme.accent : theme.ink)
                 .lineLimit(1)
         }
-        .padding(.leading, Space.m)
+        .padding(.leading, key ? 0 : Space.m)
         .padding(.trailing, item.canRemove ? 0 : Space.m)
-        .frame(minHeight: 36)
+        .frame(minHeight: key ? 22 : 36)
         .contentShape(.rect)
     }
 }
