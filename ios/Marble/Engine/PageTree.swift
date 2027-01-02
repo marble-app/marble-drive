@@ -328,6 +328,8 @@ struct MonthSheet: Decodable {
     let washes: [MonthWash]?
     /// The page does something when a day is pressed anywhere on it.
     let tap: Bool?
+    /// The page starts something new where a day is pressed twice.
+    let new: Bool?
     let prev: String?
     let next: String?
     let today: String?

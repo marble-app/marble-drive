@@ -66,6 +66,7 @@ weeks.addEventListener('click', (ev) => {
     pop.style.top = Math.min(r.bottom, innerHeight - 260) + 'px'; pop.style.left = Math.min(r.left, innerWidth - 230) + 'px'; document.body.append(pop);
   }
 });
+weeks.addEventListener('dblclick', (ev) => { const d = ev.target.closest('.day'); if (!d || ev.target.closest('button')) return; ALL.push({ i: ALL.length, a: d.dataset.day, b: d.dataset.day, t: '', s: '', c: 'clay' }); open(ALL.length - 1); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); panel.classList.remove('up'); } });
 panel.querySelector('.shut').onclick = panel.querySelector('.gone').onclick = () => panel.classList.remove('up');
 go('2027-03');

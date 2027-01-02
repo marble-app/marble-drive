@@ -3009,6 +3009,10 @@
     return (inner.length >= 4 && (gridOfCells(inner) || sevenAcross(getComputedStyle(c), inner))) || (depth < 4 && holdsMonth(c, depth + 1));
   });
 
+  /** The page's own script takes two quick presses on a place for something. */
+  let twice_ = null;
+  const twice = () => (twice_ ??= [...document.scripts].some((s) => !s.src && /addEventListener\(\s*['"`]dblclick|ondblclick\s*=/.test(s.textContent)));
+
   let months = 0;
   const monthOf = (el, cs, children) => {
     if (months >= 2 || el.getBoundingClientRect().width < innerWidth * 0.6) return null;
@@ -3245,7 +3249,7 @@
       k: 'month', key: keyOf(el), t: names, ...(el.getAttribute('aria-label') ? { name: el.getAttribute('aria-label') } : {}),
       month: {
         y: year, m: no, dow: dow ?? [], days: flat_, items: items.sort((a, b) => a.a - b.a),
-        ...(washes.length ? { washes } : {}), ...(taps >= 20 ? { tap: true } : {}),
+        ...(washes.length ? { washes } : {}), ...(taps >= 20 ? { tap: true } : {}), ...(taps < 20 && !adds.size && twice() ? { new: true } : {}),
         ...(prev ? { prev: keyOf(prev) } : {}), ...(next ? { next: keyOf(next) } : {}), ...(turn.today ? { today: keyOf(turn.today) } : {}), ...(pick ? { pick } : {}),
       },
     };
@@ -3764,6 +3768,9 @@
       if (n.k === 'text' && !n.edit && out.at(-1)?.k === 'slider' && wordsOf_(n.t) === String(out.at(-1).num)) continue;
       // A meter takes the short words before it as its name, and a number
       // after it as its reading.
+      // An arrow or a dash between two fields ("9:30 → 10:00") says no more
+      // than that one follows the other, which a phone's rows say already.
+      if (n.k === 'text' && !n.edit && next && LABELLED.has(next.k) && LABELLED.has(out.at(-1)?.k) && /^[→↦>–—-]$/.test(wordsOf_(n.t))) continue;
       if (next && next.k === 'meter' && !next.t && shortLine(n, 40)) {
         next.t = wordsOf_(n.t).replace(/:$/, '');
         continue;
@@ -4636,7 +4643,10 @@
   // what already lay over the page when it opened is the page's own.
 
   const LAYER = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog, [popover]';
-  const CLOSES = /^(close|done|cancel|dismiss|hide|back|[×✕✖⨯])( .{0,24})?$/i;
+// Only what closes the layer itself: "Cancel this booking" and "Close the
+  // account" do something else.
+  const PART = '(?: (?:the |this )?(?:panel|dialog|menu|sidebar|side bar|window|details|sheet|pop-?up|popover|list|pane|drawer|view|preview|palette|finder|search|settings))?';
+  const CLOSES = new RegExp(`^(?:[×✕✖⨯]|(?:close|dismiss|hide)${PART}|not now|cancel|done)(?:\\s*\\(.{1,12}\\))?$`, 'i');
   let overs = [];
   let wereOver = null;
   let pressedAt = 0;
@@ -4691,13 +4701,16 @@
     if (wereOver && Date.now() - pressedAt < 4000) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) overs.push(l);
     return overs;
   };
-  const closerOf = (el) => [...el.querySelectorAll('button, [role=button], a[href]')].find((b) => CLOSES.test(nameOf(b)) && shown(b, getComputedStyle(b)));
+  const closerOf = (el) => {
+    const all = [...el.querySelectorAll('button, [role=button], a[href]')].filter((b) => CLOSES.test(nameOf(b)) && shown(b, getComputedStyle(b)));
+    return all.find((b) => !/^(not now|cancel|done)/i.test(nameOf(b))) ?? all.find((b) => !/^done/i.test(nameOf(b))) ?? all[0];
+  };
   /** The open layer as a sheet: its name, what it holds, how it closes. */
   const overNode = (el) => {
     const close = closerOf(el);
     let nodes = [walk(el)].flat().filter(Boolean);
     while (nodes.length === 1 && ['group', 'bar'].includes(nodes[0].k) && nodes[0].c) nodes = nodes[0].c;
-    const ck = close && /^(close|dismiss|hide|back|done|[×✕✖⨯])/i.test(nameOf(close)) ? keyOf(close) : null;
+    const ck = close && !/^(not now|cancel|done)/i.test(nameOf(close)) ? keyOf(close) : null;
     const without = (list) => list.filter((n) => !(n.k === 'button' && n.key === ck)).map((n) => { if (n.c) n.c = without(n.c); if (n.side) n.side = without(n.side); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
     if (ck) nodes = without(nodes);
     let t = el.getAttribute('aria-label') || '';
@@ -4895,6 +4908,23 @@
       case 'month-press':
         watchOver(el);
         return pressFirm(el).then(() => { soon(60); return true; });
+      case 'month-new': {
+        // Twice on a day's empty part, where the page takes that for "new".
+        watchOver(el);
+        el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        const r = el.getBoundingClientRect();
+        let at = null;
+        let hit = el;
+        for (const [fx, fy] of [[0.7, 0.9], [0.7, 0.75], [0.7, 0.6], [0.7, 0.45], [0.9, 0.3], [0.9, 0.12], [0.96, 0.05], [0.5, 0.05]]) {
+          at = { clientX: r.left + r.width * fx, clientY: r.top + r.height * fy };
+          hit = document.elementFromPoint(at.clientX, at.clientY);
+          if (hit && el.contains(hit) && !interactive(hit)) break;
+          hit = null;
+        }
+        fire(hit ?? el, 'dblclick', { ...at, detail: 2 });
+        soon(400);
+        return true;
+      }
       case 'month-more':
         // The rest of a day, read off the list the page opens for it.
         return hiddenBehind(el).then((list) => JSON.stringify(list));

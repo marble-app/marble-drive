@@ -70,6 +70,7 @@ private struct MonthView: View {
                 waiting: days[at].hid.map { behind[place(at)] == nil ? $0 : 0 } ?? 0,
                 day: days[at],
                 opens: month.tap != true,
+                adds: month.new == true,
                 engine: engine,
                 readRest: { Task { await readRest(at, asked: true) } }
             )
@@ -425,6 +426,8 @@ private struct MonthDayList: View {
     let day: MonthDay
     /// A press on the day's number takes the page to that day.
     let opens: Bool
+    /// The page starts something new on a day pressed twice.
+    let adds: Bool
     let engine: PageEngine
     var readRest: () -> Void
     @Environment(\.docTheme) private var theme
@@ -438,18 +441,18 @@ private struct MonthDayList: View {
                     .accessibilityAddTraits(.isHeader)
                 if let sub { Text(sub).font(.subheadline).foregroundStyle(theme.muted).lineLimit(1) }
                 Spacer(minLength: Space.s)
-                if let add = day.add {
-                    Button { engine.press(add) } label: { Image(systemName: "plus").frame(width: 44, height: 32).contentShape(.rect) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(theme.accent)
-                        .accessibilityLabel("Add to this day")
-                }
                 if opens, let press = day.press {
                     Button("Open day") { engine.press(press) }
                         .font(.subheadline)
                         .buttonStyle(.plain)
                         .foregroundStyle(theme.accent)
                         .frame(minHeight: 32)
+                }
+                if day.add != nil || adds {
+                    Button { add() } label: { Image(systemName: "plus").font(.body.weight(.medium)).frame(width: 44, height: 32, alignment: .trailing).contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(theme.accent)
+                        .accessibilityLabel("Add to this day")
                 }
             }
             if items.isEmpty, waiting == 0 {
@@ -484,6 +487,10 @@ private struct MonthDayList: View {
         } else {
             face(item)
         }
+    }
+
+    private func add() {
+        if let add = day.add { engine.press(add) } else { Task { await engine.act(day.key, "month-new") } }
     }
 
     private func open(_ item: MonthItem) {
