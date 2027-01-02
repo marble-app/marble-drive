@@ -208,7 +208,7 @@ struct RootView: View {
         func doc(_ name: String) -> String? {
             session.documents.first { $0.path.hasSuffix("/" + name) || $0.path == name || $0.displayName == name }?.path
         }
-        if ["drive", "folder", "doc", "web", "reading"].contains(kind) { tab = .drive }
+        if ["drive", "folder", "doc", "web", "reading", "case"].contains(kind) { tab = .drive }
         switch kind {
         case "folder": drivePath = [.folder(arg)]
         case "today", "story": homePath = [.today]
