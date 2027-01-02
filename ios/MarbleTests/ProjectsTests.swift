@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Marble
 
@@ -43,6 +44,27 @@ final class ProjectsTests: XCTestCase {
         XCTAssertTrue(board.visual?.contains(#"data-answer="project:Kyoto trip""#) ?? false)
         XCTAssertEqual(board.compiledAt, Self.at)
         XCTAssertEqual(board.conversation, "abc123def456")
+    }
+
+    /// The list under the picture wears the colour the picture drew the
+    /// project in; anything that is not a colour leaves it its folder's.
+    func testAProjectWearsTheColourTheBoardGivesIt() throws {
+        let reply = Self.fullReply
+            .replacingOccurrences(of: #""folder": "Trips","#, with: ##""folder": "Trips", "color": "#D9622B","##)
+            .replacingOccurrences(of: #""folder": "Home","#, with: #""folder": "Home", "color": "green","#)
+        let board = try XCTUnwrap(ProjectsBoard.parse(reply, at: Self.at, conversation: nil))
+        XCTAssertEqual(board.projects.map(\.color), ["#d9622b", nil])
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        XCTAssertEqual(UIColor(ProjectLook.tint(board.projects[0])).resolvedColor(with: light).cssHex, "#d9622b")
+    }
+
+    /// Needing you is an icon and a word, never the caution yellow.
+    func testWhatNeedsYouWearsTheProjectsColour() {
+        let tint = Color(uiColor: .systemPurple)
+        XCTAssertEqual(ProjectLook.color(ProjectState.needsYou, tint: tint), tint)
+        XCTAssertEqual(ProjectLook.color(ItemStatus.waiting, tint: tint), tint)
+        XCTAssertTrue(ProjectsBrief.text.contains("Colour means the project and nothing else"))
+        XCTAssertFalse(ProjectsBrief.text.contains("--caution"))
     }
 
     func testABoardWithoutAPictureIsStillABoard() throws {
