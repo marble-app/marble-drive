@@ -10,12 +10,21 @@ final class MonthFlowUITests: XCTestCase {
         // The Simulator can read this checkout.
         let page = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "lab/cases/Studio Diary.html")
         app = XCUIApplication()
-        app.launchArguments = ["-MarbleDemo", "YES", "-MarbleScreen", "case:Studio%20Diary"]
+        app.launchArguments = ["-MarbleDemo", "YES", "-MarbleScreen", "case:Studio%20Diary",
+                               // As on a phone that has not asked this page for a day's rest before.
+                               "-month-more:Lab/Studio Diary", "NO"]
         app.launchEnvironment["MARBLE_LAB_PAGE"] = try String(contentsOf: page, encoding: .utf8)
         app.launch()
     }
 
-    private func sees(_ words: String, _ timeout: TimeInterval = 8) -> Bool { app.staticTexts[words].firstMatch.waitForExistence(timeout: timeout) }
+    // The page itself is behind the screen and a test sees it too, so what is
+    // looked for is what the app drew, by its name.
+    private func wait(_ element: XCUIElement, _ words: String, _ timeout: TimeInterval) -> Bool {
+        XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true AND label CONTAINS %@", words), evaluatedWith: element)], timeout: timeout) == .completed
+    }
+    private func month(_ name: String, _ timeout: TimeInterval = 8) -> Bool { wait(app.staticTexts["month-name"].firstMatch, name, timeout) }
+    private func thing(_ name: String) -> XCUIElement { app.buttons.matching(identifier: "month-thing").matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
+    private var rest: XCUIElement { app.buttons["month-rest"].firstMatch }
     private func day(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
     private var booking: XCUIElement { app.navigationBars["Booking"] }
 
@@ -26,39 +35,39 @@ final class MonthFlowUITests: XCTestCase {
     }
 
     func testAMonthIsSwipedAndItsDaysOpen() {
-        XCTAssertTrue(sees("March 2027", 25), "the page opens on its month")
+        XCTAssertTrue(month("March 2027", 25), "the page opens on its month")
         XCTAssertTrue(day("Thursday, March 11").isSelected, "today is chosen")
 
         swipe(from: "Thursday, March 18", by: -240)
-        XCTAssertTrue(sees("April 2027"), "a swipe left is the next month")
+        XCTAssertTrue(month("April 2027"), "a swipe left is the next month")
         swipe(from: "Wednesday, April 14", by: 240)
-        XCTAssertTrue(sees("March 2027"), "and a swipe right is the one before")
+        XCTAssertTrue(month("March 2027"), "and a swipe right is the one before")
 
         day("Tuesday, March 9").tap()
-        XCTAssertTrue(sees("Throwing for beginners"), "the chosen day's things are listed")
-        app.staticTexts["Throwing for beginners"].firstMatch.tap()
+        XCTAssertTrue(thing("Throwing for beginners").waitForExistence(timeout: 4), "the chosen day's things are listed")
+        thing("Throwing for beginners").tap()
         XCTAssertTrue(booking.waitForExistence(timeout: 6), "a press opens it in a sheet")
-        app.buttons["Close"].firstMatch.tap()
+        app.navigationBars.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(booking.waitForNonExistence(timeout: 6), "which closes")
 
         day("Thursday, March 11").tap()
-        XCTAssertTrue(app.buttons["2 more"].waitForExistence(timeout: 4))
-        app.buttons["2 more"].tap()
-        XCTAssertTrue(sees("Members’ supper"), "what the page hid is listed with the rest")
-        XCTAssertFalse(app.buttons["2 more"].exists)
+        XCTAssertTrue(rest.waitForExistence(timeout: 4))
+        rest.tap()
+        XCTAssertTrue(thing("Members’ supper").waitForExistence(timeout: 6), "what the page hid is listed with the rest")
+        XCTAssertTrue(rest.waitForNonExistence(timeout: 3))
 
-        app.buttons["Add to this day"].tap()
-        XCTAssertTrue(booking.waitForExistence(timeout: 6), "a new one starts where the page starts one")
-        app.buttons["Close"].firstMatch.tap()
+        app.buttons["Add to this day"].firstMatch.tap()
+        if !booking.waitForExistence(timeout: 6) { XCTFail("a new one starts where the page starts one\n\(app.debugDescription)") }
+        app.navigationBars.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(booking.waitForNonExistence(timeout: 6))
 
         // Reading down the page from a day scrolls it, and turns nothing.
         let top = day("Thursday, March 11").frame.minY
         swipe(from: "Thursday, March 25", by: 10, -260)
         XCTAssertLessThan(day("Thursday, March 11").frame.minY, top - 20, "a drag up from the grid scrolls the page")
-        XCTAssertTrue(sees("March 2027", 2))
+        XCTAssertTrue(month("March 2027", 2))
 
-        app.staticTexts["Members’ supper"].firstMatch.tap()
+        thing("Members’ supper").tap()
         XCTAssertTrue(booking.waitForExistence(timeout: 6), "one from behind the page's list opens too")
         // Put away with a thumb, it is closed on the page as well.
         booking.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))

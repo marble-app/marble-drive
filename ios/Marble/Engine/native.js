@@ -4648,6 +4648,9 @@
   const PART = '(?: (?:the |this )?(?:panel|dialog|menu|sidebar|side bar|window|details|sheet|pop-?up|popover|list|pane|drawer|view|preview|palette|finder|search|settings))?';
   const CLOSES = new RegExp(`^(?:[×✕✖⨯]|(?:close|dismiss|hide)${PART}|not now|cancel|done)(?:\\s*\\(.{1,12}\\))?$`, 'i');
   let overs = [];
+  /** Which opening this is: the same panel opens many times. */
+  const opening = new WeakMap();
+  let openings = 0;
   let wereOver = null;
   let pressedAt = 0;
   let pressedOn = null;
@@ -4698,7 +4701,7 @@
   /** The layers the page stands open now, the last on top. */
   const oversNow = () => {
     overs = overs.filter((o) => !leftAlone.has(o) && standing(o));
-    if (wereOver && Date.now() - pressedAt < 4000) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) overs.push(l);
+    if (wereOver && Date.now() - pressedAt < 4000) for (const l of layersNow()) if (!wereOver.has(l) && l !== peeking && !overs.some((o) => o.contains(l) || l.contains(o)) && opensAs(l)) { overs.push(l); opening.set(l, openings += 1); }
     return overs;
   };
   const closerOf = (el) => {
@@ -4720,7 +4723,7 @@
     const top = nodes[0];
     if (top?.k === 'text' && !top.edit && wordsOf_(top.t).length <= 48 && nodes.length > 1 && (!t || top.h || wordsOf_(top.t) === t)) { t = wordsOf_(top.t); nodes.shift(); } else if (top?.k === 'section' && nodes.length === 1) { t = wordsOf_(top.t); nodes = [...(top.side ?? []), ...top.c]; }
     if (!t && pressedOn) { const said = labelOf(pressedOn); if (said.length <= 28) t = said; }
-    return { key: keyOf(el), t, nodes: tidy(nodes) };
+    return { key: keyOf(el), n: opening.get(el) ?? 0, t, nodes: tidy(nodes) };
   };
   const closeOver = async (el) => {
     // Gone as soon as it is gone, however long it takes to slide away.

@@ -22,8 +22,11 @@ struct PageTree: Decodable {
     let over: PageOver?
 }
 
-struct PageOver: Decodable {
+struct PageOver: Decodable, Identifiable {
     let key: String
+    /// Counts openings: the same panel opens many times.
+    let n: Int
+    var id: String { "\(key)#\(n)" }
     let t: String
     let nodes: [PageNode]
 }

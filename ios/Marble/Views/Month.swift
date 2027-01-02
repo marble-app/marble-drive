@@ -122,6 +122,7 @@ private struct MonthView: View {
             .minimumScaleFactor(0.8)
             .contentTransition(.opacity)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("month-name")
     }
 
     private func arrow(_ symbol: String, _ says: String, _ key: String?, _ by: Int) -> some View {
@@ -472,6 +473,7 @@ private struct MonthDayList: View {
                             Text("\(waiting) more").foregroundStyle(theme.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, 27).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("month-rest")
                     }
                 }
                 .modifier(CardSurface())
@@ -483,7 +485,7 @@ private struct MonthDayList: View {
     @ViewBuilder
     private func row(_ item: MonthItem) -> some View {
         if item.press == true {
-            Button { open(item) } label: { face(item) }.buttonStyle(MonthRowButton())
+            Button { open(item) } label: { face(item) }.buttonStyle(MonthRowButton()).accessibilityIdentifier("month-thing")
         } else {
             face(item)
         }
@@ -557,42 +559,53 @@ struct OpensOver: ViewModifier {
     let engine: PageEngine
     var openInPage: (String?) -> Void
     @Environment(\.docTheme) private var theme
-    /// Put away here, and still to close on the page.
+    /// What the sheet holds. It comes and goes with the page's own, and goes
+    /// first when a thumb puts it away.
+    @State private var up: PageOver?
     @State private var putAway: String?
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(get: { over != nil && over?.key != putAway }, set: { if !$0 { close() } })) {
-                OverSheet(over: over, engine: engine, close: close, openInPage: openInPage)
+            .sheet(item: Binding(get: { up }, set: { if $0 == nil { close() } })) { opened in
+                OverSheet(opened: opened, over: over, engine: engine, close: close, openInPage: openInPage)
                     .environment(\.docTheme, theme)
                     .environment(\.pageEngine, engine)
                     .tint(theme.accent)
                     .preferredColorScheme(theme.scheme)
             }
-            .onChange(of: over?.key) { _, now in if now != putAway { putAway = nil } }
+            .onChange(of: over?.id, initial: true) {
+                // A menu that opens a panel is one sheet whose words change.
+                guard let over else { up = nil; return }
+                if over.id != putAway, up == nil { up = over }
+            }
     }
 
     private func close() {
-        guard let key = over?.key, putAway != key else { return }
-        putAway = key
-        Task { await engine.act(key, "over-close") }
+        guard up != nil else { return }
+        up = nil
+        guard let over else { return }
+        putAway = over.id
+        Task { await engine.act(over.key, "over-close") }
     }
 }
 
 struct OverSheet: View {
+    /// What it opened with, kept while the sheet slides away.
+    let opened: PageOver
+    /// What the page has open now.
     let over: PageOver?
     let engine: PageEngine
     var close: () -> Void
     var openInPage: (String?) -> Void
     @Environment(\.docTheme) private var theme
-    /// The last of it, kept while the sheet slides away.
     @State private var last: PageOver?
     @State private var tall: CGFloat = 0
 
-    private var shown: PageOver? { over ?? last }
+    private var shown: PageOver { over ?? last ?? opened }
     /// A menu: nothing in it but things to press.
     private var choices: [PageNode]? {
-        guard let nodes = shown?.nodes, nodes.count >= 2, nodes.allSatisfy({ $0.k == "button" }) else { return nil }
+        let nodes = shown.nodes
+        guard nodes.count >= 2, nodes.allSatisfy({ $0.k == "button" }) else { return nil }
         return nodes
     }
 
@@ -603,7 +616,7 @@ struct OverSheet: View {
                     if let choices {
                         menu(choices)
                     } else {
-                        Blocks(nodes: shown?.nodes ?? [], engine: engine, depth: 0, openInPage: openInPage)
+                        Blocks(nodes: shown.nodes, engine: engine, depth: 0, openInPage: openInPage)
                     }
                 }
                 .padding(.horizontal, Space.page)
@@ -615,7 +628,7 @@ struct OverSheet: View {
             }
             .background(theme.paper.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(shown?.t ?? "")
+            .navigationTitle(shown.t)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -626,8 +639,7 @@ struct OverSheet: View {
         // As tall as what it holds, when that is less than half the screen.
         .presentationDetents(tall > 0 && tall < 320 ? [.height(tall + 76)] : [.medium, .large])
         .presentationDragIndicator(.visible)
-        .onAppear { last = over }
-        .onChange(of: over?.key) { if over != nil { last = over } }
+        .onChange(of: over?.id, initial: true) { if let over { last = over } }
     }
 
     private func menu(_ nodes: [PageNode]) -> some View {

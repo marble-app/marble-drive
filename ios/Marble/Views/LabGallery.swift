@@ -171,7 +171,7 @@ final class LabController: UIViewController {
             try? await Task.sleep(for: .milliseconds(500))
             if let over = engine.tree?.over {
                 line["sheet"] = over.t
-                await photograph(OverSheet(over: over, engine: engine, close: {}, openInPage: { _ in }), engine, "\(name).sheet.\(look)", look)
+                await photograph(OverSheet(opened: over, over: over, engine: engine, close: {}, openInPage: { _ in }), engine, "\(name).sheet.\(look)", look)
                 await engine.act(over.key, "over-close")
                 line["closed"] = await wait { engine.tree?.over == nil }
             }
