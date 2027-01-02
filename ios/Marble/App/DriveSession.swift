@@ -41,8 +41,10 @@ final class DriveSession {
     var documents: [DriveItem] = []
     var conversations: [Conversation] = []
     var asks: [Ask] = []
+    /// The drive's apps, in the order its Apps button has them, for Home.
+    var apps: [DriveApp] = []
     var loadedOnce = false
-    /// The day's page, for Today and the card at the top of Drive.
+    /// The day's page, for Today and its card on Home.
     var dayAnswer: DayAnswer?
     /// What the composer offers: the agents, their models and efforts, the logins.
     var setup = AgentSetup()
@@ -222,6 +224,7 @@ final class DriveSession {
         projectsConversation = nil
         asks = []
         dayAnswer = nil
+        apps = []
         setup = AgentSetup()
         glances = [:]
         glanceStamp = [:]
@@ -240,7 +243,9 @@ final class DriveSession {
         async let talk = client.conversations()
         async let waiting = client.asks()
         async let today = client.day()
+        async let pages = client.apps()
         if let answer = try? await today { dayAnswer = answer }
+        if let list = try? await pages, list != apps { apps = list }
         if let list = try? await docs { documents = list.filter { $0.kind == .doc }.sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) } }
         if let list = try? await talk { take(list) }
         if let list = try? await waiting { asks = list; Notifier.shared.badge(list.count) }
@@ -424,6 +429,13 @@ final class DriveSession {
     static func split(_ list: [Conversation], projects id: String?) -> (shown: [Conversation], projects: Conversation?) {
         guard let id else { return (list, nil) }
         return (list.filter { $0.id != id }, list.first { $0.id == id })
+    }
+
+    /// A book opens over the whole app, wherever it was opened from; true
+    /// when the route was one, and is open.
+    func readsBook(_ route: Route) -> Bool {
+        guard case .document(let path) = route else { return false }
+        return reading.open(path, title: documents.first { $0.path == path }?.displayName)
     }
 
     func conversations(on path: String) -> [Conversation] {

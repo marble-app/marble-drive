@@ -17,10 +17,11 @@ final class ProjectsFlowUITests: XCTestCase {
 
     // MARK: the tab bar
 
-    func testTheTabBarHoldsDriveAgentsAndProjects() {
+    func testTheTabBarHoldsTheFourPages() {
         launch(["-MarbleScreen", "agents", "-agents.density", "grid"])
         let bar = app.tabBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        XCTAssertTrue(bar.buttons["Home"].exists)
         XCTAssertTrue(bar.buttons["Drive"].exists)
         XCTAssertTrue(bar.buttons["Agents"].exists)
         XCTAssertTrue(bar.buttons["Projects"].exists)
@@ -102,13 +103,5 @@ final class ProjectsFlowUITests: XCTestCase {
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "an item opens to what can be done with it")
         ask.tap()
         XCTAssertTrue(app.navigationBars["New conversation"].waitForExistence(timeout: 5), "the composer opens on a draft about it")
-    }
-
-    func testAPressOnThePictureOpensAProject() {
-        launch(["-MarbleScreen", "projects"])
-        let garden = app.webViews.buttons["Garden"].firstMatch
-        XCTAssertTrue(garden.waitForExistence(timeout: 20), "the picture is drawn")
-        garden.tap()
-        XCTAssertTrue(app.staticTexts["Order the seeds for spring"].waitForExistence(timeout: 5), "the Garden project opens")
     }
 }

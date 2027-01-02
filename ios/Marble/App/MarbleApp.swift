@@ -18,7 +18,9 @@ struct MarbleApp: App {
     }
 }
 
-/// Three tabs: the drive, the agents in it, and the projects they add up to.
+/// Four pages, side by side: Home, the drive, the agents in it, and the
+/// projects they add up to. On an iPhone a swipe moves between them
+/// (TabPager); an iPad has room for a sidebar instead.
 ///
 /// The tab bar is for moving between lists, and stays where it is: it never
 /// shrinks away on a scroll. What a list opens (a page, a
@@ -27,19 +29,15 @@ struct MarbleApp: App {
 /// A card opens by growing into its screen and the screen shrinks back into
 /// it, so the way back is the way in.
 struct RootView: View {
-    enum Tabs: Hashable { case drive, agents, projects }
-
     @Environment(DriveSession.self) private var session
     @Environment(\.scenePhase) private var scenePhase
-    @State private var tab: Tabs = .drive
+    @State private var tab: RootTab = .home
+    @State private var homePath: [Route] = []
     @State private var drivePath: [Route] = []
     @State private var agentsPath: [Route] = []
     @State private var projectsPath: [Route] = []
     @State private var started = false
     @State private var notifier = Notifier.shared
-    @Namespace private var zoom
-    /// Screens opened from a card, which grow out of it.
-    @State private var zoomed: Set<Route> = []
 
     private var startScreen: String { UserDefaults.standard.string(forKey: "MarbleScreen") ?? "" }
 
@@ -76,7 +74,8 @@ struct RootView: View {
                     // A compile that went on, or ended, while the app was away.
                     if let client = session.client {
                         let projects = session.projects
-                        Task { tab == .projects ? await projects.refresh(with: client) : await projects.catchUp(with: client) }
+                        let shown = tab == .projects || tab == .home
+                        Task { shown ? await projects.refresh(with: client) : await projects.catchUp(with: client) }
                     }
                     await session.refreshDay()
                     await notifier.readStatus()
@@ -95,39 +94,39 @@ struct RootView: View {
         .animation(Motion.crossfade, value: session.phase == .ready)
     }
 
-    /// One tab's stack: its first screen, the screens it pushes, and the two
-    /// ways a screen is opened on it.
-    private func stack<Root: View>(_ path: Binding<[Route]>, @ViewBuilder root: () -> Root) -> some View {
-        NavigationStack(path: path) {
-            root()
-                .navigationDestination(for: Route.self) { route in
-                    RouteView(route: route, zoom: zoomed.contains(route) ? zoom : nil)
-                }
-        }
-        .environment(\.openRoute) { route in
-            if !readsBook(route) { path.wrappedValue.append(route) }
-        }
-        .environment(\.openZoomed) { route in
-            if readsBook(route) { return }
-            zoomed.insert(route)
-            path.wrappedValue.append(route)
-        }
-        .environment(\.zoomSpace, zoom)
-    }
-
-    /// A book opens over the whole app, wherever it was opened from.
-    private func readsBook(_ route: Route) -> Bool {
-        guard case .document(let path) = route else { return false }
-        return session.reading.open(path, title: session.documents.first { $0.path == path }?.displayName)
-    }
+    /// Whether a page opens as a book, over the whole app.
+    private func readsBook(_ route: Route) -> Bool { session.readsBook(route) }
 
     /// The stack of the tab in front.
     private var front: Binding<[Route]> {
+        path(of: tab)
+    }
+
+    private func path(of tab: RootTab) -> Binding<[Route]> {
         switch tab {
+        case .home: return $homePath
         case .drive: return $drivePath
         case .agents: return $agentsPath
         case .projects: return $projectsPath
         }
+    }
+
+    /// One of the four, whole: its stack, and what it needs from up here.
+    /// The pager draws each in a controller of its own, which passes none of
+    /// this down by itself.
+    private func page(_ tab: RootTab, swipes: Bool) -> some View {
+        TabStack(path: path(of: tab)) {
+            switch tab {
+            case .home: HomeView()
+            case .drive: DriveHomeView()
+            case .agents: AgentsView()
+            case .projects: ProjectsView()
+            }
+        }
+        .environment(session)
+        .environment(\.openTab) { self.tab = $0 }
+        .environment(\.tabsSwipe, swipes)
+        .tint(Palette.accentInk)
     }
 
     private var tabs: some View {
@@ -148,28 +147,30 @@ struct RootView: View {
     }
 
     private var tabViews: some View {
-        TabView(selection: $tab) {
-            Tab("Drive", systemImage: "square.grid.2x2", value: Tabs.drive) {
-                stack($drivePath) { DriveHomeView() }
-            }
-            Tab("Agents", systemImage: "bubble.left.and.text.bubble.right", value: Tabs.agents) {
-                stack($agentsPath) { AgentsView() }
-            }
-            // A question waiting is marked, not counted: a digit reads as
-            // a pile to clear, and one answer is all it asks for.
-            .badge(session.asks.isEmpty ? nil : Text(""))
-            Tab("Projects", systemImage: "checklist", value: Tabs.projects) {
-                stack($projectsPath) { ProjectsView() }
+        Group {
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                TabPager(
+                    selection: $tab,
+                    pages: RootTab.allCases.map { one in
+                        TabPager.Page(tab: one, path: path(of: one).wrappedValue, marked: one == .agents && !session.asks.isEmpty, view: AnyView(page(one, swipes: true)))
+                    },
+                    reselected: { path(of: $0).wrappedValue = [] }
+                )
+                .ignoresSafeArea()
+            } else {
+                TabView(selection: $tab) {
+                    ForEach(RootTab.allCases, id: \.self) { one in
+                        Tab(one.title, systemImage: one.symbol, value: one) { page(one, swipes: false) }
+                            // A question waiting is marked, not counted: a digit reads
+                            // as a pile to clear, and one answer is all it asks for.
+                            .badge(one == .agents && !session.asks.isEmpty ? Text("") : nil)
+                    }
+                }
+                .tabViewStyle(.sidebarAdaptable)
+                .tabBarMinimizeBehavior(.never)
             }
         }
-        // On an iPad the tabs are a sidebar; on an iPhone, the tab bar.
-        .tabViewStyle(.sidebarAdaptable)
-        .tabBarMinimizeBehavior(.never)
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: drivePath + agentsPath + projectsPath) { _, open in
-            // A screen closed: it no longer grows out of anything.
-            zoomed.formIntersection(open)
-        }
         .task {
             guard !started else { return }
             started = true
@@ -186,8 +187,8 @@ struct RootView: View {
     /// Where a tapped notice points: the day, a page, or a conversation.
     private func follow(_ route: NoticeRoute) {
         if route.today == true {
-            tab = .drive
-            drivePath = [.today]
+            tab = .home
+            homePath = [.today]
         } else if let path = route.path {
             tab = .drive
             drivePath = readsBook(.document(path)) ? [] : [.document(path)]
@@ -207,9 +208,11 @@ struct RootView: View {
         func doc(_ name: String) -> String? {
             session.documents.first { $0.path.hasSuffix("/" + name) || $0.path == name || $0.displayName == name }?.path
         }
+        if ["drive", "folder", "doc", "web", "reading", "case"].contains(kind) { tab = .drive }
         switch kind {
         case "folder": drivePath = [.folder(arg)]
-        case "today", "story": drivePath = [.today]
+        case "today", "story": homePath = [.today]
+        case "chats": homePath = [.chats(arg.isEmpty ? "Chat" : arg)]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
         case "case":
             // One of the lab's pages, handed over by a test that drives it.
@@ -274,9 +277,9 @@ struct RootView: View {
             } else if url.host == "agents" {
                 tab = .agents
             } else if url.host == "today" {
-                // The Drive widget: the day it was drawn from.
-                tab = .drive
-                drivePath = [.today]
+                // The day's widget: the day it was drawn from.
+                tab = .home
+                homePath = [.today]
             }
             return
         }
@@ -285,6 +288,40 @@ struct RootView: View {
         let path = raw.removingPercentEncoding ?? raw
         tab = .drive
         if !readsBook(.document(path)) { drivePath.append(.document(path)) }
+    }
+}
+
+/// One page's stack: its first screen, the screens it pushes, and the two
+/// ways a screen is opened on it.
+struct TabStack<Root: View>: View {
+    @Binding var path: [Route]
+    @ViewBuilder let root: Root
+
+    @Environment(DriveSession.self) private var session
+    @Namespace private var zoom
+    /// Screens opened from a card, which grow out of it.
+    @State private var zoomed: Set<Route> = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            root
+                .navigationDestination(for: Route.self) { route in
+                    RouteView(route: route, zoom: zoomed.contains(route) ? zoom : nil)
+                }
+        }
+        .environment(\.openRoute) { route in
+            if !session.readsBook(route) { path.append(route) }
+        }
+        .environment(\.openZoomed) { route in
+            if session.readsBook(route) { return }
+            zoomed.insert(route)
+            path.append(route)
+        }
+        .environment(\.zoomSpace, zoom)
+        .onChange(of: path) { _, open in
+            // A screen closed: it no longer grows out of anything.
+            zoomed.formIntersection(open)
+        }
     }
 }
 
@@ -312,6 +349,7 @@ struct RouteView: View {
         case .conversation(let id):
             ConversationView(id: id, onShown: { stepped = $0 })
         case .today: TodayView()
+        case .chats(let path): ChatsView(path: path)
         case .project(let name): ProjectScreen(name: name)
         }
     }

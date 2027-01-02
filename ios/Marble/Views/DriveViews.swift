@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The drive's front, in the order a morning asks for it: the day, what
-/// agents are doing (a question waiting first), what changed last, then the
-/// folders. Each part is said once and only when it has something in it.
+/// The drive's front: the book being read, what agents are doing (a question
+/// waiting first), what changed last, then the folders. The day is on Home. Each part is said once and only when it has something in it.
 struct DriveHomeView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
@@ -16,15 +15,6 @@ struct DriveHomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
         List {
-            if let answer = session.dayAnswer, answer.day != nil {
-                Section {
-                    TodayCard(answer: answer)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-
             if let library = session.reading.library {
                 ReadingSection(library: library)
             }

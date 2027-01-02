@@ -71,6 +71,25 @@ To add a case, put a page in `lab/cases` that holds the pattern that went wrong,
 in words that are nobody's. It should also work at a desk's width: the same file
 is both.
 
+## The four pages
+
+Home, Drive, Agents and Projects sit side by side, and on an iPhone a swipe
+moves between them (`App/TabPager.swift`). Only first screens swipe: inside
+something you opened, a swipe to the right is the way back. An iPad has the
+same four as tabs or a sidebar.
+
+**Home** (`Views/HomeView.swift`) has the day's card, any agent waiting for an
+answer, the drive's apps, and the picture of how the projects stand. The apps
+are the ones the drive's Apps button opens (`GET /drive/settings`), in the same
+order and under the same marks. Agents, Projects, Chat and the day open as the
+app's own screens; any other app opens as its page. Home keeps the projects'
+board fresh as Projects does: it is compiled again when it is over six hours
+old. **Projects** (`Views/ProjectsDeep.swift`) is the same board as work: each
+project with what is going on in it and the first things to do.
+
+`MarbleUITests/HomeFlowUITests` does all of this by touch, in CI and in
+`ios/tools/mac-build.sh build flow` on a Mac of your own.
+
 ## Reading
 
 The drive's Library, its books and its papers have their own native views
@@ -255,7 +274,7 @@ The certificate lasts a year. When it runs out, repeat steps 6 and 7.
 ## Today
 
 A drive with a daily page (the one `MARBLE_DRIVE_DAY_TARGET` names, or what
-`/today` opens) shows it at the top of the Drive tab as a card in the page's
+`/today` opens) shows it at the top of Home as a card in the page's
 own colours: the day's title, its one to three things to do and today's hours.
 The card opens Today, which draws the rest natively: the draft to push, the
 sky, the front page's first stories, the to-dos, the best papers and the road

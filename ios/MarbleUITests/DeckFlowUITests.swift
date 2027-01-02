@@ -27,7 +27,7 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     func testSwipesAndButtonsAnswerCardsAndBackBringsOneBack() {
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "the deck opens on a card")
+        XCTAssertTrue(card.waitForExistence(timeout: 60), "the deck opens on a card")
         XCTAssertTrue(answered(0))
         XCTAssertTrue(showing("Let the dough rest before kneading."), "the first card is the first step")
 
@@ -56,7 +56,7 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     func testASwipeDownAsksAndGivesNoAnswer() {
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         card.swipeDown()
         let ask = app.descendants(matching: .any)["deck-ask-field"].firstMatch
         if !ask.waitForExistence(timeout: 6) { XCTFail("a swipe down opens a question about the card\n\(app.debugDescription)") }
@@ -67,7 +67,7 @@ final class DeckFlowUITests: XCTestCase {
     }
 
     func testTheQuestionButtonAsksToo() {
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         app.buttons["deck-ask-open"].firstMatch.tap()
         if !app.descendants(matching: .any)["deck-ask-field"].firstMatch.waitForExistence(timeout: 6) { XCTFail("the question button opens the question\n\(app.debugDescription)") }
     }

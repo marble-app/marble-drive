@@ -68,6 +68,28 @@ final class DemoDriveClient: DriveClient {
         return DriveItem(kind: .folder, path: folder, title: folder, modified: nil, children: inFolder)
     }
 
+    // MARK: the apps
+
+    /// The pages this drive is run with, as its Apps button has them. One has
+    /// no mark of its own, as a page somebody just made may not.
+    func apps() async throws -> [DriveApp] {
+        func mark(_ fill: String, _ line: String, _ shape: String) -> String {
+            let svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='\(fill)' stroke='\(line)' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'>\(shape)</g></svg>"
+            return "data:image/svg+xml," + (svg.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+        }
+        return [
+            DriveApp(path: "Chat", name: "Home", icon: mark("#e2b9a1", "#96604a", "<path d='M5 6h22v15H15l-6 6v-6H5z'/>")),
+            DriveApp(path: "Agents", name: "Agents", icon: mark("#9bb6cf", "#4f6f8f", "<circle cx='11' cy='12' r='6'/><circle cx='21' cy='20' r='6'/>")),
+            DriveApp(path: "Days/today", name: "My day", icon: mark("#f0d48a", "#9a7428", "<circle cx='16' cy='16' r='6'/><path d='M16 3v3M16 26v3M3 16h3M26 16h3' fill='none'/>")),
+            DriveApp(path: "Projects", name: "Projects", icon: mark("#dfc584", "#8a6f35", "<path d='M4 9h9l3 3h12v14H4z'/>")),
+            DriveApp(path: "Reading/Library", name: "Library", icon: mark("#c5b4d3", "#6f5d86", "<path d='M5 5h6v22H5zM13 5h6v22h-6zM21 7l5-1 3 20-5 1z'/>")),
+            DriveApp(path: "Reading/Notebook", name: "Notebook", icon: mark("#9cc0bf", "#3f7071", "<path d='M7 4h18v24H7z'/><path d='M11 10h10M11 15h10' fill='none'/>")),
+            DriveApp(path: "Home/Garden Board", name: "Garden", icon: mark("#a3bfa6", "#4d6f55", "<path d='M16 28V14M16 18c-7 0-10-4-10-10 7 0 10 4 10 10zM16 15c0-6 3-9 10-9 0 6-4 9-10 9z'/>")),
+            DriveApp(path: "Home/Groceries", name: "Groceries", icon: mark("#e6bcc6", "#a0596b", "<path d='M4 12h24l-3 15H7zM10 12l4-8M22 12l-4-8'/>")),
+            DriveApp(path: "Home/Bike Hire", name: "Bike hire", glyph: "automations"),
+        ]
+    }
+
     // MARK: agents
 
     /// So long ago, kept inside today: a day starts at four (AgentDay), and

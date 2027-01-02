@@ -6,7 +6,7 @@ import UIKit
 // The web page opens on one soft sheet in the painting's colour: the date and
 // the sky, the day's title, the one to three things to do, and
 // the day's hours. Everything else is a scroll below it. Today keeps that
-// order and that sheet. A card of it opens the Drive tab; the whole of it is
+// order and that sheet. A card of it opens Home; the whole of it is
 // one tap further, and the page itself one more.
 //
 // The rows tick here as they tick there (POST /drive/day/tick files the same
@@ -80,7 +80,7 @@ extension UIColor {
     }
 }
 
-// MARK: - The card at the top of Drive
+// MARK: - The card at the top of Home
 
 /// The day's sheet, small: the title, the few things, today's hours, and the
 /// way into the story. Space does the dividing, not rules. The head opens

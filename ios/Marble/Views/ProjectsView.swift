@@ -1,19 +1,23 @@
 import SwiftUI
 
-/// What the owner has to do, project by project: a board an agent on the
-/// drive compiles (ProjectsCompiler), drawn fresh each time, and opened one
-/// project at a time. Before the first board comes back, the projects the
+/// The work in every project: a board an agent on the drive compiles
+/// (ProjectsCompiler), each project opened to what is going on in it and the
+/// first things to do (ProjectsDeep.swift). The picture of the same board is
+/// on Home. Before the first board comes back, the projects the
 /// phone can see on its own (ProjectFloor).
 struct ProjectsView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+
+    /// The item an agent is being asked about.
+    @State private var asking: AskAbout?
 
     private var compiler: ProjectsCompiler { session.projects }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                status
+                ProjectsStatus()
                 if let board = compiler.board {
                     Text(board.headline)
                         .font(.title2.weight(.semibold))
@@ -21,11 +25,9 @@ struct ProjectsView: View {
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    if let visual = board.visual {
-                        LiveCard(html: visual, answer: { open($0, on: board) }, navigates: true)
-                            .surface()
+                    ForEach(board.projects) { project in
+                        ProjectOpened(base: project) { asking = $0 }
                     }
-                    ProjectList(projects: board.projects)
                 } else {
                     let floor = ProjectFloor.build(session.conversations, asks: session.asks, now: Date())
                     if !floor.isEmpty {
@@ -60,6 +62,15 @@ struct ProjectsView: View {
             }
         }
         .refreshable { compile() }
+        .sheet(item: $asking) { ask in
+            Composer(target: ask.target, targetName: ask.targetName, initial: ask.prompt) { id in
+                asking = nil
+                compiler.started(id, on: ask.item, in: ask.project)
+                Task { await session.refreshAgents() }
+                openRoute(.conversation(id))
+            }
+            .presentationDetents([.medium, .large])
+        }
         .task {
             // Not tied to the view: a compile outlives the tab.
             guard let client = session.client else { return }
@@ -71,59 +82,6 @@ struct ProjectsView: View {
     private func compile() {
         guard let client = session.client else { return }
         Task { await compiler.compile(with: client) }
-    }
-
-    /// A press in the picture: `project:<name>` opens that project.
-    private func open(_ answer: String, on board: ProjectsBoard) {
-        guard answer.hasPrefix("project:") else { return }
-        let name = String(answer.dropFirst("project:".count)).trimmingCharacters(in: .whitespaces)
-        if board.projects.contains(where: { $0.name == name }) { openRoute(.project(name)) }
-    }
-
-    // MARK: the status line
-
-    @ViewBuilder
-    private var status: some View {
-        switch compiler.phase {
-        case .compiling(let since):
-            HStack(spacing: Space.s) {
-                ProgressView().controlSize(.small)
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(compilingLine(since: since, now: context.date))
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.muted)
-                        .lineLimit(1)
-                }
-            }
-            .accessibilityElement(children: .combine)
-        case .failed(let why):
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(why)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.caution)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let id = compiler.conversationId {
-                    Button("Open the conversation") { openRoute(.conversation(id)) }
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Palette.accentInk)
-                        .buttonStyle(.plain)
-                }
-            }
-        case .idle:
-            if let board = compiler.board {
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    Text(context.date.timeIntervalSince(board.compiledAt) < 60 ? "Made just now" : "Made \(Ago.long(board.compiledAt))")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.faint)
-                }
-            }
-        }
-    }
-
-    private func compilingLine(since: Date, now: Date) -> String {
-        let doing = session.projectsConversation?.activity ?? session.projectsConversation?.lastStep
-        let elapsed = Elapsed.short(now.timeIntervalSince(since))
-        return [doing ?? "Putting your projects together", elapsed].joined(separator: " · ")
     }
 }
 
@@ -526,13 +484,7 @@ struct ProjectScreen: View {
     }
 
     private func ask(_ item: ProjectItem, in project: Project) {
-        var target: String?
-        var targetName: String?
-        if case .document(let path)? = ProjectLink.parse(item.link) {
-            target = path
-            targetName = session.documents.first { $0.path == path }?.displayName ?? path.split(separator: "/").last.map(String.init)
-        }
-        asking = AskAbout(project: project.name, item: item.title, target: target, targetName: targetName, prompt: AskAbout.prompt(item, in: project))
+        asking = AskAbout.about(item, in: project, documents: session.documents)
     }
 
     // MARK: putting back what was taken off
@@ -616,6 +568,17 @@ struct AskAbout: Identifiable {
     let prompt: String
 
     var id: String { ItemMark.key(project, item) }
+
+    /// About an item, and about its page when it has one.
+    static func about(_ item: ProjectItem, in project: Project, documents: [DriveItem]) -> AskAbout {
+        var target: String?
+        var targetName: String?
+        if case .document(let path)? = ProjectLink.parse(item.link) {
+            target = path
+            targetName = documents.first { $0.path == path }?.displayName ?? path.split(separator: "/").last.map(String.init)
+        }
+        return AskAbout(project: project.name, item: item.title, target: target, targetName: targetName, prompt: prompt(item, in: project))
+    }
 
     static func prompt(_ item: ProjectItem, in project: Project) -> String {
         var parts = ["Help me with this, from my \(project.name) project: \(item.title)."]

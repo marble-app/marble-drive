@@ -143,6 +143,8 @@ enum Route: Hashable {
     case place(String, String?)
     case conversation(String)
     case today
+    /// The chats begun on the drive's Chat page, by that page's path.
+    case chats(String)
     /// A project on the Projects board, by name.
     case project(String)
 
