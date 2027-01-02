@@ -214,6 +214,13 @@ struct RootView: View {
         case "today", "story": homePath = [.today]
         case "chats": homePath = [.chats(arg.isEmpty ? "Chat" : arg)]
         case "doc", "web": if let path = doc(arg) { drivePath = [.document(path)] }
+        case "case":
+            // One of the lab's pages, handed over by a test that drives it.
+            if let page = ProcessInfo.processInfo.environment["MARBLE_LAB_PAGE"] {
+                try? FileManager.default.createDirectory(at: LabFolder.cases, withIntermediateDirectories: true)
+                try? page.write(to: LabFolder.cases.appending(path: "\(arg).html"), atomically: true, encoding: .utf8)
+            }
+            drivePath = [.document("Lab/\(arg)")]
         case "reading": Task { await startReading(arg) }
         case "agents":
             tab = .agents

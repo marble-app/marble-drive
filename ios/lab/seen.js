@@ -26,7 +26,13 @@
     }
     return false;
   };
-  const seen = () => {
+  const seen = (tree) => {
+    // A calendar that scrolls on through the year: the weeks of its other
+    // months are a press away, on the page and on the phone alike.
+    const turned = [];
+    const find = (ns) => { for (const n of ns ?? []) { if (n.month) { const el = window.__marbleNative.elementOf(n.key); const days = n.month.days.map((d) => window.__marbleNative.elementOf(d.key)).filter(Boolean).map((d) => d.getBoundingClientRect()); if (el && days.length) turned.push({ el, top: Math.min(...days.map((d) => d.top)) - 1, bottom: Math.max(...days.map((d) => d.bottom)) + 1, head: days[0].height }); } find(n.c); find(n.side); } };
+    find(tree?.nodes);
+    const elsewhere = (el) => turned.some((t) => { if (!t.el.contains(el)) return false; const r = el.getBoundingClientRect(); const mid = r.top + Math.min(r.height / 2, 8); return mid >= t.bottom || (mid < t.top && r.top > t.el.getBoundingClientRect().top + 60); });
     const words = [];
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     const range = document.createRange();
@@ -46,7 +52,7 @@
       }
       const t = node.data.replace(/\s+/g, ' ').trim();
       const el = node.parentElement;
-      if (!t || !el || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|OPTION|TITLE)$/.test(el.tagName) || el.closest('svg, canvas') || !visible(el)) continue;
+      if (!t || !el || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|OPTION|TITLE)$/.test(el.tagName) || el.closest('svg, canvas') || !visible(el) || elsewhere(el)) continue;
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect();
       if (!r.width || clipped(r, el)) continue;
@@ -57,6 +63,7 @@
     for (const el of document.querySelectorAll(CONTROL)) {
       if (controls.length > 2500) break;
       if (!visible(el) && !(el.tagName === 'INPUT' && el.labels?.[0] && visible(el.labels[0]))) continue;
+      if (elsewhere(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width && clipped(r, el)) continue;
       // A control inside another (a link's own button) is one thing to press.

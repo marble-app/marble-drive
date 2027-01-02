@@ -141,7 +141,69 @@ final class LabController: UIViewController {
         }
         save(picture, "\(name).app.\(look)")
         if let deck = Self.deck(in: tree.nodes), deck.ready == true { await photograph(deck, engine, tree, name, look) }
+        if let month = Self.month(in: tree.nodes) { line["month"] = await turn(month, engine, name, look) }
         return line
+    }
+
+    private static func month(in nodes: [PageNode]) -> PageNode? {
+        for node in nodes {
+            if node.month != nil { return node }
+            if let inside = month(in: node.c ?? []) { return inside }
+        }
+        return nil
+    }
+
+    /// A month is pressed as well as drawn: something on it is opened, and it
+    /// is turned to the next. What came of each is photographed and said.
+    private func turn(_ node: PageNode, _ engine: PageEngine, _ name: String, _ look: String) async -> [String: Any] {
+        guard let month = node.month else { return [:] }
+        var line: [String: Any] = ["from": "\(node.t ?? "") \(month.y ?? 0)", "items": month.items?.count ?? 0]
+        func wait(_ test: () -> Bool) async -> Bool {
+            for _ in 0..<40 { if test() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            return false
+        }
+        if let more = month.days.first(where: { $0.more != nil })?.more, let json = await engine.act(more, "month-more") as? String {
+            line["behind"] = (try? JSONDecoder().decode([MonthItem].self, from: Data(json.utf8)))?.map { "\($0.t) \($0.s ?? "")" } ?? []
+        }
+        if let item = month.items?.first(where: { $0.press == true }) {
+            await engine.act(item.key, "month-press")
+            line["opened"] = await wait { engine.tree?.over != nil }
+            try? await Task.sleep(for: .milliseconds(500))
+            if let over = engine.tree?.over {
+                line["sheet"] = over.t
+                await photograph(OverSheet(opened: over, over: over, engine: engine, close: {}, openInPage: { _ in }), engine, "\(name).sheet.\(look)", look)
+                await engine.act(over.key, "over-close")
+                line["closed"] = await wait { engine.tree?.over == nil }
+            }
+        }
+        if let next = month.next {
+            await engine.act(next, "month-to")
+            line["turned"] = await wait { Self.month(in: engine.tree?.nodes ?? [])?.month?.m != month.m }
+            try? await Task.sleep(for: .milliseconds(400))
+            if let tree = engine.tree {
+                line["to"] = Self.month(in: tree.nodes).map { "\($0.t ?? "") \($0.month?.y ?? 0)" } ?? "no month"
+                await photograph(LabScreen(name: name, tree: tree, engine: engine), engine, "\(name).next.\(look)", look)
+            }
+        }
+        return line
+    }
+
+    private func photograph<Content: View>(_ content: Content, _ engine: PageEngine, _ file: String, _ look: String) async {
+        let theme = DocTheme(engine.tree?.tokens)
+        let screen = UIHostingController(rootView: content.environment(\.docTheme, theme).tint(theme.accent))
+        screen.overrideUserInterfaceStyle = look == "dark" ? .dark : .light
+        addChild(screen)
+        screen.view.frame = view.bounds
+        view.addSubview(screen.view)
+        screen.didMove(toParent: self)
+        try? await Task.sleep(for: .milliseconds(900))
+        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+        }
+        screen.willMove(toParent: nil)
+        screen.view.removeFromSuperview()
+        screen.removeFromParent()
+        save(picture, file)
     }
 
     private static func deck(in nodes: [PageNode]) -> PageNode? {

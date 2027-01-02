@@ -33,7 +33,7 @@ const one = async (file) => {
     p = await openPage(browser, file, { native, drive });
     await p.page.addScriptTag({ content: seenJs });
     const { tree, ms } = await readTree(p.page);
-    const seen = await p.page.evaluate(() => window.__labSeen());
+    const seen = await p.page.evaluate((t) => window.__labSeen(t), tree);
     const r = { name, file, ms, title: tree.title, truncated: tree.truncated, first: tree.nodes[0]?.k, height: seen.height, over: seen.over, ...mark({ seen, tree, ms, old }) };
     results.push(r);
     if (desk) {
