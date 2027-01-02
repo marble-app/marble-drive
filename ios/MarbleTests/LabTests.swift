@@ -117,6 +117,26 @@ final class LabTests: XCTestCase {
         XCTAssertEqual(month()?.items?.first?.t, "Throwing April")
     }
 
+    /// A slow phone: the page is still settling when the press comes, and the
+    /// first look at it after the press is later than any clock allows for.
+    func testASheetOpensHoweverSlowThePageIs() async throws {
+        try FileManager.default.createDirectory(at: LabFolder.cases, withIntermediateDirectories: true)
+        let settling = """
+        <script>document.addEventListener('click', (e) => {
+          if (!e.target.matches('.ev')) return;
+          setTimeout(() => document.documentElement.setAttribute('data-settling', '1'), 30);
+          setTimeout(() => { const until = Date.now() + 4500; while (Date.now() < until); }, 95);
+        });</script></body>
+        """
+        let slow = calendar.replacingOccurrences(of: "</body>", with: settling)
+        try slow.write(to: LabFolder.cases.appending(path: "Lab Slow.html"), atomically: true, encoding: .utf8)
+        let engine = PageEngine(path: "Lab/Lab Slow", client: client)
+        func event() -> MonthItem? { nodes(engine).first { $0.k == "month" }?.month?.items?.first }
+        try await until("the month is read") { event() != nil }
+        await engine.act(try XCTUnwrap(event()).key, "month-press")
+        try await until("the booking opens over the page") { engine.tree?.over?.t == "Booking" }
+    }
+
     /// A field of a kind the app doesn't know costs that field, or the part
     /// that needs it, and the rest of the page still opens.
     func testAPageSurvivesAFieldItCannotRead() throws {
