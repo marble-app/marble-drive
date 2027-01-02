@@ -348,9 +348,9 @@ shows). They ask the agent to look over its agents, the last two weeks'
 pages and any to-do lists, and to answer with a ` ```marble-projects ` block
 (JSON: a headline, and per project its folder, color, state, progress, next step and
 items, each linking `doc:<path>` or `chat:<id>`) and a ` ```marble-visual `
-picture of the whole board: a calendar of the next three weeks with each
-project as a number on the days it has something due, and under it a card per
-project, each a `data-answer="project:<name>"` button. Colour says which
+picture of when each project needs you, on real days with the empty ones
+drawn, in which each project is a `data-answer="project:<name>"` button. Most
+pictures stay close to one you liked; some try a new form. Colour says which
 project and nothing else (its Drive folder's, or the `color` the board gives
 it), and the list under the picture wears the same one; how a project stands
 is an icon and a word.

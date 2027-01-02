@@ -63,7 +63,7 @@ final class ProjectsTests: XCTestCase {
         let tint = Color(uiColor: .systemPurple)
         XCTAssertEqual(ProjectLook.color(ProjectState.needsYou, tint: tint), tint)
         XCTAssertEqual(ProjectLook.color(ItemStatus.waiting, tint: tint), tint)
-        XCTAssertTrue(ProjectsBrief.text.contains("a calendar"))
+        XCTAssertTrue(ProjectsBrief.text.contains("Colour means the project and nothing else"))
         XCTAssertFalse(ProjectsBrief.text.contains("--caution"))
     }
 
