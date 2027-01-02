@@ -121,6 +121,9 @@ struct Project: Codable, Hashable, Identifiable {
     /// The one next thing to do, as an imperative.
     var next: String?
     var items: [ProjectItem]
+    /// The colour the board's picture draws it in, `#rrggbb`, so the list
+    /// under the picture wears the same one; nil is its folder's.
+    var color: String? = nil
 
     var id: String { name }
 }
@@ -171,7 +174,8 @@ struct ProjectsBoard: Codable, Equatable {
             progress: Loose.fraction(o["progress"]),
             summary: Loose.text(o["summary"]) ?? "",
             next: Loose.text(o["next"]),
-            items: Loose.objects(o["items"]).compactMap(Self.item).prefix(maxItems).map { $0 }
+            items: Loose.objects(o["items"]).compactMap(Self.item).prefix(maxItems).map { $0 },
+            color: Loose.hex(o["color"])
         )
     }
 
@@ -195,6 +199,12 @@ private enum Loose {
         case .string, .number, .bool: return v?.string?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
         default: return nil
         }
+    }
+
+    /// A colour written `#rrggbb`, in small letters; anything else is none.
+    static func hex(_ v: JSONValue?) -> String? {
+        guard let t = text(v)?.lowercased(), t.range(of: "^#[0-9a-f]{6}$", options: .regularExpression) != nil else { return nil }
+        return t
     }
 
     /// The objects in an array; anything else in it, or no array, is skipped.
@@ -270,10 +280,10 @@ enum ProjectsBrief {
     Reply with one short sentence, then exactly two fenced blocks:
 
     1. ```marble-projects — JSON, nothing else in the block:
-    {"headline": "<one sentence: where things stand>", "projects": [{"name": "<short>", "folder": "<drive folder path, or null>", "state": "needs-you | moving | waiting | stalled | done", "progress": <0 to 1, or null>, "summary": "<one or two sentences>", "next": "<the one next thing to do, as an imperative>", "items": [{"title": "<short>", "detail": "<one or two sentences>", "status": "waiting | todo | doing | done", "due": "<YYYY-MM-DD, or null>", "link": "doc:<document path> | chat:<conversation id> | null"}]}]}
-    At most 8 projects, the most pressing first; at most 10 items each. "waiting" means it waits on me; "doing" means it is under way, by an agent or by me. Use a conversation's id from list_agents in chat: links.
+    {"headline": "<one sentence: where things stand>", "projects": [{"name": "<short>", "folder": "<drive folder path, or null>", "color": "<#rrggbb>", "state": "needs-you | moving | waiting | stalled | done", "progress": <0 to 1, or null>, "summary": "<one or two sentences>", "next": "<the one next thing to do, as an imperative>", "items": [{"title": "<short>", "detail": "<one or two sentences>", "status": "waiting | todo | doing | done", "due": "<YYYY-MM-DD, or null>", "link": "doc:<document path> | chat:<conversation id> | null"}]}]}
+    At most 8 projects, the most pressing first; at most 10 items each. "waiting" means it waits on me; "doing" means it is under way, by an agent or by me. Use a conversation's id from list_agents in chat: links. "color" is the project's own: its folder's data-tint in the #folder-tints list of the Drive page (drive), the longest matching data-path. With none, or one another project here already wears, choose a hue that is easy to tell from the rest, never yellow. Keep it from board to board.
 
-    2. ```marble-visual — one picture of the whole board for a phone about 360 px wide: progress, and what needs me, at a glance. Choose the form that fits this week's work (a timeline of when each project next needs me, a map, a stack, rings, a river, a calendar strip…), never a table, and vary it from your earlier pictures unless that form still fits best. Colour-code each project by its state, with an inline SVG icon so it never rests on colour alone: needs me var(--caution) and an exclamation mark, moving var(--accent) and an arrow, waiting on others var(--muted) and an hourglass, stalled var(--danger) and a pause, done a tick. Show each project's items as counts with icons of their own (waits on me: exclamation; to do: open ring in var(--ink); under way: half ring; done: tick), so what is left to do stands out, and add a one-line legend in words. Every project in it is a <button data-answer="project:<exact name>">, and the app opens that project when it is pressed. Use the card's tokens (var(--ink), var(--muted), var(--faint), var(--paper-2), var(--paper-3), var(--line), var(--accent), var(--accent-soft), var(--danger), var(--caution)); no images, fonts or links from outside. Keep it under 6 KB.
+    2. ```marble-visual — one picture of the whole board for a phone about 360 px wide, the same form every time: a calendar. Three weeks from today, seven days to a row, today outlined; each project is a number on the days something in it is due. Under it, two to a row, a card per project: its number, name, next step in a few words, and its items as counts. Colour means the project and nothing else: the number is white on the project's color, darkened until it reads, in the calendar and on the card, and the card is a light wash of it. State is an inline SVG icon in var(--ink) or var(--muted), never a colour: needs me an exclamation mark, moving an arrow, waiting on others an hourglass, stalled a pause, done a tick; items: waits on me exclamation, to do open ring, under way half ring, done tick. End with a one-line legend in words. Every card is a <button data-answer="project:<exact name>">, and the app opens that project when it is pressed. Otherwise use the card's tokens (var(--ink), var(--muted), var(--faint), var(--paper), var(--paper-2), var(--line)); no images, fonts or links from outside. Keep it under 6 KB.
 
     Change no documents while you do this.
     """

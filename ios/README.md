@@ -346,13 +346,14 @@ The message says only "Compile my projects."; the instructions ride in the
 turn's brief (`ProjectsBrief`, which the agent reads and the chat never
 shows). They ask the agent to look over its agents, the last two weeks'
 pages and any to-do lists, and to answer with a ` ```marble-projects ` block
-(JSON: a headline, and per project its folder, state, progress, next step and
+(JSON: a headline, and per project its folder, color, state, progress, next step and
 items, each linking `doc:<path>` or `chat:<id>`) and a ` ```marble-visual `
-picture of the whole board, in the form that fits the week and never a table,
-in which each project is a `data-answer="project:<name>"` button. The picture
-colour-codes each project by its state and gives each state an icon (needs
-you, moving, waiting, stalled, done), shows each project's items as counts
-with icons of their own, and says what the icons mean in words.
+picture of the whole board: a calendar of the next three weeks with each
+project as a number on the days it has something due, and under it a card per
+project, each a `data-answer="project:<name>"` button. Colour says which
+project and nothing else (its Drive folder's, or the `color` the board gives
+it), and the list under the picture wears the same one; how a project stands
+is an icon and a word.
 
 The board is kept on the phone per drive (`ProjectsCompiler`), so the tab
 opens on it at once; it is compiled again when the tab appears and the board

@@ -147,9 +147,8 @@ struct ProjectList: View {
     }
 }
 
-/// A project in one line: where it stands as an icon in its colour, its
-/// name and that state in words, the next thing to do, and how far along it
-/// is in its folder's colour.
+/// A project in one line, in its own colour: where it stands as an icon, its
+/// name and that state in words, the next thing to do, and how far along it is.
 struct ProjectRow: View {
     let project: Project
 
@@ -171,7 +170,7 @@ struct ProjectRow: View {
                     Spacer(minLength: Space.s)
                     Text(project.state.label)
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(stateColor)
+                        .foregroundStyle(project.state == .needsYou ? Palette.ink : Palette.muted)
                 }
                 if let next = project.next {
                     Text(next)
@@ -219,15 +218,17 @@ struct ProgressRing: View {
 enum ProjectLook {
     @MainActor
     static func tint(_ project: Project) -> Color {
-        project.folder.map { DriveColors.folder($0) } ?? Palette.accentInk
+        if let hex = project.color, let own = DriveColors.tint(hex) { return own }
+        return project.folder.map { DriveColors.folder($0) } ?? Palette.accentInk
     }
 
+    /// Colour says which project, and the icon and the word say how it
+    /// stands. What needs you has no colour of its own: when most of the
+    /// board does, one colour for it makes nothing stand out.
     static func color(_ state: ProjectState, tint: Color) -> Color {
         switch state {
-        case .needsYou: return Palette.caution
-        case .moving: return tint
-        case .waiting: return Palette.muted
-        case .stalled: return Palette.danger
+        case .needsYou, .moving: return tint
+        case .waiting, .stalled: return Palette.muted
         case .done: return Palette.faint
         }
     }
@@ -254,9 +255,8 @@ enum ProjectLook {
 
     static func color(_ status: ItemStatus, tint: Color) -> Color {
         switch status {
-        case .waiting: return Palette.caution
+        case .waiting, .doing: return tint
         case .todo: return Palette.muted
-        case .doing: return tint
         case .done: return Palette.faint
         }
     }
