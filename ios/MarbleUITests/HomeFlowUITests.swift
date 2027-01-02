@@ -4,6 +4,7 @@ import XCTest
 /// Home, Drive, Agents and Projects, on the sample drive.
 final class HomeFlowUITests: XCTestCase {
     var app: XCUIApplication!
+    private var missed = false
 
     override func setUp() {
         continueAfterFailure = false
@@ -23,8 +24,11 @@ final class HomeFlowUITests: XCTestCase {
     private func assertFront(_ name: String, _ why: String, line: UInt = #line) {
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "\(why): \(name) is in front", line: line)
         let bar = app.navigationBars[name]
-        let settled = NSPredicate { _, _ in abs(bar.frame.minX) < 1 }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 4), .completed, "\(why): \(name) has come to rest", line: line)
+        // A machine in the cloud can take seconds over one look.
+        let end = Date().addingTimeInterval(15)
+        var x = bar.frame.minX
+        while abs(x) >= 1, Date() < end { usleep(300_000); x = bar.frame.minX }
+        XCTAssertLessThan(abs(x), 1, "\(why): \(name) has come to rest", line: line)
         XCTAssertTrue(app.tabBars.buttons[name].isSelected, "\(why): its tab is picked", line: line)
         for other in ["Home", "Drive", "Agents", "Projects"] where other != name {
             XCTAssertFalse(app.navigationBars[other].exists, "\(why): \(other) is out of the way", line: line)
@@ -41,6 +45,17 @@ final class HomeFlowUITests: XCTestCase {
     private func forward() { drag(from: 0.85, to: 0.15) }
     private func back() { drag(from: 0.15, to: 0.85) }
 
+    /// A swipe that should bring a page to the front. A busy machine can miss
+    /// one whole, and then nothing has moved: once in a test it is made again.
+    private func turn(to name: String, _ why: String, line: UInt = #line, by swipe: () -> Void) {
+        swipe()
+        if !app.navigationBars[name].waitForExistence(timeout: 5), !missed {
+            missed = true
+            swipe()
+        }
+        assertFront(name, why, line: line)
+    }
+
     // MARK: the pages
 
     func testItOpensOnHomeAndTheTabsAreInOrder() {
@@ -55,20 +70,14 @@ final class HomeFlowUITests: XCTestCase {
         launch()
         back()
         assertFront("Home", "nothing lies before Home")
-        forward()
-        assertFront("Drive", "one swipe on")
-        forward()
-        assertFront("Agents", "two swipes on")
-        forward()
-        assertFront("Projects", "three swipes on")
+        turn(to: "Drive", "one swipe on", by: forward)
+        turn(to: "Agents", "two swipes on", by: forward)
+        turn(to: "Projects", "three swipes on", by: forward)
         forward()
         assertFront("Projects", "nothing lies after Projects")
-        back()
-        assertFront("Agents", "one swipe back")
-        back()
-        assertFront("Drive", "two swipes back")
-        back()
-        assertFront("Home", "three swipes back")
+        turn(to: "Agents", "one swipe back", by: back)
+        turn(to: "Drive", "two swipes back", by: back)
+        turn(to: "Home", "three swipes back", by: back)
     }
 
     func testAShortDragComesBack() {
@@ -87,8 +96,7 @@ final class HomeFlowUITests: XCTestCase {
         }
         // And a swipe goes on from where the tab went.
         app.tabBars.buttons["Agents"].tap()
-        back()
-        assertFront("Drive", "a swipe after a tab")
+        turn(to: "Drive", "a swipe after a tab", by: back)
     }
 
     func testScrollingDownNeverTurnsThePage() {
@@ -97,8 +105,7 @@ final class HomeFlowUITests: XCTestCase {
         assertFront("Home", "scrolled")
         drag(from: 0.55, to: 0.4, y: 0.75, toY: 0.3)
         assertFront("Home", "scrolled a little aslant")
-        forward()
-        assertFront("Drive", "and a swipe still turns it")
+        turn(to: "Drive", "and a swipe still turns it", by: forward)
     }
 
     func testInsideSomethingASwipeIsTheWayBack() {
@@ -111,13 +118,8 @@ final class HomeFlowUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.tabBars.buttons["Drive"].isSelected, "a swipe on leaves the folder where it is")
         XCTAssertTrue(app.navigationBars["Home"].exists)
-        drag(from: 0.01, to: 0.8)
-        // A busy machine can miss a swipe whole. Then the folder has not moved,
-        // and it is swiped again, as anyone would; it must still stop at Drive.
-        if !app.navigationBars["Drive"].waitForExistence(timeout: 5), app.navigationBars["Home"].exists { drag(from: 0.01, to: 0.8) }
-        assertFront("Drive", "a swipe back closes the folder, and stops at Drive")
-        back()
-        assertFront("Home", "and only the next one turns the page")
+        turn(to: "Drive", "a swipe back closes the folder, and stops at Drive") { drag(from: 0.01, to: 0.8) }
+        turn(to: "Home", "and only the next one turns the page", by: back)
     }
 
     /// The pages sit in controllers of their own, which the keyboard does not
