@@ -2202,6 +2202,20 @@
     return false;
   };
 
+  /** The label a stylesheet writes into an empty box (a move's type, from its
+   * attribute): words to whoever reads the page, and in no element's text. */
+  const labelDrawn = (el) => {
+    if (el.childElementCount || el.textContent.trim()) return '';
+    for (const q of ['::before', '::after']) {
+      const ps = getComputedStyle(el, q);
+      const from = /^attr\(([\w-]+)\)/.exec(ps.content);
+      const t = (from ? el.getAttribute(from[1]) ?? '' : /^"(.*)"$/.exec(ps.content)?.[1] ?? '').trim();
+      if (!/\p{L}{2,}/u.test(t) || t.length > 24 || /icon|symbol/i.test(ps.fontFamily)) continue;
+      return ps.textTransform === 'uppercase' ? t.toUpperCase() : ps.textTransform === 'capitalize' ? t[0].toUpperCase() + t.slice(1) : t;
+    }
+    return '';
+  };
+
   // The parts of a card a row shows: its title, a line under it, small facts,
   // a picture, and a tick if it has one. The whole card is kept as well, for
   // the screen the row opens.
@@ -2256,6 +2270,8 @@
           if (ph) blanks.push({ key: keyOf(child), ph });
           continue;
         }
+        const label = chips.length < 3 && !writable(child) ? labelDrawn(child) : '';
+        if (label) { chips.push(label); continue; }
         // A switch in the card that isn't its tick is a button, not its name.
         if (check && child.hasAttribute('data-marble-toggle') && interactive(child)) continue;
         if (textLeaf(child) && plain(child)) {
@@ -2349,6 +2365,9 @@
     if (count !== 1 || words.length > 3) return null;
     const reading = words.find((w) => /\d/.test(w) && w.length <= 16);
     const name = words.find((w) => w !== reading);
+    // A row to press, or one that says more than a name and a figure, is a
+    // row: as a bar it would lose the press and the rest of its words.
+    if (interactive(item) || words.filter((w) => w !== reading && w !== name).join('').length > 12) return null;
     return { ...found, key: keyOf(item), t: found.t || name || '', val: found.val || reading || undefined };
   };
 
@@ -2792,6 +2811,10 @@
     if (!lines.length || lines.length < seenKids(el).length * 0.6) return false;
     return lines.every((line) => {
       const box = line.getBoundingClientRect();
+      // The steps go across. Rows under one another with a short figure in
+      // each are a list, however high in its row each figure stands.
+      const tops = [...line.children].map((c) => c.getBoundingClientRect().top);
+      if (Math.max(...tops) - Math.min(...tops) > 12) return false;
       const heights = new Set();
       let small = 0; let all = 0;
       for (const step of line.children) for (const c of step.children) {
@@ -3177,7 +3200,8 @@
       const plane = planeOf(el, cs);
       if (plane) return plane;
     }
-    if (children.length >= 12 || (children.length >= 2 && children.every((c) => c.childElementCount >= 5 && signature(c) === signature(children[0])))) {
+    // Rows that are each one button are a list to press, not rows of cells.
+    if (children.length >= 12 || (children.length >= 2 && !children.every((c) => interactive(c)) && children.every((c) => c.childElementCount >= 5 && signature(c) === signature(children[0])))) {
       const pool = children.length >= 12 ? children : children.flatMap((c) => [...c.children].filter((k) => !SKIP.has(k.tagName) && shown(k, getComputedStyle(k))));
       const m = matrixOf(el, pool);
       if (m && saysEnough(el, m)) return m;

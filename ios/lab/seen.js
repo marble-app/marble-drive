@@ -28,10 +28,22 @@
   };
   const seen = () => {
     const words = [];
-    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     const range = document.createRange();
     while (tw.nextNode() && words.length < 6000) {
       const node = tw.currentNode;
+      if (node.nodeType === 1) {
+        // A label the stylesheet writes into an empty box is read like any other.
+        if (node.childNodes.length || /^(INPUT|TEXTAREA|IMG|BR|HR)$/.test(node.tagName) || node.isContentEditable || node.hasAttribute('data-ph') || node.hasAttribute('data-placeholder')) continue;
+        const ps = getComputedStyle(node, '::before');
+        const from = /^attr\(([\w-]+)\)/.exec(ps.content);
+        const label = (from ? node.getAttribute(from[1]) ?? '' : /^"(.*)"$/.exec(ps.content)?.[1] ?? '').trim();
+        if (!/\p{L}{3,}/u.test(label) || label.length > 24 || !visible(node)) continue;
+        const b = node.getBoundingClientRect();
+        if (!b.width || clipped(b, node)) continue;
+        words.push({ t: label, x: Math.round(b.left + scrollX), y: Math.round(b.top + scrollY), w: Math.round(b.width), h: Math.round(b.height), s: parseFloat(ps.fontSize), b: Number(ps.fontWeight) >= 600 });
+        continue;
+      }
       const t = node.data.replace(/\s+/g, ' ').trim();
       const el = node.parentElement;
       if (!t || !el || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|OPTION|TITLE)$/.test(el.tagName) || el.closest('svg, canvas') || !visible(el)) continue;
