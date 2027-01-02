@@ -71,5 +71,11 @@ export const readTree = (page) => page.evaluate(() => {
     tree = window.__marbleNative.read();
     ms = Math.min(ms, Math.round(performance.now() - t0));
   }
-  return { tree, ms };
+  // What a deck's cards are judged against is asked for a group at a time.
+  const asks = [];
+  const against = document.querySelector('[data-marble-deck-context]')?.getAttribute('data-marble-deck-context');
+  const says = (key) => { const el = against && document.querySelector(`[data-marble-id="${CSS.escape(key.replace(/^m:/, ''))}"]`)?.querySelector(against); return el ? [...el.querySelectorAll('li, h1, h2, h3, h4, h5, h6, p')].filter((e) => !e.querySelector('li, p')).map((e) => [...e.childNodes].map((c) => c.textContent).join(' ')) : []; };
+  const look = (ns) => { for (const n of ns ?? []) { if (n.k === 'deck') n.has = [...document.querySelectorAll('[data-marble-deck-cards]')].flatMap((d) => [...document.querySelectorAll(d.getAttribute('data-marble-deck-cards'))].flatMap((c) => [...c.querySelectorAll(d.getAttribute('data-marble-deck-choices') || 'button')])).map((b) => `m:${b.getAttribute('data-marble-id')}`); if (n.k === 'deck') for (const g of (n.groups ?? []).slice(0, 80)) asks.push(Promise.resolve(window.__marbleNative.act(g.key, 'deck-context')).then((v) => { g.ctx = JSON.parse(v || '[]'); g.says = says(g.key); }).catch(() => {})); look(n.c); } };
+  look(tree?.nodes);
+  return Promise.all(asks).then(() => ({ tree, ms }));
 });

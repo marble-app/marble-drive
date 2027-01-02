@@ -220,12 +220,27 @@ struct CardsBlock: View {
 
     private var items: [PageItem] { node.items ?? [] }
 
+    /// Two across; a word or a number apiece (a character with its sound, a
+    /// key) sits as many across as fit.
+    private var columns: [GridItem] {
+        let tiny = items.count >= 3 && items.allSatisfy { ($0.title ?? "").count <= 5 && ($0.sub ?? "").count <= 7 && $0.img == nil && $0.check == nil && ($0.chips ?? []).isEmpty && ($0.meta ?? []).isEmpty }
+        return tiny ? [GridItem(.adaptive(minimum: 64), spacing: 8)] : [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    }
+    /// Room for what the fullest of them says, so they stand level and no
+    /// tile is mostly empty.
+    private var least: CGFloat {
+        let facts = items.contains { $0.value != nil || !($0.chips ?? []).isEmpty || !($0.meta ?? []).isEmpty }
+        let under = items.map { ($0.sub ?? "").count }.max() ?? 0
+        let name = items.map { ($0.title ?? "").count }.max() ?? 0
+        return 24 + (name > 18 ? 38 : 20) + (under == 0 ? 0 : under > 44 ? 54 : under > 22 ? 38 : 22) + (facts ? 20 : 0)
+    }
+
     var body: some View {
         Group {
             switch node.layout ?? "list" {
             case "grid":
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], alignment: .leading, spacing: 12) {
-                    ForEach(items) { item in CardTile(item: item, engine: engine, openInPage: openInPage) }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                    ForEach(items) { item in CardTile(item: item, engine: engine, openInPage: openInPage, minHeight: least) }
                 }
             case "carousel", "row":
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -278,8 +293,8 @@ struct CardRow: View {
             } else if let img = item.img {
                 RemoteImage(src: img.src, key: img.key)
                     .environment(\.pageEngine, engine)
-                    .frame(width: 44, height: 44)
-                    .clipShape(.rect(cornerRadius: 8, style: .continuous))
+                    .frame(width: img.w ?? 44, height: img.w ?? 44)
+                    .clipShape(.rect(cornerRadius: img.w == nil ? 8 : 0, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -291,12 +306,13 @@ struct CardRow: View {
                     if let edit = item.titleEdit, !opens, item.press != true {
                         InlineField(edit: edit, words: item.titleRaw ?? (item.title ?? "").marblePlain, placeholder: item.titlePh ?? "Name", engine: engine)
                             .font(.doc(.body, weight: .medium))
-                            .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
+                            .foregroundStyle(item.check?.on == true || item.struck == true ? theme.muted : theme.ink)
+                            .strikethrough(item.struck == true, color: theme.muted)
                     } else {
                         Text((item.title ?? "").marbleAttributed)
                             .font(.doc(.body, weight: .medium))
-                            .foregroundStyle(item.check?.on == true ? theme.muted : theme.ink)
-                            .strikethrough(item.check?.on == true, color: theme.muted)
+                            .foregroundStyle(item.check?.on == true || item.struck == true ? theme.muted : theme.ink)
+                            .strikethrough(item.check?.on == true || item.struck == true, color: theme.muted)
                             .lineLimit(2)
                     }
                 }
@@ -370,10 +386,14 @@ struct CardTile: View {
 
     var body: some View {
         let tile = VStack(alignment: .leading, spacing: 6) {
-            if let img = item.img {
+            if let img = item.img, let small = img.w {
                 RemoteImage(src: img.src, key: img.key)
                     .environment(\.pageEngine, engine)
-                    .aspectRatio(max(0.6, min(img.ar ?? 1.5, 2)), contentMode: .fill)
+                    .frame(width: small, height: small / max(0.5, min(img.ar ?? 1, 2)))
+            } else if let img = item.img {
+                RemoteImage(src: img.src, key: img.key)
+                    .environment(\.pageEngine, engine)
+                    .aspectRatio(max(0.6, min(img.ar ?? 1.5, 2)), contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .clipShape(.rect(cornerRadius: 10, style: .continuous))
             }
@@ -384,7 +404,8 @@ struct CardTile: View {
                 }
                 Text((item.title ?? "").marbleAttributed)
                     .font(.doc(.subheadline, weight: .semibold))
-                    .foregroundStyle(theme.ink)
+                    .foregroundStyle(item.struck == true ? theme.muted : theme.ink)
+                    .strikethrough(item.struck == true, color: theme.muted)
                     .lineLimit(2)
             }
             if let sub = item.sub, !sub.isEmpty {
@@ -617,7 +638,7 @@ struct FlowLayout: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
             let size = Self.size(view, in: width)
-            if x > 0, x + size.width > width { x = 0; y += line + spacing; line = 0 }
+            if x > 0, x + size.width > width + 0.5 { x = 0; y += line + spacing; line = 0 }
             x += size.width + spacing
             line = max(line, size.height)
             widest = max(widest, x - spacing)
@@ -629,7 +650,7 @@ struct FlowLayout: Layout {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for view in subviews {
             let size = Self.size(view, in: bounds.width)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += line + spacing; line = 0 }
+            if x > bounds.minX, x + size.width > bounds.maxX + 0.5 { x = bounds.minX; y += line + spacing; line = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
             line = max(line, size.height)
@@ -877,6 +898,7 @@ struct DateField: View {
                     engine.type(node.key, Self.format(now, kind))
                 }
                 .font(.subheadline.weight(.medium))
+                .fixedSize()
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
@@ -1010,17 +1032,37 @@ struct RemoteImage: View {
     @Environment(\.pageEngine) private var engine
     @State private var taken: UIImage?
 
+    /// It fills the box it is given, and is never wider than that box: a
+    /// picture of another shape than expected would push the page off screen.
     var body: some View {
-        AsyncImage(url: URL(string: src), transaction: Transaction(animation: Motion.colour)) { phase in
-            switch phase {
-            case .success(let image): image.resizable().scaledToFill()
-            case .failure:
-                if let taken {
-                    Image(uiImage: taken).resizable().scaledToFill()
-                } else {
-                    blank.task(id: src) { if let key, let engine { taken = await engine.shot(of: key) } }
+        Color.clear.overlay { picture }.clipped()
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if src.isEmpty {
+            // A drawing in the page has no file. It is taken again when the
+            // page changes, and the last one stands until then.
+            Group {
+                if let taken { Image(uiImage: taken).resizable().scaledToFit() } else { Color.clear }
+            }
+            .task(id: engine?.revision ?? 0) {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled, let key, let engine, let image = await engine.shot(of: key) else { return }
+                taken = image
+            }
+        } else {
+            AsyncImage(url: URL(string: src), transaction: Transaction(animation: Motion.colour)) { phase in
+                switch phase {
+                case .success(let image): image.resizable().scaledToFill()
+                case .failure:
+                    if let taken {
+                        Image(uiImage: taken).resizable().scaledToFill()
+                    } else {
+                        blank.task(id: src) { if let key, let engine { taken = await engine.shot(of: key) } }
+                    }
+                default: blank
                 }
-            default: blank
             }
         }
     }
@@ -1093,6 +1135,7 @@ struct IslandBlock: View {
                 .contextMenu {
                     Button("Show in the page", systemImage: "safari") { openInPage(node.key) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             closed
         }
@@ -1109,7 +1152,8 @@ struct IslandBlock: View {
                     .aspectRatio(Swift.max(0.12, (node.iw ?? 4) / Swift.max(node.ih ?? 3, 1)), contentMode: .fit)
             }
         }
-        .frame(maxWidth: .infinity)
+        // A small one (a key's five dots) keeps the size the page gave it.
+        .frame(maxWidth: (node.iw ?? 400) < 220 ? node.iw : .infinity)
         // Only enough to soften it: a grid's last square reaches the corner.
         .clipShape(.marble(4))
     }

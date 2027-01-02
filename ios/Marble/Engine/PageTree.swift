@@ -101,6 +101,8 @@ final class PageNode: Decodable, Identifiable {
     let small: Bool?
     let muted: Bool?
     let italic: Bool?
+    /// The page draws a line through it.
+    let struck: Bool?
     let quote: Bool?
     let mono: Bool?
     let serif: Bool?
@@ -488,6 +490,7 @@ struct PageItem: Decodable, Identifiable {
     let chips: [String]?
     let img: PageImage?
     let check: PageNode?
+    let struck: Bool?
     let titleEdit: String?
     let titleRaw: String?
     let titlePh: String?
@@ -580,6 +583,8 @@ struct PageImage: Decodable {
     let key: String?
     let src: String
     let ar: Double?
+    /// How wide the page draws it, when it is small: an icon, not a picture.
+    let w: Double?
 }
 
 struct PageOption: Decodable, Identifiable {

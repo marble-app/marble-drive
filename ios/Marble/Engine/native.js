@@ -41,11 +41,37 @@
   const keys = new WeakMap();
   const byKey = new Map();
   let seq = 0;
+  // A part a script draws again has new elements each time. One that stands
+  // where a gone one stood and says the same is the same part to the app, so
+  // the page is not faded in again under a person's eyes.
+  const places = new Map();
+  const placeOf = (el) => {
+    const path = [];
+    let n = el;
+    for (; n.parentElement && n !== document.body && !n.hasAttribute('data-marble-id'); n = n.parentElement) {
+      let at = 0;
+      for (let b = n.previousElementSibling; b; b = b.previousElementSibling) if ((at += 1) > 120) return null;
+      path.push(at);
+      if (path.length > 12) return null;
+    }
+    const words = el.textContent ?? '';
+    return words.length > 2000 ? null : `${n.getAttribute('data-marble-id') ?? ''}/${path.join('.')}/${el.tagName}.${el.getAttribute('class') ?? ''}/${words.replace(/\s+/g, ' ')}`;
+  };
+  const againOf = (el) => {
+    if (!el.isConnected || el.nodeType !== 1) return null;
+    const place = placeOf(el);
+    if (!place) return null;
+    const was = places.get(place);
+    if (was && !byKey.get(was)?.deref()?.isConnected) return was;
+    places.set(place, `n${seq + 1}`);
+    if (places.size > 8000) places.clear();
+    return null;
+  };
   const keyOf = (el) => {
     let key = keys.get(el);
     const id = el.getAttribute?.('data-marble-id');
     if (key && (!id || key === `m:${id}`)) return key;
-    key = id ? `m:${id}` : `n${(seq += 1)}`;
+    key = id ? `m:${id}` : againOf(el) ?? `n${(seq += 1)}`;
     keys.set(el, key);
     byKey.set(key, new WeakRef(el));
     return key;
@@ -60,7 +86,7 @@
   // ------------------------------------------------------------------ reading styles
 
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'HEAD', 'META', 'LINK', 'TITLE', 'BASE', 'PARAM', 'SOURCE', 'TRACK', 'MAP', 'AREA', 'DATALIST', 'OPTION', 'OPTGROUP']);
-  const INLINE = new Set(['A', 'ABBR', 'B', 'BDI', 'BDO', 'BR', 'CITE', 'CODE', 'DATA', 'DFN', 'EM', 'I', 'KBD', 'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'VAR', 'WBR', 'DEL', 'INS', 'FONT', 'LABEL']);
+  const INLINE = new Set(['A', 'ABBR', 'B', 'BDI', 'BDO', 'BR', 'CITE', 'CODE', 'DATA', 'DFN', 'EM', 'I', 'KBD', 'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'VAR', 'WBR', 'DEL', 'INS', 'FONT', 'LABEL', 'OUTPUT']);
   const MEDIA = new Set(['CANVAS', 'VIDEO', 'IFRAME', 'OBJECT', 'EMBED', 'svg', 'SVG', 'AUDIO']);
 
   let base = 16;
@@ -84,6 +110,9 @@
     // person on a phone needs.
     // So is the box that ticks a line, where the drive draws it.
     if (el.classList.contains('marble-add') || el.classList.contains('marble-check')) return false;
+    // A layer has a box of its own. A wrapper without one only groups what the
+    // page's script drew in place (an icon redrawn as its settings change).
+    if (getComputedStyle(el).display === 'contents') return false;
     for (const name of el.classList) if (name.startsWith('marble-') && name !== 'marble-on') return true;
     return false;
   };
@@ -229,11 +258,15 @@
     return true;
   };
 
+  /** Words with a margin after them: a gap on the page, a space here. */
+  const standsOff = (n) => n?.nodeType === 1 && parseFloat(getComputedStyle(n).marginRight) >= 3;
+
   /** The text of a leaf as Markdown the app reads with AttributedString. */
   const runs = (el, cs = getComputedStyle(el)) => {
     let out = '';
     for (const child of el.childNodes) {
       if (child.nodeType === 3) {
+        if (out && !/\s$/.test(out) && /^\S/.test(child.data) && standsOff(child.previousSibling)) out += ' ';
         out += md(collapse(child.data, cs));
         continue;
       }
@@ -259,6 +292,7 @@
       if (out && !/\s$/.test(out) && !lead) {
         if (!/^(inline|contents|ruby)/.test(ccs.display)) out += /(flex|grid)/.test(cs.display) ? ' ' : '\n';
         else if (ccs.display !== 'contents' && parseFloat(ccs.marginLeft) + (ccs.display === 'inline' ? 0 : parseFloat(ccs.paddingLeft)) >= 3) out += ' ';
+        else if (standsOff(child.previousSibling)) out += ' ';
       }
       if (tag === 'CODE' || tag === 'KBD' || tag === 'SAMP') core = `\`${core.replace(/\\([\\`*_[\]<>#~|])/g, '$1').replace(/`/g, "'")}\``;
       else {
@@ -280,15 +314,32 @@
   const LAID = '.marble-grip, .marble-handle, .marble-remove, .marble-alts, [data-marble-native-skip]';
   const wordsBut = (el) => {
     let out = '';
-    const apart = /(flex|grid)/.test(getComputedStyle(el).display);
+    const own = getComputedStyle(el);
+    const apart = /(flex|grid)/.test(own.display);
     for (const c of el.childNodes) {
       if (c.nodeType === 3) { out += c.data; continue; }
       if (c.nodeType !== 1 || SKIP.has(c.tagName) || c.matches(LAID)) continue;
+      if (c.tagName === 'BR') { out += ' '; continue; }
       const cs = getComputedStyle(c);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const inner = wordsBut(c);
       // Boxes in a row stand apart by the gap between them, not by a space.
-      out += !apart && (cs.display === 'inline' || cs.display === 'contents') ? inner : ` ${inner} `;
+      if (apart || !(cs.display === 'inline' || cs.display === 'contents')) out += ` ${inner} `;
+      else out += `${parseFloat(cs.marginLeft) >= 3 ? ' ' : ''}${inner}${parseFloat(cs.marginRight) >= 3 ? ' ' : ''}`;
+    }
+    return out;
+  };
+  /** The letters either side of each place where one element's words meet the
+   * next with no space between. */
+  const joints = (el) => {
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let out = '';
+    let last = '';
+    while (tw.nextNode()) {
+      const d = tw.currentNode.data;
+      if (!d) continue;
+      if (last && /\S/.test(last) && /^\S/.test(d)) out += `${last}${d[0]}\n`;
+      last = d.at(-1);
     }
     return out;
   };
@@ -303,7 +354,10 @@
     let t = el.textContent ?? '';
     if (t.trim()) {
       const shownWords = el.innerText;
-      t = el.querySelector?.(LAID) || shownWords === '' ? wordsBut(el) : shownWords ?? t;
+      // A count set off by a margin ("Everything  33 h") runs into the word
+      // before it in innerText, so words that touch are read box by box.
+      const touch = t.length < 240 && el.childElementCount && /[\p{L}\p{N}.)%][\p{L}\p{N}(]/u.test(joints(el));
+      t = el.querySelector?.(LAID) || shownWords === '' || touch ? wordsBut(el) : shownWords ?? t;
     }
     t = t.replace(/\s+/g, ' ').trim();
     said_?.set(el, t);
@@ -1267,6 +1321,7 @@
       }
       for (const c of n.children) {
         if (c === trackEl || SKIP.has(c.tagName) || hostChrome(c)) continue;
+        if (/^[⠿⋮☰≡=\s]+$/.test(c.textContent) && !c.querySelector('svg, img')) continue; // a grip to drag the row by
         if (c.contains(trackEl)) { visit(c, hidden); continue; }
         const cs = getComputedStyle(c);
         const gone = hidden || cs.display === 'none' || cs.visibility === 'hidden';
@@ -1462,6 +1517,9 @@
           return;
         }
         if (!out.trackEl) out.trackEl = t.el;
+        // A row of nothing but numbers (the days under the months) is the
+        // scale said again, not something placed on it.
+        if (words.rest.length >= 8 && words.rest.every((w) => /^[\d\s]{1,5}$/.test(w))) { scale ??= scaleOf(raw, size, axis); return; }
         const crossSize = crossOf(t.kind === 'grid' ? rr : t.el.getBoundingClientRect());
         const marks = raw.map((m) => markOf(m, size, axis, crossSize)).filter((m) => m.b >= -0.01 && m.a <= 1.01);
         for (const m of marks) {
@@ -2039,6 +2097,7 @@
     if (!node.h && size < 0.92) node.small = true;
     if (muted(cs)) node.muted = true;
     if (cs.fontStyle === 'italic') node.italic = true;
+    if (struckOf(el)) node.struck = true;
     if (tag === 'BLOCKQUOTE' || el.closest('blockquote')) node.quote = true;
     if (tag === 'PRE' || serifOf(cs) === 'mono') node.mono = true;
     else if (serifOf(cs) === 'serif') node.serif = true;
@@ -2054,10 +2113,46 @@
   };
 
   /** Everything under el, as the app's nodes. Layout-only wrappers dissolve. */
+  /** The heading of a chart kept in a box of its own above it, so it can stay
+   * in sight: its months and its days, by where they stand over the tracks. */
+  const axisOver = (box, lanes) => {
+    const chart = figures.get(lanes.key) ?? elementOf(lanes.key);
+    if (!box || !chart || box.querySelector('button, a, input')) return null;
+    // Where the tracks are, from the longest thing placed on them.
+    const long = lanes.lanes.flatMap((l) => l.marks ?? []).filter((m) => m.b > m.a && m.key).sort((p, q) => (q.b - q.a) - (p.b - p.a))[0];
+    const laid = long && (figures.get(long.key) ?? elementOf(long.key))?.getBoundingClientRect();
+    if (!laid?.width) return null;
+    const wide = laid.width / (long.b - long.a);
+    const t = { left: laid.left - long.a * wide, width: wide };
+    const b = box.getBoundingClientRect();
+    const c = chart.getBoundingClientRect();
+    if (b.height > 110 || b.height < 8 || Math.abs(b.left - c.left) > 6 || Math.abs(b.width - c.width) > 6 || t.width < 60) return null;
+    const rows = new Map();
+    for (const e of box.querySelectorAll('*')) {
+      if (e.childElementCount || !e.textContent.trim() || e.textContent.trim().length > 14) continue;
+      const q = e.getBoundingClientRect();
+      const a = (q.left - t.left) / t.width;
+      if (a < -0.002 || a > 1 || !q.width) continue;
+      const y = Math.round(q.top / 6);
+      rows.set(y, [...(rows.get(y) ?? []), { a: r4(Math.max(0, a)), b: r4(Math.min(1, a + q.width / t.width)), t: e.textContent.trim() }]);
+    }
+    const named = [...rows.entries()].sort((p, q) => p[0] - q[0]).map(([, v]) => v).filter((v) => v.length >= 3).slice(0, 2);
+    return named.length ? named.flatMap((v, lv) => v.slice(0, 120).map((k) => ({ ...k, lv }))) : null;
+  };
+
   const kids = (el) => {
     const out = [];
+    let over = null;
     for (const child of el.children) {
+      const from = out.length;
       const node = walk(child);
+      const lanes = [node].flat()[0];
+      if (lanes?.k === 'lanes' && lanes.axis === 'x' && over) {
+        const ticks = axisOver(over.el, lanes);
+        // A row of weeks the chart already had goes under the months.
+        if (ticks) { lanes.ticks = lanes.ticks ? [...ticks.filter((k) => !k.lv), ...lanes.ticks.map((k) => ({ ...k, lv: 1 }))] : ticks; out.length = over.from; }
+      }
+      if (shown(child, getComputedStyle(child)) && !SKIP.has(child.tagName)) over = { el: child, from };
       if (!node) continue;
       if (Array.isArray(node)) out.push(...node);
       else out.push(node);
@@ -2101,6 +2196,12 @@
     return 'list';
   };
 
+  /** The page draws a line through these words: done, or no longer so. */
+  const struckOf = (el) => {
+    for (let n = el, d = 0; n && n !== document.body && d < 4; n = n.parentElement, d += 1) if (/line-through/.test(getComputedStyle(n).textDecorationLine)) return true;
+    return false;
+  };
+
   // The parts of a card a row shows: its title, a line under it, small facts,
   // a picture, and a tick if it has one. The whole card is kept as well, for
   // the screen the row opens.
@@ -2111,6 +2212,8 @@
     let check = null;
     const chips = [];
     const blanks = [];
+    const box = el.getBoundingClientRect();
+    const wholeCard = box.width * box.height;
     const visit = (node, depth) => {
       if (leaves.length > 8 || depth > 12) return;
       for (const child of node.children) {
@@ -2120,6 +2223,15 @@
         if (!image && child.tagName === 'IMG') {
           const r = child.getBoundingClientRect();
           if (r.width >= 28) image = { key: keyOf(child), src: child.currentSrc || child.src, ar: child.naturalWidth && child.naturalHeight ? child.naturalWidth / child.naturalHeight : r.width / Math.max(1, r.height) };
+          continue;
+        }
+        // A drawing big enough to be what the card shows (an icon to choose, a
+        // chord's fingering) is its picture, taken from the page.
+        if (!image && /^(svg|canvas)$/i.test(child.tagName)) {
+          const r = child.getBoundingClientRect();
+          if (r.width >= 40 && r.height >= 40 && r.width * r.height >= wholeCard * 0.12) image = { key: keyOf(child), src: '', ar: r.width / r.height };
+          // A smaller one before the card's words is its icon, kept its size.
+          else if (child.tagName !== 'CANVAS' && !leaves.length && !check && r.width >= 24 && r.width <= 64 && r.height >= 24 && r.height <= 64 && !interactive(child.parentElement)) image = { key: keyOf(child), src: '', ar: r.width / r.height, w: Math.round(r.width) };
           continue;
         }
         if (!check && (child.hasAttribute('data-marble-toggle') || (child.tagName === 'INPUT' && child.type === 'checkbox'))) {
@@ -2133,7 +2245,7 @@
         if (interactive(child) && child.tagName !== 'A' && !child.hasAttribute('data-marble-toggle')) {
           // A button holding the card's own words (a row that opens) is the
           // card's face: read into it, and pressing the card presses it.
-          if (child.children.length >= 2 && cardLike(child)) {
+          if (seenKids(child).length >= 2 && cardLike(child)) {
             opens = true;
             visit(child, depth + 1);
           }
@@ -2144,9 +2256,13 @@
           if (ph) blanks.push({ key: keyOf(child), ph });
           continue;
         }
+        // A switch in the card that isn't its tick is a button, not its name.
+        if (check && child.hasAttribute('data-marble-toggle') && interactive(child)) continue;
         if (textLeaf(child) && plain(child)) {
           const t = plain(child);
-          const chip = (cs.display === 'inline-block' || cs.display === 'inline-flex') && t.length <= 24;
+          // Set apart by a shape of its own. Words laid out as a box for some
+          // other reason (so they can be typed in, say) are the row's words.
+          const chip = (cs.display === 'inline-block' || cs.display === 'inline-flex') && t.length <= 24 && Boolean(paintOf(child, cs));
           if (chip && chips.length < 3) chips.push(t);
           else leaves.push({ el: child, cs, t, size: parseFloat(cs.fontSize), weight: weightOf(cs) });
           continue;
@@ -2175,6 +2291,7 @@
     const title = leaves[titleAt];
     const rest = leaves.filter((_, i) => i !== titleAt);
     const out = { title: title?.t ?? '', sub: '', meta: [] };
+    if (title && struckOf(title.el)) out.struck = true;
     if (title && (writable(title.el) || title.el.closest('[contenteditable]')?.isContentEditable)) {
       const host = writable(title.el) ? title.el : title.el.closest('[contenteditable]');
       out.titleEdit = keyOf(host);
@@ -2238,7 +2355,7 @@
   // ---- what a reading kept
 
   const TOLD = ['t', 'title', 'sub', 'value', 'val', 'raw', 'note', 'unit', 'said', 's', 'ht', 'ph', 'tip', 'head', 'meta', 'chips', 'cols'];
-  const HOLDS = ['c', 'items', 'opts', 'rows', 'cells', 'lanes', 'marks', 'ticks', 'grid', 'labels', 'regions', 'parts', 'embed', 'check', 'acts', 'tools', 'side', 'notes', 'flow', 'rules'];
+  const HOLDS = ['c', 'items', 'opts', 'rows', 'cells', 'lanes', 'marks', 'ticks', 'grid', 'labels', 'regions', 'parts', 'embed', 'img', 'check', 'acts', 'tools', 'side', 'notes', 'flow', 'rules'];
   /** Every word a run of nodes says, wherever in them it is said. */
   const told = (nodes) => {
     const out = [];
@@ -2270,6 +2387,28 @@
   const REMOVES = /^(remove|delete|dismiss|clear|take (it )?(off|out|away))\b|^[×✕✖xX]$/i;
   /** Short words in capsules that wrap like a line does: tags, people, what
    * is in the cupboard. Drawn as chips, each with its cross if it has one. */
+  /** A figure's key: short names, each after a small patch of its colour. */
+  const legendOf = (el, items) => {
+    if (items.length < 2 || items.length > 12) return null;
+    const out = [];
+    for (const item of items) {
+      const t = plain(item);
+      const r = item.getBoundingClientRect();
+      if (!t || t.length > 32 || r.height > 48 || interactive(item) || item.querySelector('button, a[href], input, select, img')) return null;
+      const small = (w, h) => w >= 5 && h >= 3 && w <= 26 && h <= 26;
+      const patches = [...item.querySelectorAll('*')].filter((c) => { const b = c.getBoundingClientRect(); return !plain(c) && !c.childElementCount && small(b.width, b.height); });
+      if (patches.length > 1) return null;
+      let tint = patches[0] && paintOf(patches[0])?.c;
+      if (!tint) {
+        const ps = getComputedStyle(item, '::before');
+        if (ps.content && ps.content !== 'none' && small(parseFloat(ps.width), Math.max(parseFloat(ps.height) || 0, (parseFloat(ps.borderTopWidth) || 0) * 2))) tint = hexa(ps.backgroundColor) || (parseFloat(ps.borderTopWidth) ? hexa(ps.borderTopColor) : null);
+      }
+      if (!tint && !patches.length) return null;
+      out.push({ key: keyOf(item), t, tint: tint || undefined });
+    }
+    if (out.filter((c) => c.tint).length < out.length * 0.6) return null;
+    return { k: 'chips', key: keyOf(el), plain: true, items: out };
+  };
   const chipsOf = (el, items) => {
     if (items.length < 2) return null;
     const room = el.getBoundingClientRect().width || el.parentElement.getBoundingClientRect().width;
@@ -2359,6 +2498,22 @@
     return full.length >= cards.length * 0.4 || made.length >= cards.length * 0.5;
   };
 
+  /** A drawing made of boxes laid by hand, with no words in them (a chord's
+   * strings and fingers), and the few marks that belong with it. */
+  const drawingIn = (item) => {
+    for (const host of item.querySelectorAll('div, span, figure')) {
+      if (host.childElementCount < 6) continue;
+      const b = host.getBoundingClientRect();
+      if (b.width < 50 || b.height < 40 || !host.checkVisibility()) continue;
+      const laid = [...host.children].filter((c) => getComputedStyle(c).position === 'absolute' && bareBox(c));
+      if (laid.length < 6 || laid.length < host.childElementCount * 0.7) continue;
+      let whole = host;
+      while (whole.parentElement !== item && item.contains(whole.parentElement) && plain(whole.parentElement).length <= 24) whole = whole.parentElement;
+      return whole;
+    }
+    return null;
+  };
+  const pictureIn = (nodes) => { for (const n of nodes ?? []) { if (n.k === 'island') return n; const deep = pictureIn(n.c); if (deep) return deep; } return null; };
   const collection = (el, cs, children) => {
     const counts = new Map();
     for (const child of children) counts.set(signature(child), (counts.get(signature(child)) ?? 0) + 1);
@@ -2426,6 +2581,19 @@
       const card = { key: keyOf(item), ...summary(item) };
       if (item.hasAttribute('data-marble-removable')) card.removable = true;
       const nested = interactive(item) && item.tagName !== 'A' ? [] : kids(item);
+      // A part of the card that only a picture can show is the card's picture.
+      const drawn = card.img ? null : drawingIn(item);
+      if (drawn) {
+        card.img = { key: keyOf(drawn), src: '', ar: bigBox(drawn).w / Math.max(1, bigBox(drawn).h), said: plain(drawn) };
+        // The figures inside the drawing are in the picture already.
+        const inside = new Set([...drawn.querySelectorAll('*')].filter((e) => !e.childElementCount).map((e) => plain(e)).filter(Boolean));
+        if (inside.has(card.value)) delete card.value;
+        for (const some of ['meta', 'chips']) {
+          if (card[some]) card[some] = card[some].filter((w) => !inside.has(typeof w === 'string' ? w : w.t));
+          if (!card[some]?.length) delete card[some];
+        }
+      }
+      if (!card.img) { const shot = pictureIn(nested); if (shot && shot.ih >= 40) card.img = { key: shot.key, src: '', ar: shot.iw / Math.max(1, shot.ih), said: shot.said }; }
       const all = plain(item);
       card.all = (all.match(/\S+/g) ?? []).length;
       // Only what fits: a row gives its name two lines, the line under it two,
@@ -2521,7 +2689,8 @@
 
   const LINED = new Set(['text', 'rate', 'button', 'check', 'meter', 'choose', 'menu', 'toggle']);
   const lineOf = (el, cs, children, out) => {
-    if (out.length < 2 || out.length > 5 || !out.every((n) => LINED.has(n.k))) return null;
+    const names = out.length <= 14 && out.every((n) => n.k === 'text' && !n.h && !n.edit && wordsOf_(n.t).length <= 16);
+    if (out.length < 2 || (out.length > 5 && !names) || !out.every((n) => LINED.has(n.k))) return null;
     if (!/(flex|grid)/.test(cs.display) || cs.flexDirection.startsWith('column')) return null;
     const texts = out.filter((n) => n.k === 'text');
     if (!texts.length || texts.length === out.length && texts.every((n) => n.edit)) return null;
@@ -2601,6 +2770,59 @@
     if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 3) return false;
     const empty = children.filter((c) => { const b = bigBox(c); return c.tagName === 'BUTTON' && b.w >= 28 && b.h >= 28 && !plain(c) && !c.querySelector('svg, img'); });
     return empty.length >= 3;
+  };
+
+  /** Rows and columns with their names round the edge and some places empty:
+   * which row and column a thing stands in is half of what it says. */
+  const plannerOf = (cs, children) => {
+    if (!cs.display.includes('grid') || children.length < 12) return false;
+    const across = cs.gridTemplateColumns.split(' ').length;
+    if (across < 4 || across > 16) return false;
+    const empty = children.filter((c) => { const b = c.getBoundingClientRect(); return b.width >= 30 && b.height >= 20 && !plain(c) && !c.querySelector('button, a, input, img, svg, canvas'); });
+    return empty.length >= 3 && empty.length <= children.length * 0.8 && children.some((c) => plain(c).length > 2);
+  };
+
+  /** Notes on lines: every step across is one box, and how high a figure
+   * stands in its box says which line it is on. */
+  const staffOf = (el) => {
+    const lines = seenKids(el).map((row) => [...row.querySelectorAll('div, span')].find((n) => {
+      const steps = [...n.children].filter((c) => c.childElementCount && plain(c));
+      return steps.length >= 4 && steps.length >= n.childElementCount * 0.7;
+    })).filter(Boolean);
+    if (!lines.length || lines.length < seenKids(el).length * 0.6) return false;
+    return lines.every((line) => {
+      const box = line.getBoundingClientRect();
+      const heights = new Set();
+      let small = 0; let all = 0;
+      for (const step of line.children) for (const c of step.children) {
+        const words = plain(c);
+        if (!words) continue;
+        all += 1;
+        if (words.length > 3) continue;
+        small += 1;
+        heights.add(Math.round((c.getBoundingClientRect().top - box.top) / 5));
+      }
+      return small >= 4 && small >= all * 0.7 && heights.size >= 3;
+    });
+  };
+
+  /** Buttons with bars or dots drawn in them (a week, each day its tasks as
+   * lengths): the words alone would be half of what they say. */
+  const drawnButtons = (children) => {
+    if (children.length < 3 || !children.every((c) => interactive(c) && plain(c) && c.getBoundingClientRect().height <= 84)) return false;
+    // A dot for its kind beside a name is a mark, not a drawing: what is drawn
+    // takes up a good part of the button.
+    const inked = children.filter((c) => {
+      const ink = [...c.querySelectorAll('*')].filter((n) => {
+        if (n.childElementCount || !bareBox(n) || n.closest('svg')) return false;
+        // Words a stylesheet puts in (a kind, in its own colour) are a label.
+        if (['::before', '::after'].some((q) => /[\p{L}\p{N}]/u.test(getComputedStyle(n, q).content.replace(/^(none|normal)$/, '')))) return false;
+        const b = n.getBoundingClientRect();
+        return b.width >= 6 && b.height >= 4 && paintOf(n);
+      });
+      return ink.length >= 2 && ink.reduce((a, n) => a + n.getBoundingClientRect().width, 0) >= c.getBoundingClientRect().width * 0.25;
+    });
+    return inked.length >= children.length * 0.6;
   };
 
   const bareBox = (c) => !plain(c) && !c.querySelector('img, canvas, input, svg');
@@ -2689,7 +2911,20 @@
     const inside = (n) => { const e = figures.get(n.key) ?? elementOf(n.key); return e && strips.some((s) => s.contains(e)); };
     return nodes.filter((n) => !inside(n)).map((n) => { if (n.c) n.c = unscaled(n.c); for (const i of n.items ?? []) if (i.c) i.c = unscaled(i.c); return n; }).filter((n) => !(n.c && !n.c.length && ['group', 'line', 'bar'].includes(n.k)));
   };
-  const pictured = (el) => {
+  /** What scrolls inside a box of its own is shown as the box shows it: a
+   * calendar that goes on for years stands at this month. */
+  const windowOf = (el) => {
+    const h = el.getBoundingClientRect();
+    for (let n = el.parentElement, d = 0; n && n !== document.body && n !== document.documentElement && d < 5; n = n.parentElement, d += 1) {
+      const cs = getComputedStyle(n);
+      const down = /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 40 && h.height > n.clientHeight * 1.1;
+      const across = /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 40 && h.width > innerWidth;
+      if ((down || across) && n.clientHeight >= 90 && plain(el).length >= plain(n).length * 0.6) return n;
+    }
+    return el;
+  };
+  const pictured = (part) => {
+    const el = windowOf(part);
     const scale = scaleBy(el);
     beside.set(el, scale);
     strips.push(...scale);
@@ -2697,9 +2932,54 @@
     const box = { w: Math.round(whole.width), h: Math.round(whole.height) };
     const holds = [];
     for (const c of el.querySelectorAll('button, a[href], input, select, textarea, [role=button], [contenteditable], canvas, svg, img')) { if (holds.length > 200) break; if (shown(c, getComputedStyle(c))) holds.push(keyOf(c)); }
+    if (el.getAttribute('role') === 'slider') holds.push(keyOf(el));
     return { k: 'island', key: keyOf(el), live: true, iw: box.w, ih: box.h, t: el.getAttribute('aria-label') || '', said: [...scale.filter((s) => s === el.previousElementSibling), el, ...scale.filter((s) => s === el.nextElementSibling)].map(plain).join(' ').slice(0, 4000), holds };
   };
+  /** What the page says with boxes and no words, and a reading leaves out:
+   * bars of their own lengths, or dots in a row, some filled. Small marks
+   * beside names (a status, a colour) are not that. */
+  const inkLost = (el, out) => {
+    const box = bigBox(el);
+    const worded = plain(el);
+    if (box.w < 120 || box.h > innerHeight * 1.3 || (worded.length > 24 ? box.h < 48 : box.h < 8) || worded.length > 500) return false;
+    if (any(out, (n) => n.edit && elementOf(n.edit)?.getAttribute('data-marble-editable') === 'write') || any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'menu', 'slider', 'toggle', 'notes', 'cards', 'board', 'table', 'img', 'choose', 'rate', 'details'].includes(n.k))) return false;
+    if ([...el.querySelectorAll('button, a[href], input, p, h1, h2, h3, h4')].some((c) => plain(c) || c.tagName === 'INPUT')) return false;
+    const read = [];
+    const gather = (ns) => { for (const n of ns ?? []) { if (['meter', 'matrix', 'lanes', 'plane', 'chips'].includes(n.k)) { const e = figures.get(n.key) ?? elementOf(n.key); if (e) read.push(e); } gather(n.c); } };
+    gather(out);
+    const ink = [];
+    const look = (n, d) => {
+      for (const c of n.children) {
+        if (ink.length > 400 || SKIP.has(c.tagName) || hostChrome(c) || read.some((e) => e === c)) continue;
+        const ccs = getComputedStyle(c);
+        if (!shown(c, ccs)) continue;
+        const b = c.getBoundingClientRect();
+        const paint = bareBox(c) && !c.childElementCount && b.width >= 4 && b.height >= 4 && paintOf(c, ccs);
+        if (paint && paint.by === 'pseudo') {
+          // A bar drawn inside its track: as long as the bar, not the track.
+          const w = parseFloat(getComputedStyle(c, '::before').width) || parseFloat(getComputedStyle(c, '::after').width) || b.width;
+          ink.push({ left: b.left, top: b.top, width: Math.min(w, b.width), height: b.height });
+        } else if (paint) {
+          const bar = getComputedStyle(c, '::before');
+          const w = bar.content && bar.content !== 'none' && hexa(bar.backgroundColor) ? parseFloat(bar.width) : 0;
+          ink.push(w ? { left: b.left, top: b.top, width: Math.min(w, b.width), height: b.height } : b);
+        }
+        else if (d < 8) look(c, d + 1);
+      }
+    };
+    look(el, 0);
+    if (ink.length < 3) return false;
+    const rows = new Map();
+    for (const b of ink) { const y = Math.round((b.top + b.height / 2) / 6); rows.set(y, (rows.get(y) ?? 0) + 1); }
+    // One row of them is enough with nothing beside it but its two ends
+    // ("Dry", five dots, "Rainy").
+    if (worded && worded.length <= 24 && box.h <= 40) return seenKids(el).filter((c) => plain(c)).length >= 2 && Math.max(...rows.values()) >= 4;
+    if ([...rows.values()].filter((n) => n >= 3).length >= (worded ? 2 : 1)) return true;
+    const spread = (v) => Math.max(...v) - Math.min(...v);
+    return spread(ink.map((b) => b.left)) <= 3 && spread(ink.map((b) => b.width)) >= 12 && ink.every((b) => b.height <= 40);
+  };
   const pictureOf = (el, cs, children, out) => {
+    if (inkLost(el, out)) return pictured(el);
     const box = bigBox(el);
     if (box.h < 90 || box.w < 140 || (box.h > innerHeight * 2.2 && !forced.has(el) && el.childElementCount < 2)) return null;
     if (any(out, (n) => ['flow', 'island', 'dpml', 'deck', 'field', 'lanes', 'plane', 'matrix', 'notes'].includes(n.k))) return null;
@@ -2735,6 +3015,8 @@
   // A grid of marks says little in words; a grid that says a lot is a table.
   const saysEnough = (el, node) => { const t = plain(el); return (t.length < 200 && (t.match(/\p{L}{4,}/gu) ?? []).length < 4) || keptOf(t, told(node)) >= 0.6; };
 
+  const loose_ = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+
   function walk(el) {
     if (budget <= 0) return null;
     if (SKIP.has(el.tagName) || hostChrome(el) || taken.has(el)) return null;
@@ -2758,6 +3040,7 @@
     }
 
     // A choice comes first: its options are buttons, and it is one control.
+    if (el.childElementCount >= 3 && el.childElementCount <= 40 && drawnButtons(seenKids(el))) return pictured(el);
     const chosen = choice(el);
     if (chosen) return chosen;
 
@@ -2773,6 +3056,10 @@
     const asked = el.getAttribute('data-marble-phone');
     if (asked === 'skip') return null;
     if (asked === 'picture') return pictured(el);
+
+    // A slider the page made itself (a day and an hour picked off a grid) says
+    // where it stands by how it is drawn.
+    if (el.getAttribute('role') === 'slider' && tag !== 'INPUT' && el.childElementCount >= 2 && bigBox(el).h >= 60 && plain(el)) return pictured(el);
 
     if (MEDIA.has(tag) || el.hasAttribute('data-marble-canvas')) {
       const box = bigBox(el);
@@ -2829,13 +3116,31 @@
       if (meter) return meter;
     }
 
+    if ((tag === 'UL' || tag === 'OL' || tag === 'P' || tag === 'DIV') && el.childElementCount >= 2 && el.childElementCount <= 12 && !loose_(el) && plain(el).length <= 300) {
+      const legend = legendOf(el, seenKids(el));
+      if (legend) return legend;
+    }
+
     if ((tag === 'UL' || tag === 'OL') && el.children.length) {
       const items = [...el.children].filter((li) => li.tagName === 'LI' && shown(li, getComputedStyle(li)));
+      // What a deck's cards are judged against is read as running text: each
+      // line its name, and how it is done here on a line under it.
+      if (deckReading && items.length && items.every((li) => plain(li) && !li.querySelector('ul, ol, table, button, input, select, textarea, a[href], img, svg, canvas, h1, h2, h3, h4, p'))) {
+        return {
+          k: 'list', key: keyOf(el), ordered: tag === 'OL',
+          items: items.map((li) => {
+            const under = [...li.children].filter((c) => plain(c) && getComputedStyle(c).display === 'block');
+            const name = [...li.childNodes].filter((n) => !under.includes(n)).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+            const item = listItem(li);
+            return { key: item.key, value: item.value, press: item.press, t: [name, ...under.map(plain)].filter(Boolean).join('\n') };
+          }),
+        };
+      }
       if (items.length && items.every((li) => lineOnly(li)) && items.every((li) => textLeaf(li) || li.querySelector(':scope > input[type=checkbox], :scope > [data-marble-toggle], :scope > label > input[type=checkbox]'))) {
         return {
           k: 'list', key: keyOf(el), ordered: tag === 'OL',
           sortable: el.hasAttribute('data-marble-sortable') || undefined,
-          items: items.map((li) => listItem(li)),
+          items: items.map((li) => listItem(li)).filter((i) => i.t || i.edit || i.check),
         };
       }
     }
@@ -2855,6 +3160,7 @@
     if (children.length >= 4 && (gridOfCells(children) || sevenAcross(cs, children) || emptyCells(el, cs, children))) return pictured(el);
     const stars = ratingOf(el, children);
     if (stars) return stars;
+    if (plannerOf(cs, children) || staffOf(el)) return pictured(el);
     // Figures, read by where things sit: rows on a shared axis, marks on two
     // axes, a grid of cells.
     const figure = children.length >= 3 ? figureRows(el, children) : null;
@@ -2895,6 +3201,7 @@
     if (few) return few;
 
     let out = kids(el);
+    if (!out.length && !loose) return inkLost(el, out) ? pictured(el) : null;
     if (loose && loose.length > 1) out.unshift({ k: 'text', key: `${keyOf(el)}:t`, t: md(loose.replace(/\s+/g, ' ')) });
 
     // A bar fixed to an edge of the window is chrome; its controls go to the
@@ -2903,14 +3210,14 @@
       const r = el.getBoundingClientRect();
       if (r.width >= innerWidth * 0.8 && r.height <= 160) {
         const edge = r.top <= 80 ? 'top' : r.bottom >= innerHeight - 100 ? 'bottom' : null;
-        if (edge) return { k: 'bar', key: keyOf(el), edge, c: out };
+        if (edge) { const one = lineOf(el, cs, children, out); return { k: 'bar', key: keyOf(el), edge, c: one && out.every((n) => n.k === 'text') ? [one] : out }; }
       }
     }
 
     // What the page sets on one line stays on one line: a name with its
     // count, a heading with its button.
     const line = lineOf(el, cs, children, out);
-    if (line) return line;
+    if (line) return inkLost(el, out) ? pictured(el) : line;
     const live = pictureOf(el, cs, children, out);
     if (live) return live;
 
@@ -3169,6 +3476,9 @@
       run = [];
     };
     for (const n of nodes) {
+      // Small controls set on one line (a ticket's priority, size and kind)
+      // stay small and on their line.
+      if (n.k === 'line') { flush(); out.push(n); continue; }
       if (n.c) n.c = formed(n.c);
       for (const item of n.items ?? []) if (item.c) item.c = formed(item.c);
       if (FORMED(n)) run.push(n);
@@ -3286,7 +3596,11 @@
   const choiceValue = (b) => b.getAttribute('data-v') ?? b.getAttribute('data-marble-value') ?? b.value ?? '';
   const choiceWords = (b) => {
     const own = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').replace(/\s+/g, ' ').trim();
-    return own || b.getAttribute('aria-label') || plain(b);
+    // The key that does the same on a keyboard is not part of the answer.
+    const keys = [...b.querySelectorAll('kbd')].map(plain).filter(Boolean);
+    let all = plain(b);
+    for (const k of keys) if (all.endsWith(k)) all = all.slice(0, -k.length).trim();
+    return own || b.getAttribute('aria-label') || all || plain(b);
   };
   const deckOf = (el) => (el?.hasAttribute?.('data-marble-deck') ? el : document.querySelector('[data-marble-deck]'));
 
@@ -3366,6 +3680,26 @@
     };
   }
 
+  /** Reads a part the page is not showing now (the next workflow of a deck)
+   * as it will stand when it is shown: lines with no boxes read as nothing.
+   * Done from a stylesheet of its own, so no element on the page changes. */
+  const asShown = (el, read) => {
+    const hidden = [];
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).display === 'none') hidden.push(n);
+    if (!hidden.length) return read();
+    const pick = (n) => {
+      const id = n.getAttribute('data-marble-id');
+      if (id) return `[data-marble-id="${CSS.escape(id)}"]`.repeat(6);
+      const path = [];
+      for (let m = n; m && m !== document.documentElement; m = m.parentElement) path.unshift(`:nth-child(${[...m.parentElement.children].indexOf(m) + 1})`);
+      return `:root > ${path.join(' > ')}`;
+    };
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(hidden.map((n) => `${pick(n)} { display: block !important; }`).join('\n'));
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    try { return read(); } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet); }
+  };
+
   /** What a group's cards are judged against, as the app's nodes. */
   const deckContext = (group) => {
     const deck = deckOf(null);
@@ -3378,7 +3712,7 @@
     budget = 3000;
     deckReading = true;
     try {
-      return kids(ctx);
+      return asShown(ctx, () => kids(ctx));
     } finally {
       deckReading = false;
     }
@@ -3464,7 +3798,9 @@
    * reads them: the first line is the name, even when it is empty. */
   const noteWords = (article) => {
     const blocks = [...article.children].filter((el) => !SKIP.has(el.tagName) && !hostChrome(el));
-    const said = blocks.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
+    // The line that says when a note was made is not what the note says.
+    const stamp = /^Created [^.]{6,40}(Updated [^.]{6,40})?$/;
+    const said = blocks.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()).filter((t, i) => !i || !stamp.test(t));
     return { title: said[0] ?? '', rest: said.slice(1).filter(Boolean).join(' ') };
   };
 
@@ -3969,6 +4305,29 @@
     return true;
   };
 
+  // A picture of a part is of that part: what the page keeps in sight over it
+  // (a preview that sticks, a floating button) steps aside while it is taken.
+  // An animation does it, so nothing on the page changes and nothing is saved.
+  let aside = [];
+  let wasAt = null;
+  const framed = () => {
+    for (const a of aside) a.cancel();
+    aside = [];
+    if (wasAt) { scrollTo({ left: wasAt.x, top: wasAt.y, behavior: 'instant' }); wasAt = null; }
+  };
+  const clearOver = (el, r) => {
+    for (let pass = 0; pass < 4; pass += 1) {
+      const over = new Set();
+      for (const fx of [0.04, 0.5, 0.96]) for (const fy of [0.02, 0.1, 0.3, 0.5, 0.7, 0.9, 0.98]) {
+        const x = r.left + r.width * fx;
+        const y = Math.max(0, r.top) + (Math.min(innerHeight, r.top + r.height) - Math.max(0, r.top)) * fy;
+        for (let n = document.elementFromPoint(x, y); n && n !== document.body && !n.contains(el) && !el.contains(n); n = n.parentElement) if (/^(fixed|sticky)$/.test(getComputedStyle(n).position)) over.add(n);
+      }
+      if (!over.size) return;
+      for (const n of over) aside.push(n.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: 1, fill: 'forwards' }));
+    }
+  };
+
   const act = (key, action, value) => {
     const el = elementOf(key);
     if (!el && action !== 'undo' && action !== 'redo' && action !== 'read' && action !== 'story' && action !== 'story-read') return false;
@@ -4016,16 +4375,25 @@
         soon(60);
         return true;
       }
+      case 'framed':
+        framed();
+        return true;
       case 'frame': {
         // Where an island sits, so the app can photograph it: clear of a bar
         // that sticks to the top when it fits, and in pieces, `value` of it
         // already taken, when it is taller than the view.
+        if (!value) { framed(); wasAt = { x: scrollX, y: scrollY }; }
+        const from = scrollY;
         el.scrollIntoView({ block: el.getBoundingClientRect().height < innerHeight - 160 ? 'center' : 'start', behavior: 'instant' });
         if (value) scrollBy({ top: value, behavior: 'instant' });
         const r = boxWith(el);
         if (!value && r.top < 0) scrollBy({ top: r.top - 4, behavior: 'instant' });
         const r2 = boxWith(el);
-        return { x: r2.left, y: r2.top, w: r2.width, h: r2.height };
+        clearOver(el, r2);
+        // A tall part, or one with names that stay put as it scrolls, is
+        // painted a moment after it is moved.
+        const late = r2.height > innerHeight * 0.6 || Math.abs(scrollY - from) > innerHeight * 0.4 || [...el.querySelectorAll('*')].slice(0, 400).some((n) => getComputedStyle(n).position === 'sticky');
+        return { x: r2.left, y: r2.top, w: r2.width, h: r2.height, late };
       }
       case 'edit': {
         // A keystroke in a writing surface (see writeIn). The answer is the

@@ -325,7 +325,10 @@ enum ActionSymbol {
         // "Check" ticks something off; "Check the price" looks something up.
         if l == "check" || l.hasPrefix("check off") { return "checkmark" }
         // Whole words: "Address" adds nothing, "Notes on running" runs nothing.
-        let words = Set(l.split { !$0.isLetter }.map(String.init))
+        // And what it does comes first: "Find the new label" finds. The last
+        // word counts as well in a label of two ("Load more").
+        let said = l.split { !$0.isLetter }.map(String.init)
+        let words = Set(said.count <= 2 ? said : Array(said.prefix(1)))
         for (word, symbol) in table where words.contains(word) { return symbol }
         return nil
     }

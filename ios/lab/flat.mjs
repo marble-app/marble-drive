@@ -11,6 +11,7 @@ export const flatten = (tree, old = false) => {
   const deep = [];
   const keys = { face: new Set(), deep: new Set() };
   const parts = [];
+  const decks = []; // what each group of a deck's cards is judged against, asked for and read
   let nodes = 0;
   const say = (to, t, role, key, fit) => {
     const full = clean(t);
@@ -43,7 +44,7 @@ export const flatten = (tree, old = false) => {
       case 'flow': for (const p of n.parts ?? []) { see(set, p.key); see(set, p.b); say(to, p.raw, p.h ? 'heading' : 'text', p.b); go(p.embed); } break;
       case 'notes': for (const x of n.notes ?? []) { see(set, x.key); say(to, x.t, 'row', x.key); say(to, x.s, 'text', x.key); } for (const c of n.c ?? []) node(c, to, set, 1); if (n.flow) node(n.flow, to, set, 1); if (n.tools) node(n.tools, to, set, 1); see(set, n.add); break;
       case 'stats': for (const s of n.items ?? []) { see(set, s.key); say(to, s.value, 'value', s.key); say(to, s.title, 'label', s.key); say(to, s.sub, 'text', s.key); for (const c of s.c ?? []) node(c, deep, keys.deep, depth + 1); } break;
-      case 'deck': for (const c of n.cards ?? []) { see(set, c.key); say(to, c.t, 'row', c.key); for (const l of c.s ?? []) say(to, l.t, 'text', c.key); } for (const g of n.groups ?? []) say(to, g.t, 'label', g.key); break;
+      case 'deck': /* dealt one at a time, and nothing else says it */ for (const c of n.cards ?? []) { see(set, c.key); say(to, c.t, 'row', c.key); for (const l of c.s ?? []) say(to, l.t, 'text', c.key); } for (const g of n.groups ?? []) { say(to, g.t, 'label', g.key); see(set, g.nk); const own = []; for (const c of g.ctx ?? []) node(c, own, set, depth + 1); to.push(...own); if (g.says?.length) decks.push({ want: g.says, have: own }); } for (const k of n.has ?? []) see(set, k); for (const c of n.choices ?? []) say(to, c.t, 'button', n.key); break;
       case 'dpml': try { JSON.stringify(JSON.parse(n.dpml), (k, v) => { if (typeof v === 'string' && /^(t|text|title|label|name|value)$/.test(k)) say(to, v, 'text', n.key); if (k === 'id' && typeof v === 'string') see(set, `m:${v}`); return v; }); } catch { /* not a tree */ } break;
       case 'img': say(to, n.alt, 'picture', n.key); break;
       case 'island': for (const k of n.holds ?? []) see(set, k); say(to, n.said || n.t, 'picture', n.key); break;
@@ -58,6 +59,7 @@ export const flatten = (tree, old = false) => {
     if (!column) {
       say(to, i.sub, 'text', i.key, tile ? FIT.tileSub : FIT.sub);
       say(to, i.value, 'value', i.key);
+      say(to, i.img?.said, 'picture', i.img?.key);
       const facts = [...(i.chips ?? []), ...(i.meta ?? [])].join(' · ');
       say(to, facts, 'fact', i.key, tile ? FIT.tileFacts : FIT.facts);
       // One button sits on its row; more than one are in the row's menu.
@@ -73,6 +75,6 @@ export const flatten = (tree, old = false) => {
   // Before the lab the app left the bar at the top of a page out; `old` marks that.
   for (const n of tree?.nodes ?? []) if (!(old && n.k === 'bar' && n.edge === 'top')) node(n, face, keys.face, 0);
   if (tree?.title) face.unshift({ t: clean(tree.title), role: 'title', key: 'title', cut: 0 });
-  return { face, deep, keys, parts, nodes };
+  return { face, deep, keys, parts, nodes, decks };
 };
 export { clean };

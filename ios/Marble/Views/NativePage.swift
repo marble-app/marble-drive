@@ -277,6 +277,7 @@ struct TextBlock: View {
     var body: some View {
         Text(node.t?.marbleAttributed ?? AttributedString())
             .font(Typeset.font(node, theme: theme))
+            .strikethrough(node.struck == true, color: theme.muted)
             .textCase(node.eyebrow == true ? .uppercase : nil)
             .tracking(node.eyebrow == true ? 0.6 : Typeset.tracking(node.h ?? 9))
             .foregroundStyle(Typeset.colour(node, theme: theme))
@@ -302,7 +303,7 @@ enum Typeset {
     }
 
     static func colour(_ node: PageNode, theme: DocTheme) -> Color {
-        if node.muted == true || node.eyebrow == true || node.quote == true { return theme.muted }
+        if node.muted == true || node.struck == true || node.eyebrow == true || node.quote == true { return theme.muted }
         return theme.ink
     }
 
@@ -350,6 +351,7 @@ struct EditableText: View {
     var body: some View {
         TextField(node.ph?.isEmpty == false ? node.ph! : "Write here", text: $draft, axis: .vertical)
             .font(Typeset.font(node, theme: theme))
+            .strikethrough(node.struck == true, color: theme.muted)
             .foregroundStyle(Typeset.colour(node, theme: theme))
             .lineSpacing(Typeset.leading(node, theme: theme))
             .focused($focused)
