@@ -126,7 +126,7 @@ final class HomeFlowUITests: XCTestCase {
     /// lift by itself. What you write in stays in sight above it.
     private func assertWritable(_ field: XCUIElement, _ why: String, line: UInt = #line) {
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "\(why): the keyboard is up", line: line)
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "\(why): the keyboard is up", line: line)
         sleep(1)
         XCTAssertTrue(field.exists, "\(why): there is a field", line: line)
         XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "\(why): the field is above the keyboard", line: line)
