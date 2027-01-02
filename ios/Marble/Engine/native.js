@@ -2206,11 +2206,14 @@
    * attribute): words to whoever reads the page, and in no element's text. */
   const labelDrawn = (el) => {
     if (el.childElementCount || el.textContent.trim()) return '';
+    // What goes in an empty place is not a word of the page's.
+    if (['data-ph', 'data-placeholder', 'aria-placeholder', 'data-marble-field', 'data-marble-editable'].some((n) => el.hasAttribute(n))) return '';
     for (const q of ['::before', '::after']) {
       const ps = getComputedStyle(el, q);
       const from = /^attr\(([\w-]+)\)/.exec(ps.content);
       const t = (from ? el.getAttribute(from[1]) ?? '' : /^"(.*)"$/.exec(ps.content)?.[1] ?? '').trim();
       if (!/\p{L}{2,}/u.test(t) || t.length > 24 || /icon|symbol/i.test(ps.fontFamily)) continue;
+      if (alphaOf(ps.color) < 0.3 || (!from && !paintOf(el) && ![...el.attributes].some((x) => x.name.startsWith('data-') && x.value.trim() === t))) continue;
       return ps.textTransform === 'uppercase' ? t.toUpperCase() : ps.textTransform === 'capitalize' ? t[0].toUpperCase() + t.slice(1) : t;
     }
     return '';
@@ -3512,13 +3515,35 @@
     return out;
   };
 
-  // Neighbouring radio buttons are one choice.
+  /** What a button sets, when what it does is set one value ("set felt=right"),
+   * and whether the thing it belongs to holds that value now. */
+  const setsOf = (n) => {
+    const el = n?.k === 'button' ? elementOf(n.key) : null;
+    const m = /^set\s+([\w-]+)\s*=\s*([^;]+)$/.exec(el?.getAttribute?.('data-marble-do')?.trim() ?? '');
+    if (!m) return null;
+    const of = el.closest('[data-marble-part]');
+    const now = of?.getAttribute(`data-${m[1]}`);
+    return { name: m[1], of, on: Boolean(now) && now === m[2].trim().replace(/^'|'$/g, '').replace(/\s+/g, '-') };
+  };
+
+  // Neighbouring radio buttons are one choice, and so are neighbouring
+  // buttons that each set the same value, once one of them is the value.
   const chosenOf = (nodes) => {
     const out = [];
     for (let i = 0; i < nodes.length; i += 1) {
       const n = nodes[i];
       if (n.c) n.c = chosenOf(n.c);
       for (const item of n.items ?? []) if (item.c) item.c = chosenOf(item.c);
+      const set = setsOf(n);
+      if (set) {
+        const same = [[n, set]];
+        for (let next; (next = setsOf(nodes[i + same.length])) && next.name === set.name && next.of === set.of;) same.push([nodes[i + same.length], next]);
+        if (same.length >= 2 && same.length <= 8 && same.filter(([, v]) => v.on).length === 1 && same.every(([b]) => b.t && b.t.length <= 24)) {
+          out.push({ k: 'choose', key: `${n.key}:set`, opts: same.map(([b, v]) => ({ key: b.key, t: b.t, on: v.on })), look: false });
+          i += same.length - 1;
+          continue;
+        }
+      }
       if (!(n.k === 'toggle' && n.radio)) { out.push(n); continue; }
       const name = elementOf(n.key)?.name;
       const run = [n];

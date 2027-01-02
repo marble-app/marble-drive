@@ -34,7 +34,7 @@
       const node = tw.currentNode;
       if (node.nodeType === 1) {
         // A label the stylesheet writes into an empty box is read like any other.
-        if (node.childNodes.length || /^(INPUT|TEXTAREA|IMG|BR|HR)$/.test(node.tagName) || node.isContentEditable || node.hasAttribute('data-ph') || node.hasAttribute('data-placeholder')) continue;
+        if (node.childNodes.length || /^(INPUT|TEXTAREA|IMG|BR|HR)$/.test(node.tagName) || node.isContentEditable || ['data-ph', 'data-placeholder', 'aria-placeholder', 'data-marble-field', 'data-marble-editable'].some((n) => node.hasAttribute(n))) continue;
         const ps = getComputedStyle(node, '::before');
         const from = /^attr\(([\w-]+)\)/.exec(ps.content);
         const label = (from ? node.getAttribute(from[1]) ?? '' : /^"(.*)"$/.exec(ps.content)?.[1] ?? '').trim();
