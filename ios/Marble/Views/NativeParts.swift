@@ -293,7 +293,7 @@ struct CardRow: View {
             } else if let img = item.img {
                 RemoteImage(src: img.src, key: img.key)
                     .environment(\.pageEngine, engine)
-                    .frame(width: img.w ?? 44, height: img.w ?? 44)
+                    .frame(width: CGFloat(img.w ?? 44), height: CGFloat(img.w ?? 44))
                     .clipShape(.rect(cornerRadius: img.w == nil ? 8 : 0, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
@@ -389,7 +389,7 @@ struct CardTile: View {
             if let img = item.img, let small = img.w {
                 RemoteImage(src: img.src, key: img.key)
                     .environment(\.pageEngine, engine)
-                    .frame(width: small, height: small / max(0.5, min(img.ar ?? 1, 2)))
+                    .frame(width: CGFloat(small), height: CGFloat(small / max(0.5, min(img.ar ?? 1, 2))))
             } else if let img = item.img {
                 RemoteImage(src: img.src, key: img.key)
                     .environment(\.pageEngine, engine)
@@ -1141,6 +1141,11 @@ struct IslandBlock: View {
         }
     }
 
+    private var small: CGFloat? {
+        guard let wide = node.iw, wide < 220 else { return nil }
+        return CGFloat(wide)
+    }
+
     /// The page's own drawing, as large as the page drew it.
     private var drawing: some View {
         Group {
@@ -1153,7 +1158,7 @@ struct IslandBlock: View {
             }
         }
         // A small one (a key's five dots) keeps the size the page gave it.
-        .frame(maxWidth: (node.iw ?? 400) < 220 ? node.iw : .infinity)
+        .frame(maxWidth: small ?? .infinity)
         // Only enough to soften it: a grid's last square reaches the corner.
         .clipShape(.marble(4))
     }
