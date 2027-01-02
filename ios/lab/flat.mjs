@@ -11,6 +11,7 @@ export const flatten = (tree, old = false) => {
   const deep = [];
   const keys = { face: new Set(), deep: new Set() };
   const parts = [];
+  const quiet = []; // what a month says of its days: a mark on the day, its words one press in
   const decks = []; // what each group of a deck's cards is judged against, asked for and read
   let nodes = 0;
   const say = (to, t, role, key, fit) => {
@@ -39,6 +40,21 @@ export const flatten = (tree, old = false) => {
       case 'details': see(set, n.toggle); say(to, n.t, 'row', n.key); for (const c of n.c ?? []) node(c, n.open ? to : deep, n.open ? set : keys.deep, depth + 1); break;
       case 'lanes': say(to, n.ht, 'label', n.key); for (const s of n.ticks ?? []) say(to, [s.t, s.s].filter(Boolean).join(' '), 'label', n.key); for (const r of n.lanes ?? []) { see(set, r.key); see(set, r.open); see(set, r.check?.key); see(set, r.fold?.key); for (const a of r.acts ?? []) see(set, a.key); say(to, r.t, 'row', r.key); say(to, r.s, 'text', r.key); for (const m of r.marks ?? []) { see(set, m.key); say(to, m.t, 'mark', m.key); say(to, m.s, 'mark', m.key); } } break;
       case 'matrix': for (const r of n.grid ?? []) { say(to, r.t, 'label', n.key); for (const c of r.cells ?? r.c ?? []) { see(set, c.key); say(to, c.t, 'cell', c.key); } } for (const h of n.cols ?? []) say(to, h?.t ?? h, 'label', n.key); break;
+      case 'month': {
+        // A phone's month: the dates, a mark for each thing, and the chosen
+        // day's things in words under it. The others are a press on their day.
+        const m = n.month;
+        say(to, [n.t, m.y || ''].join(' '), 'heading', m.pick ?? n.key);
+        for (const k of ['prev', 'next', 'today', 'pick']) see(set, m[k]);
+        if (m.today) say(to, 'Today', 'button', m.today);
+        for (const d of m.dow ?? []) say(to, d, 'label', n.key);
+        const chosen = m.days.findIndex((d) => d.now && !d.out);
+        const day = chosen >= 0 ? chosen : Math.max(0, m.days.findIndex((d, i) => !d.out && d.n && (m.items ?? []).some((e) => e.a <= i && e.b >= i)));
+        for (const d of m.days) { nodes += 1; for (const k of [d.key, d.press, d.more, d.add]) see(set, k); if (d.n) say(to, d.n, 'cell', d.key); if (d.hid) quiet.push(`${d.hid} more`); }
+        for (const w of m.washes ?? []) say(to, w.t, 'label', n.key);
+        for (const e of m.items ?? []) { const now = e.a <= day && e.b >= day; see(now ? set : keys.deep, e.key); for (const t of [e.t, e.s, e.p]) { say(now ? to : deep, t, now ? 'row' : 'mark', e.key); if (!now && t) quiet.push(t); } }
+        break;
+      }
       case 'meter': say(to, n.t, 'label', n.key); say(to, n.val, 'value', n.key); break;
       case 'plane': for (const m of n.marks ?? []) { see(set, m.key); say(to, m.t, 'mark', m.key); } for (const l of [...(n.labels ?? []), ...(n.regions ?? [])]) say(to, l.t, 'label', n.key); break;
       case 'flow': for (const p of n.parts ?? []) { see(set, p.key); see(set, p.b); say(to, p.raw, p.h ? 'heading' : 'text', p.b); go(p.embed); } break;
@@ -72,9 +88,11 @@ export const flatten = (tree, old = false) => {
       node(c, open ? to : deep, open ? set : keys.deep, depth + 1);
     }
   };
+  // What a press opened lies over the page as a sheet.
+  if (tree?.over) { say(face, tree.over.t, 'heading', tree.over.key); for (const n of tree.over.nodes) node(n, face, keys.face, 0); }
   // Before the lab the app left the bar at the top of a page out; `old` marks that.
   for (const n of tree?.nodes ?? []) if (!(old && n.k === 'bar' && n.edge === 'top')) node(n, face, keys.face, 0);
   if (tree?.title) face.unshift({ t: clean(tree.title), role: 'title', key: 'title', cut: 0 });
-  return { face, deep, keys, parts, nodes, decks };
+  return { face, deep, keys, parts, nodes, decks, quiet };
 };
 export { clean };

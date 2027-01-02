@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Diary</title>
+<style>
+:root{--paper:#fbfaf8;--card:#fff;--ink:#1c1b19;--muted:#6b675f;--line:#e4e0d8;--accent:#4f7a62;--clay:#b4603c;--kiln:#8a6bb0;--sale:#3f7fae;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#161614;--card:#201f1d;--ink:#ebe8e1;--muted:#a19c92;--line:#34322e;--accent:#8fc2a5;--clay:#e0936f;--kiln:#b79cdb;--sale:#7db4dc}}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:auto auto 1fr;background:var(--paper);color:var(--ink);font:15px/1.4 system-ui,sans-serif}button,input,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;text-align:left}
+header{display:flex;align-items:center;gap:6px;padding:10px 14px}h1{font-size:20px;margin:0;flex:1}header button{padding:6px 10px;border-radius:8px}.names{display:grid;grid-template-columns:repeat(7,1fr);font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.names span{padding:3px 6px}
+.roll{overflow:auto;position:relative}.wk{position:relative;display:grid;grid-template-columns:repeat(7,1fr);height:96px;border-bottom:1px solid var(--line)}.day{border-left:1px solid var(--line);padding:2px}.day.off{color:var(--muted)}.num{font-size:12px;padding:1px 5px;border-radius:9px}.today .num{background:var(--accent);color:var(--paper)}
+.on{position:absolute;inset:22px 0 0;pointer-events:none}.on>*{position:absolute;height:17px;font-size:11px;line-height:17px;overflow:hidden;white-space:nowrap;pointer-events:auto;padding:0 4px 0 9px;border-radius:4px}.on>.it::before{content:"";position:absolute;left:3px;top:2px;bottom:2px;width:3px;border-radius:2px;background:var(--c)}.on>.run{background:color-mix(in srgb,var(--c) 18%,transparent)}.on>.ask{border:1px dashed var(--c)}.on .tm{color:var(--muted);margin-right:3px}.off-it .t{text-decoration:line-through}.wash{position:absolute;top:2px;bottom:2px;border-radius:6px;background:color-mix(in srgb,var(--accent) 16%,transparent);pointer-events:none}
+.pop{position:fixed;z-index:9;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:210px;box-shadow:0 8px 30px #0003}.pop p{margin:4px 8px;font-weight:600}.pop button{display:flex;gap:8px;width:100%;padding:6px 8px;align-items:center}.pop i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.panel{position:fixed;inset:auto 0 0;z-index:8;background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px;display:none}.panel.up{display:block}.panel h2{margin:0;font-size:18px;flex:1}.panel div{display:flex;align-items:center}.panel label{display:block;margin:10px 0;color:var(--muted)}.panel input,.panel textarea{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:7px 9px}
+</style>
+</head>
+<body>
+<header><h1 data-marble-id="name">March 2027</h1><button data-marble-id="today">Today</button><button data-marble-id="prev" aria-label="Previous">‹</button><button data-marble-id="next" aria-label="Next">›</button></header>
+<div class="names"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+<div class="roll" data-marble-id="roll"><div class="weeks" data-marble-id="weeks"></div></div>
+<section class="panel" data-marble-id="panel" role="dialog" aria-label="Booking"><div><h2>Booking</h2><button class="shut" aria-label="Close">×</button></div><label>What <input name="what"></label><label>When <input name="when"></label><label>Notes <textarea name="notes"></textarea></label><button class="gone">Cancel this booking</button></section>
+<script>
+const TODAY = '2027-03-11', NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const C = { clay: 'var(--clay)', kiln: 'var(--kiln)', sale: 'var(--sale)' };
+const ALL = [
+  ['2027-02-16', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'], ['2027-02-27', '', 'Glaze firing', '9 AM', 'kiln'],
+  ['2027-03-02', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'], ['2027-03-04', '2027-03-06', 'Bisque firing', '', 'kiln', 'Big kiln'], ['2027-03-05', '', 'Clay delivery', '10:30 AM', 'sale'],
+  ['2027-03-09', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'], ['2027-03-11', '', 'Open studio', '10 AM', 'clay'], ['2027-03-11', '', 'Handles, with Odile', '1 PM', 'clay', 'Long table'], ['2027-03-11', '', 'School visit', '2:30 PM', 'sale', '', 'ask'], ['2027-03-11', '', 'Mend the pug mill', '4 PM', 'kiln'], ['2027-03-11', '', 'Members’ supper', '7 PM', 'sale', 'Yard'],
+  ['2027-03-16', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'], ['2027-03-18', '', 'Raku evening', '7 PM', 'kiln', 'Yard', 'off-it'], ['2027-03-19', '2027-03-23', 'Spring sale', '', 'sale', 'Front room'], ['2027-03-30', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'],
+  ['2027-04-06', '', 'Throwing for beginners', '6 PM', 'clay', 'Wheel room'], ['2027-04-10', '2027-04-11', 'Bisque firing', '', 'kiln', 'Big kiln'], ['2027-04-22', '', 'Tile making', '11 AM', 'clay', 'Long table'],
+].map(([a, b, t, s, c, p, x], i) => ({ i, a, b: b || a, t, s, c, p, x }));
+const day = (iso, n) => { const d = new Date(iso + 'T12:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const words = (iso) => new Date(iso + 'T12:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const START = '2027-01-25', weeks = document.querySelector('.weeks'), roll = document.querySelector('.roll'), name = document.querySelector('h1'), panel = document.querySelector('.panel');
+let month = '2027-03';
+const make = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+for (let w = 0; w < 18; w += 1) {
+  const row = make('div', 'wk'), on = make('div', 'on'), first = day(START, w * 7), ends = [];
+  if (w === 9 || w === 10) { const wash = make('div', 'wash'); wash.style.cssText = 'left:0;width:71.4%'; wash.setAttribute('aria-label', 'School holidays'); row.append(wash); }
+  const full = Array(7).fill(0), hid = Array(7).fill(0);
+  for (let i = 0; i < 7; i += 1) { const d = day(first, i), cell = make('div', 'day' + (d === TODAY ? ' today' : '')), n = make('button', 'num', String(+d.slice(8))); cell.dataset.day = d; n.setAttribute('aria-label', 'Go to ' + words(d)); cell.append(n); row.append(cell); }
+  for (const e of ALL.filter((e) => e.a <= day(first, 6) && e.b >= first)) {
+    const at = (iso) => Math.max(0, Math.min(6, Math.round((new Date(iso) - new Date(first)) / 864e5))), a = at(e.a), b = at(e.b), lane = Math.max(...full.slice(a, b + 1));
+    if (lane > 2) { hid[a] += 1; continue; }
+    for (let i = a; i <= b; i += 1) full[i] = lane + 1;
+    const it = make('button', 'it ' + (e.a < e.b ? 'run ' : '') + (e.x || ''));
+    if (e.s) it.append(make('span', 'tm', e.s)); it.append(make('span', 't', e.t));
+    it.style.cssText = `--c:${C[e.c]};left:calc(${a}*100%/7 + 2px);width:calc(${b - a + 1}*100%/7 - 4px);top:${lane * 18}px`;
+    it.dataset.booking = e.i; it.setAttribute('aria-label', `${e.t}, ${words(e.a)}${e.s ? ', ' + e.s : ''}`); it.dataset.tip = it.getAttribute('aria-label') + (e.p ? ' · ' + e.p : ''); on.append(it);
+  }
+  hid.forEach((n, i) => { if (!n) return; const more = make('button', 'more', `${n} more`); more.dataset.more = day(first, i); more.style.cssText = `left:calc(${i}*100%/7);width:calc(100%/7);top:54px`; on.append(more); });
+  row.append(on); weeks.append(row);
+}
+const go = (m) => { const first = weeks.querySelector(`[data-day="${m}-01"]`); if (!first) return; month = m; name.textContent = NAMES[+m.slice(5) - 1] + ' ' + m.slice(0, 4); for (const c of weeks.querySelectorAll('.day')) c.classList.toggle('off', !c.dataset.day.startsWith(m)); roll.scrollTop = first.parentElement.offsetTop; };
+const step = (n) => { const d = new Date(month + '-15T12:00Z'); d.setUTCMonth(d.getUTCMonth() + n); go(d.toISOString().slice(0, 7)); };
+const shut = () => { document.querySelector('.pop')?.remove(); };
+const open = (i) => { const e = ALL[i]; panel.querySelector('[name=what]').value = e.t; panel.querySelector('[name=when]').value = [words(e.a), e.s].filter(Boolean).join(', '); panel.querySelector('[name=notes]').value = e.p ? 'In the ' + e.p.toLowerCase() : ''; panel.classList.add('up'); };
+document.querySelector('[data-marble-id=prev]').onclick = () => step(-1); document.querySelector('[data-marble-id=next]').onclick = () => step(1); document.querySelector('[data-marble-id=today]').onclick = () => go(TODAY.slice(0, 7));
+weeks.addEventListener('click', (ev) => {
+  const it = ev.target.closest('[data-booking]'), more = ev.target.closest('[data-more]'); shut();
+  if (it) open(+it.dataset.booking);
+  if (more) {
+    const pop = make('div', 'pop'), r = more.getBoundingClientRect(); pop.setAttribute('role', 'menu'); pop.append(make('p', '', words(more.dataset.more)));
+    for (const e of ALL.filter((e) => e.a <= more.dataset.more && e.b >= more.dataset.more)) { const b = make('button', ''); b.style.setProperty('--c', C[e.c]); b.append(make('i', ''), make('span', '', e.s || 'All day'), make('span', '', e.t)); b.onclick = () => { shut(); open(e.i); }; pop.append(b); }
+    pop.style.top = Math.min(r.bottom, innerHeight - 260) + 'px'; pop.style.left = Math.min(r.left, innerWidth - 230) + 'px'; document.body.append(pop);
+  }
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { shut(); panel.classList.remove('up'); } });
+panel.querySelector('.shut').onclick = panel.querySelector('.gone').onclick = () => panel.classList.remove('up');
+go('2027-03');
+</script>
+</body>
+</html>

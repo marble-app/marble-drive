@@ -30,6 +30,7 @@ struct NativePage: View {
                     jump.wrappedValue = nil
                 }
         }
+        .modifier(OpensOver(over: tree.over, engine: engine, openInPage: openInPage))
     }
 
     /// A long page draws the parts near the screen; a short one draws whole,
@@ -262,6 +263,8 @@ struct NodeView: View {
             MeterBlock(node: node)
         case "plane":
             PlaneBlock(node: node, engine: engine)
+        case "month":
+            MonthBlock(node: node, engine: engine)
         default:
             EmptyView()
         }

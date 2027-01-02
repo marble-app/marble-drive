@@ -63,6 +63,60 @@ final class LabTests: XCTestCase {
         try await until("the page says Four") { self.nodes(engine).contains { $0.t == "Chose Four" } }
     }
 
+    private let calendar = """
+    <!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Lab Month</title><style>
+    .month{display:grid;grid-template-columns:repeat(7,1fr)}.day{height:80px;border:1px solid #ccc;position:relative}.day button{display:block;border:0;background:none}.ev{border-left:3px solid #b4603c}
+    .panel{position:fixed;left:0;right:0;bottom:0;height:200px;background:#fff;display:none}.panel.up{display:block}
+    </style></head><body><header><h1></h1><button aria-label="Previous">‹</button><button aria-label="Next">›</button></header>
+    <div class="month" data-marble-id="month"></div>
+    <section class="panel" role="dialog" aria-label="Booking"><p></p><input aria-label="Notes"><button aria-label="Close">×</button></section>
+    <script>
+    let m = 3; const names = ['', 'January', 'February', 'March', 'April', 'May'], starts = { 2: 0, 3: 0, 4: 3, 5: 5 };
+    const panel = document.querySelector('.panel');
+    const draw = () => {
+      document.querySelector('h1').textContent = names[m] + ' 2027';
+      document.querySelector('.month').innerHTML = Array.from({ length: 35 }, (_, i) => { const d = new Date(Date.UTC(2027, m - 1, 1 - starts[m] + i)), iso = d.toISOString().slice(0, 10); return `<div class="day" data-date="${iso}"><button class="num">${d.getUTCDate()}</button>${d.getUTCDate() === 9 ? `<button class="ev" data-ev>6 PM Throwing ${names[d.getUTCMonth() + 1]}</button>` : ''}</div>`; }).join('');
+    };
+    draw();
+    document.querySelector('[aria-label=Next]').onclick = () => { m += 1; draw(); };
+    document.querySelector('[aria-label=Previous]').onclick = () => { m -= 1; draw(); };
+    // Opened from the keyboard alone: the month asks that way when a press does nothing.
+    document.querySelector('.month').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.ev')) { panel.querySelector('p').textContent = e.target.textContent; panel.classList.add('up'); } });
+    document.querySelector('[aria-label=Close]').onclick = () => panel.classList.remove('up');
+    </script></body></html>
+    """
+
+    func testAMonthTurnsAndWhatIsOnItOpens() async throws {
+        try FileManager.default.createDirectory(at: LabFolder.cases, withIntermediateDirectories: true)
+        try calendar.write(to: LabFolder.cases.appending(path: "Lab Month.html"), atomically: true, encoding: .utf8)
+        let engine = PageEngine(path: "Lab/Lab Month", client: client)
+        func month() -> MonthSheet? { nodes(engine).first { $0.k == "month" }?.month }
+        try await until("the month is read") { month() != nil }
+        let march = try XCTUnwrap(month())
+        XCTAssertEqual(march.y, 2027)
+        XCTAssertEqual(march.m, 3)
+        XCTAssertEqual(march.days.count, 35)
+        XCTAssertEqual(march.days.filter { $0.out == true }.count, 4)
+        let event = try XCTUnwrap(march.items?.first)
+        XCTAssertEqual(event.t, "Throwing March")
+        XCTAssertEqual(event.s, "6 PM")
+        XCTAssertEqual(event.a, 8)
+        // The arrows are the month's own, and not buttons beside it as well.
+        XCTAssertFalse(nodes(engine).contains { $0.k == "button" })
+
+        XCTAssertNil(engine.tree?.over)
+        await engine.act(event.key, "month-press")
+        try await until("the booking opens over the page") { engine.tree?.over?.t == "Booking" }
+        XCTAssertTrue(engine.tree?.over?.nodes.contains { $0.k == "field" } == true)
+        XCTAssertNotNil(month(), "the page under the sheet is still read")
+        await engine.act(try XCTUnwrap(engine.tree?.over?.key), "over-close")
+        try await until("the booking is closed") { engine.tree?.over == nil }
+
+        await engine.act(try XCTUnwrap(month()?.next), "month-to")
+        try await until("April is read") { month()?.m == 4 }
+        XCTAssertEqual(month()?.items?.first?.t, "Throwing April")
+    }
+
     /// A field of a kind the app doesn't know costs that field, or the part
     /// that needs it, and the rest of the page still opens.
     func testAPageSurvivesAFieldItCannotRead() throws {
