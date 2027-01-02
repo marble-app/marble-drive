@@ -133,18 +133,22 @@ final class AgentsFlowUITests: XCTestCase {
         }
     }
 
-    /// A long swipe on a row shows Archive; only pressing it archives.
-    func testAFullSwipeDoesNotArchive() {
+    /// A swipe across a row turns the app's page, as it does anywhere else on
+    /// it, and archives nothing. Archive is in the row's menu.
+    func testASwipeOnARowTurnsThePageAndArchiveIsInItsMenu() {
         relaunch(["-MarbleScreen", "agents", "-agents.density", "list"])
         let row = app.staticTexts["What changed in the drive this week"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+        sleep(2)
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         let width = app.windows.firstMatch.frame.width
-        origin.withOffset(CGVector(dx: width - 12, dy: row.frame.midY))
-            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 4, dy: row.frame.midY)))
-        sleep(2)
-        XCTAssertTrue(row.exists, "the row is still there")
-        XCTAssertTrue(app.buttons["Archive"].exists, "Archive waits to be pressed")
+        origin.withOffset(CGVector(dx: width - 40, dy: row.frame.midY))
+            .press(forDuration: 0.02, thenDragTo: origin.withOffset(CGVector(dx: 40, dy: row.frame.midY)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(app.navigationBars["Projects"].waitForExistence(timeout: 5), "the next page")
+        app.tabBars.buttons["Agents"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the row is still there")
+        row.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 5), "Archive waits to be pressed")
     }
 
     /// Stepped away from an agent, a link to it (as a notice's tap is) brings it back.

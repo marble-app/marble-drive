@@ -65,8 +65,9 @@ fi
 
 if wants flow; then
   echo "== flow"
+  ONLY=(); for f in ${FLOW:-HomeFlowUITests ProjectsFlowUITests ReadingFlowUITests}; do ONLY+=(-only-testing:"MarbleUITests/$f"); done
   if xcodebuild -project Marble.xcodeproj -scheme MarbleFlow -derivedDataPath build -destination "id=$PHONE" ARCHS="$ARCH" \
-    CODE_SIGNING_ALLOWED=NO -only-testing:"MarbleUITests/${FLOW:-ReadingFlowUITests}" test > "$OUT/flow.log" 2>&1; then r="ok"; else r="FAILED"; failed="$failed flow"; fi
+    CODE_SIGNING_ALLOWED=NO "${ONLY[@]}" test > "$OUT/flow.log" 2>&1; then r="ok"; else r="FAILED"; failed="$failed flow"; fi
   grep -E "Test Case.*(passed|failed)|error:" "$OUT/flow.log" | tail -40
   echo "$r flow"
 fi

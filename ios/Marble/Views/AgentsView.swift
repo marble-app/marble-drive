@@ -11,6 +11,7 @@ import SwiftUI
 struct AgentsView: View {
     @Environment(DriveSession.self) private var session
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.tabsSwipe) private var tabsSwipe
     @AppStorage("agents.density") private var densityRaw = AgentDensity.grid.rawValue
     @State private var composing = false
     /// Earlier days opened in place, and how many days are offered.
@@ -412,15 +413,16 @@ struct AgentsView: View {
         .agentFrame(conversation.id, in: frames)
         .id(conversation.id)
         // Archive is shown by a swipe and done by a press: a long swipe
-        // never archives, and there is no unarchive.
+        // never archives, and there is no unarchive. Where a sideways swipe
+        // moves between the app's pages, both are in the row's menu only.
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if conversation.state != .working && conversation.state != .asking {
+            if !tabsSwipe, conversation.state != .working && conversation.state != .asking {
                 Button("Archive", systemImage: "archivebox") { session.archive(conversation.id) }
                     .tint(Palette.accentInk)
             }
         }
         .swipeActions(edge: .leading) {
-            if conversation.needsReview == true {
+            if !tabsSwipe, conversation.needsReview == true {
                 Button("Mark as read", systemImage: "checkmark.circle") { session.markRead(conversation.id) }
                     .tint(Palette.accentInk)
             }
@@ -654,6 +656,8 @@ struct Composer: View {
     let targetName: String?
     /// Words the composer opens with, for the owner to change before sending.
     var initial: String = ""
+    /// A chat is about no page: it asks, and nothing is to be changed.
+    var chat = false
     let started: (String) -> Void
 
     @Environment(DriveSession.self) private var session
@@ -683,7 +687,7 @@ struct Composer: View {
                 ChatComposer(
                     draft: $draft,
                     attachments: $attachments,
-                    placeholder: target == nil ? "What should an agent do?" : "What should change on this page?",
+                    placeholder: chat ? "Ask anything" : target == nil ? "What should an agent do?" : "What should change on this page?",
                     picks: picks,
                     pick: { picks = $0 },
                     sending: sending,
@@ -695,7 +699,7 @@ struct Composer: View {
             .padding(.top, 8)
             .padding(.bottom, 10)
             .background(Palette.paper.ignoresSafeArea())
-            .navigationTitle(target == nil ? "New conversation" : "Ask an agent")
+            .navigationTitle(chat ? "New chat" : target == nil ? "New conversation" : "Ask an agent")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

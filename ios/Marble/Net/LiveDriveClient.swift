@@ -276,6 +276,11 @@ final class LiveDriveClient: DriveClient, ReadingDrive {
 
     // MARK: the day and notices
 
+    func apps() async throws -> [DriveApp] {
+        struct Settings: Decodable { let apps: [DriveApp]? }
+        return try await get("/drive/settings", as: Settings.self).apps ?? []
+    }
+
     func day() async throws -> DayAnswer {
         try await get("/drive/day", as: DayAnswer.self)
     }

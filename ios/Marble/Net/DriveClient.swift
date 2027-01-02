@@ -53,6 +53,8 @@ protocol DriveClient: AnyObject {
     /// Server-sent events at a path, one at a time, until cancelled.
     func events(_ pathAndQuery: String) -> AsyncThrowingStream<ServerEvent, Error>
 
+    /// The pages the drive's Apps button opens, each with its own mark.
+    func apps() async throws -> [DriveApp]
     /// The day's page, read for Today.
     func day() async throws -> DayAnswer
     /// Tick or untick one of the day's rows: the same edit its check makes on the page.
