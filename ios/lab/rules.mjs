@@ -2,6 +2,7 @@
 // shows (seen.js) and what the app would draw (flat.mjs), answers with a share
 // from 0 to 1, and lists what it found wrong so a low mark can be read.
 import { clean, flatten } from './flat.mjs';
+import { unfit } from './fits.mjs';
 
 const tokens = (t) => clean(t).toLowerCase().normalize('NFKD').match(/[\p{L}\p{N}]+/gu) ?? [];
 const bag = (list) => { const m = new Map(); for (const t of list) for (const w of tokens(t)) m.set(w, (m.get(w) ?? 0) + 1); return m; };
@@ -28,6 +29,11 @@ const missing = (words, have) => {
 const lis = (seq) => { const tails = []; for (const x of seq) { let lo = 0; let hi = tails.length; while (lo < hi) { const m = (lo + hi) >> 1; if (tails[m] <= x) lo = m + 1; else hi = m; } tails[lo] = x; } return tails.length; };
 
 export const RULES = [
+  {
+    id: 'opens', weight: 3, name: 'The app can read it',
+    why: 'Every field is of the kind the app expects. One that is not costs the page its native screen.',
+    run: ({ tree }) => { const wrong = unfit(tree); return { v: wrong.length ? 0 : 1, misses: some(wrong) }; },
+  },
   {
     id: 'words', weight: 3, name: 'Every word is there',
     why: 'What the page says, the phone says, on the page or one press in.',
@@ -220,5 +226,5 @@ export const mark = ({ seen, tree, ms, old }) => {
     sum += got.v * r.weight;
     of += r.weight;
   }
-  return { score: Math.round((sum / of) * 100), rules, face: flat.face.length, deep: flat.deep.length };
+  return { score: rules.opens.v ? Math.round((sum / of) * 100) : 0, rules, face: flat.face.length, deep: flat.deep.length };
 };

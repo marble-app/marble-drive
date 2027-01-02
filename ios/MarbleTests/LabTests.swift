@@ -63,6 +63,25 @@ final class LabTests: XCTestCase {
         try await until("the page says Four") { self.nodes(engine).contains { $0.t == "Chose Four" } }
     }
 
+    /// A field of a kind the app doesn't know costs that field, or the part
+    /// that needs it, and the rest of the page still opens.
+    func testAPageSurvivesAFieldItCannotRead() throws {
+        let json = """
+        {"title":"T","tokens":{},"nodes":[
+          {"k":"text","key":"a","t":"Before"},
+          {"k":"list","key":"b","ticks":true,"items":[{"key":"b1","t":"One"},{"t":"No key"},{"t":"Nor here"},{"key":"b3","t":"Three"}]},
+          {"key":"c","t":"No kind"},
+          {"k":"text","key":"d","t":"After","h":"two"}]}
+        """
+        let (tree, dropped) = try PageTree.reading(Data(json.utf8))
+        XCTAssertEqual(tree.nodes.map(\.key), ["a", "b", "d"])
+        XCTAssertEqual(tree.nodes[1].items?.map(\.key), ["b1", "b3"])
+        XCTAssertNil(tree.nodes[2].h)
+        XCTAssertFalse(dropped.isEmpty)
+        let whole = try PageTree.reading(Data(#"{"title":"T","tokens":{},"nodes":[{"k":"text","key":"a","t":"x"}]}"#.utf8))
+        XCTAssertTrue(whole.dropped.isEmpty)
+    }
+
     func testWholeWordsPickTheSymbol() {
         XCTAssertEqual(ActionSymbol.of("Add a job"), "plus")
         XCTAssertNil(ActionSymbol.of("Address"))

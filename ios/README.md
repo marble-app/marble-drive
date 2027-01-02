@@ -52,10 +52,12 @@ judged on more than the page that prompted it.
 
 - `node ios/lab/mark.mjs` opens every case in `lab/cases` (or the files you
   name) in a phone-sized browser with native.js inside, and holds the tree
-  against an independent reading of the page (`seen.js`). Twelve rules
+  against an independent reading of the page (`seen.js`). Thirteen rules
   (`rules.mjs`), each with its reason, give a mark out of 100 and a list of what
   was lost. `--old` marks it as the app was before, `--native <file>` tries
   another translator, `--least 92` fails when a page drops under that.
+  The first rule reads `PageTree.swift` and holds every field against it
+  (`fits.mjs`): a browser takes any field, and the app would refuse the page.
 - `ios/tools/lab.sh <Marble.app> <out>` draws the same cases in the iPhone
   Simulator, each one whole in a single picture, in light and dark, with the web
   page beside it, and reads the words back off the pictures.

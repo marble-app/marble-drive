@@ -125,7 +125,8 @@ final class PageEngine {
         case "tree":
             guard let json = message["json"] as? String, let data = json.data(using: .utf8) else { return }
             do {
-                let next = try JSONDecoder().decode(PageTree.self, from: data)
+                let (next, dropped) = try PageTree.reading(data)
+                if !dropped.isEmpty { log.error("left out of \(self.path, privacy: .public): \(dropped.joined(separator: ", "), privacy: .public)") }
                 let first = tree == nil
                 if first {
                     tree = next
@@ -137,6 +138,7 @@ final class PageEngine {
                 phase = .ready
             } catch {
                 log.error("tree decode failed: \(String(describing: error), privacy: .public)")
+                if tree == nil { phase = .failed("This page can’t be drawn here. It still opens as a page.") }
             }
             askForStory()
         case "story":

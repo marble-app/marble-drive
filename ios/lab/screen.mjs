@@ -30,7 +30,10 @@ for (const d of done) {
   let want = 0; let hit = 0; const lost = [];
   // Held against what the page itself shows, not what the translator kept:
   // words it left out are as missing as words the screen cut.
-  const shown = JSON.parse(fs.readFileSync(path.join(marks, `${d.name}.seen.json`), 'utf8')).words;
+  let shown = JSON.parse(fs.readFileSync(path.join(marks, `${d.name}.seen.json`), 'utf8')).words;
+  // A very long page is photographed down to a point. What comes after the
+  // last whole line found in the picture was not in it to be read.
+  if (d.drawn && d.height - d.drawn > 40) shown = shown.slice(0, 1 + shown.findLastIndex((f) => { const ts = tokens(f.t).filter((w) => w.length > 3); return ts.length > 3 && ts.every(has); }));
   // A board is one column at a time on a phone. The ones a swipe away are
   // drawn, but a picture of the screen can't hold them.
   const swiped = new Set();

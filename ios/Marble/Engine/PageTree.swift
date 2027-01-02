@@ -19,6 +19,54 @@ struct PageTree: Decodable {
     let contents: [PageJump]?
 }
 
+extension PageTree {
+    /// Reads what the page posts. A field of a kind this app doesn't know
+    /// costs the page that field, or the part that can't do without it, and
+    /// never the whole screen. `dropped` says what was left out.
+    static func reading(_ data: Data) throws -> (tree: PageTree, dropped: [String]) {
+        var source = data
+        var dropped: [String] = []
+        while true {
+            do { return (try JSONDecoder().decode(PageTree.self, from: source), dropped) } catch let error as DecodingError {
+                guard dropped.count < 60, let path = path(of: error), !path.isEmpty,
+                      var json = try? JSONSerialization.jsonObject(with: source) else { throw error }
+                // A part whose own need went with the field is the next
+                // error, at the part, so it goes in its turn.
+                dropped.append(Self.said(path))
+                json = Self.without(json, path[...])
+                source = try JSONSerialization.data(withJSONObject: json)
+            }
+        }
+    }
+
+    private static func path(of error: DecodingError) -> [CodingKey]? {
+        switch error {
+        case .typeMismatch(_, let at), .valueNotFound(_, let at), .keyNotFound(_, let at), .dataCorrupted(let at): at.codingPath
+        @unknown default: nil
+        }
+    }
+
+    private static func said(_ path: [CodingKey]) -> String {
+        path.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
+    }
+
+    /// The same JSON with nothing at the path. A list keeps its other parts
+    /// where they were counted from the front.
+    private static func without(_ json: Any, _ path: ArraySlice<CodingKey>) -> Any {
+        guard let key = path.first else { return json }
+        let rest = path.dropFirst()
+        if let i = key.intValue, var list = json as? [Any], list.indices.contains(i) {
+            if rest.isEmpty { list.remove(at: i) } else { list[i] = without(list[i], rest) }
+            return list
+        }
+        if var fields = json as? [String: Any], let value = fields[key.stringValue] {
+            fields[key.stringValue] = rest.isEmpty ? nil : without(value, rest)
+            return fields
+        }
+        return json
+    }
+}
+
 /// A place on the page to go to: a section's name and its key.
 struct PageJump: Decodable, Identifiable {
     let t: String
