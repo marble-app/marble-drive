@@ -408,24 +408,24 @@ final class DemoDriveClient: DriveClient {
 
     ```marble-projects
     {"headline": "Two things wait on you; Kyoto is nearly placed", "projects": [
-      {"name": "Groceries", "folder": "Home", "state": "needs-you", "progress": null,
+      {"name": "Groceries", "folder": "Home", "color": "#c45c3e", "state": "needs-you", "progress": null,
        "summary": "The list is sorted but for one answer: which aisle you start in.",
        "next": "Say which aisle you start in",
        "items": [{"title": "Say which aisle you start in", "detail": "Produce first or dairy first; the agent sorts the other thirteen things to match.", "status": "waiting", "link": "chat:c2"}]},
-      {"name": "Kyoto trip", "folder": "Trips", "state": "moving", "progress": 0.75,
+      {"name": "Kyoto trip", "folder": "Trips", "color": "#3d6b8a", "state": "moving", "progress": 0.75,
        "summary": "Three of the four stops on the tenth are placed; the afternoon still needs somewhere for tea.",
        "next": "Pick a tea house near Nanzen-ji",
        "items": [{"title": "Book the tea house", "detail": "Two near Nanzen-ji fit the afternoon; one closes at four, so book the other for half past two.", "status": "waiting", "due": "2027-04-08", "link": "doc:Trips/Kyoto Trip"},
                  {"title": "Slow the tenth down", "detail": "The market moved to the morning, and the Philosopher’s Path is only if it is dry.", "status": "doing", "link": "chat:c1"},
                  {"title": "Print the day", "detail": "One page with the four stops and the trains between them.", "status": "todo"},
                  {"title": "Choose the trains", "status": "done"}]},
-      {"name": "Garden", "folder": "Home", "state": "needs-you", "progress": 0.4,
+      {"name": "Garden", "folder": "Home", "color": "#4f925c", "state": "needs-you", "progress": 0.4,
        "summary": "The tomatoes moved to Growing; the seeds for spring are not ordered yet.",
        "next": "Order the seeds for spring",
        "items": [{"title": "Order the seeds", "detail": "Five packets, about $23, from the list the agent made.", "status": "todo", "due": "2027-03-01", "link": "chat:c6"},
                  {"title": "Plant beds three and four", "status": "todo", "link": "doc:Home/Garden Board"},
                  {"title": "Move the tomatoes to Growing", "status": "done", "link": "chat:c4"}]},
-      {"name": "Reading", "folder": "Reading", "state": "waiting", "progress": 0.6,
+      {"name": "Reading", "folder": "Reading", "color": "#7c5ca3", "state": "waiting", "progress": 0.6,
        "summary": "Three passages from chapter two are pulled and waiting to be read; the field notes are tidy.",
        "next": "Read the three passages",
        "items": [{"title": "Read the pulled quotes", "detail": "Pages 41, 47 and 52, with your margins beside them.", "status": "todo", "link": "chat:c3"},
@@ -434,19 +434,20 @@ final class DemoDriveClient: DriveClient {
     ]}
     ```
 
-    ```marble-visual This week, by what each needs
+    ```marble-visual This week, a colour for each project
     <style>
     .b{display:grid;gap:10px;font-family:var(--ui-font);color:var(--ink)}
     .k{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
     .k span,.c span{display:inline-flex;align-items:center;gap:3px}
     .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .p{all:unset;box-sizing:border-box;display:grid;gap:6px;padding:12px;border-radius:12px;background:var(--paper-2);border:1px solid var(--line);cursor:pointer}
-    .p:active{background:var(--paper-3)}
+    .p{all:unset;box-sizing:border-box;display:grid;gap:6px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--t) 16%,var(--paper));cursor:pointer}
+    .p:active{background:color-mix(in srgb,var(--t) 26%,var(--paper))}
+    .h i{width:10px;height:10px;border-radius:3px;background:var(--t);flex:none}
     .h{display:flex;align-items:center;gap:7px;font:600 15px/1.2 var(--ui-font)}
     .s{font-size:12px;font-weight:600}
     .c{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted)}
     svg{width:14px;height:14px;flex:none}
-    .ny{color:var(--caution)}.mv{color:var(--accent)}.wt{color:var(--muted)}.td{color:var(--ink)}
+    .ny{color:var(--ink)}.mv,.wt{color:var(--muted)}.td{color:var(--ink)}
     </style>
     <svg width="0" height="0" style="position:absolute"><defs>
     <symbol id="i-y" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.2v4.6M8 11.2v.4" style="stroke:var(--paper)" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -459,10 +460,10 @@ final class DemoDriveClient: DriveClient {
     <div class="b">
     <div class="k"><span class="ny"><svg><use href="#i-y"/></svg>waits on you</span><span class="td"><svg><use href="#i-t"/></svg>to do</span><span class="mv"><svg><use href="#i-d"/></svg>under way</span><span class="wt"><svg><use href="#i-k"/></svg>done</span></div>
     <div class="g">
-    <button class="p" data-answer="project:Groceries" aria-label="Groceries"><span class="h"><svg class="ny"><use href="#i-y"/></svg>Groceries</span><span class="s ny">Needs you</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span></span></button>
-    <button class="p" data-answer="project:Kyoto trip" aria-label="Kyoto trip"><span class="h"><svg class="mv"><use href="#i-m"/></svg>Kyoto trip</span><span class="s mv">Moving · 75%</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span><span class="td"><svg><use href="#i-t"/></svg>1</span><span class="mv"><svg><use href="#i-d"/></svg>1</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
-    <button class="p" data-answer="project:Garden" aria-label="Garden"><span class="h"><svg class="ny"><use href="#i-y"/></svg>Garden</span><span class="s ny">Needs you · 40%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
-    <button class="p" data-answer="project:Reading" aria-label="Reading"><span class="h"><svg class="wt"><use href="#i-w"/></svg>Reading</span><span class="s wt">Waiting · 60%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
+    <button class="p" style="--t:#c45c3e" data-answer="project:Groceries" aria-label="Groceries"><span class="h"><i></i><svg class="ny"><use href="#i-y"/></svg>Groceries</span><span class="s ny">Needs you</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span></span></button>
+    <button class="p" style="--t:#3d6b8a" data-answer="project:Kyoto trip" aria-label="Kyoto trip"><span class="h"><i></i><svg class="mv"><use href="#i-m"/></svg>Kyoto trip</span><span class="s mv">Moving · 75%</span><span class="c"><span class="ny"><svg><use href="#i-y"/></svg>1</span><span class="td"><svg><use href="#i-t"/></svg>1</span><span class="mv"><svg><use href="#i-d"/></svg>1</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
+    <button class="p" style="--t:#4f925c" data-answer="project:Garden" aria-label="Garden"><span class="h"><i></i><svg class="ny"><use href="#i-y"/></svg>Garden</span><span class="s ny">Needs you · 40%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
+    <button class="p" style="--t:#7c5ca3" data-answer="project:Reading" aria-label="Reading"><span class="h"><i></i><svg class="wt"><use href="#i-w"/></svg>Reading</span><span class="s wt">Waiting · 60%</span><span class="c"><span class="td"><svg><use href="#i-t"/></svg>2</span><span class="wt"><svg><use href="#i-k"/></svg>1</span></span></button>
     </div>
     </div>
     ```

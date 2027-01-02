@@ -133,6 +133,9 @@ enum DriveColors {
         return docInk
     }
 
+    /// A colour given as `#rrggbb`, drawn the way a folder's tint is.
+    static func tint(_ hex: String) -> Color? { UIColor(css: hex).map { lifted($0) } }
+
     /// Whether a place has a colour of its own (a tint or a realm).
     @MainActor
     static func hasColour(_ path: String?) -> Bool {
